@@ -92,7 +92,12 @@ export async function connect(listener: Listener): Promise<StoreApi> {
       await becomeOwner();
     } catch (error) {
       // Gives the lock back, so that another tab can try.
-      for (const request of open.values()) request.reject(error as Error);
+      console.error('Could not open the database', error);
+      const reason = error instanceof Error ? error.message : String(error);
+      const refused = new Error(
+        `This browser didn’t let Love store data. If this is a private window, use a normal one. (${reason})`,
+      );
+      for (const request of open.values()) request.reject(refused);
       open.clear();
       return;
     }

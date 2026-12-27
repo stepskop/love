@@ -1,6 +1,6 @@
 import { add, click, edit, expect, item, open, status, test } from './fixtures';
 
-test('data is there after a reload', async ({ page, server }) => {
+test('data is there after a reload', async ({ tab: page, server }) => {
   await open(page, server);
   await expect(page.getByText('No income yet.')).toBeVisible();
   await add(page, 'Office rental', '8 000,50');
@@ -10,7 +10,7 @@ test('data is there after a reload', async ({ page, server }) => {
   await expect(item(page)).toContainText('Office rental');
 });
 
-test('opens and saves with no network, and sends the change later', async ({ page, server }) => {
+test('opens and saves with no network, and sends the change later', async ({ tab: page, server }) => {
   await open(page, server);
   await add(page, 'Office rental', '8000');
   await expect(status(page)).toHaveText('Synced');
@@ -29,8 +29,8 @@ test('opens and saves with no network, and sends the change later', async ({ pag
   await expect(status(page)).toHaveText('Synced');
 });
 
-test('two browsers edit offline: different fields, the same field, and a delete', async ({ browser, server }) => {
-  const [a, b] = await Promise.all([0, 1].map(async () => (await browser.newContext()).newPage()));
+test('two browsers edit offline: different fields, the same field, and a delete', async ({ newBrowser, server }) => {
+  const [a, b] = await Promise.all([0, 1].map(async () => (await newBrowser()).newPage()));
   await open(a!, server);
   await open(b!, server);
   const sync = async () => {
@@ -73,7 +73,8 @@ test('two browsers edit offline: different fields, the same field, and a delete'
   }
 });
 
-test('two tabs share the data, and the second takes over when the first closes', async ({ context, server }) => {
+test('two tabs share the data, and the second takes over when the first closes', async ({ newBrowser, server }) => {
+  const context = await newBrowser();
   const first = await context.newPage();
   await open(first, server);
   const second = await context.newPage();
@@ -93,7 +94,8 @@ test('two tabs share the data, and the second takes over when the first closes',
   await expect(item(second)).toHaveCount(3);
 });
 
-test('many saves from two tabs at once are all kept', async ({ context, server }) => {
+test('many saves from three tabs at once are all kept', async ({ newBrowser, server }) => {
+  const context = await newBrowser();
   const tabs = [await context.newPage(), await context.newPage(), await context.newPage()];
   for (const tab of tabs) await open(tab, server);
   await Promise.all(

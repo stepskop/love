@@ -5,14 +5,15 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import type { Status } from '../../data/store';
 import { useIncome } from './useIncome';
 
+const BLOCKED = 'Love is open in another tab that isn’t answering. Close that tab to continue here.';
+
 /** A plain page that proves storage and sync. The real Income screen replaces it. */
 export function IncomeTest() {
   const { income, error, blocked, add, edit, setDeleted, sync } = useIncome();
   const [adding, setAdding] = useState(false);
 
   if (error) return <Message text={error} />;
-  if (blocked) return <Message text="Love is open in another tab that isn’t answering. Close that tab to continue here." />;
-  if (!income) return <Message text="Opening your data…" />;
+  if (!income) return <Message text={blocked ? BLOCKED : 'Opening your data…'} />;
 
   const current = income.items.filter((item) => !item.deleted);
   const deleted = income.items.filter((item) => item.deleted);
@@ -22,7 +23,7 @@ export function IncomeTest() {
         Income
       </Text>
       <Text testID="status" role="status">
-        {describe(income.status)}
+        {blocked ? BLOCKED : describe(income.status)}
       </Text>
       <Button label="Sync now" onPress={() => void sync()} />
 
