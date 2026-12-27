@@ -1,0 +1,105 @@
+# What Love does
+
+All names and amounts in the screens are examples, except where `next-steps.md` says otherwise.
+
+## Main ideas
+
+- **Free money** is what is left after taxes, spending and investing. It adds up month by month and is the main number of the app.
+- **A month is the smallest unit** for plans and charts. Exact days exist only for due dates.
+- **Two amounts for income.** What is *on the invoice* and what *reaches the bank* can differ. Office rental, for example, is invoiced but never arrives.
+- **Reading first, editing second.** Screens show values as text. Where there is an Edit button, fields appear after it, with Save and Cancel.
+- **Plans are never overwritten by real data.** A difference is shown to the user and never applied without asking.
+
+## Navigation
+
+- Desktop: top bar with Overview, Income, Invoices, Taxes, Spending, Investments, and Settings on the right.
+- Phone: bottom tabs Overview, Income, Spending, Investments, More. More leads to Invoices, Taxes and Settings.
+
+## Overview
+
+- Free money at the end of the chosen month, the lowest point in the range, and total invested with its growth.
+- Range: 6 months, this year, 3, 5 or 10 years, or custom from and to. Ranges of 19 months or more are grouped by year.
+- Chart of money in above the line (reaches your bank, on the invoice only, postponed) and out below it (taxes and regular spending, one-time spending, investing). Free money is written under each column.
+- Months after the planned year are a **projection** that repeats regular income, taxes, spending and investing. It is labelled and drawn paler.
+- Picking a month or year shows where its money goes: invoiced, only on the invoice, reaches the bank, taxes, regular spending, one-time spending, investing, and what is added to free money. One-time spending can be added and edited there.
+- Warnings: free money below zero ("Your free money runs out. Cut spending, or pause investing."), or a month where more goes out than comes in.
+- Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.
+
+Free money for a month = previous free money + reaches bank − taxes − regular spending − one-time spending − investing.
+
+## Income
+
+- Several **streams** (clients or jobs), each with any number of items.
+- An item has a name, an amount (fixed or a formula), how often it repeats (monthly, quarterly, once in a chosen month) and "Reaches my bank account".
+- Deductions are items with a negative amount, such as an unpaid week.
+- Quarterly means January, April, July and October in the design. The data model allows any first month.
+- **Formula example, quarterly bonus:** `base * 3 * target * performance`. `base` is the stream's fixed monthly pay that reaches the bank. It is shown but not edited there. `target` and `performance` are typed in as percents.
+- A 12-month preview shows when the item is paid and how much.
+
+## Invoices
+
+- List with filters All, Unpaid, Overdue, Paid. Two amounts per invoice: on the invoice, and reaches the bank.
+- Totals for waiting and overdue. The count of Fakturoid requests this month and when the data was last refreshed.
+- **New invoice** is filled in from that month's income for the chosen client, and can be changed: client, issue date, due date, items with "Reaches my bank".
+- Issuing asks for confirmation first, then creates the invoice in Fakturoid.
+- An invoice item can exist only on the invoice, without being income that arrives.
+
+## Taxes
+
+- Income counts towards a tax year by the date it is **paid**, not issued.
+- **Yearly income limit** with a bar: counted, postponed, and the limit. Says how much is left or by how much it is over.
+- **Postpone income:** move all or part of a payment to a later month. Only amounts paid in the next year leave this year's total. The original income item is not changed, so this can be undone.
+- Next tax payments with dates.
+
+### Tax setups
+
+- A setup is a name, an optional yearly income limit, shared values and a list of taxes. Several can exist to compare: tax for the year, share of income, and money kept per month. One is in use.
+- A tax has a name, a fixed amount or a formula, a period (every month or once a year), and "Taken before I'm paid" for jobs where the employer pays it.
+- `income` means that month's income in a monthly tax and the whole year's in a yearly one. `income_year` is always the whole year.
+- **Shared values** are named formulas worked out first, such as `profit = income * 40%`. Later formulas can also use the results of earlier ones by name. They run in order, so they can't form a loop.
+- Yearly taxes are paid in the following year.
+- Templates to copy from: Paušální daň, Paušální výdaje, Employee. HPP and DPP must be possible with the same rules, without new code.
+- **The numbers in the templates are simplified and unverified.** Check them against official sources before anyone relies on them, and let users edit all of them.
+
+### Formula language
+
+Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `round`, `if(test, then, else)`. Income, taxes and spending should all use this one language. The simpler parser in the Income design is only a prototype. Errors are plain sentences, such as "Unknown name: salary". See `reference/formula.ts`.
+
+## Spending
+
+- Items in groups (Home, Everyday, Extras) with an amount, monthly or yearly. One-time items have a month.
+- Shows planned spending per month, each group's share of the year, and what is free to invest or save.
+
+## Investments
+
+Two separate parts:
+
+1. **Portfolio, from the Trading 212 API:** value, total return, deposited, dividends, free cash, and the split between holdings with value and return.
+   - Everything is in the account's currency, which comes from Trading 212. There is no currency switch here and no price per share.
+   - Shares in other currencies are shown by their value in the account's currency.
+2. **AutoInvest, typed in by the user:** amount per month, day (1 to 28), goal, goal date, and instruments with a split that must add up to 100% before saving.
+   - The API does not give AutoInvest settings, so the app never claims to read them.
+   - It is **not** built around Trading 212 pies. That idea was dropped.
+
+**Projection:** today's value grows at the average yearly return of the split, with a payment on the chosen day every month until the goal date.
+
+- Average return = each instrument's 5-year yearly return, weighted by its split. The design caps it at 20%.
+- Shown beside it: a range like the S&P 500 long term (7.5% to 11.2% a year), and the value with no growth.
+- Status: on track, close (at least 90% of the goal), or behind by how much. Also the monthly amount needed, and the result at only 7.5% a year.
+- Always state that past returns don't predict future ones, and that inflation and tax are not included.
+- 5-year returns must be in the account's currency. They need a price source other than Trading 212, see the open questions.
+- See `reference/returns.ts`.
+
+## Settings, start and sign-in
+
+- **First start:** "Only on this device" or "On this device and a server". This can be changed later.
+- **Connect to a server:** "Hosted for you" or "My own server" with an address. Require `https://`, except for addresses on the home network, which only work at home. Sign in or create an account with a password of at least 12 characters.
+- **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first.
+- **Data:** sync status, sync now, disconnect. Save a backup to one file, and restore it.
+- **Appearance:** System, Light or Dark, and eleven accent colors. Green is the default.
+- **Connected apps:** Trading 212 and Fakturoid, connect and disconnect.
+- **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.
+
+## Home screen widgets, later
+
+Free money, portfolio, and coming up. The app passes them finished numbers. They show when the data was last updated, and amounts can be hidden, by default on the lock screen.

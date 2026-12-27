@@ -1,0 +1,7 @@
+<!-- @dsCard group="Data" height=210 -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ListRow</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono&display=swap">
+<style>html,body{margin:0;background:var(--card)}#root{padding:20px;background:var(--card)}</style></head>
+<body><div id="root" class="f-app">
+<div style="display:flex;gap:28px"><div style="flex:1"><div class="f-row"><span>Invoiced</span><strong>153 500 Kč</strong></div><div class="f-row"><span>Taxes</span><strong>−9 661 Kč</strong></div><div class="f-row"><span>Northwind<small>2026-0026, due 8 Jan</small></span><strong>15 000 Kč</strong></div></div><div style="flex:1" role="group" aria-label="Income"><button type="button" class="f-pick" aria-pressed="false"><span><b style="font-weight:600">Base pay</b><small>Every month</small></span><b style="font-weight:600">95 000 Kč</b></button><button type="button" class="f-pick" aria-pressed="true"><span><b style="font-weight:600">Quarterly bonus</b><small>Jan, Apr, Jul, Oct, formula</small></span><b style="font-weight:600">28 500 Kč</b></button></div></div>
+</div><script>document.querySelectorAll('[role=group]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(b)g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}))</script></body></html>

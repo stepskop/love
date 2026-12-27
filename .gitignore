@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.expo/
+*.db
+*.db-*
+.env*
+!.env.example
+server/internal/web/dist/
+.DS_Store

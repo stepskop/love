@@ -1,0 +1,59 @@
+Love is a calm personal finance app. The name is Czech slang for money and has two syllables, “lo-ve”. White cards on a soft grey page, one big number per screen, and color only where it means something.
+
+## Principles
+
+1. **One answer first.** Each screen opens with the number people came for. Details follow in rows.
+2. **Color has a job.** `profit` is always green and `loss` is always red-orange. The accent is for actions, and people can change it, so it never means good or bad.
+3. **Reading first, editing second.** Show values as text. Turn them into fields after Edit, with Save and Cancel.
+4. **Say it in words.** Every color, stripe and icon has a word next to it.
+5. **Works offline.** Never block the screen while something syncs.
+
+## Writing
+
+- Plain English, sentence case, no exclamation marks and no emoji.
+- Speak to the person as “you”. Settings they turn on may say “my”: “Reaches my bank account”.
+- Buttons name what happens: “Issue in Fakturoid”, “New invoice”, “Sync now”.
+- Mistakes say how to fix them: “Start with https://”.
+- Be honest about guesses: “Past returns don’t predict future ones.”
+- The app is always “Love”, with a capital L. In a sentence, write “the Love app” when it could be read as the English word.
+- Keep Czech tax names as they are: paušální daň, paušální výdaje.
+- Amounts: “72 369 Kč”, “€20 503”, “−9 661 Kč”, “+€4 314 (26.6%)”. Dates in text: “8 Jan”, “April 2038”.
+
+## Color
+
+- Put `card` on `page`. Put `field` only on `card`.
+- Text is `ink`. Second lines are `ink-soft`, labels and hints `ink-muted`.
+- A selected tab, filter or page is `ink` with `on-ink`. The accent is for the main button, links, checkboxes, progress and focus.
+- The accent has eleven versions. Green is the default. For another one, swap `accent` and `accent-text` for `accent-blue`, `accent-tint` for `accent-blue-tint`, and `chart-band` for `accent-blue-band`. Yellow also swaps `on-accent` and `accent-text` for its own two.
+- Dark mode is neutral grey and near black, never tinted green. Use the same names; the values change.
+
+## Type
+
+- Figtree for everything, JetBrains Mono only for formulas.
+- Digits are always equally wide.
+- `body` is 16px on the phone, `body-desktop` 15px on desktop. Weight 600 for values and actions, 700 for headings and big amounts.
+- Nothing below 14px, except `caption` for bottom tabs and chart labels on the phone.
+
+## Space, corners and layout
+
+- Desktop: content up to `size-page`, cards `space-20` apart, `space-28` inside.
+- Phone: cards `space-16` apart, `space-16` at the sides.
+- The bigger the thing, the rounder: `radius-field`, `radius-row`, `radius-card`. Anything you press to act or choose is a full pill.
+- No shadows and no borders around cards. Lines only between rows.
+- Desktop shows a list and its form side by side. The phone shows the list, then the form on its own screen.
+- Everything you can tap is at least `size-touch` high.
+
+## States
+
+- Focus from the keyboard: a 3px `ink` outline, 2px away. A field being edited: a 2px `accent` outline.
+- Switched off: fields at 60%, buttons at 50%.
+- Motion: none is defined yet.
+
+## Icons
+
+Simple line icons in `assets/Icons`, always with a word, except small arrows. No emoji. There is no logo yet: write “Love” in Figtree 700.
+
+## Building with it
+
+- `tokens.json` is the source of every value. In the app, generate the theme for light, dark and each accent from it, and don't type colors or sizes by hand.
+- `components/bundle.css` has the same components as plain CSS classes for web mock-ups. The phone app builds them from the tokens and each component's guide.

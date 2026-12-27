@@ -1,0 +1,7 @@
+<!-- @dsCard group="Forms" height=146 -->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>FilterPills</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono&display=swap">
+<style>html,body{margin:0;background:var(--card)}#root{padding:20px;background:var(--card)}</style></head>
+<body><div id="root" class="f-app">
+<div style="display:grid;gap:16px"><div class="f-filters" role="group" aria-label="Time range"><button type="button" aria-pressed="false">6 months</button><button type="button" aria-pressed="true">2027</button><button type="button" aria-pressed="false">3 years</button><button type="button" aria-pressed="false">5 years</button><button type="button" aria-pressed="false">10 years</button><button type="button" aria-pressed="false">Custom</button></div><div class="f-filters" role="group" aria-label="Show"><button type="button" aria-pressed="true">All</button><button type="button" aria-pressed="false">Unpaid</button><button type="button" aria-pressed="false">Overdue</button><button type="button" aria-pressed="false">Paid</button></div></div>
+</div><script>document.querySelectorAll('[role=group]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(b)g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}))</script></body></html>

@@ -1,0 +1,6 @@
+One bar for a part of a whole, or a split bar for how a whole is divided.
+
+- Always with the number in words beside it.
+- Past a limit the bar turns `loss-fill` and the text says by how much.
+- A split bar has 2px gaps and needs a list with the same colors under it.
+- Classes: `f-progress` with `over`, `f-split`.

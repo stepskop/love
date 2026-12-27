@@ -1,0 +1,48 @@
+# Love
+
+A personal finance app. "Love" is Czech slang for money (lo-ve). It plans income, invoices, taxes, spending and investing, and answers one question first: **how much free money will I have?**
+
+One user per account. It works fully offline on one device, and can optionally sync through a server that is either self-hosted or hosted for the user.
+
+## Read these
+
+- `docs/product.md`: what every screen does, and the money rules. Read before touching a feature.
+- `docs/architecture.md`: stack, repo layout, sync, server, and which decisions are final.
+- `docs/next-steps.md`: what to build now, and the open questions.
+- `design/system/README.md`: look, wording and components. `design/system/tokens.json` holds every color, size and space.
+- `design/screens/*.png`: every screen, desktop and phone, light and `-dark`.
+- `reference/`: tested starting code for formulas, taxes and projections.
+
+## Stack
+
+- **App:** TypeScript, React Native, Expo, SQLite. One codebase for iOS, Android and web.
+- **Desktop:** the web build in Tauri.
+- **Server:** Go and SQLite. One program that also serves the web build.
+- **Between them:** `api/openapi.yaml`, which generates the TypeScript client and the Go types.
+
+## Rules that must not be broken
+
+1. **Money is an integer in the smallest unit** (haléře, cents) with its currency. Never store or add money as a float. Round once, at the end of a calculation.
+2. **Every change is saved on the device first**, then queued for sync. There is one way to save, online or offline. The screen never waits for the network.
+3. **Never sync a total.** Totals, taxes and projections are calculated on each device.
+4. **`packages/core` is plain TypeScript.** No React, no database, no network, no current date read inside it: pass the date in. It returns finished numbers, so screens and home screen widgets can both use them.
+5. **Issuing an invoice in Fakturoid is online only.** Never queue it or retry it automatically, because it could be issued twice.
+6. **Outside services are called only when the user presses Refresh or issues an invoice.** Count every request, failed ones and extra pages included.
+7. **No country-specific tax code.** A tax is a rule with a fixed amount or a formula. Czech setups are templates, which are only data.
+8. **No `eval`** for formulas.
+9. **Never log or commit** access keys, tokens or real financial data. Trading 212 keys are read-only. Never store a Trading 212 login session.
+10. **Profit is always green and loss always red-orange.** The accent color can be changed by the user, so it must never mean good or bad.
+
+## How to write the code
+
+- Take colors, sizes and spacing from the design tokens. Don't type them by hand.
+- **Share files by default.** Write one file for all platforms. If the web version is bad, try a small `Platform.OS === 'web'` check. Only if that gets messy add a `.web.tsx` file, and only in `ui/` or `data/`, never for a whole screen.
+- **Split layouts by width, not platform.** Screens that differ have `XWide.tsx` and `XNarrow.tsx`, sharing one hook for data and actions.
+- Everything that can be tapped is at least 44px high. Text contrast is at least 4.5:1. Meaning never depends on color alone.
+- Wording: plain English, sentence case. Buttons say what happens ("Issue in Fakturoid"). Errors say how to fix the problem.
+- Test `core` and the sync rules thoroughly. They are where mistakes cost money.
+- The owner is an experienced TypeScript backend engineer who is **learning Go with this project**. Keep Go idiomatic and simple, prefer the standard library, and explain Go choices that would surprise a Node developer.
+
+## When something is unclear
+
+Look in `docs/`. If it isn't there, or two documents disagree, ask instead of guessing, above all for money, taxes and sync. When a decision changes, update the document in the same commit.
