@@ -37,9 +37,11 @@ love/
 │  ├─ core/                formulas, taxes, projections, free money
 │  └─ api-client/          generated TypeScript
 ├─ api/openapi.yaml
+├─ tests/                  sync and browser tests, using the real server
+├─ scripts/                the commands in package.json
 ├─ server/                 Go
 │  ├─ cmd/loved/main.go
-│  └─ internal/            auth/ sync/ trading212/ fakturoid/ store/ web/
+│  └─ internal/            api/ auth/ sync/ trading212/ fakturoid/ store/ web/
 ├─ design/                 screens and design system
 └─ docs/
 ```
@@ -51,7 +53,10 @@ love/
 ## Data on the device
 
 - SQLite on phones and in the browser.
-- **The browser is the riskiest part.** Expo's SQLite web support was marked alpha in the version 55 docs, so check its current state. It needs WebAssembly and special response headers, which the Go server must send.
+- **The browser is the riskiest part.** Expo's SQLite works there as of version 58. It needs WebAssembly. It needs special response headers only for its synchronous calls, which we don't use, so the server doesn't send them.
+- **One browser tab has the database open.** The browser gives the files to one tab at a time, and Expo keeps them until that tab closes. The tabs agree on an owner with a browser lock, the others send it their requests, and the next tab takes over when the owner closes. See `data/connect.web.ts`.
+- The web app opens offline because a service worker keeps a copy of its files.
+- **In a browser, storage works only on `https://` and `localhost`.** So the web app can't be used from a plain `http://` address on the home network.
 - Browsers may delete local data. Safari can do so after about a week without a visit. Ask for persistent storage, warn people who use "Only on this device" in a browser, and offer backups.
 - Create ids on the device (UUIDv7), so items can be made offline.
 
@@ -86,6 +91,7 @@ seq         given by the server, always increasing for the account
 - Different fields changed: keep both.
 - Same field changed: the newer `editedAt` wins. Break a tie by change id, so every device gets the same answer.
 - Treat an `editedAt` in the future as the time the server received it, because device clocks can be wrong.
+- An edit always gets a time after the value it replaces, even if the device's clock is behind. Otherwise, a change the user has just made could lose to the value they saw on the screen.
 - Keep the older value in the history, so it can be restored.
 - **Deleting** marks an item as deleted. A deleted item stays deleted, even if another device edited it offline. It can be restored by the user.
 - **Some values belong together and sync as one field:** an amount with its kind and formula, a schedule, the AutoInvest split, and money with its currency.
