@@ -27,11 +27,7 @@ export function IncomeTest() {
       </Text>
       <Button label="Sync now" onPress={() => void sync()} />
 
-      {current.map((item) => (
-        <Item key={item.id} item={item} onSave={(fields) => edit(item.id, fields)} onDelete={() => setDeleted(item.id, true)} />
-      ))}
-      {current.length === 0 && <Text>No income yet.</Text>}
-
+      {/* Above the list, so that items arriving from other devices can't move it during a click. */}
       {adding ? (
         <Form
           onCancel={() => setAdding(false)}
@@ -43,6 +39,11 @@ export function IncomeTest() {
       ) : (
         <Button label="Add income" onPress={() => setAdding(true)} />
       )}
+
+      {current.map((item) => (
+        <Item key={item.id} item={item} onSave={(fields) => edit(item.id, fields)} onDelete={() => setDeleted(item.id, true)} />
+      ))}
+      {current.length === 0 && <Text>No income yet.</Text>}
 
       {deleted.map((item) => (
         <View key={item.id} style={styles.item} testID="deleted-item">
