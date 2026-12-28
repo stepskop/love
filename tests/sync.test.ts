@@ -792,6 +792,10 @@ test('the app and the server accept the same values', () => {
   for (const value of [null, 1, 'x', {}, use, [1], [null], [[]], [{}], [{ from: '2027-01' }], [{ ...use, setupId: 1 }], [{ ...use, from: '2027-13' }], [use, 'x']]) {
     expect(both('settings', 'taxSetups', value)).toEqual(['taxSetups', value, false, false]);
   }
+  for (const value of [{ month: '2027-01', minor: 0 }, { month: '2027-12', minor: -5 }]) expect(both('settings', 'start', value)).toEqual(['start', value, true, true]);
+  for (const value of [null, 1, 'x', [], {}, { month: '2027-01' }, { minor: 1 }, { month: '2027-13', minor: 1 }, { month: '2027-01', minor: 1.5 }, { month: '2027-01', minor: '1' }]) {
+    expect(both('settings', 'start', value)).toEqual(['start', value, false, false]);
+  }
   for (const value of ['2027-01', '2027-13', '2027', 'all', 202701, null, {}, []]) expect(both('postponement', 'to', value)).toEqual(['to', value, value === '2027-01', value === '2027-01']);
   for (const value of ['all', 1, 2 ** 53 - 1, 0, -1, 1.5, 2 ** 53, '1', null, true, {}, []]) {
     const right = value === 'all' || value === 1 || value === 2 ** 53 - 1;

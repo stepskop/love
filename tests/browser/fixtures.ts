@@ -1,5 +1,9 @@
+import { randomBytes } from 'node:crypto';
+
+import { SETTINGS_ID, uuidv7, type Edit, type Plan } from '@love/core';
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
 
+import { sample } from '../../packages/core/src/sample';
 import { TestServer } from '../server';
 
 interface Fixtures {
@@ -82,4 +86,40 @@ export async function saveItem(page: Page, { name, amount, repeats, month, invoi
 export async function addItem(page: Page, item: Item) {
   await click(page, 'Add income or deduction');
   await saveItem(page, item);
+}
+
+/** Saves straight to the server, for tests that need a lot of data and are about something else. */
+export async function seed(server: TestServer, edits: Edit[]) {
+  const response = await fetch(`${server.url}/api/v1/edits`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ editId: uuidv7(Date.now(), randomBytes(10)), edits }),
+  });
+  if (!response.ok) throw new Error(`Not saved: ${response.status} ${await response.text()}`);
+}
+
+/** The example year of the design, in `year`, without investing. */
+export function sampleYear(year: number): Edit[] {
+  const { streams, spending, taxes, postponements } = JSON.parse(JSON.stringify(sample()).replaceAll('2027-', `${year}-`).replaceAll('2028-', `${year + 1}-`)) as Plan;
+  let made = 0;
+  const id = () => uuidv7(Date.now() + made++, randomBytes(10));
+  const items = new Map<string, string>();
+  const edits: Edit[] = [];
+  for (const { name, currency, paidAfter, items: inside } of streams) {
+    const streamId = id();
+    edits.push({ kind: 'income_stream', id: streamId, fields: { name, currency, paidAfter } });
+    for (const { id: old, ...item } of inside) {
+      items.set(old, id());
+      edits.push({ kind: 'income_item', id: items.get(old)!, fields: { ...item, streamId } });
+    }
+  }
+  for (const { id: _, ...item } of spending) edits.push({ kind: 'spending_item', id: id(), fields: item });
+  for (const { itemId, ...move } of postponements) edits.push({ kind: 'postponement', id: id(), fields: { ...move, itemId: items.get(itemId)! } });
+  const taxSetups = taxes.map(({ setup: { id: _, name, currency, ...rules }, from }) => {
+    const setupId = id();
+    edits.push({ kind: 'tax_setup', id: setupId, fields: { name, currency, taxes: rules } });
+    return { from, setupId };
+  });
+  edits.push({ kind: 'settings', id: SETTINGS_ID, fields: { taxSetups } });
+  return edits;
 }

@@ -1,0 +1,83 @@
+import { router } from 'expo-router';
+import { View } from 'react-native';
+
+import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
+import { Messages } from '../items/Messages';
+import { Page } from '../navigation/Page';
+import type { PlanData } from '../plan/plan';
+import { useSpending } from '../spending/SpendingProvider';
+import { ComingUpCard, LimitCard } from './Cards';
+import { FreeMoney } from './FreeMoney';
+import { Period } from './Period';
+import { useOverview } from './useOverview';
+
+export function OverviewPage() {
+  const { data, error } = useSpending();
+  if (!data) {
+    return (
+      <Page title="Overview">
+        <Text role="status">{error ?? 'Opening your data…'}</Text>
+      </Page>
+    );
+  }
+  const empty = data.spending.length === 0 && data.streams.every(({ items }) => items.length === 0);
+  return empty ? <Empty /> : <Filled data={data} />;
+}
+
+function Empty() {
+  const styles = useStyles();
+  return (
+    <Page title="Overview">
+      <Card title="How much free money will you have?">
+        <Text color="inkMuted">Add what you earn and spend. Love then shows what is left every month.</Text>
+        <View style={styles.buttons}>
+          <Button label="Add income" look="main" onPress={() => router.navigate('/income')} />
+          <Button label="Add spending" onPress={() => router.navigate('/spending')} />
+        </View>
+      </Card>
+    </Page>
+  );
+}
+
+function Filled({ data }: { data: PlanData }) {
+  const styles = useStyles();
+  const { wide } = useTheme();
+  const page = useOverview(data);
+  if (!wide) {
+    return (
+      <Page>
+        <Messages {...page} />
+        <FreeMoney {...page} />
+        <Period {...page} />
+        <LimitCard {...page} />
+        <ComingUpCard {...page} />
+      </Page>
+    );
+  }
+  return (
+    <Page>
+      <Messages {...page} />
+      <View style={styles.row}>
+        <View style={styles.fill}>
+          <FreeMoney {...page} />
+        </View>
+        {page.period && (
+          <View style={styles.side}>
+            <Period {...page} />
+          </View>
+        )}
+      </View>
+      <View style={styles.row}>
+        <LimitCard {...page} />
+        <ComingUpCard {...page} />
+      </View>
+    </Page>
+  );
+}
+
+const useStyles = makeStyles(() => ({
+  row: { flexDirection: 'row', gap: space[20] },
+  fill: { flex: 1 },
+  side: { width: 340 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
+}));
