@@ -8,6 +8,7 @@ import type { Param } from '../items/useForms';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { StreamCard } from './StreamCard';
+import { Summary } from './Summary';
 import { useIncomePage, type IncomePageState } from './useIncomePage';
 
 /** `param` is the part of the address that says what is open. */
@@ -25,28 +26,33 @@ export function IncomePage({ param }: { param: Param }) {
   return wide ? <Wide {...page} /> : <Narrow {...page} />;
 }
 
+/** The form opens in the list, in the place of its line. */
 function Wide(page: IncomePageState) {
   const styles = useStyles();
-  const { streams, form, year, open, saved, onOpen, totals } = page;
+  const { streams, form, alone, onOpen } = page;
   return (
-    <Page title="Income streams" beside={streams.length > 0 && <Totals totals={totals} />}>
+    <Page title="Income streams" beside={<Button label="New stream" look="main" onPress={() => onOpen({ what: 'stream' })} />}>
       <Messages {...page} />
       <View style={styles.columns}>
         <View style={styles.list}>
-          {streams.length === 0 && <Empty />}
+          {alone && <View style={styles.alone}>{form?.content}</View>}
+          {streams.length === 0 && !alone && <Empty />}
           {streams.map((stream) => (
-            <StreamCard key={stream.id} stream={stream} year={year} open={open} saved={saved} onOpen={onOpen} />
+            <StreamCard key={stream.id} stream={stream} {...page} />
           ))}
-          <Button label="New stream" look="main" wide onPress={() => onOpen({ what: 'stream' })} />
         </View>
-        <View style={styles.form}>{form?.content ?? (streams.length > 0 && <Text color="inkSoft">Pick an income or a deduction to change it.</Text>)}</View>
+        {streams.length > 0 && (
+          <View style={styles.summary}>
+            <Summary {...page} />
+          </View>
+        )}
       </View>
     </Page>
   );
 }
 
 function Narrow(page: IncomePageState) {
-  const { streams, form, year, saved, onOpen, totals, close } = page;
+  const { streams, form, onOpen, totals, close } = page;
   if (form) {
     return (
       <Page title={form.title} above={<BackLink label="Income" onPress={close} />}>
@@ -65,7 +71,7 @@ function Narrow(page: IncomePageState) {
         </Card>
       )}
       {streams.map((stream) => (
-        <StreamCard key={stream.id} stream={stream} year={year} saved={saved} onOpen={onOpen} />
+        <StreamCard key={stream.id} stream={stream} {...page} />
       ))}
       <Button label="New stream" look="main" wide onPress={() => onOpen({ what: 'stream' })} />
     </Page>
@@ -74,23 +80,19 @@ function Narrow(page: IncomePageState) {
 
 function Totals({ totals }: { totals: IncomePageState['totals'] }) {
   const styles = useStyles();
-  const { wide } = useTheme();
-  const suffix = wide ? ', before postponing' : ' a year';
   return (
     <View style={styles.totals}>
       <View>
-        <Text color="inkSoft">Invoiced{suffix}</Text>
+        <Text color="inkSoft">Invoiced a year</Text>
         <Amount type="amount" money={{ minor: totals.invoiced, currency: CURRENCY }} />
       </View>
       <View>
-        <Text color="inkSoft">Reaches your bank{suffix}</Text>
+        <Text color="inkSoft">Reaches your bank a year</Text>
         <Amount type="amount" money={{ minor: totals.toBank, currency: CURRENCY }} color="profit" />
       </View>
-      {!wide && (
-        <Text type="small" color="inkSoft">
-          Before postponing
-        </Text>
-      )}
+      <Text type="small" color="inkSoft">
+        Before postponing
+      </Text>
     </View>
   );
 }
@@ -103,9 +105,11 @@ function Empty() {
   );
 }
 
-const useStyles = makeStyles(({ wide }) => ({
+const useStyles = makeStyles(() => ({
+  // The form has space around it for a list. The page has its own.
+  alone: { marginVertical: -space[8] },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space[20] },
-  list: { width: 400, flexShrink: 1, gap: space[20] },
-  form: { flex: 1.2 },
-  totals: { flexDirection: wide ? 'row' : 'column', gap: wide ? space[32] : space[12] },
+  list: { flex: 1, gap: space[20] },
+  summary: { width: 360 },
+  totals: { gap: space[12] },
 }));

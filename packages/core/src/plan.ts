@@ -284,7 +284,9 @@ export interface TaxYear {
   entries: TaxEntry[];
   /** Taxes divided by income. 0.078 is 7.8%. */
   shareOfIncome: number;
-  /** What reaches the bank in the year without its taxes, divided by the months in which the setup is used. */
+  /** What reaches the bank in the year without its taxes. */
+  kept: number;
+  /** The same, divided by the months in which the setup is used. */
   keptPerMonth: number;
   limit?: number;
   /** Negative when income is over the limit. */
@@ -318,6 +320,7 @@ export function calculateTaxYear(plan: Plan, year: number, use: TaxesInUse): Tax
     taxes,
     entries,
     shareOfIncome: income > 0 ? taxes / income : 0,
+    kept: toBank - taxes,
     keptPerMonth: months > 0 ? roundHalfAway((toBank - taxes) / months) : 0,
     ...(limit === undefined ? {} : { limit, leftToLimit: limit - income }),
   };

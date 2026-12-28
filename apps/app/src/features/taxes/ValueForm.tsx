@@ -1,8 +1,9 @@
 import type { NamedValue } from '@love/core';
 import { useState } from 'react';
 
-import { Amount, Card, Field, Text } from '../../ui';
+import { Amount, Field, Text } from '../../ui';
 import { FormButtons } from '../items/FormButtons';
+import { FormCard } from '../items/FormCard';
 import { CURRENCY } from '../items/items';
 import { useDraft } from '../items/useDraft';
 import { useSaving } from '../items/useSaving';
@@ -27,7 +28,7 @@ export function ValueForm({ setup, value, data, year, title, onSave, onClose }: 
   const result = complete && !wrong ? entriesOf(yearWith({ ...next, rules: [shown] }, data, year).result, shown.key)[0]?.amount.minor : undefined;
 
   return (
-    <Card title={title}>
+    <FormCard title={title}>
       <Field label="Name in formulas" kind="formula" value={key} onChangeText={(key) => change({ key })} hint="One word, such as profit." error={tried && !typed.key ? 'Enter a name' : undefined} autoFocus={!value} />
       <FormulaField
         value={expression}
@@ -58,6 +59,6 @@ export function ValueForm({ setup, value, data, year, title, onSave, onClose }: 
           })
         }
       />
-    </Card>
+    </FormCard>
   );
 }

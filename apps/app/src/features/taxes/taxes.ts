@@ -43,6 +43,32 @@ export function nextPayments(data: Data, today: IsoDate): TaxEntry[] {
   return own.filter(({ dueOn }) => days.includes(dueOn));
 }
 
+export interface DueLine {
+  /** Unique in the list. */
+  when: string;
+  /** Missing when it isn't the same every month. */
+  minor?: number;
+}
+
+/** When the taxes of a year are paid. What is paid every month on the same day is one line. */
+export function whenPaid({ entries }: TaxYear): DueLine[] {
+  const lines: DueLine[] = [];
+  const own = entries.filter(({ collected }) => collected === 'by_you');
+  const monthly = own.filter(({ period }) => period.length === 7);
+  for (const day of [...new Set(monthly.map(({ dueOn }) => dueOn.slice(8)))].sort()) {
+    const that = monthly.filter(({ dueOn }) => dueOn.slice(8) === day);
+    const months = [...new Set(that.map(({ dueOn }) => dueOn))].map((dueOn) => sumOf(that.filter((one) => one.dueOn === dueOn)));
+    lines.push({ when: `Every month, day ${Number(day)}`, minor: months.every((minor) => minor === months[0]) ? months[0] : undefined });
+  }
+  const yearly = own.filter(({ period }) => period.length === 4);
+  for (const dueOn of [...new Set(yearly.map(({ dueOn }) => dueOn))].sort()) {
+    lines.push({ when: `${Number(dueOn.slice(8))} ${monthName(dueOn.slice(0, 7))}`, minor: sumOf(yearly.filter((one) => one.dueOn === dueOn)) });
+  }
+  const before = entries.filter(({ collected }) => collected === 'before_payout');
+  if (before.length > 0) lines.push({ when: 'Taken before you’re paid', minor: sumOf(before) });
+  return lines;
+}
+
 /** The whole year with this setup, to compare it with others. */
 export function yearWith(setup: TaxSetup, data: Data, year: number) {
   const plan = toPlan({ ...data, uses: [] }, year);

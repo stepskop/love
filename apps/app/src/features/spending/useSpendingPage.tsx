@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Text, useTheme } from '../../ui';
+import { FormCard } from '../items/FormCard';
 import { useForms, type Param } from '../items/useForms';
 import { yearOfSpending, type PlanData } from '../plan/plan';
 import { readOpen, writeOpen, type Open } from './open';
@@ -28,20 +29,22 @@ export function useSpendingPage(address: string | undefined, param: Param) {
     return {
       title,
       content: (
-        <SpendingForm
-          key={writeOpen(open)}
-          item={item}
-          group={group}
-          year={year}
-          now={now}
-          title={wide ? (item ? `Editing ${item.name}` : title) : undefined}
-          onSave={async (fields) => {
-            if (item) await change(item.id, fields);
-            showSaved(item?.id ?? (await create(open, (id) => add(id, fields))));
-          }}
-          onRemove={item && (() => remove(item))}
-          onClose={() => move(undefined)}
-        />
+        <FormCard>
+          <SpendingForm
+            key={writeOpen(open)}
+            item={item}
+            group={group}
+            year={year}
+            now={now}
+            title={wide ? (item ? `Editing ${item.name}` : title) : undefined}
+            onSave={async (fields) => {
+              if (item) await change(item.id, fields);
+              showSaved(item?.id ?? (await create(open, (id) => add(id, fields))));
+            }}
+            onRemove={item && (() => remove(item))}
+            onClose={() => move(undefined)}
+          />
+        </FormCard>
       ),
     };
   };

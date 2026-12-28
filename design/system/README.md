@@ -40,7 +40,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 - Phone: cards `space-16` apart, `space-16` at the sides.
 - The bigger the thing, the rounder: `radius-field`, `radius-row`, `radius-card`. Anything you press to act or choose is a full pill.
 - No shadows and no borders around cards. Lines only between rows.
-- Desktop shows a list and its form side by side. The phone shows the list, then the form on its own screen.
+- Desktop shows a list with a summary beside it, and a form opens in the place of its line. The phone shows the list, then the form on its own screen.
 - Everything you can tap is at least `size-touch` high.
 
 ## States

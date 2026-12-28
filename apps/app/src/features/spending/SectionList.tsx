@@ -2,8 +2,9 @@ import { formatMoney, type SpendingItem } from '@love/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Amount, Button, ListRow, makeStyles, PickRow, Progress, radius, space, Text } from '../../ui';
+import { Amount, Button, ListRow, makeStyles, Progress, space, Text } from '../../ui';
 import { CURRENCY, firstAmount, whole } from '../items/items';
+import { FormRow } from '../items/FormRow';
 import { describeSpending, percent, type Section } from './spending';
 import type { SpendingPageState } from './useSpendingPage';
 
@@ -26,16 +27,7 @@ export function SectionList({ section, year, wide, open, saved, onOpen, form }: 
       onPress: () => onOpen({ what: 'item', id: item.id }),
       children: <Amount money={{ minor: firstAmount(item, year), currency: CURRENCY }} />,
     };
-    if (!wide) return <ListRow key={item.id} {...parts} />;
-    // The form takes the place of the row.
-    if (isOpen(item)) return <View key={item.id} style={styles.form}>{form?.content}</View>;
-    return (
-      <View key={item.id} style={styles.line}>
-        <View style={styles.pick}>
-          <PickRow {...parts} />
-        </View>
-      </View>
-    );
+    return <FormRow key={item.id} {...parts} form={isOpen(item) && form?.content} />;
   };
 
   return (
@@ -56,7 +48,7 @@ export function SectionList({ section, year, wide, open, saved, onOpen, form }: 
       )}
       {showEnded && ended.map(row)}
       {items.map(row)}
-      {adding && <View style={styles.form}>{form?.content}</View>}
+      {adding && form?.content}
       <View style={styles.buttons}>
         {!adding && <Button label={group === undefined ? 'Add one-time spending' : `Add to ${group}`} look="text" onPress={() => onOpen({ what: 'new', group })} />}
         {ended.length > 0 && !showEnded && <Button label={`Show ended before ${year} (${ended.length})`} look="text" onPress={() => setUnfolded(true)} />}
@@ -74,9 +66,6 @@ export function Unreadable({ unreadable }: Pick<SpendingPageState, 'unreadable'>
 const useStyles = makeStyles(({ colors, wide }) => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space[12], paddingBottom: wide ? space[12] : space[8] },
   line: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  // The rows have their own space on the sides, for the color of the picked one.
-  pick: { marginHorizontal: -space[12] },
-  form: { marginVertical: space[8], padding: space[20], borderWidth: 2, borderColor: colors.accent, borderRadius: radius.row },
   share: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   bar: { flex: 1 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20] },

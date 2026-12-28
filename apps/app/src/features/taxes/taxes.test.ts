@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { readOpen, writeOpen, type Open } from './open';
 import { readRule, toRuleDraft } from './ruleDraft';
 import {
-  describeRule, describeUse, entriesOf, keyFor, namesFor, nextPayments, problemIn, sumOf, usedNow, withValue, yearOfTaxes, yearWith, toPostpone, partFor,
+  describeRule, describeUse, entriesOf, keyFor, namesFor, nextPayments, problemIn, sumOf, usedNow, withValue, yearOfTaxes, yearWith, toPostpone, partFor, whenPaid,
 } from './taxes';
 
 const YEAR = 2027;
@@ -21,6 +21,21 @@ test('the year has the limit of the last setup, and the taxes of all', () => {
   expect([last!.setup.id, last!.income]).toEqual(['employee', 100_000_00]);
   expect(total).toBe(11 * 9_661_00 + last!.taxes);
   expect(yearOfTaxes({ ...data, uses: [{ from: '2028-01', setupId: 'flat' }] }, YEAR)).toEqual({ last: undefined, total: 0, perMonth: 0 });
+});
+
+test('when a setup is paid: the same day every month is one line', () => {
+  const lines = (one: TaxSetup) => whenPaid(yearWith(one, data, YEAR).result!);
+  expect(lines(flat)).toEqual([{ when: 'Every month, day 20', minor: 9_661_00 }]);
+  const { result } = yearWith(expenses, data, YEAR);
+  const tax = (key: string) => sumOf(entriesOf(result, key));
+  expect(lines(expenses)).toEqual([
+    { when: '1 April 2028', minor: tax(expenses.rules[0]!.key) },
+    { when: '1 May 2028', minor: tax(expenses.rules[1]!.key) + tax(expenses.rules[2]!.key) },
+  ]);
+  expect(lines(employee)).toEqual([{ when: 'Taken before you’re paid', minor: yearWith(employee, data, YEAR).result!.taxes }]);
+  const share: TaxRule = { ...flat.rules[0]!, amount: { kind: 'formula', expression: 'income * 10%' } };
+  const raise = { ...data, streams: pay(100_000).map((one) => ({ ...one, items: one.items.map((item) => ({ ...item, amount: { minor: 100_000_00, changes: [{ from: '2027-07', minor: 110_000_00 }] } })) })) };
+  expect(whenPaid(yearWith({ ...flat, rules: [share] }, raise, YEAR).result!)).toEqual([{ when: 'Every month, day 20', minor: undefined }]);
 });
 
 test('the next payments are on three days, without what the employer takes', () => {

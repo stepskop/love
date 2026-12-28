@@ -2,12 +2,14 @@ import { formatMoney } from '@love/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { Amount, Badge, Button, Card, ListRow, makeStyles, PickRow, Progress, radius, Saved, space, Text, useTheme } from '../../ui';
+import { Amount, Badge, Button, Card, ListRow, makeStyles, Progress, radius, Saved, space, Text, useTheme } from '../../ui';
 import { CURRENCY, whole } from '../items/items';
+import { FormRow } from '../items/FormRow';
 import { Messages } from '../items/Messages';
 import type { Param } from '../items/useForms';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
+import { SetupSummary } from './SetupSummary';
 import { describeRule, describeUse, entriesOf, sumOf } from './taxes';
 import { useSetupsPage, type SetupsPageState } from './useSetupsPage';
 
@@ -19,7 +21,7 @@ export function SetupsPage({ param }: { param: Param }) {
   const { setup, ...address } = useLocalSearchParams<{ setup?: string; open?: string; item?: string }>();
   const { wide } = useTheme();
   const page = useSetupsPage(setup, address[param], param);
-  const { form, loaded, error, setups, unreadable, onOpen, close } = page;
+  const { form, alone, loaded, error, setups, unreadable, onOpen, close } = page;
   if (!wide && form) {
     return (
       <Page title={form.title} above={<BackLink label="Tax setups" onPress={close} />}>
@@ -27,12 +29,15 @@ export function SetupsPage({ param }: { param: Param }) {
       </Page>
     );
   }
+  const result = setups.find((one) => one.setup.id === page.setup?.id)?.result;
   const income = setups.find(({ result }) => result)?.result?.income;
+  const newSetup = <Button label="New setup" look="outline" wide={!wide} onPress={() => onOpen({ what: 'new' })} />;
   return (
-    <Page title="Tax setups" above={<BackLink label="Taxes" onPress={() => router.dismissTo('/taxes')} />}>
+    <Page title="Tax setups" above={<BackLink label="Taxes" onPress={() => router.dismissTo('/taxes')} />} beside={wide && loaded && newSetup}>
       {!loaded && <Text role="status">{error ?? 'Opening your data…'}</Text>}
       {income !== undefined && income > 0 && <Text color="inkSoft">The same {money(income)} of income, taxed in different ways.</Text>}
       <Messages {...page} />
+      {alone && <View style={styles.alone}>{form?.content}</View>}
       <View style={styles.cards}>
         {setups.map((one) => (
           <SetupCard key={one.setup.id} {...one} page={page} />
@@ -51,9 +56,13 @@ export function SetupsPage({ param }: { param: Param }) {
             <Setup {...page} setup={page.setup} />
           </View>
         )}
-        {wide && <View style={styles.form}>{form?.content ?? (page.setup && <Text color="inkSoft">Pick a tax or a shared value to change it.</Text>)}</View>}
+        {wide && page.setup && result && (
+          <View style={styles.summary}>
+            <SetupSummary setup={page.setup} result={result} year={page.year} />
+          </View>
+        )}
       </View>
-      {loaded && <Button label="New setup" look="outline" wide={!wide} onPress={() => onOpen({ what: 'new' })} />}
+      {!wide && loaded && newSetup}
     </Page>
   );
 }
@@ -99,35 +108,46 @@ function SetupCard({ setup, inUse, result, problem, page }: SetupsPageState['set
   );
 }
 
-/** What the chosen setup is made of. */
-function Setup({ setup, setups, uses, year, open, saved, onOpen }: SetupsPageState & { setup: NonNullable<SetupsPageState['setup']> }) {
+/** What the chosen setup is made of. On a wide screen, a form opens in the place of what it changes. */
+function Setup({ setup, setups, uses, year, open, saved, onOpen, form }: SetupsPageState & { setup: NonNullable<SetupsPageState['setup']> }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const result = setups.find((one) => one.setup.id === setup.id)?.result;
   const used = describeUse(uses, setup.id);
-  const row = (what: 'tax' | 'value', key: string, name: string, detail: string, amount?: string) => {
-    const parts = { name, detail, children: amount, saved: saved === `${setup.id} ${what} ${key}`, onPress: () => onOpen({ what, key }) };
-    return wide ? <PickRow key={key} {...parts} picked={open?.what === what && open.key === key} /> : <ListRow key={key} {...parts} />;
-  };
+  const editing = wide && (open?.what === 'setup' || open?.what === 'use');
+  const adding = (what: 'tax' | 'value') => wide && open?.what === what && open.key === undefined;
+  const row = (what: 'tax' | 'value', key: string, name: string, detail: string, amount?: string) => (
+    <FormRow
+      key={key}
+      name={name}
+      detail={detail}
+      saved={saved === `${setup.id} ${what} ${key}`}
+      onPress={() => onOpen({ what, key })}
+      form={open?.what === what && open.key === key && form?.content}
+    >
+      {amount}
+    </FormRow>
+  );
   const { yearlyIncomeLimit: limit } = setup;
   return (
     <Card>
+      {editing && form?.content}
       <View>
         <Text type="heading">{setup.name}</Text>
         <Text color="inkSoft">{used === undefined ? 'Not in use' : `In use. ${used}`}</Text>
         <Text color="inkSoft">{limit === undefined ? 'No yearly income limit' : `Yearly income limit ${money(limit)}`}</Text>
       </View>
-      <View style={styles.actions}>
-        <Button label={used === undefined ? 'Use this setup' : 'Change when it’s used'} look="text" onPress={() => onOpen({ what: 'use' })} />
-        <Button label="Edit setup" look="text" onPress={() => onOpen({ what: 'setup' })} />
-      </View>
+      {!editing && (
+        <View style={styles.actions}>
+          <Button label={used === undefined ? 'Use this setup' : 'Change when it’s used'} look="text" onPress={() => onOpen({ what: 'use' })} />
+          <Button label="Edit setup" look="text" onPress={() => onOpen({ what: 'setup' })} />
+        </View>
+      )}
 
       <View>
         <Text type="subheading">Taxes</Text>
-        <View style={wide && styles.picks}>
-          {setup.rules.map((rule) => row('tax', rule.key, rule.name, describeRule(rule), result && `${money(sumOf(entriesOf(result, rule.key)))}${wide ? ` for ${year}` : ''}`))}
-        </View>
-        <Button label="Add tax" look="text" onPress={() => onOpen({ what: 'tax' })} />
+        {setup.rules.map((rule) => row('tax', rule.key, rule.name, describeRule(rule), result && `${money(sumOf(entriesOf(result, rule.key)))}${wide ? ` for ${year}` : ''}`))}
+        {adding('tax') ? form?.content : <Button label="Add tax" look="text" onPress={() => onOpen({ what: 'tax' })} />}
       </View>
 
       <View>
@@ -135,8 +155,8 @@ function Setup({ setup, setups, uses, year, open, saved, onOpen }: SetupsPageSta
         <Text type="small" color="inkMuted">
           Work something out once and use it in every formula.
         </Text>
-        <View style={wide && styles.picks}>{setup.values.map(({ key, expression }) => row('value', key, key, expression))}</View>
-        <Button label="Add value" look="text" onPress={() => onOpen({ what: 'value' })} />
+        {setup.values.map(({ key, expression }) => row('value', key, key, expression))}
+        {adding('value') ? form?.content : <Button label="Add value" look="text" onPress={() => onOpen({ what: 'value' })} />}
       </View>
     </Card>
   );
@@ -156,10 +176,10 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   picked: { borderColor: colors.accent },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space[12] },
   name: { flex: 1 },
+  // The form has space around it for a list. The page has its own.
+  alone: { marginVertical: -space[8] },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space[20] },
-  setup: { width: 420 },
-  form: { flex: 1 },
-  // The rows have their own space on the sides, for the color of the picked one.
-  picks: { marginHorizontal: -space[12] },
+  setup: { flex: 1 },
+  summary: { width: 360 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20], marginTop: -space[12] },
 }));
