@@ -21,6 +21,10 @@ describe('money', () => {
     expect(formatMoney({ minor: 7236900, currency: 'CZK' })).toBe('72\u00a0369\u00a0Kč');
     expect(formatMoney({ minor: -966105, currency: 'CZK' })).toBe('−9\u00a0661,05\u00a0Kč');
     expect(formatMoney({ minor: 7, currency: 'CZK' })).toBe('0,07\u00a0Kč');
+    expect(formatMoney({ minor: 2050300, currency: 'EUR' })).toBe('€20\u00a0503');
+    expect(formatMoney({ minor: -100, currency: 'EUR' })).toBe('−€1');
+    expect(formatMoney({ minor: 431400, currency: 'EUR' }, { sign: true })).toBe('+€4\u00a0314');
+    expect(formatMoney({ minor: 0, currency: 'CHF' }, { sign: true })).toBe('0\u00a0CHF');
   });
 });
 

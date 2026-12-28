@@ -1,0 +1,65 @@
+import { Platform, Pressable, View, type PressableProps } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { Text } from './Text';
+import { makeStyles, useTheme } from './theme';
+import { radius, size, space } from './tokens';
+
+export interface CheckboxProps {
+  /** What is true when it is on: "Reaches my bank account". */
+  label: string;
+  /** A sentence of explanation. Shows the checkbox in a quiet panel. */
+  explanation?: string;
+  checked: boolean;
+  onChange(checked: boolean): void;
+  disabled?: boolean;
+}
+
+export function Checkbox({ label, explanation, checked, onChange, disabled = false }: CheckboxProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const toggle = () => onChange(!checked);
+  // A browser presses only buttons with the space bar by itself.
+  const pressWithSpace: PressableProps['onKeyDown'] = (event) => {
+    if (event.nativeEvent.key !== ' ' || disabled) return;
+    event.preventDefault(); // The page would scroll.
+    toggle();
+  };
+  return (
+    <Pressable
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      accessibilityHint={explanation}
+      disabled={disabled}
+      onPress={toggle}
+      onKeyDown={Platform.OS === 'web' ? pressWithSpace : undefined}
+      style={[styles.line, explanation !== undefined && styles.panel, disabled && styles.disabled]}
+    >
+      <View style={[styles.box, checked && styles.checked]}>
+        {checked && (
+          <Svg width={16} height={16} viewBox="0 0 16 16" aria-hidden>
+            <Path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke={colors.onAccent} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        )}
+      </View>
+      <View style={styles.words}>
+        <Text type={explanation === undefined ? 'body' : 'bodyStrong'}>{label}</Text>
+        {explanation !== undefined && (
+          <Text type="small" color="inkSoft">
+            {explanation}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles(({ colors }) => ({
+  line: { flexDirection: 'row', alignItems: 'center', gap: space[14], minHeight: size.touch },
+  panel: { padding: space[16], borderRadius: radius.row, backgroundColor: colors.page },
+  box: { width: 24, height: 24, borderRadius: radius.bar, borderWidth: 2, borderColor: colors.controlEdge, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  checked: { borderColor: colors.accent, backgroundColor: colors.accent },
+  words: { flexShrink: 1 },
+  disabled: { opacity: 0.6 },
+}));

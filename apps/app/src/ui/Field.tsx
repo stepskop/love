@@ -1,0 +1,97 @@
+import { useId, useState } from 'react';
+import { TextInput, type TextInputProps } from 'react-native';
+
+import { Labelled, type LabelledProps } from './Labelled';
+import { textStyle } from './Text';
+import { makeStyles, useTheme } from './theme';
+import { radius, size, space } from './tokens';
+
+export interface FieldProps extends LabelledProps {
+  value: string;
+  onChangeText(value: string): void;
+  /** `amount` opens the number keyboard, `formula` uses the formula font. Put the unit in the label: "Goal, €". */
+  kind?: 'text' | 'amount' | 'formula' | 'password';
+  /** Numbers are aligned right in lists and left in forms. */
+  align?: 'left' | 'right';
+  placeholder?: string;
+  disabled?: boolean;
+  autoFocus?: boolean;
+  onSubmit?(): void;
+}
+
+const NO_CORRECTIONS: TextInputProps = { autoCapitalize: 'none', autoCorrect: false, spellCheck: false };
+const KIND: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
+  text: {},
+  amount: { ...NO_CORRECTIONS, inputMode: 'decimal' },
+  // Without this the phone turns "base" into "Base", which is another name.
+  formula: NO_CORRECTIONS,
+  password: { ...NO_CORRECTIONS, secureTextEntry: true },
+};
+
+export function Field(props: FieldProps) {
+  const { label, hint, error, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, autoFocus, onSubmit } = props;
+  const id = useId();
+  const theme = useTheme();
+  const styles = useStyles();
+  const [focused, setFocused] = useState(false);
+  const wrong = error !== undefined;
+  return (
+    <Labelled id={id} label={label} hint={hint} error={error}>
+      <TextInput
+        {...KIND[kind]}
+        {...forScreenReaders(id, props)}
+        value={value}
+        onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onSubmitEditing={onSubmit}
+        editable={!disabled}
+        autoFocus={autoFocus}
+        placeholder={placeholder}
+        placeholderTextColor={theme.colors.inkMuted}
+        style={[
+          styles.field,
+          textStyle(kind === 'formula' ? 'formula' : 'bodyStrong', theme),
+          // Android and iOS place a single line badly when it has a line height.
+          { lineHeight: undefined, textAlign: align },
+          wrong && styles.wrong,
+          focused && styles.focused,
+          disabled && styles.disabled,
+        ]}
+      />
+    </Labelled>
+  );
+}
+
+/** The browser connects a field with its label and hint by id. Phones need the text itself. */
+function forScreenReaders(id: string, { label, hint, error }: LabelledProps) {
+  const described = error ?? hint;
+  return {
+    'aria-label': label,
+    'aria-labelledby': `${id}-label`,
+    ...(described !== undefined && { 'aria-describedby': `${id}-hint`, accessibilityHint: described }),
+    ...(error !== undefined && { 'aria-invalid': true }),
+  };
+}
+
+const EDGE = 2;
+const useStyles = makeStyles(({ colors }) => ({
+  field: {
+    width: '100%',
+    minHeight: size.control,
+    paddingHorizontal: space[14] - EDGE,
+    paddingVertical: 0,
+    borderRadius: radius.field,
+    // Always there, so that the text doesn't move when the field is chosen.
+    borderWidth: EDGE,
+    borderColor: colors.field,
+    backgroundColor: colors.field,
+    color: colors.ink,
+    // The browser's own outline ignores a width of 0 until it has a style.
+    outlineWidth: 0,
+    outlineStyle: 'solid',
+  },
+  wrong: { borderWidth: 1, paddingHorizontal: space[14] - 1, borderColor: colors.loss },
+  focused: { borderWidth: EDGE, paddingHorizontal: space[14] - EDGE, borderColor: colors.accent },
+  disabled: { opacity: 0.6 },
+}));

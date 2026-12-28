@@ -27,7 +27,13 @@ export function formatAmount({ minor }: Money): string {
   return (minor < 0 ? '−' : '') + whole + (part === '00' ? '' : `,${part}`);
 }
 
-export function formatMoney(money: Money): string {
-  const symbol = money.currency === 'CZK' ? 'Kč' : money.currency;
-  return `${formatAmount(money)}\u00a0${symbol}`;
+/** Written before the number, without a space. Koruna and all others go after it. */
+const BEFORE: Record<string, string> = { EUR: '€', USD: '$', GBP: '£' };
+
+/** "−9 661 Kč" or "€20 503". With `sign`, money that is added gets a plus: "+€4 314". */
+export function formatMoney(money: Money, { sign = false } = {}): string {
+  const amount = formatAmount({ ...money, minor: Math.abs(money.minor) });
+  const before = Object.prototype.hasOwnProperty.call(BEFORE, money.currency) ? BEFORE[money.currency] : undefined;
+  const text = before ? before + amount : `${amount}\u00a0${money.currency === 'CZK' ? 'Kč' : money.currency}`;
+  return (money.minor < 0 ? '−' : sign && money.minor > 0 ? '+' : '') + text;
 }

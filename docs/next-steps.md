@@ -27,7 +27,7 @@ It is done when all of these work and are covered by tests where possible:
 ## 2. After that
 
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
-2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components.
+2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for navigation, the table and charts.
 3. Income, Spending, Taxes and Overview, since they need no outside service.
 4. Real accounts, first start, sign-in, first sync, backup and restore.
 5. Trading 212 and Investments. Fakturoid and Invoices.

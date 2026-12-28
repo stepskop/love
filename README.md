@@ -18,7 +18,7 @@ Then open http://localhost:8080. Changes to the app and the server show up at on
 | `npm run dev` | Starts the app, the server and Postgres |
 | `npm run build` | Writes `dist`, with the server in one file and the web app |
 | `npm test` | Builds, then runs every check and test |
-| `npm run generate` | Updates the types after `api/openapi.yaml` changes |
+| `npm run generate` | Updates the types after `api/openapi.yaml` changes, and the theme after `design/system` changes |
 
 The browser tests need Chrome's test version once: `npx playwright install chromium`. For Firefox and Safari's engine too, run `npx playwright install` and set `ALL_BROWSERS=1`.
 

@@ -1,8 +1,9 @@
 import { formatAmount, formatMoney, parseMoney, type Money, type OlderValue } from '@love/core';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 
 import type { Status } from '../../data/store';
+import { Button, Card, Field, makeStyles, size, space, Text } from '../../ui';
 import { messageOf, useIncome, type IncomeFields, type IncomeItem } from './useIncome';
 
 /** A plain page that proves storage and sync. The real Income screen replaces it. */
@@ -10,19 +11,22 @@ export function IncomeTest() {
   const { income, error, problem, newId, add, edit, setDeleted, history, sync } = useIncome();
   // The id is made when the form opens. If a save fails and is tried again, it is still one item.
   const [adding, setAdding] = useState<string>();
+  const styles = useStyles();
 
   if (!income) return <Message text={error ?? 'Opening your data…'} />;
 
   const { items, deleted } = income;
   const top = (
     <View style={styles.section}>
-      <Text style={styles.title} role="heading">
-        Income
-      </Text>
-      <Text testID="status" role="status">
+      <Text type="title">Income</Text>
+      <Text testID="status" role="status" color="inkSoft">
         {describe(income.status)}
       </Text>
-      {problem && <Text role="alert">{problem}</Text>}
+      {problem && (
+        <Text role="alert" color="loss">
+          {problem}
+        </Text>
+      )}
       <Button label="Sync now" onPress={() => void sync()} />
 
       {/* Above the list, so that items arriving from other devices can't move it during a click. */}
@@ -35,7 +39,7 @@ export function IncomeTest() {
           }}
         />
       ) : (
-        <Button label="Add income" onPress={() => setAdding(newId())} />
+        <Button label="Add income" look="main" onPress={() => setAdding(newId())} />
       )}
     </View>
   );
@@ -53,7 +57,7 @@ export function IncomeTest() {
         isDeleted ? (
           <View style={styles.item} testID="deleted-item">
             <Text>{item.name} (deleted)</Text>
-            <Button label="Restore" onPress={() => void setDeleted(item.id, false)} />
+            <Button label="Restore" look="text" onPress={() => void setDeleted(item.id, false)} />
           </View>
         ) : (
           <Item
@@ -79,6 +83,7 @@ function Item({ item, loadOlder, onSave, onDelete }: ItemProps) {
   // The values when editing started. Only what the user changed after that is saved, so an edit to
   // the name can't undo an amount that arrived from another device in the meantime.
   const [before, setBefore] = useState<IncomeItem>();
+  const styles = useStyles();
   const [showOlder, setShowOlder] = useState(false);
   const [older, setOlder] = useState<OlderValue<'income_rule'>[]>([]);
 
@@ -116,15 +121,15 @@ function Item({ item, loadOlder, onSave, onDelete }: ItemProps) {
   const amounts = older.flatMap((value) => (value.field === 'amount' ? [formatMoney(value.value)] : []));
   return (
     <View style={styles.item} testID="item">
-      <Text style={styles.name}>{item.name}</Text>
+      <Text type="bodyStrong">{item.name}</Text>
       <Text>{item.amount ? formatMoney(item.amount) : 'No amount'}</Text>
       {showOlder && older.length === 0 && <Text>No earlier values.</Text>}
       {showOlder && names.length > 0 && <Text>Earlier names: {names.join(', ')}</Text>}
       {showOlder && amounts.length > 0 && <Text>Earlier amounts: {amounts.join(', ')}</Text>}
       <View style={styles.row}>
-        <Button label="Edit" onPress={() => setBefore(item)} />
-        <Button label="Delete" onPress={() => void onDelete()} />
-        <Button label={showOlder ? 'Hide earlier values' : 'Show earlier values'} onPress={() => setShowOlder(!showOlder)} />
+        <Button label="Edit" look="text" onPress={() => setBefore(item)} />
+        <Button label="Delete" look="remove" onPress={() => void onDelete()} />
+        <Button look="text" label={showOlder ? 'Hide earlier values' : 'Show earlier values'} onPress={() => setShowOlder(!showOlder)} />
       </View>
     </View>
   );
@@ -141,6 +146,7 @@ function Form({ name: firstName = '', amount: firstAmount, onSave, onCancel }: F
   const [name, setName] = useState(firstName);
   const [amount, setAmount] = useState(firstAmount ? formatAmount(firstAmount) : '');
   const [problem, setProblem] = useState<string>();
+  const styles = useStyles();
 
   const save = async () => {
     const money = parseMoney(amount, firstAmount?.currency ?? 'CZK');
@@ -154,36 +160,24 @@ function Form({ name: firstName = '', amount: firstAmount, onSave, onCancel }: F
   };
 
   return (
-    <View style={styles.item}>
-      <Text nativeID="name-label">Name</Text>
-      <TextInput style={styles.field} value={name} onChangeText={setName} aria-label="Name" aria-labelledby="name-label" />
-      <Text nativeID="amount-label">Amount, Kč</Text>
-      <TextInput
-        style={styles.field}
-        value={amount}
-        onChangeText={setAmount}
-        inputMode="decimal"
-        aria-label="Amount, Kč"
-        aria-labelledby="amount-label"
-      />
-      {problem && <Text role="alert">{problem}</Text>}
+    <Card>
+      <Field label="Name" value={name} onChangeText={setName} />
+      <Field label="Amount, Kč" kind="amount" value={amount} onChangeText={setAmount} />
+      {problem && (
+        <Text role="alert" color="loss">
+          {problem}
+        </Text>
+      )}
       <View style={styles.row}>
-        <Button label="Save" onPress={() => void save()} />
+        <Button label="Save" look="main" onPress={() => void save()} />
         <Button label="Cancel" onPress={onCancel} />
       </View>
-    </View>
-  );
-}
-
-function Button({ label, onPress }: { label: string; onPress(): void }) {
-  return (
-    <Pressable role="button" onPress={onPress} style={styles.button}>
-      <Text style={styles.buttonText}>{label}</Text>
-    </Pressable>
+    </Card>
   );
 }
 
 function Message({ text }: { text: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.page}>
       <Text role="status">{text}</Text>
@@ -208,16 +202,10 @@ function describe(status: Status): string {
   }
 }
 
-// Layout only. Colors, type and spacing come from the design tokens when the real screens are built.
-const styles = StyleSheet.create({
-  page: { padding: 16, paddingTop: 64, gap: 16, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  list: { flex: 1 },
-  section: { gap: 16 },
-  title: { fontSize: 24, fontWeight: '700' },
-  item: { borderTopWidth: 1, paddingTop: 16, gap: 8 },
-  name: { fontWeight: '600' },
-  row: { flexDirection: 'row', gap: 24 },
-  field: { borderWidth: 1, minHeight: 44, paddingHorizontal: 12, fontSize: 16 },
-  button: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  buttonText: { fontWeight: '600', textDecorationLine: 'underline' },
-});
+const useStyles = makeStyles(({ colors }) => ({
+  page: { padding: space[16], paddingTop: 64, gap: space[16], width: '100%', maxWidth: size.phone, alignSelf: 'center' },
+  list: { flex: 1, backgroundColor: colors.page },
+  section: { gap: space[16] },
+  item: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space[16], gap: space[8] },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[20] },
+}));
