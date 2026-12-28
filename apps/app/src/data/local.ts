@@ -1,20 +1,26 @@
 import type { AcceptedChange, Change, StoredChange } from '@love/api-client';
-import { uuidv7, type Edit, type Kind, type OlderValue, type Stored } from '@love/core';
+import {
+  changedFields,
+  DELETED,
+  kinds,
+  makeChanges,
+  MOST_AT_ONCE,
+  uuidv7,
+  type Edit,
+  type Kind,
+  type OlderValue,
+  type Stored,
+} from '@love/core';
 
 import { MIGRATIONS } from './migrations';
 import type { Sql, SqlValue } from './sql';
-import type { OwnStore, Status } from './store';
-import { DELETED, kinds, NEWEST_FIRST, readFields, rebuild, refresh, TABLES, validChange } from './tables';
+import type { Status, Store } from './store';
+import { NEWEST_FIRST, readFields, rebuild, refresh, TABLES, validChange } from './tables';
 
 export interface Device {
   now: () => number;
   randomBytes: (count: number) => Uint8Array;
 }
-
-/** The server takes at most this many changes at once, and an edit is never split. */
-const MOST_AT_ONCE = 500;
-/** In bytes of JSON. The server refuses larger values, so they must not get into the queue. */
-const LARGEST_VALUE = 16 * 1024;
 
 /** The columns of a change, in the names that the API uses. */
 const COLUMNS = `id, edit_id AS editId, entity, entity_id AS entityId, field, value, edited_at AS editedAt, device_id AS deviceId`;
@@ -28,7 +34,7 @@ const FROM_JSON = `
 const INSERT = `INSERT INTO changes (id, edit_id, entity, entity_id, field, value, edited_at, device_id, seq) ${FROM_JSON}`;
 
 /** Keeps everything on this device. The only code that writes to its database. */
-export class LocalStore implements OwnStore {
+export class LocalStore implements Store {
   #last: Promise<unknown> = Promise.resolve();
   #listeners = new Set<() => void>();
 
@@ -88,21 +94,10 @@ export class LocalStore implements OwnStore {
     });
   }
 
-  async save(edits: Edit[], editId = uuidv7(this.device.now(), this.device.randomBytes(10))): Promise<void> {
-    const fields = edits.flatMap(({ kind, id, fields = {}, deleted }) =>
-      Object.entries({ ...fields, ...(deleted !== undefined && { [DELETED]: deleted }) })
-        .filter(([, value]) => value !== undefined)
-        .map(([field, value]) => ({ entity: kind, entityId: id, field, value: value as unknown })),
-    );
+  async save(edits: Edit[]): Promise<void> {
+    const fields = changedFields(edits);
     if (fields.length === 0) return;
-    if (fields.length > MOST_AT_ONCE) throw new Error(`Save at most ${MOST_AT_ONCE} values at once`);
-    if (fields.some(({ value }) => byteLength(JSON.stringify(value)) > LARGEST_VALUE)) {
-      throw new Error('This text is too long. Make it shorter.');
-    }
-
     await this.#transaction(async () => {
-      const [saved] = await this.sql.all(`SELECT 1 FROM changes WHERE edit_id = ? LIMIT 1`, [editId]);
-      if (saved) return;
       const latest = await this.sql.all<{ place: number; editedAt: number }>(
         `SELECT listed.key AS place, max(edited_at) AS editedAt
          FROM json_each(?) AS listed JOIN changes
@@ -111,14 +106,12 @@ export class LocalStore implements OwnStore {
         [JSON.stringify(fields)],
       );
       const replaced = new Map(latest.map(({ place, editedAt }) => [Number(place), editedAt]));
-      const changes = fields.map((field, place): Change => {
-        // Normally the device's clock. If that clock is behind, the edit would look older than the
-        // value on the screen and would be lost, so it is always placed after the value it replaces.
-        const editedAt = Math.max(this.device.now(), (replaced.get(place) ?? 0) + 1);
-        // The id is made from the same time as the edit. If the server brings two edits back to the
-        // same moment, because this clock was ahead, the ids still put them in the right order.
-        return { id: uuidv7(editedAt, this.device.randomBytes(10)), editId, ...field, editedAt, deviceId: this.deviceId };
-      });
+      const now = this.device.now();
+      const changes = makeChanges(
+        fields,
+        fields.map((_, place) => replaced.get(place)),
+        { editId: uuidv7(now, this.device.randomBytes(10)), deviceId: this.deviceId, now, randomBytes: this.device.randomBytes },
+      );
       await this.sql.run(INSERT, [JSON.stringify(changes)]);
       await this.#refresh(changes);
     });
@@ -236,5 +229,3 @@ export class LocalStore implements OwnStore {
     });
   }
 }
-
-const byteLength = (text: string) => new TextEncoder().encode(text).length;

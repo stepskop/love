@@ -1,0 +1,308 @@
+import type { AcceptedChange, StoredChange } from '@love/api-client';
+import {
+  applyChange,
+  changedFields,
+  DELETED,
+  isKind,
+  KINDS,
+  makeChanges,
+  olderValues,
+  type Change,
+  type Current,
+  type Edit,
+  type Kind,
+  type OlderValue,
+} from '@love/core';
+import pg from 'pg';
+
+import { MIGRATIONS } from './migrations';
+
+// pg returns bigint as text, because it can be larger than a JavaScript number. Ours are times and
+// counters, which stay far below that.
+pg.types.setTypeParser(pg.types.builtins.INT8, Number);
+
+/** Any fixed number. Two servers that start together wait for each other on it. */
+const MIGRATING = 5683;
+
+interface ObjectRow {
+  kind: Kind;
+  id: string;
+  data: Record<string, unknown>;
+  versions: Current['versions'];
+}
+
+export interface Clock {
+  now: () => number;
+  randomBytes: (count: number) => Uint8Array;
+}
+
+/**
+ * All SQL is in this file. Every method takes the user, and every query must filter by it, because
+ * all users share the same tables.
+ */
+export class Store {
+  private constructor(
+    private readonly pool: pg.Pool,
+    private readonly clock: Clock,
+  ) {}
+
+  static async open(url: string, clock: Clock): Promise<Store> {
+    const pool = new pg.Pool({ connectionString: url });
+    // A connection that breaks while nobody uses it is replaced by the pool. Without a listener,
+    // Node would stop the whole program.
+    pool.on('error', (error) => console.warn('Lost a connection to Postgres:', error.message));
+    const store = new Store(pool, clock);
+    try {
+      await store.#migrate();
+    } catch (error) {
+      await pool.end();
+      throw error;
+    }
+    return store;
+  }
+
+  close(): Promise<void> {
+    return this.pool.end();
+  }
+
+  async addUser(userId: string): Promise<void> {
+    await this.pool.query('INSERT INTO users (id) VALUES ($1) ON CONFLICT DO NOTHING', [userId]);
+  }
+
+  /** The number of the last change of this user. */
+  async lastSeq(userId: string): Promise<number> {
+    const { rows } = await this.pool.query('SELECT last_seq FROM users WHERE id = $1', [userId]);
+    return rows[0]?.last_seq ?? 0;
+  }
+
+  /**
+   * Saves changes from a device, all or none. A change that is already saved is not saved again,
+   * and gets the same answer as the first time.
+   */
+  append(userId: string, changes: Change[]): Promise<AcceptedChange[]> {
+    return this.#write(userId, async (client, lastSeq) => {
+      const { rows } = await client.query<AcceptedChange>(
+        `SELECT id, seq, edited_at AS "editedAt" FROM changes WHERE user_id = $1 AND id = ANY($2::uuid[])`,
+        [userId, changes.map((change) => change.id)],
+      );
+      const accepted = new Map(rows.map((row) => [row.id, row]));
+      const now = this.clock.now();
+      const added: StoredChange[] = [];
+      for (const change of changes) {
+        if (accepted.has(change.id)) continue;
+        // A time in the future means that the device's clock is wrong. It must not win forever.
+        const stored = { ...change, seq: lastSeq + added.length + 1, editedAt: Math.min(change.editedAt, now) };
+        added.push(stored);
+        accepted.set(change.id, { id: stored.id, seq: stored.seq, editedAt: stored.editedAt });
+      }
+      await this.#insert(client, userId, added, now);
+      return changes.map((change) => accepted.get(change.id)!);
+    });
+  }
+
+  /**
+   * Up to limit changes with a seq above the given one, in order, and whether there are more.
+   * It leaves out the start of an edit that doesn't fit, so that no device ever has a part of one.
+   */
+  async after(userId: string, seq: number, limit: number): Promise<{ changes: StoredChange[]; hasMore: boolean }> {
+    const { rows } = await this.pool.query<StoredChange>(
+      `SELECT ${COLUMNS} FROM changes WHERE user_id = $1 AND seq > $2 ORDER BY seq LIMIT $3`,
+      [userId, seq, limit + 1],
+    );
+    const next = rows[limit];
+    if (!next) return { changes: rows, hasMore: false };
+    const whole = rows.filter((row) => row.editId !== next.editId);
+    // One edit fills more than a page. The app never makes one, but an empty page would mean that
+    // the device could never fetch what comes after it.
+    return { changes: whole.length > 0 ? whole : rows.slice(0, limit), hasMore: true };
+  }
+
+  async list(userId: string, kind: Kind, deleted: boolean): Promise<{ id: string; fields: Record<string, unknown> }[]> {
+    const { rows } = await this.pool.query(
+      'SELECT id, data AS fields FROM objects WHERE user_id = $1 AND kind = $2 AND deleted = $3 ORDER BY id',
+      [userId, kind, deleted],
+    );
+    return rows;
+  }
+
+  async history<K extends Kind>(userId: string, kind: K, id: string): Promise<OlderValue<K>[]> {
+    const { rows } = await this.pool.query<StoredChange>(
+      `SELECT ${COLUMNS} FROM changes WHERE user_id = $1 AND entity = $2 AND entity_id = $3`,
+      [userId, kind, id],
+    );
+    return olderValues(kind, rows);
+  }
+
+  /** Saves edits made in the browser, all or none. Does nothing if this editId is already saved. */
+  save(userId: string, editId: string, edits: Edit[]): Promise<void> {
+    return this.#write(userId, async (client, lastSeq) => {
+      const saved = await client.query('SELECT 1 FROM changes WHERE user_id = $1 AND edit_id = $2 LIMIT 1', [userId, editId]);
+      if (saved.rowCount) return;
+      const fields = changedFields(edits);
+      const objects = await this.#objects(client, userId, fields);
+      const now = this.clock.now();
+      const changes = makeChanges(
+        fields,
+        fields.map(({ entity, entityId, field }) => objects.get(key(entity, entityId))?.versions[field]?.editedAt),
+        { editId, deviceId: 'browser', now, randomBytes: this.clock.randomBytes },
+      );
+      await this.#insert(client, userId, changes.map((change, i) => ({ ...change, seq: lastSeq + i + 1 })), now);
+    });
+  }
+
+  /** Saves the changes and brings their objects up to date. */
+  async #insert(client: pg.PoolClient, userId: string, changes: StoredChange[], now: number): Promise<void> {
+    const last = changes.at(-1);
+    if (!last) return;
+    const column = (name: keyof StoredChange) => changes.map((change) => change[name]);
+    // One array for each column, so that 500 changes are still one statement.
+    await client.query(
+      `INSERT INTO changes (user_id, received_at, seq, id, edit_id, entity, entity_id, field, value, edited_at, device_id)
+       SELECT $1, $2, * FROM unnest($3::bigint[], $4::uuid[], $5::text[], $6::text[], $7::uuid[], $8::text[], $9::json[], $10::bigint[], $11::text[])`,
+      [
+        userId,
+        now,
+        column('seq'),
+        column('id'),
+        column('editId'),
+        column('entity'),
+        column('entityId'),
+        column('field'),
+        changes.map((change) => JSON.stringify(change.value)),
+        column('editedAt'),
+        column('deviceId'),
+      ],
+    );
+    await client.query('UPDATE users SET last_seq = $2 WHERE id = $1', [userId, last.seq]);
+    await this.#apply(client, userId, changes);
+  }
+
+  async #apply(client: pg.PoolClient, userId: string, changes: Change[]): Promise<void> {
+    const objects = await this.#objects(client, userId, changes);
+    const touched = new Map<string, ObjectRow>();
+    for (const change of changes) {
+      // A kind that this version doesn't know yet. Its objects are made after the update.
+      if (!isKind(change.entity)) continue;
+      const name = key(change.entity, change.entityId);
+      const before = objects.get(name) ?? { kind: change.entity, id: change.entityId, data: {}, versions: {} };
+      const { values, versions } = applyChange(change.entity, { values: before.data, versions: before.versions }, change);
+      if (versions === before.versions) continue;
+      const after = { ...before, data: values, versions };
+      objects.set(name, after);
+      touched.set(name, after);
+    }
+    const rows = [...touched.values()];
+    if (rows.length === 0) return;
+    await client.query(
+      `INSERT INTO objects (user_id, kind, id, deleted, data, versions)
+       SELECT $1, * FROM unnest($2::text[], $3::uuid[], $4::boolean[], $5::jsonb[], $6::jsonb[])
+       ON CONFLICT (user_id, kind, id) DO UPDATE
+         SET deleted = excluded.deleted, data = excluded.data, versions = excluded.versions`,
+      [
+        userId,
+        rows.map((row) => row.kind),
+        rows.map((row) => row.id),
+        rows.map((row) => row.data[DELETED] === true),
+        // deleted has its own column, so that data holds only what the user entered.
+        rows.map(({ data: { [DELETED]: _, ...data } }) => JSON.stringify(data)),
+        rows.map((row) => JSON.stringify(row.versions)),
+      ],
+    );
+  }
+
+  /** The objects that these changes belong to. */
+  async #objects(
+    client: pg.PoolClient,
+    userId: string,
+    changes: Pick<Change, 'entity' | 'entityId'>[],
+  ): Promise<Map<string, ObjectRow>> {
+    const wanted = new Map(changes.map((change) => [key(change.entity, change.entityId), change]));
+    const { rows } = await client.query<ObjectRow & { deleted: boolean }>(
+      `SELECT kind, id, deleted, data, versions
+       FROM unnest($2::text[], $3::uuid[]) AS wanted (kind, id) JOIN objects USING (kind, id)
+       WHERE user_id = $1`,
+      [userId, [...wanted.values()].map((change) => change.entity), [...wanted.values()].map((change) => change.entityId)],
+    );
+    return new Map(
+      rows.map(({ kind, id, deleted, data, versions }) => [
+        key(kind, id),
+        { kind, id, data: { ...data, [DELETED]: deleted }, versions },
+      ]),
+    );
+  }
+
+  /**
+   * Runs work in a transaction, one at a time for each user. This keeps seq in order: a change can't
+   * become visible after a higher number, which a device that is fetching would then never see.
+   */
+  #write<T>(userId: string, work: (client: pg.PoolClient, lastSeq: number) => Promise<T>): Promise<T> {
+    return this.#transaction(async (client) => {
+      const { rows } = await client.query('SELECT last_seq FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      if (!rows[0]) throw new Error('There is no such user');
+      return work(client, rows[0].last_seq);
+    });
+  }
+
+  async #transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await work(client);
+      await client.query('COMMIT');
+      client.release();
+      return result;
+    } catch (error) {
+      // If even this fails, the connection is broken. Passing the error to release throws it away.
+      const broken = await client.query('ROLLBACK').then(() => undefined, (reason: Error) => reason);
+      client.release(broken);
+      throw error;
+    }
+  }
+
+  #migrate(): Promise<void> {
+    return this.#transaction(async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock($1)', [MIGRATING]);
+      await client.query('CREATE TABLE IF NOT EXISTS meta (name text PRIMARY KEY, value text NOT NULL)');
+      const { rows } = await client.query<{ name: string; value: string }>('SELECT name, value FROM meta');
+      const meta = new Map(rows.map((row) => [row.name, row.value]));
+      const write = (name: string, value: string) =>
+        client.query('INSERT INTO meta VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = excluded.value', [name, value]);
+
+      const done = Number(meta.get('version') ?? 0);
+      if (done > MIGRATIONS.length) {
+        throw new Error('The database is from a newer version of the server. Update the server.');
+      }
+      for (const step of MIGRATIONS.slice(done)) await client.query(step);
+      await write('version', String(MIGRATIONS.length));
+
+      // The objects hold only the fields that this version knows, so a new field means making them again.
+      const kinds = JSON.stringify(KINDS);
+      if (meta.get('kinds') !== kinds) {
+        await this.#rebuild(client);
+        await write('kinds', kinds);
+      }
+    });
+  }
+
+  async #rebuild(client: pg.PoolClient): Promise<void> {
+    await client.query('DELETE FROM objects');
+    const users = await client.query<{ id: string }>('SELECT id FROM users');
+    for (const { id } of users.rows) {
+      let changes: StoredChange[];
+      let seq = 0;
+      do {
+        ({ rows: changes } = await client.query<StoredChange>(
+          `SELECT ${COLUMNS} FROM changes WHERE user_id = $1 AND seq > $2 ORDER BY seq LIMIT 5000`,
+          [id, seq],
+        ));
+        await this.#apply(client, id, changes);
+        seq = changes.at(-1)?.seq ?? seq;
+      } while (changes.length > 0);
+    }
+  }
+}
+
+/** The columns of a change, in the names that the API uses. */
+const COLUMNS = `seq, id, edit_id AS "editId", entity, entity_id AS "entityId", field, value, edited_at AS "editedAt", device_id AS "deviceId"`;
+
+const key = (kind: string, id: string) => `${kind} ${id}`;

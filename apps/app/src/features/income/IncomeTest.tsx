@@ -5,15 +5,13 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import type { Status } from '../../data/store';
 import { messageOf, useIncome, type IncomeFields, type IncomeItem } from './useIncome';
 
-const BLOCKED = 'Love is open in another tab that isn’t answering. Close that tab to continue here.';
-
 /** A plain page that proves storage and sync. The real Income screen replaces it. */
 export function IncomeTest() {
-  const { income, error, blocked, add, edit, setDeleted, history, sync } = useIncome();
-  const [adding, setAdding] = useState(false);
+  const { income, error, problem, newId, add, edit, setDeleted, history, sync } = useIncome();
+  // The id is made when the form opens. If a save fails and is tried again, it is still one item.
+  const [adding, setAdding] = useState<string>();
 
-  if (error) return <Message text={error} />;
-  if (!income) return <Message text={blocked ? BLOCKED : 'Opening your data…'} />;
+  if (!income) return <Message text={error ?? 'Opening your data…'} />;
 
   const { items, deleted } = income;
   const top = (
@@ -22,21 +20,22 @@ export function IncomeTest() {
         Income
       </Text>
       <Text testID="status" role="status">
-        {blocked ? BLOCKED : describe(income.status)}
+        {describe(income.status)}
       </Text>
+      {problem && <Text role="alert">{problem}</Text>}
       <Button label="Sync now" onPress={() => void sync()} />
 
       {/* Above the list, so that items arriving from other devices can't move it during a click. */}
       {adding ? (
         <Form
-          onCancel={() => setAdding(false)}
+          onCancel={() => setAdding(undefined)}
           onSave={async (name, amount) => {
-            await add({ name, amount });
-            setAdding(false);
+            await add(adding, { name, amount });
+            setAdding(undefined);
           }}
         />
       ) : (
-        <Button label="Add income" onPress={() => setAdding(true)} />
+        <Button label="Add income" onPress={() => setAdding(newId())} />
       )}
     </View>
   );
@@ -202,6 +201,10 @@ function describe(status: Status): string {
       return 'Synced';
     case 'failed':
       return `Sync failed: ${status.message}. Your data is saved on this device.`;
+    case 'online':
+      return 'Everything is saved';
+    case 'offline':
+      return `${status.message} Changes can’t be saved until it is back.`;
   }
 }
 

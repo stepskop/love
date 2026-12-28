@@ -9,6 +9,7 @@ const all = [
 
 export default defineConfig({
   testDir: 'tests/browser',
+  globalSetup: './tests/postgres.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   projects: process.env.ALL_BROWSERS ? all : all.slice(0, 1),

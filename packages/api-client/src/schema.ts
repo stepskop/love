@@ -25,6 +25,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shows cheaply whether anything has changed */
+        get: operations["fetchState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/objects/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The current objects of one kind, oldest first */
+        get: operations["listObjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/objects/{kind}/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The values of an object that were replaced, newest first */
+        get: operations["fetchHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Saves edits to one or more objects
+         * @description All of them are saved, or none. Safe to repeat: an editId that the server already has is not saved again.
+         */
+        post: operations["saveEdits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -43,18 +114,12 @@ export interface components {
             field: string;
             /** @description Any JSON value. The server stores it without knowing what it means. */
             value: unknown;
-            /**
-             * Format: int64
-             * @description Milliseconds since 1970
-             */
+            /** @description Milliseconds since 1970 */
             editedAt: number;
             deviceId: string;
         };
         StoredChange: components["schemas"]["Change"] & {
-            /**
-             * Format: int64
-             * @description Always increases for the account
-             */
+            /** @description Always increases for the account */
             seq: number;
         };
         SentChanges: {
@@ -62,12 +127,8 @@ export interface components {
         };
         AcceptedChange: {
             id: string;
-            /** Format: int64 */
             seq: number;
-            /**
-             * Format: int64
-             * @description The time that counts. Earlier than what was sent if that was in the future.
-             */
+            /** @description The time that counts. Earlier than what was sent if that was in the future. */
             editedAt: number;
         };
         AcceptedChanges: {
@@ -76,6 +137,41 @@ export interface components {
         FetchedChanges: {
             changes: components["schemas"]["StoredChange"][];
             hasMore: boolean;
+        };
+        State: {
+            /** @description The number of the last change in the account */
+            seq: number;
+        };
+        ObjectList: {
+            objects: {
+                id: string;
+                /** @description The fields of the kind, as in packages/core/src/objects.ts. A field without a value is left out. */
+                fields: {
+                    [key: string]: unknown;
+                };
+            }[];
+        };
+        History: {
+            values: {
+                field: string;
+                /** @description Any JSON value */
+                value: unknown;
+                /** @description Milliseconds since 1970 */
+                editedAt: number;
+            }[];
+        };
+        SentEdits: {
+            /** @description UUIDv7, lowercase */
+            editId: string;
+            edits: {
+                kind: string;
+                /** @description UUIDv7, lowercase */
+                id: string;
+                fields?: {
+                    [key: string]: unknown;
+                };
+                deleted?: boolean;
+            }[];
         };
         Error: {
             message: string;
@@ -143,6 +239,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AcceptedChanges"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["State"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listObjects: {
+        parameters: {
+            query?: {
+                /** @description Lists the deleted ones instead */
+                deleted?: boolean;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The objects */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The older values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["History"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    saveEdits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SentEdits"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["State"];
                 };
             };
             default: components["responses"]["Error"];

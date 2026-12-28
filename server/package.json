@@ -1,0 +1,21 @@
+{
+  "name": "@love/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "@fastify/http-proxy": "^11.7.2",
+    "@fastify/static": "^11.0.0",
+    "@love/api-client": "*",
+    "@love/core": "*",
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1"
+  }
+}

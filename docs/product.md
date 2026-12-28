@@ -92,10 +92,10 @@ Two separate parts:
 
 ## Settings, start and sign-in
 
-- **First start:** "Only on this device" or "On this device and a server". This can be changed later.
+- **First start:** "Only on this device" or "On this device and a server". This can be changed later. In a browser there is no choice: the data is on the server that the page comes from.
 - **Connect to a server:** "Hosted for you" or "My own server" with an address. Require `https://`, except for addresses on the home network, which only work at home. Sign in or create an account with a password of at least 12 characters.
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first.
-- **Data:** sync status, sync now, disconnect. Save a backup to one file, and restore it.
+- **Data:** sync status, sync now, disconnect. Save a backup to one file, and restore it. A browser shows only whether it is connected.
 - **Appearance:** System, Light or Dark, and eleven accent colors. Green is the default.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.

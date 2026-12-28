@@ -2,7 +2,7 @@
 
 A personal finance app. "Love" is Czech slang for money (lo-ve). It plans income, invoices, taxes, spending and investing, and answers one question first: **how much free money will I have?**
 
-One user per account. It works fully offline on one device, and can optionally sync through a server that is either self-hosted or hosted for the user.
+One user per account. The phone and desktop apps work fully offline, and can optionally sync through a server that is either self-hosted or hosted for the user. In a browser, Love works online through that server.
 
 ## Read these
 
@@ -15,16 +15,16 @@ One user per account. It works fully offline on one device, and can optionally s
 
 ## Stack
 
-- **App:** TypeScript, React Native, Expo, SQLite. One codebase for iOS, Android and web.
+- **App:** TypeScript, React Native, Expo. One codebase for iOS, Android and web. SQLite on the phone and desktop, nothing in the browser.
 - **Desktop:** the web build in Tauri.
-- **Server:** Go and SQLite. One program that also serves the web build.
-- **Between them:** `api/openapi.yaml`, which generates the TypeScript client and the Go types.
+- **Server:** TypeScript, Node, Fastify and Postgres. It shares `packages/core` with the app, and also serves the web build.
+- **Between them:** `api/openapi.yaml`, which generates the types for both.
 
 ## Rules that must not be broken
 
 1. **Money is an integer in the smallest unit** (haléře, cents) with its currency. Never store or add money as a float. Round once, at the end of a calculation.
-2. **Every change is saved on the device first**, then queued for sync. There is one way to save, online or offline. The screen never waits for the network.
-3. **Never sync a total.** Totals, taxes and projections are calculated on each device.
+2. **On phones and desktop, every change is saved on the device first**, then queued for sync. There is one way to save, online or offline, and the screen never waits for the network. The browser is the only exception: it saves on the server, and says so when that fails. Screens use the same `Store` either way.
+3. **Never sync a total.** Totals, taxes and projections are calculated on each device, or in the browser.
 4. **`packages/core` is plain TypeScript.** No React, no database, no network, no current date read inside it: pass the date in. It returns finished numbers, so screens and home screen widgets can both use them.
 5. **Issuing an invoice in Fakturoid is online only.** Never queue it or retry it automatically, because it could be issued twice.
 6. **Outside services are called only when the user presses Refresh or issues an invoice.** Count every request, failed ones and extra pages included.
@@ -41,7 +41,8 @@ One user per account. It works fully offline on one device, and can optionally s
 - Everything that can be tapped is at least 44px high. Text contrast is at least 4.5:1. Meaning never depends on color alone.
 - Wording: plain English, sentence case. Buttons say what happens ("Issue in Fakturoid"). Errors say how to fix the problem.
 - Test `core` and the sync rules thoroughly. They are where mistakes cost money.
-- The owner is an experienced TypeScript backend engineer who is **learning Go with this project**. Keep Go idiomatic and simple, prefer the standard library, and explain Go choices that would surprise a Node developer.
+- **Every query on the server filters by the user.** All users share the same tables. All SQL is in `server/src/store.ts`.
+- The owner is an experienced TypeScript backend engineer.
 
 ## When something is unclear
 

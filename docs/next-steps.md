@@ -2,29 +2,27 @@
 
 ## 1. Repo and sync test
 
-Goal: prove the two riskiest parts, browser storage and conflicts, before building real screens. Keep it plain. No design work yet.
+Goal: prove saving, syncing and conflicts before building real screens. Keep it plain. No design work yet.
 
 Build:
 
 - The repo layout from `architecture.md`, with one command to start the app and server, and one to run all tests.
-- One income item with a name and an amount, saved on the device and editable offline.
-- A small Go server with send and fetch, saving to SQLite. It can use one fixed test account.
-- A status line: saved on this device, waiting to sync, synced, or failed.
+- One income item with a name and an amount. On a phone it is saved on the device and editable offline. In a browser it is saved on the server.
+- A small server with Postgres. It can use one fixed test account.
+- A status line. Phone: saved on this device, waiting to sync, synced, or failed. Browser: everything is saved, or no connection.
 
 It is done when all of these work and are covered by tests where possible:
 
 - [ ] Works in Chrome, Safari and Firefox, and on a phone.
-- [ ] Data is still there after a reload, and the web app opens with no network.
-- [ ] Two browsers edit **different fields** offline. After syncing, both have both changes.
-- [ ] Two browsers edit **the same field** offline. After syncing, both show the newer edit, and the older one is in the history.
+- [ ] Two devices edit **different fields** offline. After syncing, both have both changes.
+- [ ] Two devices edit **the same field** offline. After syncing, both show the newer edit, and the older one is in the history.
 - [ ] One deletes the item while the other edits it. It stays deleted on both.
+- [ ] A phone and a browser see each other's changes, with the same conflict rule.
 - [ ] Sending the same change twice changes nothing.
 - [ ] Losing the connection in the middle of a sync loses nothing.
+- [ ] Losing the connection in the browser says so, and keeps what was typed.
 - [ ] A device with a wrong clock can't win forever.
-- [ ] Two tabs of the same browser don't damage the data.
-- [ ] The Go program serves the web app from one file.
-
-**Stop and discuss with the owner** if browser storage is unreliable. That changes the plan.
+- [ ] Self-hosting starts with one command.
 
 ## 2. After that
 
