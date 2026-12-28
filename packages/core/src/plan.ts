@@ -1,8 +1,9 @@
 import { roundHalfAway } from './formula';
 import { amountIn, incomePayments, type ChangingAmount, type IncomePayment, type IncomeStream, type Postponement } from './income';
 import type { Money } from './money';
-import { happensIn, monthsBetween, yearOf, type Month, type Schedule } from './months';
-import { calculateTaxes, type TaxEntry, type TaxSetup } from './taxes';
+import { addMonths, happensIn, monthsBetween, yearOf, type Month, type Schedule } from './months';
+import { PlanError } from './problem';
+import { calculateTaxes, type SetupUse, type TaxEntry, type TaxSetup } from './taxes';
 
 /** Regular when it repeats, one-time when it happens once. */
 export interface SpendingItem {
@@ -32,6 +33,17 @@ export interface TaxesInUse {
   from: Month;
   /** Included. New rates in a new year are a new setup, and the old one ends in December. */
   to?: Month;
+}
+
+/** Which setup applies when, for all income. Throws when one of them isn't there. */
+export function taxesInUse(uses: readonly SetupUse[], setups: readonly TaxSetup[]): TaxesInUse[] {
+  const sorted = [...uses].sort((a, b) => (a.from < b.from ? -1 : 1));
+  return sorted.map(({ from, setupId }, i) => {
+    const setup = setups.find(({ id }) => id === setupId);
+    if (!setup) throw new PlanError(setupId, 'Taxes', 'The tax setup in use is missing. Choose another one');
+    const next = sorted[i + 1];
+    return { setup, streams: 'all', from, ...(next && { to: addMonths(next.from, -1) }) };
+  });
 }
 
 /** Everything the calculations need. */
@@ -216,7 +228,7 @@ export interface SpendingYear {
   groups: { name: string; total: number; perMonth: number }[];
   /** The rest is for one month on average: the year divided by 12. */
   perMonth: {
-    /** What reaches the bank, without the taxes paid in the year. */
+    /** What reaches the bank, without all taxes for the year, also those paid in the next one. */
     income: number;
     regular: number;
     oneTime: number;
@@ -228,10 +240,13 @@ export interface SpendingYear {
 }
 
 export function calculateSpending(plan: Plan, year: number): SpendingYear {
-  const { months } = calculatePlan({ ...plan, start: `${year}-01` }, `${year}-12`);
+  const thisYear = { ...plan, start: `${year}-01` };
+  const { months } = calculatePlan(thisYear, `${year}-12`);
+  const payments = paymentsUntil(thisYear, year);
+  const taxes = plan.taxes.flatMap((use) => taxesFor(plan, use, year, payments)).reduce((total, { amount }) => total + convert(plan, amount, plan.currency), 0);
   const sum = (amount: (month: PlanPeriod) => number) => months.reduce((total, month) => total + amount(month), 0);
   const average = (total: number) => roundHalfAway(total / months.length);
-  const income = sum((month) => month.toBank - month.taxes);
+  const income = sum((month) => month.invoiced - month.invoiceOnly) - taxes;
   const regular = sum((month) => month.regularSpending);
   const oneTime = sum((month) => month.oneTimeSpending);
 
@@ -258,6 +273,8 @@ export interface TaxYear {
   postponed: number;
   /** All taxes for the year, also those paid in the next one. */
   taxes: number;
+  /** The same taxes one by one. */
+  entries: TaxEntry[];
   /** Taxes divided by income. 0.078 is 7.8%. */
   shareOfIncome: number;
   /** What reaches the bank in the year without its taxes, divided by the months in which the setup is used. */
@@ -284,13 +301,15 @@ export function calculateTaxYear(plan: Plan, year: number, use: TaxesInUse): Tax
       postponed += minor;
     }
   }
-  const taxes = taxesFor(plan, use, year, payments).reduce((sum, entry) => sum + entry.amount.minor, 0);
+  const entries = taxesFor(plan, use, year, payments);
+  const taxes = entries.reduce((sum, entry) => sum + entry.amount.minor, 0);
   const months = monthsBetween(`${year}-01`, `${year}-12`).filter((month) => inUse(use, month)).length;
   return {
     currency,
     income,
     postponed,
     taxes,
+    entries,
     shareOfIncome: income > 0 ? taxes / income : 0,
     keptPerMonth: months > 0 ? roundHalfAway((toBank - taxes) / months) : 0,
     ...(limit === undefined ? {} : { limit, leftToLimit: limit - income }),

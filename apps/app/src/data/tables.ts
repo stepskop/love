@@ -38,7 +38,7 @@ const TYPES: {
     columns: [['', 'INTEGER', '$']],
     read: (row, field) => (row[field] as number | null) ?? undefined,
   },
-  // The next two have parts that can be missing, so they are kept as JSON.
+  // The rest have parts that can be missing, so they are kept as JSON.
   amount: {
     valid: `CASE json_type(value) WHEN 'object' THEN ${isWhole('$.minor')} AND (
         json_type(value, '$.changes') IS NULL
@@ -59,7 +59,43 @@ const TYPES: {
     columns: [['', 'TEXT', '$']],
     read: readJson,
   },
+  taxes: {
+    valid: `CASE json_type(value) WHEN 'object' THEN
+      ${eachIs('$.values', `${isText('$.key')} AND ${isText('$.expression')}`)}
+      AND ${eachIs(
+        '$.rules',
+        `${isText('$.key')} AND ${isText('$.name')}
+        AND CASE json_type(one.value, '$.amount') WHEN 'object' THEN CASE one.value ->> '$.amount.kind'
+          WHEN 'fixed' THEN ${isWhole('$.amount.minor', 'one.value')} WHEN 'formula' THEN ${isText('$.amount.expression')} ELSE false END ELSE false END
+        AND ${isText('$.per')} AND one.value ->> '$.per' IN ('month', 'year')
+        AND ${isText('$.collected')} AND one.value ->> '$.collected' IN ('before_payout', 'by_you')
+        AND ${isFrom1To('$.dueDay', 31)} AND (json_type(one.value, '$.dueMonth') IS NULL OR ${isFrom1To('$.dueMonth', 12)})`,
+      )}
+      AND (json_type(value, '$.yearlyIncomeLimit') IS NULL OR ${isWhole('$.yearlyIncomeLimit')} AND value ->> '$.yearlyIncomeLimit' >= 0)
+      ELSE false END`,
+    columns: [['', 'TEXT', '$']],
+    read: readJson,
+  },
+  setupUses: {
+    valid: eachIs('$', `${isMonth('$.from', 'one.value')} AND ${isText('$.setupId')}`),
+    columns: [['', 'TEXT', '$']],
+    read: readJson,
+  },
 };
+
+/** A list in which everything is an object that fits. In `condition`, `one.value` is the object. */
+function eachIs(path: string, condition: string): string {
+  return `(json_type(value, '${path}') IS 'array' AND NOT EXISTS (
+    SELECT 1 FROM json_each(changes.value, '${path}') AS one WHERE CASE one.type WHEN 'object' THEN NOT coalesce(${condition}, false) ELSE true END))`;
+}
+
+function isText(path: string): string {
+  return `json_type(one.value, '${path}') IS 'text'`;
+}
+
+function isFrom1To(path: string, most: number): string {
+  return `(json_type(one.value, '${path}') IS 'integer' AND one.value ->> '${path}' BETWEEN 1 AND ${most})`;
+}
 
 function isMonth(path: string, value = 'value'): string {
   return `(json_type(${value}, '${path}') IS 'text' AND ${value} ->> '${path}' GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'

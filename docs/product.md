@@ -51,6 +51,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 ## Taxes
 
+- At first it asks **how you are taxed**. All three templates are then saved as your own setups, to compare and to switch to.
 - Income counts towards a tax year by the date it is **paid**, not issued.
 - **Yearly income limit** with a bar: counted, postponed, and the limit. Says how much is left or by how much it is over.
 - **Postpone income:** move all or part of a payment to a later month. Only amounts paid in the next year leave this year's total. The original income item is not changed, so this can be undone.
@@ -58,11 +59,14 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 ### Tax setups
 
-- A setup is a name, an optional yearly income limit, shared values and a list of taxes. Several can exist to compare: tax for the year, share of income, and money kept per month. One is in use.
+- A setup is a name, an optional yearly income limit, shared values and a list of taxes. Several can exist to compare: tax for the year, share of income, and money kept per month.
+- **One is in use at a time, from a month on**, until the next one starts. Switching, or new rates in January, never changes the months before.
 - A tax has a name, a fixed amount or a formula, a period (every month or once a year), and "Taken before I'm paid" for jobs where the employer pays it.
 - `income` means that month's income in a monthly tax and the whole year's in a yearly one. `income_year` is always the whole year.
 - **Shared values** are named formulas worked out first, such as `profit = income * 40%`. Later formulas can also use the results of earlier ones by name. They run in order, so they can't form a loop.
 - Yearly taxes are paid in the following year.
+- A formula with a mistake can't be saved, also when it only fails without income. Renaming a shared value renames it in every formula.
+- Every tax has a day when it is paid. A yearly one also has the month of the next year.
 - Templates to copy from: Paušální daň, Paušální výdaje, Employee. HPP and DPP must be possible with the same rules, without new code.
 - The numbers in the templates are for 2027 and were checked in December 2026. `taxes.md` has the sources and what is simplified. They change every January, and users can edit all of them.
 
@@ -76,7 +80,7 @@ Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `
 - **From, to and changes work as in Income**, such as rent that goes up in July. There are no formulas here either. A yearly item is paid in the month of its "from".
 - Shows planned spending per month, each group's share of the year, and what is free to invest or save.
 - "A month" is the year divided by 12, without one-time spending. When months differ, because of a yearly payment or a new price, it says that it is an average.
-- Free to invest or save = average income after tax − average spending − one-time spending spread over 12 months. Investing isn't taken off, because this is the money for it. Until the Taxes screen exists, income is before tax, and the screen says so.
+- Free to invest or save = average income after tax − average spending − one-time spending spread over 12 months. Investing isn't taken off, because this is the money for it. Tax means all taxes for the year, also those paid in the next one, so the money for them isn't spent. Until a tax setup is chosen, income is before tax, and the screen says so.
 - Items that ended before the planned year are folded, but kept.
 
 ## Investments

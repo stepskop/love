@@ -2,15 +2,18 @@ import type { ReactNode } from 'react';
 
 import { Text, useTheme } from '../../ui';
 import { useForms, type Param } from '../items/useForms';
+import { yearOfSpending, type PlanData } from '../plan/plan';
 import { readOpen, writeOpen, type Open } from './open';
-import { toSections, yearOfSpending } from './spending';
+import { toSections } from './spending';
 import { SpendingForm } from './SpendingForm';
 import { useSpending } from './SpendingProvider';
+
+const NOTHING: PlanData = { streams: [], spending: [], setups: [], uses: [], unreadable: { spending: [], setups: [] } };
 
 /** What the wide and the narrow layout have in common. */
 export function useSpendingPage(address: string | undefined, param: Param) {
   const { data, year, now, add, change, remove, ...rest } = useSpending();
-  const { items = [], unreadable = [], streams = [] } = data ?? {};
+  const { spending: items, streams, uses, unreadable } = data ?? NOTHING;
   const { wide } = useTheme();
   const { move, onOpen, guard, create } = useForms<Open>('/spending', param, writeOpen);
   const open = readOpen(address);
@@ -48,13 +51,14 @@ export function useSpendingPage(address: string | undefined, param: Param) {
     };
   };
 
-  const spending = yearOfSpending(items, streams, year);
+  const spending = yearOfSpending(data ?? NOTHING, year);
   return {
     ...rest,
     wide,
     year,
     loaded: data !== undefined,
-    unreadable,
+    unreadable: unreadable.spending,
+    taxed: uses.length > 0,
     hasIncome: streams.some((stream) => stream.items.length > 0),
     spending,
     sections: toSections(items, spending, year),

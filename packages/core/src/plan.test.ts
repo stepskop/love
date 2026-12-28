@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculatePlan, calculateSpending, calculateTaxYear, groupByYear, lowestPoint, warningsFor, type Plan } from './index';
+import { calculatePlan, calculateSpending, calculateTaxYear, groupByYear, lowestPoint, taxesInUse, useSetupFrom, warningsFor, type Plan } from './index';
 import { sample, setup } from './sample';
 
 const whole = (minor: number) => minor / 100;
@@ -192,6 +192,28 @@ describe('free money', () => {
     // 2 × 750 + 10 × 800 + 1 200
     expect(calculateSpending(plan, 2027)).toMatchObject({ total: 10_700_00, groups: [{ name: 'Home', total: 10_700_00, perMonth: 891_67 }], even: false });
     expect(calculateSpending(plan, 2028).total).toBe(10_800_00);
+  });
+
+  test('income after tax is without all taxes for the year, also those paid in the next one', () => {
+    const plan: Plan = { ...sample(), taxes: [{ setup: setup('expenses'), streams: 'all', from: '2027-01' }] };
+    expect(calculatePlan(plan, '2027-12').months.every((one) => one.taxes === 0)).toBe(true);
+    expect(calculateSpending(plan, 2027).perMonth.income).toBe(calculateTaxYear(plan, 2027, plan.taxes[0]!).keptPerMonth);
+    const employee: Plan = { ...sample(), taxes: [{ setup: setup('employee'), streams: 'all', from: '2027-01' }] };
+    expect(calculateSpending(employee, 2027).perMonth.income).toBe(calculateTaxYear(employee, 2027, employee.taxes[0]!).keptPerMonth);
+  });
+
+  test('each setup is used until the next one, and earlier months stay as they were', () => {
+    const [flat, employee] = [setup('flat'), setup('employee')];
+    let uses = useSetupFrom([], '2027-01', 'flat');
+    uses = useSetupFrom(uses, '2027-07', 'employee');
+    const plan = bare({ streams: pay(50_000_00), taxes: taxesInUse(uses, [flat, employee]) });
+    expect(plan.taxes.map(({ setup, from, to }) => [setup.id, from, to])).toEqual([['flat', '2027-01', '2027-06'], ['employee', '2027-07', undefined]]);
+    const { months } = calculatePlan(plan, '2027-07');
+    expect(months.slice(-2).map(({ taxes, withheld }) => [taxes, withheld])).toEqual([[9_661_00, 0], [0, 10_730_00]]);
+    // Back to the first one: nothing is left of the change.
+    expect(useSetupFrom(uses, '2027-07', 'flat')).toEqual([{ from: '2027-01', setupId: 'flat' }]);
+    expect(useSetupFrom(uses, '2027-01', 'employee')).toEqual([{ from: '2027-01', setupId: 'employee' }]);
+    expect(() => taxesInUse(uses, [flat])).toThrow('The tax setup in use is missing');
   });
 
   test('a year of spending is the one in the design', () => {

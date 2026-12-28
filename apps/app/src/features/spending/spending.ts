@@ -1,38 +1,9 @@
-import {
-  calculateSpending, roundHalfAway, yearOf,
-  type IncomeStream, type Schedule, type SpendingItem, type SpendingYear, type Stored,
-} from '@love/core';
+import { yearOf, type Schedule, type SpendingItem, type SpendingYear } from '@love/core';
 
-import { CURRENCY, describeItem, monthName, nameOf } from '../items/items';
+import { describeItem, monthName, nameOf } from '../items/items';
 
 /** In this order. An item in another group, from a newer version of the app, is shown under its own. */
 export const GROUPS = ['Home', 'Everyday', 'Extras'];
-
-export interface Spending {
-  items: SpendingItem[];
-  /** Items that this version of the app can't read. */
-  unreadable: { id: string; name: string }[];
-}
-
-export function toSpending(stored: Stored<'spending_item'>[]): Spending {
-  const all = stored.map((one) => ({ one, whole: whole(one) }));
-  return {
-    items: all.flatMap(({ whole }) => whole ?? []),
-    unreadable: all.filter(({ whole }) => !whole).map(({ one }) => ({ id: one.id, name: one.name ?? '' })),
-  };
-}
-
-/** Everything is saved together, so a value is only missing when it is from a newer version. */
-function whole({ id, name, group, currency, amount, schedule }: Stored<'spending_item'>): SpendingItem | undefined {
-  if (name === undefined || group === undefined || !amount || !schedule || currency !== CURRENCY) return undefined;
-  return { id, name, group, currency, amount, schedule };
-}
-
-/** Income counts without taxes until the Taxes screen can save them. */
-export function yearOfSpending(items: SpendingItem[], streams: IncomeStream[], year: number): SpendingYear {
-  const nothing = { startingBalance: 0, postponements: [], taxes: [], investing: [] };
-  return calculateSpending({ currency: CURRENCY, rates: {}, start: `${year}-01`, streams, spending: items, ...nothing }, year);
-}
 
 export interface Section {
   /** Missing for one-time spending. */
@@ -83,8 +54,5 @@ export function describeSpending(item: SpendingItem, year: number): string | und
   const text = describeItem(item, year);
   return text === 'Every month' ? undefined : text;
 }
-
-/** An average in whole units, because its decimals say nothing. */
-export const average = (minor: number) => ({ minor: roundHalfAway(minor / 100) * 100, currency: CURRENCY });
 
 export const percent = (share: number) => `${Math.round(share * 100)}%`;

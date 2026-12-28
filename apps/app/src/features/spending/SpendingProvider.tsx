@@ -1,23 +1,16 @@
 import { planYear, type Objects } from '@love/core';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
-import type { Store } from '../../data/store';
 import { useData, useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
-import { readStreams } from '../income/IncomeProvider';
 import { CURRENCY } from '../items/items';
 import { useRemoval } from '../items/useRemoval';
-import { toSpending } from './spending';
-
-const read = async (store: Store) => {
-  const [stored, streams] = await Promise.all([store.list('spending_item'), readStreams(store)]);
-  return { ...toSpending(stored), streams };
-};
+import { readPlan } from '../plan/plan';
 
 /** Shared by the list and the form, because on the phone they are two screens. */
 function useSpendingState() {
   const store = useStore();
-  const { data, error } = useData(read);
+  const { data, error } = useData(readPlan);
   const removal = useRemoval();
 
   return useMemo(

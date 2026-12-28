@@ -57,7 +57,7 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await expect(page.getByText('Average income before tax').locator('..')).toContainText(kc('100 000')); // The Income screen is still there, but hidden.
   await expect(page.getByText(kc('−5 250'), { exact: true })).toBeVisible();
   await expect(page.getByText(kc('55 750'), { exact: true })).toBeVisible();
-  await expect(page.getByText('Taxes aren’t counted yet.')).toBeVisible();
+  await expect(page.getByText(/before tax. Choose how you are taxed/)).toBeVisible();
 });
 
 test('a price can change from a month on, and yearly spending is in its month', async ({ tab: page, server }) => {
