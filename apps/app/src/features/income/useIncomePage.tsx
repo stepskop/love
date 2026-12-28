@@ -10,7 +10,7 @@ import { StreamForm } from './StreamForm';
 /** What the wide and the narrow layout have in common. */
 export function useIncomePage(address: string | undefined, param: Param) {
   const income = useIncome();
-  const { streams = [], year, saveItem, saveStream, removeItem, removeStream } = income;
+  const { streams = [], year, now, saveItem, saveStream, removeItem, removeStream } = income;
   const { wide } = useTheme();
   const unsaved = useRef(false);
   const [notice, setNotice] = useState<string>();
@@ -61,9 +61,9 @@ export function useIncomePage(address: string | undefined, param: Param) {
             {...shared}
             stream={stream}
             onCancel={() => move(undefined)}
-            onSave={async (name) => {
+            onSave={async (fields) => {
               const id = stream?.id ?? idFor();
-              await saveStream(id, name);
+              await saveStream(id, fields);
               ids.current.delete(key);
               // A new stream is of no use without an item, so that is next.
               if (stream) move(undefined);
@@ -94,6 +94,8 @@ export function useIncomePage(address: string | undefined, param: Param) {
           {...shared}
           item={item}
           year={year}
+          now={now}
+          paidAfter={stream.paidAfter}
           onCancel={() => {
             if (!wide || !item) move(undefined);
           }}

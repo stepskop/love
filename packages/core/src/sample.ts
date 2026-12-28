@@ -37,6 +37,7 @@ export const sample = (): Plan => ({
       id: 'northwind',
       name: 'Northwind',
       currency: 'CZK',
+      paidAfter: 0,
       items: [
         item('base', 'Base pay', 95_000),
         item('bonus', 'Quarterly bonus', 28_500, { kind: 'repeat', every: 3, from: '2027-01' }),
@@ -45,7 +46,7 @@ export const sample = (): Plan => ({
         item('conference', 'Conference bonus', 15_000, once('2027-06')),
       ],
     },
-    { id: 'lumen', name: 'Lumen Studio', currency: 'CZK', items: [item('retainer', 'Retainer', 22_000)] },
+    { id: 'lumen', name: 'Lumen Studio', currency: 'CZK', paidAfter: 0, items: [item('retainer', 'Retainer', 22_000)] },
   ],
   postponements: [
     { itemId: 'bonus', month: '2027-10', part: 'all', to: '2028-01' },

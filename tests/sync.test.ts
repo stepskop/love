@@ -707,10 +707,11 @@ describe('the server', () => {
 test('the app and the server accept the same values', () => {
   const changing = (changes: unknown) => ({ minor: 1, changes });
   const july = { from: '2027-07', minor: 5 };
+  const yearly = (months: unknown) => ({ kind: 'months', months, from: '2027-01' });
   const repeat = (more: object) => ({ kind: 'repeat', every: 1, from: '2027-01', ...more });
   const right = {
     amount: [{ minor: -1 }, { minor: 2 ** 53 - 1 }, changing([]), changing([july, { from: '2028-01', minor: -5 }])],
-    schedule: [repeat({}), repeat({ every: 3, to: '2028-12' }), { kind: 'once', month: '2027-10' }],
+    schedule: [repeat({}), repeat({ every: 3, to: '2028-12' }), yearly([1, 12]), { ...yearly([4]), to: '2028-12' }, { kind: 'once', month: '2027-10' }],
     reachesBank: [true, false],
     name: ['', 'x'],
   };
@@ -719,14 +720,15 @@ test('the app and the server accept the same values', () => {
     changing(null), changing({}), changing('x'), changing([1]), changing([null]), changing([[]]), changing([{ from: '2027-07' }]), changing([{ minor: 5 }]),
     changing([{ ...july, minor: 1.5 }]), changing([{ ...july, minor: '5' }]), changing([{ ...july, from: '2027-13' }]), changing([july, 'x']),
     repeat({ every: 0 }), repeat({ every: 1.5 }), repeat({ every: '1' }), repeat({ from: '2027-13' }), repeat({ from: '2027-00' }), repeat({ from: '2027-1' }),
+    yearly([]), yearly([0]), yearly([13]), yearly([1.5]), yearly(['1']), yearly([4, null]), yearly(4), yearly({}), yearly(undefined), { ...yearly([4]), to: 1 }, { ...yearly([4]), from: null },
     repeat({ from: undefined }), repeat({ to: null }), repeat({ to: '2027-01-01' }), { kind: 'once' }, { kind: 'once', month: 202701 }, { kind: 'once', month: '2027-19' },
   ];
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE changes (field TEXT, value TEXT)');
-  const inSql = (field: string, value: unknown) => {
+  const inSql = (field: string, value: unknown, kind: 'income_item' | 'income_stream' = 'income_item') => {
     db.exec('DELETE FROM changes');
     db.prepare('INSERT INTO changes VALUES (?, ?)').run(field, JSON.stringify(value));
-    return db.prepare(`SELECT 1 FROM changes WHERE ${validChange('income_item')}`).all().length === 1;
+    return db.prepare(`SELECT 1 FROM changes WHERE ${validChange(kind)}`).all().length === 1;
   };
   for (const [field, values] of Object.entries(right)) {
     for (const value of values) {
@@ -735,5 +737,9 @@ test('the app and the server accept the same values', () => {
     for (const value of wrong.filter((value) => field !== 'name' || typeof value !== 'string')) {
       expect([field, value, isValid('income_item', field, value), inSql(field, value)]).toEqual([field, value, false, false]);
     }
+  }
+  for (const value of [0, 1, 12, -1, 13, 1.5, '1', null, true, [1], {}]) {
+    const right = value === 0 || value === 1 || value === 12;
+    expect([value, isValid('income_stream', 'paidAfter', value), inSql('paidAfter', value, 'income_stream')]).toEqual([value, right, right]);
   }
 });

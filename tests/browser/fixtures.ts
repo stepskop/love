@@ -73,7 +73,7 @@ interface Item {
 export async function saveItem(page: Page, { name, amount, repeats, month, invoiceOnly }: Item) {
   await fill(page, { Name: name, 'Amount in Kč': amount });
   if (repeats) await click(page, repeats);
-  if (month) await page.getByLabel('Paid in').selectOption(month);
+  if (month) await page.getByLabel('Month', { exact: true }).selectOption(month);
   if (invoiceOnly) await page.getByRole('checkbox', { name: /Reaches my bank/ }).click();
   await click(page, 'Save');
   await expect(row(page, name)).toBeVisible();

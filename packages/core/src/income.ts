@@ -1,5 +1,5 @@
 import type { Money } from './money';
-import { happensIn, monthsBetween, type Month, type Schedule } from './months';
+import { addMonths, happensIn, monthsBetween, type Month, type Schedule } from './months';
 
 /** An amount that can change over time, such as after a raise. In the smallest unit, and negative for a deduction. */
 export interface ChangingAmount {
@@ -19,6 +19,8 @@ export interface IncomeStream {
   id: string;
   name: string;
   currency: string;
+  /** How many months after the month of the invoice the money arrives. 0 is the same month. */
+  paidAfter: number;
   items: IncomeItem[];
 }
 
@@ -26,7 +28,7 @@ export interface IncomeItem {
   id: string;
   name: string;
   amount: ChangingAmount;
-  /** The months in which it is paid. */
+  /** The months of its invoices. */
   schedule: Schedule;
   /** False for what is only on the invoice, such as office rental. It still counts as income for taxes. */
   reachesBank: boolean;
@@ -35,7 +37,7 @@ export interface IncomeItem {
 /** Moves all or a part of one payment to a later month. The item isn't changed, so this can be undone. */
 export interface Postponement {
   itemId: string;
-  /** The month the payment was planned for. */
+  /** The month of the invoice. */
   month: Month;
   /** A part is a positive amount in the smallest unit. A part above the whole payment moves the whole payment. */
   part: 'all' | number;
@@ -45,6 +47,8 @@ export interface Postponement {
 export interface IncomePayment {
   streamId: string;
   itemId: string;
+  invoicedIn: Month;
+  /** When the money arrives without postponing. */
   plannedFor: Month;
   /** Taxes and free money count it in this month. */
   paidIn: Month;
@@ -52,14 +56,14 @@ export interface IncomePayment {
   reachesBank: boolean;
 }
 
-/** The amount in a month. The changes can be in any order. */
+/** The amount on the invoice of a month. The changes can be in any order. */
 export function amountIn({ minor, changes = [] }: ChangingAmount, month: Month): number {
   let latest: AmountChange | undefined;
   for (const change of changes) if (change.from <= month && (!latest || change.from >= latest.from)) latest = change;
   return latest ? latest.minor : minor;
 }
 
-/** Every payment planned from `from` to `to`, with postponed ones in their new month, which can be after `to`. */
+/** Every payment planned to arrive from `from` to `to`, with postponed ones in their new month, which can be after `to`. */
 export function incomePayments(
   streams: readonly IncomeStream[],
   postponements: readonly Postponement[],
@@ -78,17 +82,19 @@ export function incomePayments(
   for (const stream of streams) {
     for (const item of stream.items) {
       for (const month of months) {
-        if (!happensIn(item.schedule, month)) continue;
-        let left = amountIn(item.amount, month);
+        const invoicedIn = addMonths(month, -stream.paidAfter);
+        if (!happensIn(item.schedule, invoicedIn)) continue;
+        let left = amountIn(item.amount, invoicedIn);
         const add = (paidIn: Month, minor: number) => {
           if (minor === 0) return;
           const amount = { minor, currency: stream.currency };
-          payments.push({ streamId: stream.id, itemId: item.id, plannedFor: month, paidIn, amount, reachesBank: item.reachesBank });
+          payments.push({ streamId: stream.id, itemId: item.id, invoicedIn, plannedFor: month, paidIn, amount, reachesBank: item.reachesBank });
         };
-        for (const move of moves.get(`${item.id} ${month}`) ?? []) {
+        for (const move of moves.get(`${item.id} ${invoicedIn}`) ?? []) {
           const size = move.part === 'all' ? Math.abs(left) : Math.min(Math.max(0, move.part), Math.abs(left));
           const moved = left < 0 ? -size : size;
-          add(move.to, moved);
+          // If the client pays later than that anyway, postponing changes nothing.
+          add(move.to > month ? move.to : month, moved);
           left -= moved;
         }
         add(month, left);

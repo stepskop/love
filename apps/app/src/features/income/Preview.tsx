@@ -4,14 +4,14 @@ import { View } from 'react-native';
 import { makeStyles, radius, space, Text } from '../../ui';
 import { CURRENCY, inThousands, monthsOf, shortName } from './income';
 
-/** When the item is paid in the year, and how much. */
-export function Preview({ year, amounts }: { year: number; amounts: number[] }) {
+/** In which months of the year, and how much. */
+export function Preview({ title, year, amounts }: { title: string; year: number; amounts: number[] }) {
   const styles = useStyles();
   const total = amounts.reduce((sum, minor) => sum + minor, 0);
   return (
     <View style={styles.preview}>
       <Text type="subheading">
-        {year} preview, {formatMoney({ minor: total, currency: CURRENCY })}
+        {title}, {formatMoney({ minor: total, currency: CURRENCY })}
       </Text>
       <View style={styles.months}>
         {monthsOf(year).map((month, i) => {

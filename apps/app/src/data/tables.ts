@@ -9,6 +9,8 @@ import { DELETED, KINDS, kinds, type FieldTypes, type Kind } from '@love/core';
 
 const LARGEST = Number.MAX_SAFE_INTEGER;
 
+const FROM_TO = `${isMonth('$.from')} AND (json_type(value, '$.to') IS NULL OR ${isMonth('$.to')})`;
+
 /** How each type of field is checked and stored. `value` is a column with JSON text. */
 const TYPES: {
   [T in keyof FieldTypes]: {
@@ -29,6 +31,11 @@ const TYPES: {
     columns: [['', 'INTEGER', '$']],
     read: (row, field) => (row[field] === null ? undefined : row[field] === 1),
   },
+  months: {
+    valid: `CASE json_type(value) WHEN 'integer' THEN value ->> '$' BETWEEN 0 AND 12 ELSE false END`,
+    columns: [['', 'INTEGER', '$']],
+    read: (row, field) => (row[field] as number | null) ?? undefined,
+  },
   // The next two have parts that can be missing, so they are kept as JSON.
   amount: {
     valid: `CASE json_type(value) WHEN 'object' THEN ${isWhole('$.minor')} AND (
@@ -43,8 +50,9 @@ const TYPES: {
   schedule: {
     valid: `CASE json_type(value) WHEN 'object' THEN CASE value ->> '$.kind'
       WHEN 'once' THEN ${isMonth('$.month')}
-      WHEN 'repeat' THEN json_type(value, '$.every') IS 'integer' AND value ->> '$.every' BETWEEN 1 AND ${LARGEST}
-        AND ${isMonth('$.from')} AND (json_type(value, '$.to') IS NULL OR ${isMonth('$.to')})
+      WHEN 'repeat' THEN json_type(value, '$.every') IS 'integer' AND value ->> '$.every' BETWEEN 1 AND ${LARGEST} AND ${FROM_TO}
+      WHEN 'months' THEN json_type(value, '$.months') IS 'array' AND json_array_length(value, '$.months') > 0 AND ${FROM_TO}
+        AND NOT EXISTS (SELECT 1 FROM json_each(changes.value, '$.months') AS one WHERE one.type != 'integer' OR one.value NOT BETWEEN 1 AND 12)
       ELSE false END ELSE false END`,
     columns: [['', 'TEXT', '$']],
     read: readJson,

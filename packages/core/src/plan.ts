@@ -56,6 +56,7 @@ export interface Plan {
 export interface PlanPeriod {
   /** "2027-01" or "2027" */
   period: string;
+  /** What is paid in this period, together with invoiceOnly. Like all amounts here, by the month the money arrives. */
   invoiced: number;
   invoiceOnly: number;
   /** Taxes that the employer takes before the money arrives. */

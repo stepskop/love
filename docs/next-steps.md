@@ -44,7 +44,7 @@ Ask before inventing these. The Income screen needed some of them, so it has a s
 - Confirming or undoing a delete. *Removing asks nothing, and shows Undo until the app is closed or something else is removed.*
 - Renaming or removing a stream. *“Edit stream” under its items.*
 - Saving a form. *Save and Cancel, where the phone design has Done. With unsaved changes, nothing else opens until one is pressed. On a phone, the back gesture and the tab at the bottom still leave the form without saving.*
-- The first and last month of an item, and a later amount such as a raise. *From and To in the form, and “Add a change” under the amount. New items start in January of the planned year and don't end.*
+- The first and last month of an item, and a later amount such as a raise. *From and To in the form, and “Add a change” under the amount, with past ones folded into “Earlier amounts”. New items start in January of the planned year and don't end.*
 - Earlier values of a field. *They are kept, but no screen shows them.*
 - Creating an account in detail, and a forgotten password
 - Widgets

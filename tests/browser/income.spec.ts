@@ -87,6 +87,58 @@ test('a raise from a month on leaves the months before as they were', async ({ t
   await expect(page.getByText(`${kc('855 000')} a year`)).toBeVisible();
 });
 
+test('a client that pays the next month, with a bonus on the invoices of chosen months', async ({ tab: page, server }) => {
+  await open(page, server);
+  await click(page, 'New stream');
+  await fill(page, { Name: 'Northwind' });
+  await page.getByLabel('Money arrives').selectOption('1');
+  await click(page, 'Save');
+  await expect(page.getByText('Money arrives the next month')).toBeVisible();
+
+  await fill(page, { Name: 'Bonus', 'Amount in Kč': '28500' });
+  await click(page, 'Quarterly');
+  await click(page, 'Custom');
+  await page.getByRole('checkbox', { name: 'Jan', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Dec', exact: true }).click();
+  await expect(page.getByText(`First in the bank in May ${year}.`)).toBeVisible();
+  await expect(page.getByText(`Invoiced in ${year}, ${kc('114 000')}`)).toBeVisible();
+  await expect(page.getByText(`In the bank in ${year}, ${kc('85 500')}`)).toBeVisible(); // December arrives in January.
+  await click(page, 'Save');
+  await expect(row(page, 'Bonus')).toContainText('Apr, Jul, Oct, Dec');
+
+  await click(page, 'Add income or deduction');
+  await fill(page, { Name: 'Base pay', 'Amount in Kč': '100000' });
+  await page.getByLabel('From').selectOption(`${year - 1}-12`);
+  await expect(page.getByText(`First in the bank in January ${year}.`)).toBeVisible();
+  await click(page, 'Save');
+  await expect(page.getByText(kc('1 314 000'), { exact: true })).toBeVisible();
+  await expect(page.getByText(kc('1 285 500'), { exact: true })).toBeVisible();
+
+  await click(page, 'Edit stream');
+  await expect(page.getByLabel('Money arrives')).toHaveValue('1');
+  await page.getByLabel('Money arrives').selectOption('0');
+  await click(page, 'Save');
+  await expect(page.getByText('Money arrives the next month')).toBeHidden();
+  await expect(page.getByText(kc('1 314 000'), { exact: true })).toHaveCount(2);
+});
+
+test('amounts that are over are folded into earlier amounts', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await fill(page, { Name: 'Base pay', 'Amount in Kč': '80000' });
+  await page.getByLabel('From').selectOption(`${year - 1}-01`);
+  await click(page, 'Add a change, such as a raise');
+  await fill(page, { 'New amount in Kč': '95000' });
+  await page.getByLabel('From').nth(1).selectOption(`${year - 1}-02`);
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toContainText(kc('95 000'));
+
+  await expect(page.getByLabel('New amount in Kč')).toHaveValue('95\u00a0000');
+  await expect(page.getByLabel('Amount in Kč', { exact: true })).toHaveCount(0);
+  await click(page, 'Show earlier amounts (1)');
+  await expect(page.getByLabel('Amount in Kč', { exact: true })).toHaveValue('80\u00a0000');
+});
+
 test('says what is wrong in the form, and saves nothing until it is right', async ({ tab: page, server }) => {
   await open(page, server);
   await addStream(page, 'Northwind');

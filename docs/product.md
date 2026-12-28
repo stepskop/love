@@ -32,12 +32,14 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 ## Income
 
 - Several **streams** (clients or jobs), each with any number of items.
-- An item has a name, an amount, how often it repeats (monthly, quarterly, once in a chosen month), the months it is paid **from** and **to**, and "Reaches my bank account".
+- An item has a name, an amount, how often it repeats (monthly, quarterly, in chosen months of every year, once), the months **from** and **to**, and "Reaches my bank account".
 - **An amount can change from a month on**, such as after a raise: 95 000 Kč from January and 105 000 Kč from July. Each amount is valid until the next one starts, so the months before a raise stay as they were. A lower bonus in one quarter is entered the same way.
+- The months of an item are those of its **invoice**. Each stream says when the **money arrives**: the same month, the next one, or two months later. Free money, taxes and the yearly limit use the month the money arrives, so an invoice from December that is paid in January belongs to the new year. What is invoiced in a year counts by the invoice.
+- **All amounts are kept**, because earlier years are calculated from them. The form shows the current and later ones, and folds the rest.
 - Deductions are items with a negative amount, such as an unpaid week.
 - Quarterly means January, April, July and October in the design. The data model allows any first month.
 - **Income has no formulas**, although the design shows them. The owner chose plain amounts with a from and to instead (December 2026).
-- A 12-month preview shows when the item is paid and how much.
+- A 12-month preview shows when the item is invoiced and how much, and a second one when it reaches the bank, if that is a later month.
 
 ## Invoices
 
