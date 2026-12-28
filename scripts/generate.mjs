@@ -2,5 +2,5 @@
 import { run } from './run.mjs';
 import { generateTheme } from './theme.mjs';
 
-await run('npx', ['openapi-typescript', 'api/openapi.yaml', '-o', 'packages/api-client/src/schema.ts']);
+await run('pnpm', ['exec', 'openapi-typescript', 'api/openapi.yaml', '-o', 'packages/api-client/src/schema.ts']);
 await generateTheme();

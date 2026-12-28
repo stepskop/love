@@ -77,6 +77,8 @@ export async function createApp({ store, userId, web }: Options): Promise<Fastif
     await app.register(fastifyStatic, {
       root: web.folder,
       cacheControl: false,
+      // pnpm keeps packages in a folder named .pnpm, and the fonts are built into a folder of that name.
+      dotfiles: 'allow',
       setHeaders: (reply, path) => {
         // The names of these files contain a hash of the contents, so they never change.
         const fixed = /[\\/](_expo[\\/]static|assets)[\\/]/.test(path.slice(web.folder.length));

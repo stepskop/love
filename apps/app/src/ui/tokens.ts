@@ -1,4 +1,4 @@
-// Generated from design/system by npm run generate. Do not edit.
+// Generated from design/system by pnpm generate. Do not edit.
 
 /** "{accent}" means the same color as `accent`. */
 export const colorTokens = {

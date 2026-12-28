@@ -62,7 +62,7 @@ export async function themeSource() {
 
   const write = (name, value) => `export const ${name} = ${JSON.stringify(value, null, 2)} as const;\n`;
   return [
-    '// Generated from design/system by npm run generate. Do not edit.\n',
+    '// Generated from design/system by pnpm generate. Do not edit.\n',
     '/** "{accent}" means the same color as `accent`. */',
     write('colorTokens', base),
     '/** The colors that each accent replaces. Blue is the default and replaces nothing. */',

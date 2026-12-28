@@ -4,23 +4,23 @@ A personal finance app. Start with [CLAUDE.md](CLAUDE.md) and [docs/](docs/). Th
 
 ## Run it
 
-You need Node 22.18 or newer. npm installs everything else, including Postgres for development. The commands are the same on Windows, macOS and Linux.
+You need Node 24 or newer, and pnpm. `corepack enable` gets you the pnpm that `package.json` names. pnpm installs everything else, including Postgres for development. The commands are the same on Windows, macOS and Linux.
 
 ```
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Then open http://localhost:8080. Changes to the app and the server show up at once. The data is in `data/postgres`. Delete that folder to start again.
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Starts the app, the server and Postgres |
-| `npm run build` | Writes `dist`, with the server in one file and the web app |
-| `npm test` | Builds, then runs every check and test |
-| `npm run generate` | Updates the types after `api/openapi.yaml` changes, and the theme after `design/system` changes |
+| `pnpm dev` | Starts the app, the server and Postgres |
+| `pnpm run build` | Writes `dist`, with the server in one file and the web app |
+| `pnpm test` | Builds, then runs every check and test |
+| `pnpm generate` | Updates the types after `api/openapi.yaml` changes, and the theme after `design/system` changes |
 
-The browser tests need Chrome's test version once: `npx playwright install chromium`. For Firefox and Safari's engine too, run `npx playwright install` and set `ALL_BROWSERS=1`.
+The browser tests need Chrome's test version once: `pnpm exec playwright install chromium`. For Firefox and Safari's engine too, run `pnpm exec playwright install` and set `ALL_BROWSERS=1`.
 
 ## Run your own server
 
@@ -48,7 +48,7 @@ docker compose exec db pg_restore -U love -d love --clean --if-exists /tmp/love.
 docker compose start love
 ```
 
-Without Docker, run `node dist/server.cjs` after `npm run build`, with these environment variables:
+Without Docker, run `node dist/server.cjs` after `pnpm run build`, with these environment variables:
 
 | Variable | Meaning |
 | --- | --- |
@@ -59,7 +59,7 @@ Without Docker, run `node dist/server.cjs` after `npm run build`, with these env
 ## Try it on a phone
 
 1. Install Expo Go on the phone, and connect it to the same Wi-Fi as the computer.
-2. Run `npm run dev -- --phone 192.168.1.20` with your computer's address. `ipconfig` shows it on Windows.
+2. Run `pnpm dev --phone 192.168.1.20` with your computer's address. `ipconfig` shows it on Windows.
 3. Scan the code in the terminal. To see the web app instead, open `http://192.168.1.20:8080` in the phone's browser, and reload it after changes.
 
 There is no sign-in yet, so everyone in that network can reach the test data while this runs.

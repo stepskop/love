@@ -1,4 +1,4 @@
-// Runs a real Postgres for development and tests. npm installs it, so nobody has to set one up.
+// Runs a real Postgres for development and tests. pnpm installs it, so nobody has to set one up.
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
