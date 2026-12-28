@@ -1,10 +1,10 @@
 import {
-  addMonths, calculatePlan, calculateTaxYear, roundHalfAway, taxTemplates,
-  type IsoDate, type NamedValue, type SetupUse, type TaxEntry, type TaxRule, type TaxRules, type TaxSetup, type TaxYear,
+  addMonths, calculatePlan, calculateTaxYear, incomePayments, parseMoney, roundHalfAway, taxTemplates,
+  type IsoDate, type Month, type NamedValue, type Postponement, type SetupUse, type TaxEntry, type TaxRule, type TaxRules, type TaxSetup, type TaxYear,
 } from '@love/core';
 
-import { monthName, nameOf } from '../items/items';
-import { attempt, toPlan, type PlanData } from '../plan/plan';
+import { CURRENCY, monthName, nameOf } from '../items/items';
+import { attempt, toPlan, type PlanData, type SavedPostponement } from '../plan/plan';
 
 type Data = Omit<PlanData, 'unreadable'>;
 
@@ -120,4 +120,36 @@ export function describeUse(uses: readonly SetupUse[], setupId: string): string 
 export function usedNow(uses: readonly SetupUse[], month: string): string | undefined {
   const sorted = [...uses].sort((a, b) => (a.from < b.from ? -1 : 1));
   return (sorted.findLast(({ from }) => from <= month) ?? sorted[0])?.setupId;
+}
+
+export interface Payment {
+  itemId: string;
+  /** Of the invoice. */
+  month: Month;
+  plannedFor: Month;
+  name: string;
+  minor: number;
+  moved?: SavedPostponement;
+  /** In the last three months or postponed. The list folds the rest. */
+  late: boolean;
+}
+
+/** What is planned to arrive in the year, without deductions. */
+export function toPostpone({ streams, postponements }: Data, year: number): Payment[] {
+  return incomePayments(streams, [], `${year}-01`, `${year}-12`)
+    .filter(({ amount }) => amount.minor > 0)
+    .map(({ streamId, itemId, invoicedIn, plannedFor, amount }) => {
+      const stream = streams.find(({ id }) => id === streamId)!;
+      const moved = postponements.find((one) => one.itemId === itemId && one.month === invoicedIn);
+      const name = `${stream.name}, ${stream.items.find(({ id }) => id === itemId)!.name}`;
+      return { itemId, month: invoicedIn, plannedFor, name, minor: amount.minor, moved, late: moved !== undefined || plannedFor >= `${year}-10` };
+    })
+    .sort((a, b) => (a.plannedFor < b.plannedFor ? -1 : a.plannedFor > b.plannedFor ? 1 : 0));
+}
+
+/** All of it stays all of it when the amount changes later, such as after a raise. */
+export function partFor(text: string, minor: number): Postponement['part'] | undefined {
+  const typed = parseMoney(text, CURRENCY)?.minor;
+  if (typed === undefined || typed <= 0) return undefined;
+  return typed >= minor ? 'all' : typed;
 }

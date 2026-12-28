@@ -8,7 +8,7 @@ const YEAR = 2027;
 const monthly: Schedule = { kind: 'repeat', every: 1, from: '2027-01' };
 const once = (month: string): Schedule => ({ kind: 'once', month });
 const item = (name: string, group: string, whole: number, schedule: Schedule = monthly): SpendingItem => ({ id: name, name, group, currency: 'CZK', amount: { minor: whole * 100 }, schedule });
-const yearOfSpending = (spending: SpendingItem[], streams: IncomeStream[], year: number) => calculate({ streams, spending, setups: [], uses: [] }, year);
+const yearOfSpending = (spending: SpendingItem[], streams: IncomeStream[], year: number) => calculate({ streams, spending, setups: [], uses: [], postponements: [] }, year);
 const sections = (items: SpendingItem[]) => toSections(items, yearOfSpending(items, [], YEAR), YEAR);
 
 test('items are in their groups, and one-time ones at the end by month', () => {

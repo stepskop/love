@@ -8,7 +8,7 @@ import { toSections } from './spending';
 import { SpendingForm } from './SpendingForm';
 import { useSpending } from './SpendingProvider';
 
-const NOTHING: PlanData = { streams: [], spending: [], setups: [], uses: [], unreadable: { spending: [], setups: [] } };
+const NOTHING: PlanData = { streams: [], spending: [], setups: [], uses: [], postponements: [], unreadable: { spending: [], setups: [] } };
 
 /** What the wide and the narrow layout have in common. */
 export function useSpendingPage(address: string | undefined, param: Param) {
