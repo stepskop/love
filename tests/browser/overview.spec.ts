@@ -40,7 +40,9 @@ test('free money, and where a month and a year go', async ({ tab: page, server }
   await expect(page.getByText('More goes out than comes in')).toHaveCount(0);
   await expect(page.getByText('Added to free money').locator('..')).toContainText(kc('96 839'));
 
-  await click(page, '3 years');
+  // By year. The other ranges start this month, so what they have depends on the day.
+  await click(page, 'Choose months');
+  await page.getByLabel('To', { exact: true }).selectOption(`${year + 2}-12`);
   await expect(page.getByText(`Free money at the end of ${year}`)).toBeVisible();
   await expect(page.getByText('this is a projection')).toBeVisible();
   await expect(page.getByText(`Taxes ${kc('115 932')}, regular ${kc('468 000')}`)).toBeVisible();
@@ -50,11 +52,33 @@ test('free money, and where a month and a year go', async ({ tab: page, server }
   await expect(page.getByText('After taxes and spending, projected')).toBeVisible();
   await expect(column(page, String(year + 2))).toBeVisible();
 
-  await click(page, 'Custom');
+  await page.getByText('Lowest in this range').hover(); // Away from the chart.
   await page.getByLabel('From').selectOption(`${year + 1}-02`);
-  await page.getByLabel('To').selectOption(`${year + 1}-04`);
+  await page.getByLabel('To', { exact: true }).selectOption(`${year + 1}-04`);
   await expect(page.getByText(`Free money at the end of February ${year + 1}`)).toBeVisible();
   await expect(page.getByRole('button', { name: /free money/ })).toHaveCount(3);
+});
+
+test('the range goes back and ahead from this month', async ({ tab: page, server }) => {
+  await open(page, server);
+  const columns = page.getByRole('button', { name: /free money/ });
+  await expect(columns).toHaveCount(12);
+  await click(page, 'Next 6 months');
+  await expect(page.getByRole('button', { name: 'Next 6 months' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(columns).toHaveCount(6);
+  await click(page, 'Next 12 months');
+  await expect(columns).toHaveCount(12);
+  await click(page, 'Next 10 years');
+  await expect(columns).toHaveCount(now.getMonth() === 0 || now.getMonth() === 11 ? 10 : 11);
+
+  await click(page, 'Last 12 months');
+  if (year > now.getFullYear()) {
+    await expect(page.getByText(`Nothing to show yet. Your plan starts in January ${year}.`)).toBeVisible();
+    await click(page, `All of ${year}`);
+    await expect(columns).toHaveCount(12);
+  } else {
+    await expect(columns).toHaveCount(now.getMonth() + 1);
+  }
 });
 
 test('pointing at a month shows it, and a click keeps it', async ({ tab: page, server }) => {
@@ -156,6 +180,14 @@ test('on a phone the months are changed with arrows, and everything fits', async
   const box = (await column(page, 'December').boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
   await expect(page.getByText('One-time spending in February')).toBeVisible();
+
+  // The ranges are under the chart in one line. Ten years are only on a computer.
+  await expect(page.getByRole('button', { name: 'Next 10 years' })).toHaveCount(0);
+  const ranges = page.getByRole('group', { name: 'Range' });
+  const row = (await ranges.boundingBox())!;
+  expect(row.y).toBeGreaterThanOrEqual(box.y + box.height);
+  expect(row.height).toBe(44);
+  for (const button of await ranges.getByRole('button').all()) expect((await button.boundingBox())!.width).toBeGreaterThanOrEqual(44);
 
   // A finger, here a mouse, slides over the columns.
   const from = (await column(page, 'February').boundingBox())!;

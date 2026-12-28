@@ -68,7 +68,7 @@ export function useOverview(data: PlanData) {
     /** Pointing at a column shows it until the mouse leaves. */
     onPoint: (at: string, inside: boolean) => setPointed((before) => (inside ? at : before === at ? undefined : before)),
     onPick: (next: string) => leaving(() => setPicked(next)),
-    once: period ? onceIn(data.spending, period.period, span.from > start.month ? span.from : start.month) : [],
+    once: period && overview.shown ? onceIn(data.spending, period.period, overview.shown) : [],
     editing,
     saved,
     onEdit: (next: Editing) => leaving(() => edit(next)),

@@ -1,11 +1,11 @@
 import { addMonths, formatMoney, monthsBetween, yearOf, type Month } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, FilterPills, makeStyles, Note, Saved, Select, space, Text, useTheme, type Option } from '../../ui';
+import { Amount, Button, Card, makeStyles, Note, RangePills, Saved, Select, space, Text, useTheme, type Option, type Range } from '../../ui';
 import { CURRENCY, monthName } from '../items/items';
 import { Chart, hasProjection } from './Chart';
 import { isTaxed } from '../taxes/taxes';
-import { periodName, type RangeName } from './overview';
+import { endName, periodName, type RangeName } from './overview';
 import { PeriodUnderChart } from './Period';
 import { StartForm } from './StartForm';
 import type { OverviewState } from './useOverview';
@@ -17,24 +17,35 @@ const YEARS_AHEAD = 30;
 export function FreeMoney(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { overview, period, chosen, year, range, onRange, onPick, onPoint, data } = page;
-  const { periods, lowest, runsOut, byYear } = overview;
-  const ranges: Option<RangeName>[] = [
-    { value: '6', label: '6 months' },
-    { value: 'year', label: String(year) },
-    { value: '3', label: '3 years' },
-    { value: '5', label: '5 years' },
-    { value: '10', label: '10 years' },
-    { value: 'custom', label: 'Custom' },
+  const { overview, period, chosen, year, now, start, range, onRange, onPick, onPoint, data } = page;
+  const { periods, lowest, runsOut, byYear, shown } = overview;
+  const ending = period && endName(period.period, year, shown);
+  // On the phone the month or year is the title of the page.
+  const end = wide || (byYear && ending !== period?.period) ? ending : byYear ? 'the year' : 'the month';
+  // From the past to the future.
+  const ranges: Range<RangeName>[] = [
+    { value: 'back', label: '−1Y', fullLabel: 'Last 12 months' },
+    { value: 'year', label: String(year), fullLabel: `All of ${year}` },
+    { value: '+6', label: '+6M', fullLabel: 'Next 6 months' },
+    { value: '+12', label: '+1Y', fullLabel: 'Next 12 months' },
+    { value: '+60', label: '+5Y', fullLabel: 'Next 5 years' },
+    // Too much for the phone. It stays there if it is chosen and the window gets narrower.
+    ...(wide || range === '+120' ? [{ value: '+120', label: '+10Y', fullLabel: 'Next 10 years' } as const] : []),
+    { value: 'custom', icon: 'calendar', fullLabel: 'Choose months' },
   ];
+  const choice = (
+    <>
+      <RangePills label="Range" value={range} options={ranges} onChange={onRange} />
+      {range === 'custom' && <Custom {...page} />}
+    </>
+  );
   return (
     <Card tall={wide}>
       {period && lowest && (
         <View style={styles.top}>
           <View>
-            {/* On the phone the month or year is the title of the page. */}
             <Text color="inkMuted" {...(wide && { role: 'heading', 'aria-level': 1 })}>
-              Free money at the end of {wide ? periodName(period.period, year) : byYear ? 'the year' : 'the month'}
+              Free money at the end of {end}
             </Text>
             <Amount type="amountHero" money={{ minor: period.freeMoney, currency: CURRENCY }} color={period.freeMoney < 0 ? 'loss' : 'profit'} />
             <Text color="inkMuted">
@@ -54,8 +65,6 @@ export function FreeMoney(page: OverviewState) {
         </View>
       )}
       {runsOut !== undefined && <Note>{`Your free money runs out in ${periodName(runsOut, year)}. Cut spending, or move some of it to a later month.`}</Note>}
-      <FilterPills label="Range" value={range} options={ranges} onChange={onRange} />
-      {range === 'custom' && <Custom {...page} />}
       {period ? (
         <>
           {wide && (
@@ -68,11 +77,15 @@ export function FreeMoney(page: OverviewState) {
               </Text>
             </View>
           )}
-          <Chart periods={periods} year={year} shown={period.period} picked={chosen?.period} onPick={onPick} onPoint={onPoint} />
+          <Chart periods={periods} year={year} now={now} months={shown} shown={period.period} picked={chosen?.period} onPick={onPick} onPoint={onPoint} />
+          {choice}
           {!wide && <PeriodUnderChart {...page} />}
         </>
       ) : (
-        <Text color="inkSoft">Your plan starts after these months. Choose later ones.</Text>
+        <>
+          <Text color="inkSoft">{`Nothing to show yet. Your plan starts in ${monthName(start.month)}.`}</Text>
+          {choice}
+        </>
       )}
       <Explanation {...page} />
     </Card>
@@ -109,7 +122,7 @@ function Explanation({ overview: { periods, byYear }, start, year, editing, save
   return (
     <View style={styles.explanation}>
       <Text type="small" color="inkMuted" style={styles.note}>
-        {wide ? `The number under each ${byYear ? 'year' : 'month'} is your free money at its end, in thousands of Kč. It ${starts}` : `Free money ${starts}`}
+        {wide && periods.length > 0 ? `The number under each ${byYear ? 'year' : 'month'} is your free money at its end, in thousands of Kč. It ${starts}` : `Free money ${starts}`}
         {hasProjection(periods, year) && ` After ${year}, this is a projection that repeats your regular income, taxes and spending.`}
       </Text>
       {editing?.what === 'start' ? (

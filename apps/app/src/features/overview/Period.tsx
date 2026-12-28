@@ -11,10 +11,10 @@ import { linesOf, periodName } from './overview';
 
 /** Beside the chart on a wide screen. */
 export function Period(page: OverviewState) {
-  const { period, year } = page;
+  const { overview, period, year } = page;
   if (!period) return null;
   return (
-    <Card tall title={`Where ${periodName(period.period, year)} goes`}>
+    <Card tall title={`Where ${periodName(period.period, year, overview.shown)} goes`}>
       <Where {...page} period={period} />
       <Once {...page} name={period.period} />
     </Card>
@@ -32,7 +32,7 @@ export function PeriodUnderChart(page: OverviewState) {
     <>
       <View style={styles.move}>
         <Arrow to={periods[at - 1]?.period} name="back" year={year} onPick={onPick} />
-        <Text type="heading">{periodName(period.period, year)}</Text>
+        <Text type="heading">{periodName(period.period, year, overview.shown)}</Text>
         <Arrow to={periods[at + 1]?.period} name="forward" year={year} onPick={onPick} />
       </View>
       <Where {...page} period={period} />
@@ -106,7 +106,7 @@ export function OnceCard(page: OverviewState) {
   );
 }
 
-function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
+function Once({ name, overview, once, start, now, year, editing, saved, onEdit, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const form = editing?.what === 'once' ? editing : undefined;
@@ -116,7 +116,7 @@ function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, 
       key={item?.id ?? 'new'}
       onlyOnce
       item={item && withoutMonth(item)}
-      month={firstMonthOf(name, start.month)}
+      month={firstMonthOf(name, overview.shown?.from ?? start.month)}
       year={isYear ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
       now={now}
       title={item ? `Editing ${item.name}` : 'New one-time spending'}
@@ -128,7 +128,7 @@ function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, 
   return (
     <View style={styles.once}>
       <Text type="bodyStrong" role="heading" aria-level={wide ? 3 : 2}>
-        {wide ? 'One-time spending' : `One-time spending in ${periodName(name, year)}`}
+        {wide ? 'One-time spending' : `One-time spending in ${periodName(name, year, overview.shown)}`}
       </Text>
       <View>
         {/* Another month has its own lines. */}

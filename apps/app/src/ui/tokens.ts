@@ -355,6 +355,12 @@ export const icons = {
     "lineWidth": 2.2,
     "path": "M8 2 L2 8 L8 14"
   },
+  "calendar": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M4 6 H20 V20 H4 Z M4 10.5 H20 M8.5 3.5 V7 M15.5 3.5 V7"
+  },
   "check": {
     "width": 14,
     "height": 11,

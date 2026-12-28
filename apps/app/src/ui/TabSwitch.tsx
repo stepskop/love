@@ -42,7 +42,7 @@ export function TabSwitch<T extends string>({ label, value, options, onChange }:
   );
 }
 
-/** Round buttons that change what is shown: time ranges and invoice filters. Exactly one is on. */
+/** Round buttons that change what is shown: such as invoice filters. Exactly one is on. For time ranges, use RangePills. */
 export function FilterPills<T extends string>({ label, value, options, onChange }: OneOf<T>) {
   const styles = useStyles();
   return (

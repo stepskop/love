@@ -46,7 +46,7 @@ function Filled({ data }: { data: PlanData }) {
   const page = useOverview(data);
   if (!wide) {
     return (
-      <Page title={page.period && periodName(page.period.period, page.year)}>
+      <Page title={page.period && periodName(page.period.period, page.year, page.overview.shown)}>
         <Messages {...page} />
         <FreeMoney {...page} />
         <OnceCard {...page} />

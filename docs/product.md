@@ -23,7 +23,8 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 - Free money at the end of the chosen month, the lowest point in the range, and total invested with its growth.
 - On the phone, the chosen month or year is the title of the page, and the main number says "at the end of the month". It starts with the current month, or the first one of the plan.
-- Range: 6 months, this year, 3, 5 or 10 years, or custom from and to. Ranges of 19 months or more are grouped by year.
+- Range: a small line under the chart, from the past to the future: −1Y (the last 12 months), the planned year, +6M, +1Y, +5Y, +10Y, and a calendar button for custom from and to. **+10Y is only on a computer**, because it is too much for the phone. The owner chose this in December 2026. Ranges of 19 months or more are grouped by year.
+- The current month has a dot under it.
 - Chart of money in above the line (reaches your bank, on the invoice only, postponed) and out below it (taxes and regular spending, one-time spending, investing). On a wide screen, free money is written under each column. On the phone, all columns fit without scrolling, and a finger can slide over them to change the month.
 - Months after the planned year are a **projection** that repeats regular income, taxes, spending and investing. It is labelled “Projected” and drawn paler, on a grey background.
 - Picking a month or year shows where its money goes: postponed, only on the invoice, reaches the bank, taxes and regular spending, one-time spending, investing, and what is added to free money. Each line has its color from the chart and an explanation, so **the list is also the legend**. It is beside the chart on a wide screen, and under it in the same card on the phone. The owner chose this in December 2026.
@@ -31,7 +32,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - One-time spending can be added and edited there.
 - Warnings: free money below zero ("Your free money runs out. Cut spending, or pause investing."), or a month where more goes out than comes in.
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
-- 6 months start now, and years start in January of the planned one. The lowest point is always a month, also in ranges grouped by year.
+- Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January, and there is nothing in the past yet. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
 - **Not here yet:** total invested, the portfolio and investing in the chart come with Investments. Coming up shows planned income by stream and month, because due dates come with Invoices.
 - Without taxes, the main number says "After spending", and the card of the limit says that no taxes are taken off, with a link to set them up.
 - Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.

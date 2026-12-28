@@ -76,7 +76,7 @@ A blue heart and a €, leaning away from each other: love and money. The files 
 
 ## Icons
 
-Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar and the round Settings button. Those need an `aria-label`. No emoji.
+Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar, the round Settings button and `calendar` in RangePills. Those need an `aria-label`. No emoji.
 
 ## Building with it
 

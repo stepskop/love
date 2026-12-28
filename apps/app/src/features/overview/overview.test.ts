@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { sample } from '../../../../../packages/core/src/sample';
 import type { PlanData } from '../plan/plan';
-import { chosenPeriod, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanOf, startOf } from './overview';
+import { chosenPeriod, endName, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanOf, startOf } from './overview';
 
 const { streams, spending, postponements, taxes } = sample();
 const data: PlanData = {
@@ -18,9 +18,13 @@ const over = (changes: Partial<PlanData> = {}, span = spanOf('year', 2027, '2026
 
 test('ranges', () => {
   expect(spanOf('year', 2027, '2027-05')).toEqual({ from: '2027-01', to: '2027-12' });
-  expect(spanOf('10', 2027, '2027-05')).toEqual({ from: '2027-01', to: '2036-12' });
-  expect(spanOf('6', 2027, '2027-05')).toEqual({ from: '2027-05', to: '2027-10' });
-  expect(spanOf('6', 2027, '2026-12')).toEqual({ from: '2027-01', to: '2027-06' });
+  expect(spanOf('back', 2027, '2027-05')).toEqual({ from: '2026-06', to: '2027-05' });
+  expect(spanOf('+6', 2027, '2027-05')).toEqual({ from: '2027-05', to: '2027-10' });
+  expect(spanOf('+12', 2027, '2027-05')).toEqual({ from: '2027-05', to: '2028-04' });
+  expect(spanOf('+120', 2027, '2027-05')).toEqual({ from: '2027-05', to: '2037-04' });
+  // In December the plan is already the next year, so nothing of it has passed.
+  expect(spanOf('+6', 2027, '2026-12')).toEqual({ from: '2027-01', to: '2027-06' });
+  expect(over({}, spanOf('back', 2027, '2026-12'))).toMatchObject({ periods: [], shown: undefined });
 });
 
 test('the year of the design, without investing', () => {
@@ -58,7 +62,7 @@ test('free money goes on from the start, also in a range that begins later', () 
 
 test('says when free money runs out', () => {
   const car: SpendingItem = { id: 'car', name: 'Car', group: 'Extras', currency: 'CZK', amount: { minor: 400_000_00 }, schedule: { kind: 'once', month: '2027-04' } };
-  const { runsOut, lowest } = over({ spending: [...spending, car] }, spanOf('3', 2027, '2026-12'));
+  const { runsOut, lowest } = over({ spending: [...spending, car] }, { from: '2027-01', to: '2029-12' });
   expect(runsOut).toBe('2027-04');
   expect(lowest!.period).toBe('2027-04');
 });
@@ -75,7 +79,7 @@ test('the chosen month, the current one, or the first', () => {
   expect(chosenPeriod(periods, '2027-03', '2027-05')!.period).toBe('2027-03');
   expect(chosenPeriod(periods, '2040-03', '2027-05')!.period).toBe('2027-05');
   expect(chosenPeriod(periods, undefined, '2026-12')!.period).toBe('2027-01');
-  expect(chosenPeriod(over({}, spanOf('3', 2027, '2027-05')).periods, '2027-03', '2028-05')!.period).toBe('2028');
+  expect(chosenPeriod(over({}, { from: '2027-01', to: '2029-12' }).periods, '2027-03', '2028-05')!.period).toBe('2028');
   expect(chosenPeriod([], undefined, '2027-01')).toBeUndefined();
 });
 
@@ -120,9 +124,20 @@ test('names and thousands', () => {
 });
 
 test('one-time spending of a month or a year', () => {
-  const names = (period: string, first = '2027-01') => onceIn(spending, period, first).map(({ name }) => name);
+  const names = (period: string, first = '2027-01', to = '2028-12') => onceIn(spending, period, { from: first, to }).map(({ name }) => name);
   expect(names('2027')).toEqual(['New laptop', 'Summer holiday']);
   expect(names('2027-07')).toEqual(['Summer holiday']);
   expect(names('2027', '2027-05')).toEqual(['Summer holiday']);
   expect(names('2028')).toEqual([]);
+});
+
+test('a year that the range has only a part of says which part', () => {
+  const { periods, shown } = over({}, spanOf('+60', 2027, '2027-09'));
+  const all = periods.map(({ period }) => period);
+  expect(shown).toEqual({ from: '2027-09', to: '2032-08' });
+  expect(all.map((period) => periodName(period, 2027, shown))).toEqual(['Sep to Dec 2027', '2028', '2029', '2030', '2031', 'Jan to Aug 2032']);
+  // The year still ends in December when it only starts later.
+  expect(all.map((period) => endName(period, 2027, shown))).toEqual(['2027', '2028', '2029', '2030', '2031', 'August 2032']);
+  expect(periodName('2027', 2027, { from: '2025-01', to: '2027-01' })).toBe('January 2027');
+  expect(endName('2027-05', 2027, shown)).toBe('May');
 });

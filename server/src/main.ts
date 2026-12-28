@@ -6,6 +6,7 @@ import { createApp } from './app';
 import { Store } from './store';
 
 const TEST_USER = '00000000-0000-7000-8000-000000000001';
+const STOP_WITHIN_MS = 3_000;
 
 async function main() {
   const { DATABASE_URL, HOST = '127.0.0.1', PORT = '8080', EXPO_ADDRESS } = process.env;
@@ -19,7 +20,10 @@ async function main() {
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, async () => {
-      await app.close(); // Lets requests that are being answered finish.
+      // Lets requests that are being answered finish. A browser can also keep a connection open that it
+      // never used, and that one would hold the server for as long as it likes.
+      setTimeout(() => app.server.closeAllConnections(), STOP_WITHIN_MS).unref();
+      await app.close();
       await store.close();
     });
   }
