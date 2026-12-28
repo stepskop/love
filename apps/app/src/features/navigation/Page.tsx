@@ -1,6 +1,6 @@
 import { useIsFocused, usePathname } from 'expo-router';
 import { useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +27,9 @@ const RISE = space[14];
 /** How much of the screen a list comes back from, because it was under the form. */
 const BEHIND = 0.3;
 
+/** Keeps the room of the scroll bar on short pages too, so the page doesn't move sideways when it gets longer. */
+const ROOM_FOR_BAR = Platform.OS === 'web' && ({ scrollbarGutter: 'stable' } as ViewStyle);
+
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
 export function Page({ title, intro, above, beside, children }: PageProps) {
   const styles = useStyles();
@@ -37,7 +40,7 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   const appearing = useAppearing(focused);
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[16] }]} keyboardShouldPersistTaps="handled">
+      <ScrollView style={[styles.fill, ROOM_FOR_BAR]} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[16] }]} keyboardShouldPersistTaps="handled">
         {/* The screens under this one are still there, and would have it too. */}
         {wide && focused && <TopNav />}
         <Animated.View {...appearing}>

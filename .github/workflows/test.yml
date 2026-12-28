@@ -8,7 +8,6 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # The tests take about 15, and installing the browsers up to 10.
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -18,5 +17,6 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps
       - run: npm test
+        timeout-minutes: 25 # Only for the tests. Installing the browsers can take 20 when the servers of Ubuntu are slow.
         env:
           ALL_BROWSERS: 1

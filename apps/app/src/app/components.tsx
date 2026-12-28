@@ -68,8 +68,12 @@ export default function Components() {
               <Button label="Switched off" look="main" disabled onPress={press} />
             </View>
             <View style={styles.line}>
-              <Button label="Add income" look="text" onPress={press} />
-              <Button label="Remove" look="remove" onPress={press} />
+              <View>
+                <Button label="Add income" look="text" onPress={press} />
+              </View>
+              <View>
+                <Button label="Remove" look="remove" onPress={press} />
+              </View>
               <Button label="New client" look="outline" onPress={press} />
               <Button label="Open a dialog" onPress={() => setAsking(true)} />
             </View>
@@ -241,7 +245,9 @@ export default function Components() {
       </View>
       <Dialog open={asking} title="Save your changes?" text="You changed something here, and it isn’t saved yet." onClose={() => setAsking(false)}>
         <Button label="Save changes" look="main" onPress={() => setAsking(false)} />
-        <Button label="Keep editing" look="text" onPress={() => setAsking(false)} />
+        <View>
+          <Button label="Keep editing" look="text" onPress={() => setAsking(false)} />
+        </View>
       </Dialog>
     </ScrollView>
   );

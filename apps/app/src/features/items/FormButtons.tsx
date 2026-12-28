@@ -33,7 +33,12 @@ export function FormButtons({ problem, unsaved, save = 'Save', busy, onSave, onC
             Unsaved changes
           </Text>
         )}
-        {onRemove && <Button label={remove} look="remove" disabled={busy} onPress={onRemove} />}
+        {onRemove && (
+          // It is lower than the other buttons, and a button itself stays at the top of its row.
+          <View>
+            <Button label={remove} look="remove" disabled={busy} onPress={onRemove} />
+          </View>
+        )}
       </View>
     </>
   );

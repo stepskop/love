@@ -3,8 +3,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Platform, StyleSheet, useColorScheme, useWindowDimensions, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
 import { DEFAULT_APPEARANCE, type Appearance } from './appearance';
-import { colorsFor, type Colors, type Mode } from './colors';
-import { size } from './tokens';
+import { colorsFor, shades, type Colors, type Mode } from './colors';
+import { radius, size, space } from './tokens';
 
 /** From this width there is room for a list and its form side by side. Narrower screens get the phone layout. */
 export const WIDE_FROM = 900;
@@ -14,6 +14,9 @@ export const WIDE_FROM = 900;
  * and spaces change together. For a finger, nothing gets smaller than `size.touch`.
  */
 export const SCALE = { wide: 0.8, narrow: 1 };
+
+/** An open list shows about eight options, and part of the next one. */
+const LIST_HEIGHT = 380;
 
 const hasMouse = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 
@@ -108,8 +111,48 @@ export function makeStyles<T extends Styles<T>>(create: (theme: Theme) => T): ()
   };
 }
 
-/** Colors what React doesn't draw: the space behind the app, scrollbars, and the browser's own controls. */
-function paintOutside({ mode, colors }: Theme) {
+/**
+ * The open list of a dropdown. Chrome and Edge open their usual list as a separate window, which is white
+ * until its colors fade in, so it flashes in dark mode. `base-select` draws the list in the page instead.
+ * Browsers without it, and phones, keep their own list. React styles can't reach the parts of a list.
+ */
+function dropdowns({ colors, scale }: Pick<Theme, 'colors' | 'scale'>) {
+  const px = (value: number) => `${value * scale}px`;
+  return `
+select{appearance:none}
+@supports (appearance:base-select){@media (hover:hover) and (pointer:fine){
+select,::picker(select){appearance:base-select}
+select{align-items:center}
+select::picker-icon{display:none}
+::picker(select){box-sizing:border-box;margin:${px(space[4])} 0;padding:${px(space[4])};max-height:${px(LIST_HEIGHT)};border:1px solid ${colors.buttonQuiet};border-radius:${px(radius.field)};background:${colors.field};color:${colors.ink};box-shadow:0 8px 24px rgb(0 0 0/.25)}
+option{box-sizing:border-box;min-height:${px(size.touch)};padding:0 ${px(space[8])};border-radius:${px(radius.chip)};outline:0}
+option:hover,option:focus-visible{background:${shades(colors).quiet}}
+option:focus-visible{outline:2px solid ${colors.accent};outline-offset:-2px}
+}}`;
+}
+
+/**
+ * A thin grey bar without a track or arrows, everywhere in the app. Firefox can't be told more than the
+ * colors, and Chrome ignores the rest once it gets those, so they are only for Firefox. Phones have their own.
+ */
+function scrollBars({ colors }: Pick<Theme, 'colors'>) {
+  const bars = (of: string) => `
+${of}::-webkit-scrollbar{width:12px;height:12px}
+${of}::-webkit-scrollbar-track,${of}::-webkit-scrollbar-corner{background:transparent}
+${of}::-webkit-scrollbar-track{margin:${space[4]}px}
+${of}::-webkit-scrollbar-button{display:none}
+${of}::-webkit-scrollbar-thumb{min-height:${size.touch}px;border:3px solid transparent;border-radius:${radius.pill}px;background:${colors.controlEdge} content-box}
+${of}::-webkit-scrollbar-thumb:hover,${of}::-webkit-scrollbar-thumb:active{background-color:${colors.inkMuted}}`;
+  return `
+@media (pointer:fine){${bars('')}
+@supports (appearance:base-select){${bars('::picker(select)')}
+}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:${colors.controlEdge} transparent}}
+}`;
+}
+
+/** Colors what React doesn't draw: the space behind the app, scroll bars, and the browser's own controls. */
+function paintOutside({ mode, colors, scale }: Theme) {
   if (Platform.OS !== 'web') {
     setBackgroundColorAsync(colors.page).catch((error) => console.warn('The background color could not be set', error));
     return;
@@ -127,5 +170,5 @@ function paintOutside({ mode, colors }: Theme) {
     sheet.id = 'love-focus';
   }
   // React Native styles can't tell a keyboard focus from a click. Fields show their own.
-  sheet.textContent = `:focus-visible:not(input,textarea,select){outline:3px solid ${colors.ink};outline-offset:2px}`;
+  sheet.textContent = `:focus-visible:not(input,textarea,select,option){outline:3px solid ${colors.ink};outline-offset:2px}${scrollBars({ colors })}${dropdowns({ colors, scale })}`;
 }

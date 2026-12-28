@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 /** Chrome only by default. ALL_BROWSERS=1 adds Firefox and WebKit, which is the engine of Safari. */
 const all = [
-  { name: 'chromium', use: devices['Desktop Chrome'] },
+  // Without this, Playwright hides the scroll bars, and what they move isn't tested.
+  { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } } },
   { name: 'firefox', use: devices['Desktop Firefox'] },
   { name: 'webkit', use: devices['Desktop Safari'] },
 ];

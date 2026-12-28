@@ -1,4 +1,4 @@
-import { addItem, addStream, click, expect, answer, dialog, fill, open, row, status, test } from './fixtures';
+import { addItem, addStream, click, expect, answer, dialog, fill, open, row, sampleYear, seed, status, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -522,4 +522,25 @@ test('every place in the menus opens, and is marked as the current one', async (
 test('an unknown address says so', async ({ tab: page, server }) => {
   await page.goto(`${server.url}/nowhere`);
   await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+});
+
+test('pressing another line while a form is saving opens it after that, without a question', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/income`);
+  await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  await page.route('**/api/v1/edits', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await row(page, 'Base pay').click();
+  await fill(page, { Name: 'Salary' });
+  await click(page, 'Save');
+  await row(page, 'Office rental').click();
+  await expect(page.getByText('Save your changes?')).toHaveCount(0);
+  finish();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Office rental');
+  await expect(row(page, 'Salary')).toBeVisible();
+  await expect(page.getByText('Save your changes?')).toHaveCount(0);
 });

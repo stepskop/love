@@ -26,7 +26,7 @@ const TEXT_ON: [ColorName, ColorName[]][] = [
   ['accentTextHover', ['page', 'card', 'field', 'accentTint']], // `field` is behind a line under the mouse.
   ['profit', ['page', 'card']],
   ['loss', ['page', 'card']],
-  ['onLossTint', ['lossTint']],
+  ['onLossTint', ['page', 'card', 'lossTint']], // Without the tint, it is `loss` under the mouse.
 ];
 
 test('the theme is made from the current design system. If this fails, run npm run generate', async () => {
