@@ -27,6 +27,8 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 Free money for a month = previous free money + reaches bank − taxes − regular spending − one-time spending − investing.
 
+Taxes that an employer takes are already missing from what reaches the bank, so they are shown there and not under taxes.
+
 ## Income
 
 - Several **streams** (clients or jobs), each with any number of items.
@@ -59,7 +61,7 @@ Free money for a month = previous free money + reaches bank − taxes − regula
 - **Shared values** are named formulas worked out first, such as `profit = income * 40%`. Later formulas can also use the results of earlier ones by name. They run in order, so they can't form a loop.
 - Yearly taxes are paid in the following year.
 - Templates to copy from: Paušální daň, Paušální výdaje, Employee. HPP and DPP must be possible with the same rules, without new code.
-- **The numbers in the templates are simplified and unverified.** Check them against official sources before anyone relies on them, and let users edit all of them.
+- The numbers in the templates are for 2027 and were checked in December 2026. `taxes.md` has the sources and what is simplified. They change every January, and users can edit all of them.
 
 ### Formula language
 

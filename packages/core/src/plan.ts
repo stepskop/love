@@ -1,0 +1,263 @@
+import { evaluate, roundHalfAway, toMinor } from './formula';
+import { incomePayments, type Amount, type IncomePayment, type IncomeStream, type Postponement } from './income';
+import type { Money } from './money';
+import { happensIn, monthsBetween, yearOf, type Month, type Schedule } from './months';
+import { inside } from './problem';
+import { calculateTaxes, type TaxEntry, type TaxSetup } from './taxes';
+
+/** Regular when it repeats, one-time when it happens once. */
+export interface SpendingItem {
+  id: string;
+  name: string;
+  /** Home, Everyday, Extras */
+  group: string;
+  currency: string;
+  /** Positive. */
+  amount: Amount;
+  schedule: Schedule;
+}
+
+export interface Investing {
+  id: string;
+  name: string;
+  /** What is invested each time. */
+  amount: Money;
+  schedule: Schedule;
+}
+
+/** Which taxes are paid, from when, and for which income. */
+export interface TaxesInUse {
+  setup: TaxSetup;
+  /** Income that no setup covers isn't taxed. */
+  streams: 'all' | string[];
+  from: Month;
+  /** Included. New rates in a new year are a new setup, and the old one ends in December. */
+  to?: Month;
+}
+
+/** Everything the calculations need. */
+export interface Plan {
+  /** The main currency. Results are in it. */
+  currency: string;
+  /** How much one unit of another currency costs in the main one, such as { EUR: 24.5 }. */
+  rates: Record<string, number>;
+  /** Free money is counted from the beginning of this month. */
+  start: Month;
+  /** Free money before `start`, in the smallest unit. */
+  startingBalance: number;
+  streams: IncomeStream[];
+  postponements: Postponement[];
+  taxes: TaxesInUse[];
+  spending: SpendingItem[];
+  investing: Investing[];
+}
+
+/** A month or a year of the plan. All amounts are in the smallest unit of the plan's currency. */
+export interface PlanPeriod {
+  /** "2027-01" or "2027" */
+  period: string;
+  invoiced: number;
+  invoiceOnly: number;
+  /** Taxes that the employer takes before the money arrives. */
+  withheld: number;
+  /** invoiced − invoiceOnly − withheld */
+  toBank: number;
+  /** Taxes you pay yourself, by the date they are due. */
+  taxes: number;
+  regularSpending: number;
+  oneTimeSpending: number;
+  investing: number;
+  /** toBank − taxes − regularSpending − oneTimeSpending − investing */
+  added: number;
+  /** At the end of the month or year. */
+  freeMoney: number;
+  /** Was planned for this month or year and moved to a later month. Not part of the other amounts. */
+  postponed: number;
+}
+
+export interface PlanResult {
+  currency: string;
+  months: PlanPeriod[];
+  /** Taxes due in these months, by date. */
+  taxes: TaxEntry[];
+}
+
+function convert(plan: Plan, { minor, currency }: Money, to: string): number {
+  if (currency === to) return minor;
+  const rate = (name: string) => {
+    if (name === plan.currency) return 1;
+    const value = Object.prototype.hasOwnProperty.call(plan.rates, name) ? plan.rates[name] : undefined;
+    if (value === undefined || !(value > 0)) throw new Error(`Add an exchange rate for ${name}`);
+    return value;
+  };
+  return roundHalfAway((minor * rate(currency)) / rate(to));
+}
+
+const covers = (use: TaxesInUse, payment: IncomePayment) => use.streams === 'all' || use.streams.includes(payment.streamId);
+const inUse = (use: TaxesInUse, month: Month) => month >= use.from && (use.to === undefined || month <= use.to);
+
+function taxesFor(plan: Plan, use: TaxesInUse, year: number, payments: readonly IncomePayment[]): TaxEntry[] {
+  const income = monthsBetween(`${year}-01`, `${year}-12`).map((month) => {
+    if (!inUse(use, month)) return undefined;
+    return payments
+      .filter((payment) => payment.paidIn === month && covers(use, payment))
+      .reduce((sum, payment) => sum + convert(plan, payment.amount, use.setup.currency), 0);
+  });
+  return calculateTaxes(use.setup, year, income);
+}
+
+/** Every payment that matters for `year` and the years before it, back to the year before the plan starts. */
+function paymentsUntil(plan: Plan, year: number): IncomePayment[] {
+  // The year before is needed for its yearly taxes, which are paid in the first year of the plan.
+  return incomePayments(plan.streams, plan.postponements, `${yearOf(plan.start) - 1}-01`, `${year}-12`);
+}
+
+function spendingAmount(item: SpendingItem): number {
+  const { amount } = item;
+  return amount.kind === 'fixed' ? amount.minor : inside(item, () => toMinor(evaluate(amount.expression, {})));
+}
+
+/** Works out every month from the start of the plan to `to`. */
+export function calculatePlan(plan: Plan, to: Month): PlanResult {
+  const months = new Map<Month, PlanPeriod>();
+  for (const month of monthsBetween(plan.start, to)) months.set(month, emptyPeriod(month));
+
+  // Whole years, because a tax can depend on the whole year's income.
+  const payments = paymentsUntil(plan, yearOf(to));
+  for (const payment of payments) {
+    const minor = convert(plan, payment.amount, plan.currency);
+    const paid = months.get(payment.paidIn);
+    if (paid) {
+      paid.invoiced += minor;
+      if (!payment.reachesBank) paid.invoiceOnly += minor;
+    }
+    const planned = months.get(payment.plannedFor);
+    if (planned && payment.paidIn !== payment.plannedFor) planned.postponed += minor;
+  }
+
+  const taxes: TaxEntry[] = [];
+  for (let year = yearOf(plan.start) - 1; year <= yearOf(to); year++) {
+    for (const use of plan.taxes) {
+      for (const entry of taxesFor(plan, use, year, payments)) {
+        const month = months.get(entry.dueOn.slice(0, 7));
+        if (!month) continue;
+        taxes.push(entry);
+        month[entry.collected === 'before_payout' ? 'withheld' : 'taxes'] += convert(plan, entry.amount, plan.currency);
+      }
+    }
+  }
+  taxes.sort((a, b) => (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0));
+
+  const spending = plan.spending.map((item) => ({
+    schedule: item.schedule,
+    minor: convert(plan, { minor: spendingAmount(item), currency: item.currency }, plan.currency),
+  }));
+  const investing = plan.investing.map((item) => ({ schedule: item.schedule, minor: convert(plan, item.amount, plan.currency) }));
+
+  let freeMoney = plan.startingBalance;
+  for (const [month, result] of months) {
+    for (const { schedule, minor } of spending) {
+      if (happensIn(schedule, month)) result[schedule.kind === 'once' ? 'oneTimeSpending' : 'regularSpending'] += minor;
+    }
+    for (const { schedule, minor } of investing) if (happensIn(schedule, month)) result.investing += minor;
+    result.toBank = result.invoiced - result.invoiceOnly - result.withheld;
+    result.added = result.toBank - result.taxes - result.regularSpending - result.oneTimeSpending - result.investing;
+    freeMoney += result.added;
+    result.freeMoney = freeMoney;
+  }
+  return { currency: plan.currency, months: [...months.values()], taxes };
+}
+
+function emptyPeriod(period: string): PlanPeriod {
+  return {
+    period,
+    invoiced: 0,
+    invoiceOnly: 0,
+    withheld: 0,
+    toBank: 0,
+    taxes: 0,
+    regularSpending: 0,
+    oneTimeSpending: 0,
+    investing: 0,
+    added: 0,
+    freeMoney: 0,
+    postponed: 0,
+  };
+}
+
+/** Adds months up to years, for ranges of 19 months or more. Postponed amounts are added up month by month. */
+export function groupByYear(months: readonly PlanPeriod[]): PlanPeriod[] {
+  const years = new Map<string, PlanPeriod>();
+  for (const month of months) {
+    const name = month.period.slice(0, 4);
+    const year = years.get(name) ?? emptyPeriod(name);
+    years.set(name, year);
+    for (const key of Object.keys(month) as (keyof PlanPeriod)[]) {
+      if (key !== 'period' && key !== 'freeMoney') year[key] += month[key];
+    }
+    year.freeMoney = month.freeMoney;
+  }
+  return [...years.values()];
+}
+
+/** The month with the least free money. The first one, when there are more. */
+export function lowestPoint(months: readonly PlanPeriod[]): PlanPeriod | undefined {
+  return months.reduce<PlanPeriod | undefined>((low, month) => (low && low.freeMoney <= month.freeMoney ? low : month), undefined);
+}
+
+export type PlanWarning = 'below_zero' | 'more_out_than_in';
+
+export function warningsFor({ freeMoney, added }: PlanPeriod): PlanWarning[] {
+  const warnings: PlanWarning[] = [];
+  if (freeMoney < 0) warnings.push('below_zero');
+  if (added < 0) warnings.push('more_out_than_in');
+  return warnings;
+}
+
+/** One tax year with one setup. Amounts are in the smallest unit of the setup's currency. */
+export interface TaxYear {
+  currency: string;
+  /** Income paid in the year. This is what counts towards the limit. */
+  income: number;
+  /** Planned for this year and postponed to a later one. */
+  postponed: number;
+  /** All taxes for the year, also those paid in the next one. */
+  taxes: number;
+  /** Taxes divided by income. 0.078 is 7.8%. */
+  shareOfIncome: number;
+  /** What reaches the bank in the year without its taxes, divided by the months in which the setup is used. */
+  keptPerMonth: number;
+  limit?: number;
+  /** Negative when income is over the limit. */
+  leftToLimit?: number;
+}
+
+/** For the yearly limit, and to compare setups: call it with each of them. */
+export function calculateTaxYear(plan: Plan, year: number, use: TaxesInUse): TaxYear {
+  const { currency, yearlyIncomeLimit: limit } = use.setup;
+  const payments = paymentsUntil(plan, year);
+  let income = 0;
+  let postponed = 0;
+  let toBank = 0;
+  for (const payment of payments) {
+    if (!covers(use, payment)) continue;
+    const minor = convert(plan, payment.amount, currency);
+    if (yearOf(payment.paidIn) === year && inUse(use, payment.paidIn)) {
+      income += minor;
+      if (payment.reachesBank) toBank += minor;
+    } else if (yearOf(payment.plannedFor) === year && yearOf(payment.paidIn) > year && inUse(use, payment.plannedFor)) {
+      postponed += minor;
+    }
+  }
+  const taxes = taxesFor(plan, use, year, payments).reduce((sum, entry) => sum + entry.amount.minor, 0);
+  const months = monthsBetween(`${year}-01`, `${year}-12`).filter((month) => inUse(use, month)).length;
+  return {
+    currency,
+    income,
+    postponed,
+    taxes,
+    shareOfIncome: income > 0 ? taxes / income : 0,
+    keptPerMonth: months > 0 ? roundHalfAway((toBank - taxes) / months) : 0,
+    ...(limit === undefined ? {} : { limit, leftToLimit: limit - income }),
+  };
+}

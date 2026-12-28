@@ -11,7 +11,8 @@ One user per account. The phone and desktop apps work fully offline, and can opt
 - `docs/next-steps.md`: what to build now, and the open questions.
 - `design/system/README.md`: look, wording and components. `design/system/tokens.json` holds every color, size and space.
 - `design/screens/*.png`: every screen, desktop and phone, light and `-dark`.
-- `reference/`: tested starting code for formulas, taxes and projections.
+- `docs/taxes.md`: where the Czech tax numbers come from, and what is simplified. Check them every year.
+- `reference/`: the code that `packages/core` started from. No longer up to date.
 
 ## Stack
 
