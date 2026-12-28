@@ -1,8 +1,8 @@
 import { formatMoney, type TaxYear } from '@love/core';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Amount, Badge, makeStyles, radius, space, Text } from '../../ui';
+import { Amount, Badge, makeStyles, Press, radius, space, Text } from '../../ui';
 import { whole } from '../items/items';
 
 /** What the year is like while nothing is taxed. */
@@ -26,11 +26,11 @@ export function NoTaxesCard({ year, result }: { year: number; result: TaxYear })
 export function SetUpCard({ onPress }: { onPress(): void }) {
   const styles = useStyles();
   return (
-    <Pressable role="button" onPress={onPress} style={styles.card}>
+    <Press hover="edge" role="button" onPress={onPress} style={styles.card}>
       <Top name="Set up taxes" about="Freelancer, or paid before tax" link />
       <Text color="inkSoft">See what you will owe, when to pay it, and how close you are to your yearly income limit.</Text>
       <Text type="bodyStrong">Czech presets, or your own rules</Text>
-    </Pressable>
+    </Press>
   );
 }
 

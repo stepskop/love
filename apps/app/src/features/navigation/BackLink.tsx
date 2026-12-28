@@ -1,17 +1,19 @@
-import { Pressable } from 'react-native';
-
-import { Icon, makeStyles, size, space, Text } from '../../ui';
+import { Icon, makeStyles, Press, PressText, size, space } from '../../ui';
 
 /** Over the title of a screen that opened from another one. The label is the name of that one. */
 export function BackLink({ label, onPress }: { label: string; onPress(): void }) {
   const styles = useStyles();
   return (
-    <Pressable role="button" aria-label={`Back to ${label}`} onPress={onPress} style={styles.back}>
-      <Icon name="back" color="accentText" />
-      <Text type="bodyStrong" color="accentText">
-        {label}
-      </Text>
-    </Pressable>
+    <Press hover="none" role="button" aria-label={`Back to ${label}`} onPress={onPress} style={styles.back}>
+      {(hovered) => (
+        <>
+          <Icon name="back" color={hovered ? 'accentTextHover' : 'accentText'} />
+          <PressText hovered={hovered} type="bodyStrong">
+            {label}
+          </PressText>
+        </>
+      )}
+    </Press>
   );
 }
 

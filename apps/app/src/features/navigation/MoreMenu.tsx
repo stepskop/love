@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, PanResponder, Platform, Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
-import { Icon, makeStyles, move, movedByBrowser, MOVE_MS, radius, space, Text } from '../../ui';
+import { Icon, makeStyles, move, movedByBrowser, MOVE_MS, Press, radius, space, Text } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { isAt, pressed, type Place } from './places';
 import { IN_MENU } from './TabBar';
@@ -40,7 +40,7 @@ export function MoreMenu() {
         }}
         asChild
       >
-        <Pressable role="link" aria-current={isAt(path, place) ? 'page' : undefined} style={last ? styles.last : styles.row}>
+        <Press hover="line" role="link" aria-current={isAt(path, place) ? 'page' : undefined} style={last ? styles.last : styles.row}>
           <Icon name={place.icon} color="inkSoft" />
           <View style={styles.words}>
             <Text type="subheading" role="none">
@@ -51,7 +51,7 @@ export function MoreMenu() {
             </Text>
           </View>
           <Icon name="forward" />
-        </Pressable>
+        </Press>
       </Link>
     );
   };

@@ -1,6 +1,6 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { makeStyles, radius, size, space, Text } from '../../ui';
+import { makeStyles, Press, radius, size, space, Text } from '../../ui';
 import { shortNames } from './items';
 
 /** Any months of the year, as numbers from 1 to 12. */
@@ -14,7 +14,8 @@ export function MonthsOfYear({ value, onChange, error }: { value: number[]; onCh
           const month = i + 1;
           const on = value.includes(month);
           return (
-            <Pressable
+            <Press
+              hover={on ? 'none' : 'shade'}
               key={name}
               role="checkbox"
               aria-checked={on}
@@ -25,7 +26,7 @@ export function MonthsOfYear({ value, onChange, error }: { value: number[]; onCh
               <Text type="bodyStrong" color={on ? 'onInk' : 'ink'}>
                 {name}
               </Text>
-            </Pressable>
+            </Press>
           );
         })}
       </View>

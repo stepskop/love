@@ -1,9 +1,9 @@
 import { Link, usePathname } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, makeStyles, radius, size, SlidingColor, space, Text, type IconName } from '../../ui';
+import { Icon, makeStyles, Press, radius, size, SlidingColor, space, Text, type IconName } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES } from './places';
 
@@ -40,14 +40,15 @@ export function TabBar() {
             }}
             asChild
           >
-            <Pressable role="link" aria-label={place.name} aria-current={at ? 'page' : undefined} style={here ? styles.here : styles.tab}>
+            <Press hover={here ? 'none' : 'shade'} role="link" aria-label={place.name} aria-current={at ? 'page' : undefined} style={here ? styles.here : styles.tab}>
               <SlidingColor place={place.href} here={here} whereabouts={color} inside={bar} style={styles.pill} />
               <Inside icon={place.icon} name={place.name} here={here} />
-            </Pressable>
+            </Press>
           </Link>
         );
       })}
-      <Pressable
+      <Press
+        hover={menuOpen || inMenu ? 'none' : 'shade'}
         role="button"
         aria-label={inMenu ? `More, now in ${inMenu.name}` : 'More'}
         aria-expanded={menuOpen}
@@ -56,7 +57,7 @@ export function TabBar() {
       >
         <SlidingColor place="more" here={menuOpen || inMenu !== undefined} whereabouts={color} inside={bar} style={styles.pill} />
         <Inside icon="more" name={menuOpen || !inMenu ? 'More' : inMenu.name} here={menuOpen || inMenu !== undefined} />
-      </Pressable>
+      </Press>
     </View>
   );
 }

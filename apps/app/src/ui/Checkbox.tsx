@@ -1,6 +1,8 @@
-import { Platform, Pressable, View, type PressableProps } from 'react-native';
+import { Platform, View, type PressableProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { shades } from './colors';
+import { Press } from './Press';
 import { Text } from './Text';
 import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
@@ -28,7 +30,8 @@ export function Checkbox({ label, explanation, detail, checked, onChange, disabl
     toggle();
   };
   return (
-    <Pressable
+    <Press
+      hover={explanation === undefined ? 'none' : 'shade'}
       role="checkbox"
       aria-checked={checked}
       aria-label={detail === undefined ? label : `${label}, ${detail}`}
@@ -38,22 +41,26 @@ export function Checkbox({ label, explanation, detail, checked, onChange, disabl
       onKeyDown={Platform.OS === 'web' ? pressWithSpace : undefined}
       style={[styles.line, explanation !== undefined && styles.panel, disabled && styles.disabled]}
     >
-      <View style={[styles.box, checked && styles.checked]}>
-        {checked && (
-          <Svg width={16} height={16} viewBox="0 0 16 16" aria-hidden>
-            <Path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke={colors.onAccent} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        )}
-      </View>
-      <View style={styles.words}>
-        <Text type={explanation === undefined && detail === undefined ? 'body' : 'bodyStrong'}>{label}</Text>
-        {(explanation ?? detail) !== undefined && (
-          <Text type="small" color="inkSoft">
-            {explanation ?? detail}
-          </Text>
-        )}
-      </View>
-    </Pressable>
+      {(hovered) => (
+        <>
+          <View style={[styles.box, checked && styles.checked, hovered && (checked ? styles.checkedHover : styles.hover)]}>
+            {checked && (
+              <Svg width={16} height={16} viewBox="0 0 16 16" aria-hidden>
+                <Path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke={colors.onAccent} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            )}
+          </View>
+          <View style={styles.words}>
+            <Text type={explanation === undefined && detail === undefined ? 'body' : 'bodyStrong'}>{label}</Text>
+            {(explanation ?? detail) !== undefined && (
+              <Text type="small" color="inkSoft">
+                {explanation ?? detail}
+              </Text>
+            )}
+          </View>
+        </>
+      )}
+    </Press>
   );
 }
 
@@ -62,6 +69,8 @@ const useStyles = makeStyles(({ colors }) => ({
   panel: { padding: space[16], borderRadius: radius.row, backgroundColor: colors.page },
   box: { width: 24, height: 24, borderRadius: radius.bar, borderWidth: 2, borderColor: colors.controlEdge, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   checked: { borderColor: colors.accent, backgroundColor: colors.accent },
+  hover: { borderColor: colors.ink },
+  checkedHover: { boxShadow: `inset 0 0 0 999px ${shades(colors).accent}` },
   words: { flexShrink: 1 },
   disabled: { opacity: 0.6 },
 }));

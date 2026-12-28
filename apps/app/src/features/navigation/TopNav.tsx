@@ -1,9 +1,9 @@
 import { formatMoney, type Money } from '@love/core';
 import { Link, usePathname } from 'expo-router';
 import { useRef, type ComponentRef, type RefObject } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
-import { Icon, Logo, makeStyles, radius, size, SlidingColor, space, Text, useTheme } from '../../ui';
+import { Icon, Logo, makeStyles, Press, radius, size, SlidingColor, space, Text, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
@@ -27,10 +27,10 @@ export function TopNav() {
           </Text>
         </View>
         <Link href={SETTINGS.href} onPress={pressed(SETTINGS, path, jump)} asChild>
-          <Pressable role="link" aria-label={SETTINGS.name} aria-current={atSettings ? 'page' : undefined} style={styles.settings}>
+          <Press hover={atSettings ? 'none' : 'edge'} role="link" aria-label={SETTINGS.name} aria-current={atSettings ? 'page' : undefined} style={styles.settings}>
             <SlidingColor place={SETTINGS.href} here={atSettings} whereabouts={color} inside={nav} style={styles.pill} />
             <Icon name={SETTINGS.icon} color={atSettings ? 'onInk' : 'ink'} />
-          </Pressable>
+          </Press>
         </Link>
       </View>
       <View role="navigation" aria-label="Main" style={[styles.tiles, !atSettings && styles.over]}>
@@ -55,7 +55,7 @@ function Tile({ place, number, nav }: { place: Place; number?: Money; nav: RefOb
   return (
     <View style={[oneRow ? styles.sixth : styles.third, here && styles.over]}>
       <Link href={place.href} onPress={pressed(place, path, jump)} asChild>
-        <Pressable role="link" aria-current={here ? (path === place.href ? 'page' : 'true') : undefined} style={styles.tile}>
+        <Press hover={here ? 'none' : 'edge'} role="link" aria-current={here ? (path === place.href ? 'page' : 'true') : undefined} style={styles.tile}>
           <SlidingColor place={place.href} here={here} whereabouts={color} inside={nav} style={styles.ink} />
           <Icon name={place.icon} color={here ? 'onInk' : 'ink'} />
           <View style={styles.words}>
@@ -68,7 +68,7 @@ function Tile({ place, number, nav }: { place: Place; number?: Money; nav: RefOb
               </Text>
             )}
           </View>
-        </Pressable>
+        </Press>
       </Link>
     </View>
   );
