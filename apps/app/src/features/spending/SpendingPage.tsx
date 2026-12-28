@@ -1,20 +1,15 @@
-import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { Messages } from '../items/Messages';
-import type { Param } from '../items/useForms';
-import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { SectionList, Unreadable } from './SectionList';
 import { Summary } from './Summary';
 import { useSpendingPage, type SpendingPageState } from './useSpendingPage';
 
-/** `param` is the part of the address that says what is open. */
-export function SpendingPage({ param }: { param: Param }) {
-  const address = useLocalSearchParams<{ open?: string; item?: string }>()[param];
+export function SpendingPage() {
   const { wide } = useTheme();
-  const page = useSpendingPage(address, param);
+  const page = useSpendingPage();
   if (!page.loaded) {
     return (
       <Page title="Expenses">
@@ -25,15 +20,12 @@ export function SpendingPage({ param }: { param: Param }) {
   return wide ? <Wide {...page} /> : <Narrow {...page} />;
 }
 
-/** The form opens in the list, under its item or its group. */
 function Wide(page: SpendingPageState) {
   const styles = useStyles();
-  const { sections, form, open } = page;
-  const lost = open?.what === 'item' && !sections.some(({ items, ended }) => [...items, ...ended].some(({ id }) => id === open.id));
+  const { sections } = page;
   return (
     <Page title="Expenses">
       <Messages {...page} />
-      {lost && form?.content}
       <View style={styles.columns}>
         <View style={styles.list}>
           <Card>
@@ -54,14 +46,7 @@ function Wide(page: SpendingPageState) {
 }
 
 function Narrow(page: SpendingPageState) {
-  const { sections, form, unreadable, close } = page;
-  if (form) {
-    return (
-      <Page title={form.title} above={<BackLink label="Expenses" onPress={close} />}>
-        {form.content}
-      </Page>
-    );
-  }
+  const { sections, unreadable } = page;
   return (
     <Page title="Expenses">
       <Messages {...page} />

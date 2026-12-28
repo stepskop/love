@@ -9,6 +9,7 @@ export const colorTokens = {
     "buttonQuiet": "#DFDFE3",
     "line": "#E9E9EC",
     "controlEdge": "#8C8C93",
+    "veil": "rgba(24, 24, 27, 0.55)",
     "ink": "#18181B",
     "inkSoft": "#515158",
     "inkMuted": "#5C5C63",
@@ -23,7 +24,6 @@ export const colorTokens = {
     "lossFill": "#C2491D",
     "lossTint": "#FBEDE6",
     "onLossTint": "#7A2C10",
-    "scrim": "#18181B",
     "chartIncome": "{accent}",
     "chartSpending": "#8C8C93",
     "chartOnce": "#A86A00",
@@ -42,6 +42,7 @@ export const colorTokens = {
     "buttonQuiet": "#2A2A2E",
     "line": "#232326",
     "controlEdge": "#7E7E83",
+    "veil": "rgba(0, 0, 0, 0.6)",
     "ink": "#F2F2F3",
     "inkSoft": "#B8B8BC",
     "inkMuted": "#A3A3A8",
@@ -56,7 +57,6 @@ export const colorTokens = {
     "lossFill": "#E06A3E",
     "lossTint": "#3A2118",
     "onLossTint": "#F5B79E",
-    "scrim": "#000000",
     "chartIncome": "{accent}",
     "chartSpending": "#7E7E83",
     "chartOnce": "#E0A23A",
@@ -344,6 +344,7 @@ export const size = {
   "control": 48,
   "large": 52,
   "switchWidth": 400,
+  "form": 600,
   "page": 1200,
   "phone": 480
 } as const;
@@ -366,6 +367,12 @@ export const icons = {
     "height": 11,
     "lineWidth": 2.2,
     "path": "M1.5 5.5 L5 9 L12.5 1.5"
+  },
+  "close": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M6 6 L18 18 M18 6 L6 18"
   },
   "device": {
     "width": 24,
@@ -438,5 +445,11 @@ export const icons = {
     "height": 24,
     "lineWidth": 2,
     "path": "M6 18 L18 6 M7.5 5 a2 2 0 1 0 .01 0 M16.5 15 a2 2 0 1 0 .01 0"
+  },
+  "trash": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M4 7 H20 M9.5 7 V4 H14.5 V7 M6.5 7 L7.4 20 H16.6 L17.5 7 M10.2 11 V16 M13.8 11 V16"
   }
 } as const;

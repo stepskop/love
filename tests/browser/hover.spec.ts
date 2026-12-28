@@ -58,6 +58,7 @@ test('a finger leaves nothing behind', async ({ browser, server }) => {
   await expect(monthly).toHaveAttribute('aria-pressed', 'true');
   expect(await shadow(once)).toBe('none');
   expect(await shadow(monthly)).toBe('none');
+  await page.getByRole('button', { name: 'Back to Incomes' }).tap();
   await page.getByRole('button', { name: 'More' }).tap();
   await page.getByRole('button', { name: 'More' }).tap();
   expect(await shadow(page.getByRole('button', { name: 'More' }))).toBe('none');
@@ -79,25 +80,19 @@ test('a time range changes under the mouse, and the chosen one stays', async ({ 
   expect(await background(off)).toBe(other);
 });
 
-test('Remove gets another color under the mouse, and is level with the other buttons', async ({ tab: page, server }) => {
+test('the cross and the trash of a form get another color under the mouse', async ({ tab: page, server }) => {
   await seed(server, sampleYear(year));
   await page.goto(`${server.url}/income`);
   await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
   await row(page, 'Base pay').click();
-  await page.getByRole('textbox', { name: 'Name' }).fill('Base');
-  const remove = page.getByRole('button', { name: 'Remove', exact: true });
-  const middle = async (what: Locator) => {
-    const box = (await what.boundingBox())!;
-    return box.y + box.height / 2;
-  };
-  const level = await middle(page.getByRole('button', { name: 'Save', exact: true }));
-  for (const what of [remove, page.getByText('Unsaved changes')]) expect(Math.abs((await middle(what)) - level)).toBeLessThan(0.6);
-
-  const text = remove.getByText('Remove');
-  const red = await color(text);
-  await remove.hover();
-  expect(await color(text)).not.toBe(red);
-  expect(await text.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe('none');
+  for (const name of ['Close', 'Remove Base pay']) {
+    const button = page.getByRole('button', { name, exact: true });
+    const line = () => button.locator('path').getAttribute('stroke');
+    const before = await line();
+    await button.hover();
+    await expect.poll(line).not.toBe(before);
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(35);
+  }
 });
 
 test('scroll bars have the colors of the theme, and take little room', async ({ tab: page, server, browserName }) => {

@@ -1,49 +1,48 @@
 import { uuidv7 } from '@love/core';
 import { getRandomBytes } from 'expo-crypto';
-import { router } from 'expo-router';
-import { useRef } from 'react';
+import { router, useNavigation } from 'expo-router';
+import { useRef, type ReactNode } from 'react';
 
-import { useTheme } from '../../ui';
-import { useFormsContext } from './FormsProvider';
+type ListPage = '/income' | '/expenses' | '/taxes';
 
-/** `open` on a page with a list, `item` on the phone's own screen for the form. */
-export type Param = 'open' | 'item';
+/** Opens a form over its list. It has its own address, so that the back button and a reload work. */
+export const openForm = (page: ListPage, item: string, params: Record<string, string> = {}) => router.push({ pathname: `${page}/[item]`, params: { ...params, item } });
 
-/**
- * Opens and closes forms by changing the address, so that the back button and a reload work.
- * `Open` says what is open, and `write` turns it into text for the address. `params` is what else is
- * in the address.
- */
-export function useForms<Open>(page: '/income' | '/expenses' | '/taxes', param: Param, write: (open: Open) => string, params: Record<string, string> = {}) {
-  const { wide } = useTheme();
-  const { leave, saved, showSaved } = useFormsContext();
+/** What the screens of all forms have in common. `address` is what they are about. */
+export function useForm(page: ListPage, address: string) {
   // Made when the form opens. If a save fails and is tried again, it is still one item.
-  const ids = useRef(new Map<string, string>());
-
-  /** For the form itself, which moves without asking. */
-  const move = (next: Open | undefined, others = params) => {
-    // On a wide screen only the address changes, so the list stays and its lines can move. On the phone, the
-    // form slides in as a new screen. What isn't in `others` is taken away, because the rest of the address stays.
-    if (wide && (next !== undefined || param === 'open')) return router.setParams({ from: undefined, ...others, [param]: next && write(next) });
-    const list = { pathname: page, params: others };
-    if (next === undefined) return wide ? router.replace(list) : router.dismissTo(list);
-    return router.push({ pathname: `${page}/[item]`, params: { ...others, item: write(next) } });
-  };
-
+  const id = useRef<string>(undefined);
+  const shown = useRef<{ address: string; form: ReactNode }>(undefined);
+  const working = useRef(false);
+  const navigation = useNavigation();
   return {
-    move,
-    saved,
-    showSaved,
-    /** For everything outside the form. */
-    onOpen: (next: Open | undefined, others = params) => leave(() => move(next, others), true),
+    /** Back to the list, which stays as it was, or gets `params` in its address. */
+    close: (params?: Record<string, string>) => {
+      const list = navigation.getState()?.routes.at(-2);
+      // A list under a form that was opened directly has the address of the form too.
+      router.dismissTo({ pathname: page, params: { ...(params ?? list?.params), item: undefined } });
+    },
     /** Saves something new. */
-    create: async (open: Open, save: (id: string) => Promise<void>) => {
-      const key = write(open);
-      const id = ids.current.get(key) ?? uuidv7(Date.now(), getRandomBytes(10));
-      ids.current.set(key, id);
-      await save(id);
-      ids.current.delete(key);
-      return id;
+    create: async (save: (id: string) => Promise<void>) => {
+      id.current ??= uuidv7(Date.now(), getRandomBytes(10));
+      await save(id.current);
+      return id.current;
+    },
+    /** Around saving and removing. After that the form closes, or it stays when it didn't work. */
+    work: <A extends unknown[]>(action: (...args: A) => Promise<void>) => async (...args: A) => {
+      working.current = true;
+      try {
+        await action(...args);
+      } catch (error) {
+        working.current = false;
+        throw error;
+      }
+    },
+    /** What the form is about can be gone, or have another name, before the form has closed. Until then it stays as it was. */
+    steady: (form: ReactNode) => {
+      if (working.current && shown.current?.address === address) return shown.current.form;
+      shown.current = { address, form };
+      return form;
     },
   };
 }

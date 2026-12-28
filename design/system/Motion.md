@@ -13,7 +13,7 @@ Smooth: things move to their new place and slow down at the end. Nothing bounces
 ## Where things move
 
 1. **Months and ranges.** The highlight slides to the picked month and the amounts count. When the range changes, the bars grow or shrink into the new one.
-2. **Editing, saving and removing a line.** The line grows into its form and the lines below move down. After saving, the form closes, the “Saved” check is drawn and the amount counts. A removed line folds up, and Undo unfolds it. On the phone, the form slides in from the right, and going back brings the list in from the left.
+2. **Editing, saving and removing a line.** On desktop the form fades in and rises 16px while the page behind it dims. On the phone it slides up from the bottom, over the bottom bar, and can be pulled down to close. It closes the same way back. After saving, the “Saved” check is drawn on the line and the amount counts. A removed line folds up, and Undo unfolds it.
 3. **Moving between pages.** The `ink` tile or pill slides to the page people open. The page itself fades in and rises slightly. On the phone, More slides up from the bottom and can be pulled down to close.
 4. **Postponing income.** The bar towards the yearly limit shrinks or grows and the total counts. The bar changes to `loss-fill` past the limit.
 

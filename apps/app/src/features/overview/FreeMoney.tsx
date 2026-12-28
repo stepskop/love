@@ -151,23 +151,13 @@ function Explanation({ overview: { periods, byYear }, start, year, editing, save
         {wide && periods.length > 0 ? `The number under each ${byYear ? 'year' : 'month'} is your free money at its end, in thousands of Kč. It ${starts}` : `Free money ${starts}`}
         {hasProjection(periods, year) && ` After ${year}, this is a projection that repeats your regular income, taxes and expenses.`}
       </Text>
-      {editing?.what === 'start' ? (
-        <StartFormSpace>
-          <StartForm start={start} year={year} onSave={saveStart} onClose={close} />
-        </StartFormSpace>
-      ) : (
-        <View style={styles.change}>
-          <Button label="Edit" fullLabel="Edit what you start with" look="text" onPress={() => onEdit({ what: 'start' })} />
-          {saved === 'start' && <Saved />}
-        </View>
-      )}
+      <View style={styles.change}>
+        <Button label="Edit" fullLabel="Edit what you start with" look="text" onPress={() => onEdit({ what: 'start' })} />
+        {saved === 'start' && <Saved />}
+      </View>
+      {editing?.what === 'start' && <StartForm start={start} year={year} onSave={saveStart} onClose={close} />}
     </View>
   );
-}
-
-function StartFormSpace({ children }: { children: React.ReactNode }) {
-  const styles = useStyles();
-  return <View style={styles.form}>{children}</View>;
 }
 
 const useStyles = makeStyles(({ wide }) => ({
@@ -178,6 +168,5 @@ const useStyles = makeStyles(({ wide }) => ({
   month: { flex: 1 },
   explanation: { flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', alignItems: wide ? 'center' : 'stretch', columnGap: space[12] },
   note: { flexShrink: 1 },
-  form: { width: '100%', marginTop: space[20] },
   change: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16] },
 }));

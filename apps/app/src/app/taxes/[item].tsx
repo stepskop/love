@@ -1,6 +1,6 @@
-import { TaxesPage } from '../../features/taxes/TaxesPage';
+import { TaxesFormPage } from '../../features/taxes/TaxesFormPage';
 
-/** On the phone, the form on its own screen. */
+/** The form, over the taxes. */
 export default function TaxesItem() {
-  return <TaxesPage param="item" />;
+  return <TaxesFormPage />;
 }

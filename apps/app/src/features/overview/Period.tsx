@@ -1,7 +1,7 @@
 import type { PlanPeriod } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, FoldingList, Icon, LineOrForm, ListRow, makeStyles, Note, Press, radius, size, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, FoldingList, Icon, ListRow, makeStyles, Note, Press, radius, size, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf } from '../items/items';
 import { isTaxed } from '../taxes/taxes';
 import { SpendingForm } from '../spending/SpendingForm';
@@ -111,21 +111,8 @@ function Once({ name, overview, once, start, now, year, editing, saved, onEdit, 
   const styles = useStyles();
   const { wide } = useTheme();
   const form = editing?.what === 'once' ? editing : undefined;
+  const item = once.find(({ id }) => id === form?.id);
   const isYear = name.length === 4;
-  const formOf = (item?: OverviewState['once'][number]) => (
-    <SpendingForm
-      key={item?.id ?? 'new'}
-      onlyOnce
-      item={item && withoutMonth(item)}
-      month={firstMonthOf(name, overview.shown?.from ?? start.month)}
-      year={isYear ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
-      now={now}
-      title={item ? `Editing ${item.name}` : 'New one-time expense'}
-      onSave={(fields) => saveOnce(item?.id, fields)}
-      onRemove={item && (() => removeOnce(item))}
-      onClose={close}
-    />
-  );
   return (
     <View style={styles.once}>
       <Text type="bodyStrong" role="heading" aria-level={wide ? 3 : 2}>
@@ -135,16 +122,27 @@ function Once({ name, overview, once, start, now, year, editing, saved, onEdit, 
         {/* Another month has its own lines. */}
         <FoldingList key={name}>
           {once.map((one) => (
-            <LineOrForm key={one.id} form={form?.id === one.id && formOf(one)}>
-              <ListRow name={one.name} detail={isYear ? nameOf(one.month) : undefined} saved={saved === one.id} onPress={() => onEdit({ what: 'once', id: one.id })}>
-                <Amount money={{ minor: one.amount.minor, currency: CURRENCY }} />
-              </ListRow>
-            </LineOrForm>
+            <ListRow key={one.id} name={one.name} detail={isYear ? nameOf(one.month) : undefined} saved={saved === one.id} onPress={() => onEdit({ what: 'once', id: one.id })}>
+              <Amount money={{ minor: one.amount.minor, currency: CURRENCY }} />
+            </ListRow>
           ))}
-          {form && form.id === undefined && formOf()}
         </FoldingList>
-        {!(form && form.id === undefined) && <Button label="Add one-time expense" look="text" onPress={() => onEdit({ what: 'once' })} />}
+        <Button label="Add one-time expense" look="text" onPress={() => onEdit({ what: 'once' })} />
       </View>
+      {form && (item || form.id === undefined) && (
+        <SpendingForm
+          key={item?.id ?? 'new'}
+          onlyOnce
+          item={item && withoutMonth(item)}
+          month={firstMonthOf(name, overview.shown?.from ?? start.month)}
+          year={isYear ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
+          now={now}
+          title={item?.name ?? 'New one-time expense'}
+          onSave={(fields) => saveOnce(item?.id, fields)}
+          onRemove={item && (() => removeOnce(item))}
+          onClose={close}
+        />
+      )}
     </View>
   );
 }

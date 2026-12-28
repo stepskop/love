@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { addItem, addStream, answer, click, expect, fill, open as openIncome, row, test } from './fixtures';
+import { addItem, addStream, answer, click, expect, fill, form, open as openIncome, row, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -94,8 +94,7 @@ test('the limit, the next payments, and expenses after tax', async ({ tab: page,
 
   await page.goto(`${server.url}/taxes`);
   await limit(page).click();
-  await expect(page.getByRole('heading', { name: 'Name, limit and start' })).toBeVisible();
-  await expect(limit(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Edit taxes' })).toBeVisible();
   await fill(page, { 'Yearly income limit in Kč': 'a lot' });
   await click(page, 'Save');
   await expect(page.getByText('Enter a number, such as 1 500 000, or nothing')).toBeVisible();
@@ -135,16 +134,15 @@ test('new rates start as a copy, and leave the months before alone', async ({ ta
   // The current ones open their own form, also while the others are unfolded.
   await row(page, 'Monthly payment').first().click();
   await expect(page.getByLabel('Amount in Kč')).toHaveValue(/^9.661$/);
-  await click(page, 'Cancel');
+  await click(page, 'Close');
   await expect(row(page, 'Monthly payment').first()).toBeVisible();
 
   // Two can't start in the same month.
-  await click(page, `Show From January ${year + 1}`);
   await expect(page.getByRole('button', { name: 'Edit Paušální daň' })).toHaveCount(2);
   await page.getByRole('button', { name: 'Edit Paušální daň' }).last().click();
   await page.getByLabel('From', { exact: true }).selectOption(`${year}-01`);
   await click(page, 'Save');
-  await expect(page.getByRole('heading', { name: 'Name, limit and start' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Edit taxes' })).toBeVisible();
   await page.getByLabel('From', { exact: true }).selectOption(`${year}-07`);
   await click(page, 'Save');
   await expect(page.getByText(`January to June ${year}`)).toBeVisible();
@@ -168,9 +166,9 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await formula.fill('profits * 15%');
   await expect(page.getByText('Income tax: Unknown name: profits.')).toBeVisible();
   await click(page, 'Save');
-  await row(page, 'Social insurance').click();
+  await click(page, 'Close');
   await answer(page, 'Save');
-  await expect(page.getByRole('heading', { name: 'Editing Income tax' })).toBeVisible(); // It can't be saved.
+  await expect(form(page, 'Income tax')).toBeVisible(); // It can't be saved.
   await formula.fill('');
   await click(page, 'Insert profit');
   await formula.press('End');
@@ -183,30 +181,31 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await expect(formula).toHaveCount(0);
   await row(page, 'Income tax').click();
   await formula.fill('profit * 15%');
-  await row(page, 'profit').click();
+  await click(page, 'Close');
   await answer(page, 'Discard changes');
-  await click(page, 'Remove this value');
+  await row(page, 'profit').click();
+  await click(page, 'Remove profit');
   await expect(page.getByText('A formula uses this value. Income tax: Unknown name: profit.')).toBeVisible();
   await fill(page, { 'Name in formulas': 'base' });
   await click(page, 'Save');
-  await expect(page.getByLabel('Name in formulas')).toHaveCount(0); // The lines below move up when it closes, and a click would miss.
+  await expect(page.getByLabel('Name in formulas')).toHaveCount(0);
   await row(page, 'Income tax').click();
   await expect(formula).toHaveValue('base * 10%');
 });
 
-test('on a wide screen the year is beside the taxes, and a form takes the place of its line', async ({ tab: page, server }) => {
+test('on a wide screen the year is beside the taxes, and a form is over both', async ({ tab: page, server }) => {
   await start(page, server, 'Paušální daň');
   await expect(page.getByText(kc('1 084 068'), { exact: true })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'You keep, share of income' })).toHaveAttribute('aria-valuenow', '90');
 
   await row(page, 'Monthly payment').click();
-  await expect(row(page, 'Monthly payment')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Editing Monthly payment' })).toBeVisible();
+  await expect(form(page, 'Monthly payment')).toBeVisible();
   await expect(page.getByText(`You keep in ${year}`)).toBeVisible();
+  await click(page, 'Close');
   await click(page, 'Add shared value');
   await expect(page.getByRole('heading', { name: 'New shared value' })).toBeVisible();
   await expect(row(page, 'Monthly payment')).toBeVisible();
-  await page.goto(`${server.url}/taxes?open=tax-gone`);
+  await page.goto(`${server.url}/taxes/tax-gone`);
   await expect(page.getByText('This was removed, maybe on another device.')).toBeVisible();
 });
 
@@ -230,7 +229,7 @@ test('your own rules start from nothing, and can be removed', async ({ tab: page
   await expect(page.getByText('15.0% of income')).toBeVisible();
   await expect(page.getByText('You have nothing to pay yourself in the next 18 months.')).toBeVisible();
   await row(page, 'Srážková daň').click();
-  await click(page, 'Remove this tax');
+  await click(page, 'Remove Srážková daň');
   await expect(row(page, 'Srážková daň')).toHaveCount(0);
 
   await click(page, 'Change how you’re taxed');
@@ -257,11 +256,11 @@ test('on a phone a preset opens on its own screen', async ({ tab: page, server }
   await expect(title(page, 'Paušální výdaje')).toBeVisible();
 });
 
-test('on a phone a form has its own screen, and the other months stay open after it', async ({ tab: page, server }) => {
+test('on a phone a form is over the page, and the other months stay open after it', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await start(page, server, 'Paušální výdaje');
   await row(page, 'Social insurance').click();
-  await expect(page.getByRole('heading', { name: 'Editing Social insurance' })).toBeVisible();
+  await expect(form(page, 'Social insurance')).toBeVisible();
   await page.reload();
   await fill(page, { Name: 'Sociální' });
   await click(page, 'Save');
@@ -271,7 +270,7 @@ test('on a phone a form has its own screen, and the other months stay open after
   await click(page, 'Add new rates');
   await expect(row(page, 'Health insurance')).toHaveCount(2);
   await row(page, 'Health insurance').last().click();
-  await expect(page.getByRole('heading', { name: 'Editing Health insurance' })).toBeVisible();
+  await expect(form(page, 'Health insurance')).toBeVisible();
   await click(page, 'Back to Taxes');
   await expect(row(page, 'Health insurance')).toHaveCount(2);
 });

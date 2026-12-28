@@ -24,6 +24,7 @@ export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [mistakes, setMistakes] = useState(0);
   const running = useRef(false);
   const work = useRef<Promise<boolean>>(undefined);
 
@@ -53,6 +54,7 @@ export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
     setTried(true);
     if (!save) {
       onWrong?.();
+      setMistakes((count) => count + 1);
       return false;
     }
     const saved = await run(save, 'This was not saved.');
@@ -109,8 +111,15 @@ export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
     problem,
     save: () => start(async () => closeAfter(await trySave())),
     remove: (action: () => Promise<void>) => start(async () => closeAfter(await run(action, 'This was not removed.'))),
+    /** Closes without a question. */
     cancel: () => close(false),
+    /** Closes, and asks first when something isn't saved. */
+    leave: () => (mine.current ? leave(() => last.current.onClose(false), true, mine.current) : close(false)),
+    /** How often Save was pressed while something is wrong. */
+    mistakes,
     /** For what is saved at once, without the Save button. */
     now: (action: () => Promise<void>) => void start(() => run(action, 'This was not saved.')),
   };
 }
+
+export type SavingForm = Pick<ReturnType<typeof useSaving>, 'busy' | 'problem' | 'save' | 'leave' | 'mistakes'>;

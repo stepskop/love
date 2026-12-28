@@ -103,8 +103,6 @@ test('pointing at a month shows it, and a click keeps it', async ({ tab: page, s
 
   // A form is about the chosen month.
   await click(page, 'Add one-time expense');
-  await column(page, 'June').hover();
-  await expect(end('April')).toBeVisible();
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-04`);
 });
 
@@ -127,10 +125,11 @@ test('one-time expenses are added, changed and removed in its month', async ({ t
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-03`);
   await fill(page, { Name: 'Car', 'Amount in Kč': '300 000' });
 
-  // Another month would lose what is typed.
-  await column(page, 'May').click();
+  await click(page, 'Close');
   await answer(page, 'Keep editing');
   await click(page, 'Save');
+  // It is still about March, also when the mouse is over another month now, where the form was.
+  await expect(page.getByText('Where March goes')).toBeVisible();
   await expect(page.getByText('Your free money runs out in March.')).toBeVisible();
   await expect(line(page, 'One-time expenses')).toContainText(kc('−300 000'));
   await expect(page.getByRole('button', { name: /^Car / })).toContainText(kc('300 000'));
@@ -140,7 +139,7 @@ test('one-time expenses are added, changed and removed in its month', async ({ t
   await click(page, 'Save');
   await expect(page.getByText('Your free money runs out')).toBeHidden();
   await page.getByRole('button', { name: /^Car / }).click();
-  await click(page, 'Remove');
+  await click(page, 'Remove Car');
   await expect(page.getByText('Car was removed.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Car / })).toBeHidden();
   await click(page, 'Undo');

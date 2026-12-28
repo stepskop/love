@@ -7,8 +7,6 @@ import { Amount, Card, ListRow, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
 import { Messages } from '../items/Messages';
-import type { Param } from '../items/useForms';
-import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { attempt, type PlanData } from '../plan/plan';
 import { useLayout } from './layout';
@@ -22,23 +20,15 @@ import { WhenPaid, YearSummary } from './YearSummary';
 
 const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 
-/** How the user is taxed, and what it means for the year. `param` is the part of the address that says what is open. */
-export function TaxesPage({ param }: { param: Param }) {
-  const params = useLocalSearchParams<{ open?: string; item?: string; from?: string }>();
-  const { wide } = useTheme();
-  const page = useTaxesPage(params.from, params[param], param);
-  const { data, error, form, close, current } = page;
+/** How the user is taxed, and what it means for the year. `from` in the address is the first month of another period that is shown. */
+export function TaxesPage() {
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const page = useTaxesPage(from);
+  const { data, error, current } = page;
   if (!data) {
     return (
       <Page title="Taxes">
         <Text role="status">{error ?? 'Opening your data…'}</Text>
-      </Page>
-    );
-  }
-  if (!wide && form) {
-    return (
-      <Page title={form.title} above={<BackLink label="Taxes" onPress={close} />}>
-        {form.content}
       </Page>
     );
   }
@@ -89,7 +79,7 @@ function NotTaxed({ data, year }: { data: PlanData; year: number }) {
 
 function Taxed({ page, data, current }: { page: TaxesPageState; data: PlanData; current: NonNullable<TaxesPageState['current']> }) {
   const layout = useLayout();
-  const { year, alone, form } = page;
+  const { year } = page;
   const { result, problem } = attempt(() => ({ taxes: yearOfTaxes(data, year), payments: nextPayments(data, today()) }));
   const limited = result?.taxes.last?.limit !== undefined;
   return (
@@ -101,7 +91,6 @@ function Taxed({ page, data, current }: { page: TaxesPageState; data: PlanData; 
       )}
       <View style={layout.columns}>
         <View style={layout.main}>
-          {alone && form?.content}
           <PeriodCard page={page} current={current} />
           {limited && <Limit taxes={result.taxes} year={year} />}
           {/* Without a limit there is no reason to postpone, but what is postponed can still be brought back. */}

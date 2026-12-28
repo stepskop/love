@@ -33,6 +33,22 @@ interface ChartProps {
   onPoint(period: string, inside: boolean): void;
 }
 
+/** Whether the mouse came to a place itself. When a form closes, a column can appear under a mouse that didn't move, and that isn't pointing at it. */
+function useMouse() {
+  const last = useRef<{ x: number; y: number }>(undefined);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onMove = ({ clientX, clientY }: MouseEvent) => void (last.current = { x: clientX, y: clientY });
+    window.addEventListener('pointermove', onMove, true);
+    return () => window.removeEventListener('pointermove', onMove, true);
+  }, []);
+  // The browser says that the mouse is over something before it says that it moved.
+  return (event: unknown) => {
+    const { clientX, clientY } = event as MouseEvent;
+    return Platform.OS !== 'web' || clientX !== last.current?.x || clientY !== last.current.y;
+  };
+}
+
 /**
  * Money in above the line and out below it, on one scale. On a wide screen, free money is written
  * under each column. On the phone all columns fit, and a finger can slide over them.
@@ -41,6 +57,7 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
   const styles = useStyles();
   const { wide, scale: themeScale } = useTheme();
   const slide = useSlide(periods, onPick);
+  const movedTo = useMouse();
   const height = (wide ? HEIGHT.wide : HEIGHT.narrow) * themeScale;
   // Deductions can be more than the income of a month. There is nothing to draw then.
   const barsOf = (all: typeof IN, period: PlanPeriod) => all.map(([bar, size]) => [bar, Math.max(0, size(period))] as const).filter(([, minor]) => minor > 0);
@@ -81,7 +98,7 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
             {...chosen(name === picked)}
             aria-current={now.startsWith(name) ? 'date' : undefined}
             onPress={() => onPick(name)}
-            onHoverIn={wide ? () => onPoint(name, true) : undefined}
+            onHoverIn={wide ? (event) => movedTo(event) && onPoint(name, true) : undefined}
             onHoverOut={wide ? () => onPoint(name, false) : undefined}
             style={[styles.column, { minWidth }]}
           >
