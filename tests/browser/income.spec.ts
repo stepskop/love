@@ -491,23 +491,31 @@ test('every place in the menus opens, and is marked as the current one', async (
   for (const name of ['Income', 'Invoices', 'Taxes', 'Spending', 'Investments', 'Settings', 'Overview']) {
     await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name: name === 'Income' ? 'Income streams' : name, exact: true })).toBeVisible();
-    await expect(page.locator('[aria-current=page]')).toHaveText(name);
+    await expect(page.locator('[aria-current=page]')).toHaveAccessibleName(name);
   }
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(status(page)).toHaveText('Everything is saved');
 
   await page.setViewportSize(PHONE);
-  for (const name of ['Income', 'Spending', 'Investments', 'More', 'Overview']) {
+  for (const name of ['Income', 'Spending', 'Investments', 'Overview']) {
     await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     await expect(page.locator('[aria-current=page]')).toHaveText(name);
   }
   for (const name of ['Invoices', 'Taxes', 'Settings']) {
-    await page.getByRole('link', { name: 'More' }).click();
+    await page.getByRole('button', { name: /^More/ }).click();
     await page.getByRole('link', { name: new RegExp(`^${name} `) }).click();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-    await expect(page.locator('[aria-current=page]')).toHaveText('More');
+    await expect(page.getByRole('button', { name: `More, now in ${name}` })).toHaveText(name);
   }
+  // The menu closes without going anywhere.
+  await page.getByRole('button', { name: /^More/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.getByRole('button', { name: /^More/ }).click();
+  await click(page, 'Close menu');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });
 
 test('an unknown address says so', async ({ tab: page, server }) => {

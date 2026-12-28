@@ -23,7 +23,7 @@ test('light and dark follow the system until one is chosen, and the accent can c
   await expect(button(page, 'System')).toHaveAttribute('aria-pressed', 'false');
 
   await button(page, 'Light').click();
-  expect(await color(page, 'New stream', 'background-color')).toBe('rgb(10, 122, 85)');
+  expect(await color(page, 'New stream', 'background-color')).toBe('rgb(31, 95, 208)');
   await button(page, 'Yellow').click();
   await expect.poll(() => color(page, 'New stream', 'background-color')).toBe('rgb(242, 188, 12)');
 });
@@ -108,9 +108,9 @@ test('a field being edited has an accent outline, and only that', async ({ tab: 
       return { border: borderColor, outline: none ? 'none' : `${outlineWidth} ${outlineStyle} ${outlineColor}` };
     });
   await page.getByLabel('Name', { exact: true }).click();
-  await expect.poll(() => edges('Name')).toEqual({ border: 'rgb(10, 122, 85)', outline: 'none' });
+  await expect.poll(() => edges('Name')).toEqual({ border: 'rgb(31, 95, 208)', outline: 'none' });
   await page.getByLabel('To', { exact: true }).focus();
-  await expect.poll(async () => (await edges('To')).outline).toBe('2px solid rgb(10, 122, 85)');
+  await expect.poll(async () => (await edges('To')).outline).toBe('2px solid rgb(31, 95, 208)');
   expect((await edges('Name')).border).toBe('rgb(238, 242, 239)');
 });
 

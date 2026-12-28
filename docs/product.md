@@ -14,8 +14,10 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Navigation
 
-- Desktop: top bar with Overview, Income, Invoices, Taxes, Spending, Investments, and Settings on the right.
-- Phone: bottom tabs Overview, Income, Spending, Investments, More. More leads to Invoices, Taxes and Settings.
+- Desktop: a tile for each of Overview, Income, Invoices, Taxes, Spending and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it, beside the planned year.
+- Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular spending in a month, overdue invoices, and what the portfolio is worth. The last two come with their screens. A tile has no number until there is something to count.
+- Phone: bottom tabs Overview, Income, Spending, Investments, More. Only the open one has its name. More opens a menu over the screen with Invoices, Taxes and Settings. In one of those, the tab has its name.
+- *Choosing another year from the planned year isn’t designed yet, so it is only text.*
 
 ## Overview
 
@@ -125,7 +127,7 @@ Two separate parts:
 - **Connect to a server:** "Hosted for you" or "My own server" with an address. Require `https://`, except for addresses on the home network, which only work at home. Sign in or create an account with a password of at least 12 characters.
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first.
 - **Data:** sync status, sync now, disconnect. Save a backup to one file, and restore it. A browser shows only whether it is connected.
-- **Appearance:** System, Light or Dark, and eleven accent colors. Green is the default.
+- **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.
 

@@ -24,7 +24,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 - Put `card` on `page`. Put `field` only on `card`.
 - Text is `ink`. Second lines are `ink-soft`, labels and hints `ink-muted`.
 - A selected tab, filter or page is `ink` with `on-ink`. The accent is for the main button, links, checkboxes, progress and focus.
-- The accent has eleven versions. Green is the default. For another one, swap `accent` and `accent-text` for `accent-blue`, `accent-tint` for `accent-blue-tint`, and `chart-band` for `accent-blue-band`. Yellow also swaps `on-accent` and `accent-text` for its own two.
+- The accent has eleven versions. Blue is the default, as in the app icon. The plain `accent` tokens are the green one. For another one, swap `accent` and `accent-text` for `accent-blue`, `accent-tint` for `accent-blue-tint`, and `chart-band` for `accent-blue-band`. Yellow also swaps `on-accent` and `accent-text` for its own two.
 - Dark mode is neutral grey and near black, never tinted green. Use the same names; the values change.
 
 ## Type

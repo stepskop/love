@@ -40,7 +40,7 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   for (const text of ['22 700', '13 400', '2 900']) await expect(page.getByText(`${kc(text)} a month`)).toBeVisible();
   await expect(page.getByText(`${kc('63 000')} in ${year}`)).toBeVisible();
   await expect(page.getByText('Planned every month')).toBeVisible();
-  await expect(page.getByText(kc('39 000'), { exact: true })).toBeVisible();
+  await expect(page.getByText(kc('39 000'), { exact: true })).toHaveCount(2); // In the summary and in the navigation.
   await expect(page.getByText(`${kc('531 000')} in ${year}, with one-time spending`)).toBeVisible();
   for (const [name, percent] of [['Home', 51], ['Everyday', 30], ['Extras', 7], ['One-time', 12]]) {
     await expect(page.getByRole('progressbar', { name: `${name}, share of the year` })).toHaveAttribute('aria-valuenow', String(percent));
@@ -71,7 +71,7 @@ test('a price can change from a month on, and yearly spending is in its month', 
   await click(page, 'Save');
   await expect(row(page, 'Rent')).toContainText(`Every month, ${kc('22 000')} from Jul`);
   await expect(page.getByText('Planned a month, on average')).toBeVisible();
-  await expect(page.getByText(kc('21 000'), { exact: true })).toBeVisible();
+  await expect(page.getByText(kc('21 000'), { exact: true })).toHaveCount(2);
 
   await click(page, 'Add to Home');
   await fill(page, { Name: 'Insurance', 'Amount in Kč': '-6000' });

@@ -27,7 +27,7 @@ export const colorTokens = {
     "chartIncome": "{accent}",
     "chartSpending": "#8A968F",
     "chartOnce": "#A86A00",
-    "chartInvesting": "#2B6CB0",
+    "chartInvesting": "#B0307E",
     "chartStripe": "#6F7F76",
     "chartBand": "#5FAE90",
     "chartSecond": "#8CC4AD"
@@ -57,7 +57,7 @@ export const colorTokens = {
     "chartIncome": "{accent}",
     "chartSpending": "#7E7E83",
     "chartOnce": "#E0A23A",
-    "chartInvesting": "#5E9FE0",
+    "chartInvesting": "#E87BB5",
     "chartStripe": "#919196",
     "chartBand": "#2A7A5F",
     "chartSecond": "#6E6E73"
@@ -375,6 +375,12 @@ export const icons = {
     "lineWidth": 2,
     "path": "M3 17 L9 11 L13 14.5 L21 6 M15.5 6 H21 V11.5"
   },
+  "invoices": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M6 3 H15 L19 7 V21 H6 Z M9.5 12 H15.5 M9.5 16 H15.5"
+  },
   "more": {
     "width": 24,
     "height": 24,
@@ -399,10 +405,22 @@ export const icons = {
     "lineWidth": 1.8,
     "path": "M4 4 H20 V10 H4 Z M4 14 H20 V20 H4 Z M7.5 7 H7.51 M7.5 17 H7.51"
   },
+  "settings": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M4 7 H12 M19 7 H20 M15.5 4.5 a2.5 2.5 0 1 0 .01 0 M4 17 H5 M12 17 H20 M8.5 14.5 a2.5 2.5 0 1 0 .01 0"
+  },
   "spending": {
     "width": 24,
     "height": 24,
     "lineWidth": 2,
     "path": "M3 6 H21 V18 H3 Z M3 10.5 H21 M7 14.5 H10"
+  },
+  "taxes": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M6 18 L18 6 M7.5 5 a2 2 0 1 0 .01 0 M16.5 15 a2 2 0 1 0 .01 0"
   }
 } as const;

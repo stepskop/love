@@ -39,9 +39,9 @@ test('the theme is made from the current design system. If this fails, run npm r
 });
 
 describe('colors', () => {
-  test('there are eleven accents, and green is first', () => {
+  test('there are eleven accents, and blue is first', () => {
     expect(accentNames).toHaveLength(11);
-    expect(accentNames[0]).toBe('green');
+    expect(accentNames[0]).toBe('blue');
   });
 
   test.each(every)('%s %s: only real colors, and all text can be read', (mode, accent) => {

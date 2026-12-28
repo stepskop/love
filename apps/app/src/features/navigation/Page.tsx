@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -5,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
 import { makeStyles, size, space, Text, useTheme } from '../../ui';
+import { TopNav } from './TopNav';
 
 interface PageProps {
   /** The Overview has none: its main number is the title. */
@@ -22,11 +24,14 @@ interface PageProps {
 export function Page({ title, intro, above, beside, children }: PageProps) {
   const styles = useStyles();
   const { wide } = useTheme();
+  const focused = useIsFocused();
   const { top } = useSafeAreaInsets();
   const status = useStatus();
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={styles.fill} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[16] }]} keyboardShouldPersistTaps="handled">
+        {/* The screens under this one are still there, and would have it too. */}
+        {wide && focused && <TopNav />}
         {above}
         {title !== undefined && (
           <View style={styles.top}>
@@ -55,7 +60,7 @@ const useStyles = makeStyles(({ colors, wide }) => ({
     maxWidth: wide ? size.page + 2 * space[20] : size.phone,
     alignSelf: 'center',
     paddingHorizontal: wide ? space[20] : space[16],
-    paddingTop: space[32],
+    paddingTop: space[16],
     paddingBottom: wide ? space[56] : space[28],
     gap: wide ? space[20] : space[16],
   },
