@@ -1,10 +1,18 @@
-import { define, evaluate, toMinor, type NamedValue } from './formula';
 import type { Money } from './money';
 import { happensIn, monthsBetween, type Month, type Schedule } from './months';
-import { inside } from './problem';
 
-/** A fixed amount in the smallest unit, or a formula in whole units. */
-export type Amount = { kind: 'fixed'; minor: number } | { kind: 'formula'; expression: string };
+/** An amount that can change over time, such as after a raise. In the smallest unit, and negative for a deduction. */
+export interface ChangingAmount {
+  /** From the first month on. */
+  minor: number;
+  /** Each one applies from its month until the next change. So months can't have two amounts, or none. */
+  changes?: AmountChange[];
+}
+
+export interface AmountChange {
+  from: Month;
+  minor: number;
+}
 
 /** A client or a job. */
 export interface IncomeStream {
@@ -17,10 +25,7 @@ export interface IncomeStream {
 export interface IncomeItem {
   id: string;
   name: string;
-  /** Negative for a deduction. A formula can use `base` and the item's own values. */
-  amount: Amount;
-  /** What the formula needs, such as target = 10%. */
-  values?: NamedValue[];
+  amount: ChangingAmount;
   /** The months in which it is paid. */
   schedule: Schedule;
   /** False for what is only on the invoice, such as office rental. It still counts as income for taxes. */
@@ -47,26 +52,11 @@ export interface IncomePayment {
   reachesBank: boolean;
 }
 
-/** The stream's fixed monthly pay that reaches the bank, in the smallest unit. Formulas know it as `base`. */
-export function basePay(stream: IncomeStream, month: Month): number {
-  let base = 0;
-  for (const { amount, schedule, reachesBank } of stream.items) {
-    const monthly = schedule.kind === 'repeat' && schedule.every === 1;
-    if (monthly && reachesBank && amount.kind === 'fixed' && happensIn(schedule, month)) base += amount.minor;
-  }
-  return base;
-}
-
-/** What one item pays in a month when it is due, before postponing, in the smallest unit. */
-export function itemAmount(stream: IncomeStream, item: IncomeItem, month: Month): number {
-  const { amount } = item;
-  if (amount.kind === 'fixed') return amount.minor;
-  return inside(item, () => {
-    const names: Record<string, number> = {};
-    define(names, 'base', basePay(stream, month) / 100);
-    for (const value of item.values ?? []) define(names, value.key, evaluate(value.expression, names));
-    return toMinor(evaluate(amount.expression, names));
-  });
+/** The amount in a month. The changes can be in any order. */
+export function amountIn({ minor, changes = [] }: ChangingAmount, month: Month): number {
+  let latest: AmountChange | undefined;
+  for (const change of changes) if (change.from <= month && (!latest || change.from >= latest.from)) latest = change;
+  return latest ? latest.minor : minor;
 }
 
 /** Every payment planned from `from` to `to`, with postponed ones in their new month, which can be after `to`. */
@@ -89,7 +79,7 @@ export function incomePayments(
     for (const item of stream.items) {
       for (const month of months) {
         if (!happensIn(item.schedule, month)) continue;
-        let left = itemAmount(stream, item, month);
+        let left = amountIn(item.amount, month);
         const add = (paidIn: Month, minor: number) => {
           if (minor === 0) return;
           const amount = { minor, currency: stream.currency };

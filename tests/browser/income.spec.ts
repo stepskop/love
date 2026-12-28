@@ -1,0 +1,284 @@
+import { addItem, addStream, click, expect, fill, open, row, saveItem, status, test } from './fixtures';
+
+// These run in the real current year, so the plan is for this year or, in December, the next one.
+const now = new Date();
+const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+const PHONE = { width: 390, height: 844 };
+const kc = (text: string) => `${text.replaceAll(' ', '\u00a0')}\u00a0Kč`;
+
+test('the year from the design adds up', async ({ tab: page, server }) => {
+  await open(page, server);
+  await expect(page.getByText('Who pays you?')).toBeVisible();
+  await addStream(page, 'Northwind');
+  await saveItem(page, { name: 'Base pay', amount: '95 000' });
+  await addItem(page, { name: 'Quarterly bonus', amount: '28500', repeats: 'Quarterly' });
+  await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
+  await addItem(page, { name: 'Unpaid week', amount: '-15000', repeats: 'Once', month: `${year}-03` });
+  await addItem(page, { name: 'Conference bonus', amount: '15000', repeats: 'Once', month: `${year}-06` });
+
+  await expect(row(page, 'Quarterly bonus')).toContainText(kc('28 500'));
+  await expect(row(page, 'Quarterly bonus')).toContainText('Jan, Apr, Jul, Oct');
+  await expect(row(page, 'Office rental')).toContainText('Every month, invoice only');
+  await expect(row(page, 'Unpaid week')).toContainText('Once, in March');
+
+  await click(page, 'New stream');
+  await fill(page, { Name: 'Lumen Studio' });
+  await click(page, 'Save');
+  await expect(page.getByRole('heading', { name: 'Lumen Studio' })).toBeVisible();
+  await saveItem(page, { name: 'Retainer', amount: '22000' });
+  await expect(page.getByText(`${kc('1 350 000')} a year`)).toBeVisible();
+  await expect(page.getByText(`${kc('264 000')} a year`)).toBeVisible();
+  await expect(page.getByText(kc('1 614 000'), { exact: true })).toBeVisible();
+  await expect(page.getByText(kc('1 518 000'), { exact: true })).toBeVisible();
+
+  // The address says what is open, so all of it is there after a reload.
+  await row(page, 'Quarterly bonus').click();
+  await expect(page.getByText(`${year} preview, ${kc('114 000')}`)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Amount in Kč')).toHaveValue('28\u00a0500');
+  await expect(page.getByText(kc('1 518 000'), { exact: true })).toBeVisible();
+});
+
+test('an item can be changed, removed and brought back', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await saveItem(page, { name: 'Base pay', amount: '95000' });
+  await fill(page, { 'Amount in Kč': '96 500,50' });
+  await expect(page.getByText(`${year} preview, ${kc('1 158 006')}`)).toBeVisible(); // Before it is saved.
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toContainText(kc('96 500,50'));
+
+  await click(page, 'Remove');
+  await expect(page.getByText('Base pay was removed.')).toBeVisible();
+  await expect(row(page, 'Base pay')).toHaveCount(0);
+  await click(page, 'Undo');
+  await expect(row(page, 'Base pay')).toContainText(kc('96 500,50'));
+
+  await click(page, 'Edit stream');
+  await click(page, 'Remove with its items');
+  await expect(row(page, 'Base pay')).toHaveCount(0);
+  await click(page, 'Undo');
+  await expect(row(page, 'Base pay')).toBeVisible();
+});
+
+test('a raise from a month on leaves the months before as they were', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await saveItem(page, { name: 'Base pay', amount: '95000' });
+  const newAmount = page.getByLabel('New amount in Kč');
+  const from = page.getByLabel('From');
+
+  await click(page, 'Add a change, such as a raise');
+  await newAmount.fill('105000');
+  await from.nth(1).selectOption(`${year}-07`);
+  await expect(page.getByText(`${year} preview, ${kc('1 200 000')}`)).toBeVisible();
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toContainText(`Every month, ${kc('105 000')} from Jul`);
+  await expect(page.getByText(`${kc('1 200 000')} a year`)).toBeVisible();
+
+  await page.reload();
+  await expect(newAmount).toHaveValue('105\u00a0000');
+  await expect(from.nth(1)).toHaveValue(`${year}-07`);
+  await page.getByLabel('To', { exact: true }).selectOption(`${year}-09`);
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toContainText('Jan to Sep');
+  await click(page, 'Remove this change');
+  await click(page, 'Save');
+  await expect(page.getByText(`${kc('855 000')} a year`)).toBeVisible();
+});
+
+test('says what is wrong in the form, and saves nothing until it is right', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await click(page, 'Save');
+  await expect(page.getByText('Enter a name')).toBeVisible();
+  await expect(page.getByText('Enter a number, such as 72 369,50')).toBeVisible();
+
+  await fill(page, { Name: 'Base pay', 'Amount in Kč': '95000' });
+  await click(page, 'Add a change, such as a raise');
+  await fill(page, { 'New amount in Kč': '105000' });
+  await page.getByLabel('From').nth(1).selectOption(`${year}-01`);
+  await expect(page.getByText(`Choose a month after January ${year}`)).toBeVisible();
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toHaveCount(0);
+  await page.getByLabel('From').nth(1).selectOption(`${year}-02`);
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toBeVisible();
+});
+
+test('changes that are not saved are not thrown away by opening something else', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await saveItem(page, { name: 'Base pay', amount: '95000' });
+  await addItem(page, { name: 'Office rental', amount: '8000' });
+  await fill(page, { 'Amount in Kč': '9000' });
+  await row(page, 'Base pay').click();
+  await expect(page.getByRole('alert')).toHaveText('Save or cancel your changes first.');
+  await expect(page.getByLabel('Amount in Kč')).toHaveValue('9000');
+
+  // Another screen and back.
+  await page.getByRole('link', { name: 'Taxes' }).click();
+  await page.getByRole('link', { name: 'Income' }).click();
+  await expect(page.getByLabel('Amount in Kč')).toHaveValue('9000');
+
+  await click(page, 'Cancel');
+  await expect(page.getByRole('alert')).toBeHidden();
+  await row(page, 'Base pay').click();
+  await expect(page.getByLabel('Name')).toHaveValue('Base pay');
+});
+
+test('on a phone the form is its own screen', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await addItem(page, { name: 'Base pay', amount: '95000' });
+  await expect(page).toHaveURL(`${server.url}/income`);
+
+  await row(page, 'Base pay').click();
+  await expect(page.getByRole('heading', { name: 'Base pay' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New stream' })).toBeHidden();
+  const bottom = await page.getByRole('button', { name: 'Add a change' }).boundingBox();
+  const next = await page.getByLabel('To', { exact: true }).boundingBox();
+  expect(next!.y - bottom!.y).toBeLessThan(120); // No hole in the form.
+  await fill(page, { 'Amount in Kč': '96000' });
+  await click(page, 'Back to Income');
+  await expect(page.getByRole('alert')).toHaveText('Save or cancel your changes first.');
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toContainText(kc('96 000'));
+
+  // The browser's back button, and a form opened from its address.
+  await row(page, 'Base pay').click();
+  await expect(page.getByRole('heading', { name: 'Base pay' })).toBeVisible();
+  const address = page.url();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'New stream' })).toBeVisible();
+  await page.goto(address);
+  await expect(page.getByLabel('Amount in Kč')).toHaveValue('96\u00a0000');
+  await click(page, 'Back to Income');
+  await expect(page.getByRole('button', { name: 'New stream' })).toBeVisible();
+  await expect(page.getByLabel('Amount in Kč')).toBeHidden();
+
+  // The tab at the bottom also goes back to the list. A wider window shows both side by side.
+  await row(page, 'Base pay').click();
+  await page.getByRole('link', { name: 'Income' }).click();
+  await expect(page.getByRole('button', { name: 'New stream' })).toBeVisible();
+  await page.goto(address);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole('heading', { name: 'Income streams' })).toBeVisible();
+  await click(page, 'Edit stream');
+  await expect(page.getByRole('heading', { name: 'Edit stream' })).toBeVisible();
+  await page.setViewportSize(PHONE);
+  await click(page, 'Back to Income');
+
+  await row(page, 'Base pay').click();
+  await click(page, 'Remove');
+  await click(page, 'Undo');
+  await expect(row(page, 'Base pay')).toBeVisible();
+});
+
+test('without a connection nothing is lost: the form stays, and saving works once the server is back', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await saveItem(page, { name: 'Office rental', amount: '8000' });
+
+  await server.stop();
+  await click(page, 'Add income or deduction');
+  await fill(page, { Name: 'Bonus', 'Amount in Kč': '500' });
+  await click(page, 'Save');
+  await expect(page.getByText('This was not saved. There is no connection to the server.')).toBeVisible();
+  await expect(page.getByText('There is no connection to the server. Changes can’t be saved until it is back.')).toBeVisible();
+  await expect(row(page, 'Office rental')).toBeVisible(); // What was on the screen stays.
+  await expect(page.getByLabel('Name')).toHaveValue('Bonus');
+
+  await server.start();
+  await click(page, 'Save');
+  await expect(row(page, 'Bonus')).toHaveCount(1);
+  await expect(page.getByText('Changes can’t be saved until it is back.')).toBeHidden();
+});
+
+test('says when a removal was not saved', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await saveItem(page, { name: 'Office rental', amount: '8000' });
+  await server.stop();
+  await click(page, 'Remove');
+  await expect(page.getByText('This was not removed. There is no connection to the server.')).toBeVisible();
+  await expect(row(page, 'Office rental')).toBeVisible();
+});
+
+test('opens by itself when the server comes back', async ({ tab: page, server }) => {
+  // The page itself comes from the server, so only its data can be missing.
+  let broken = true;
+  await page.route('**/api/**', (route) => (broken ? route.abort() : route.continue()));
+  await page.goto(`${server.url}/income`);
+  await expect(page.getByText('There is no connection to the server.').first()).toBeVisible();
+  broken = false;
+  await expect(page.getByRole('button', { name: 'New stream' })).toBeVisible({ timeout: 15_000 });
+});
+
+test('another browser gets the changes, but not over what is being typed', async ({ newBrowser, server }) => {
+  test.setTimeout(60_000);
+  const [a, b] = await Promise.all([0, 1].map(async () => (await newBrowser()).newPage()));
+  await open(a!, server);
+  await open(b!, server);
+  await addStream(a!, 'Northwind');
+  await saveItem(a!, { name: 'Office rental', amount: '8000' });
+  await expect(row(b!, 'Office rental')).toBeVisible({ timeout: 15_000 }); // It looks every 10 seconds.
+  await expect(b!.getByLabel('Amount in Kč')).toHaveValue('8\u00a0000');
+
+  await fill(b!, { Name: 'Desk rental' });
+  await fill(a!, { 'Amount in Kč': '9000' });
+  await click(a!, 'Save');
+  await expect(row(b!, 'Office rental')).toContainText(kc('9 000'), { timeout: 15_000 });
+  await expect(b!.getByLabel('Name')).toHaveValue('Desk rental');
+  // Only the name was changed here, so the new amount from the other browser stays.
+  await click(b!, 'Save');
+  await expect(row(b!, 'Desk rental')).toContainText(kc('9 000'));
+  await expect(b!.getByLabel('Amount in Kč')).toHaveValue('9\u00a0000');
+  await expect(row(a!, 'Desk rental')).toContainText(kc('9 000'), { timeout: 15_000 });
+  await expect(a!.getByLabel('Name')).toHaveValue('Desk rental');
+});
+
+test('many saves from three tabs at once are all kept', async ({ newBrowser, server }) => {
+  const context = await newBrowser();
+  const tabs = [await context.newPage(), await context.newPage(), await context.newPage()];
+  await open(tabs[0]!, server);
+  await addStream(tabs[0]!, 'Northwind');
+  await open(tabs[1]!, server);
+  await open(tabs[2]!, server);
+  await Promise.all(
+    tabs.map(async (tab, t) => {
+      for (let i = 0; i < 5; i++) await addItem(tab, { name: `Tab ${t} item ${i}`, amount: `${i}` });
+    }),
+  );
+  for (const tab of tabs) await expect(tab.getByRole('button', { name: /^Tab \d item/ })).toHaveCount(15, { timeout: 15_000 });
+});
+
+test('every place in the menus opens, and is marked as the current one', async ({ tab: page, server }) => {
+  await page.goto(server.url);
+  for (const name of ['Income', 'Invoices', 'Taxes', 'Spending', 'Investments', 'Settings', 'Overview']) {
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { name: name === 'Income' ? 'Income streams' : name, exact: true })).toBeVisible();
+    await expect(page.locator('[aria-current=page]')).toHaveText(name);
+  }
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(status(page)).toHaveText('Everything is saved');
+
+  await page.setViewportSize(PHONE);
+  for (const name of ['Income', 'Spending', 'Investments', 'More', 'Overview']) {
+    await page.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.locator('[aria-current=page]')).toHaveText(name);
+  }
+  for (const name of ['Invoices', 'Taxes', 'Settings']) {
+    await page.getByRole('link', { name: 'More' }).click();
+    await page.getByRole('link', { name: new RegExp(`^${name} `) }).click();
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.locator('[aria-current=page]')).toHaveText('More');
+  }
+});
+
+test('an unknown address says so', async ({ tab: page, server }) => {
+  await page.goto(`${server.url}/nowhere`);
+  await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+});

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { incomePayments, monthsBetween, PlanError, type Postponement } from './index';
+import { incomePayments, monthsBetween, type Postponement } from './index';
 import { addMonths, dayIn, happensIn } from './index';
 import { sample } from './sample';
 
@@ -49,37 +49,24 @@ describe('income', () => {
     expect(paid(moves, '2027-04', 'unpaid')).toBe(-5_000_00);
   });
 
-  test('base is the fixed monthly pay of that month, without what is only on the invoice', () => {
+  test('a raise applies from its month on, and the months before stay as they were', () => {
     const { streams: raised } = sample();
-    raised[0]!.items.push({
-      id: 'raise',
-      name: 'Raise',
-      amount: { kind: 'fixed', minor: 5_000_00 },
-      schedule: { kind: 'repeat', every: 1, from: '2027-07' },
-      reachesBank: true,
-    });
-    // Repeats, but isn't monthly pay.
-    raised[0]!.items.push({
-      id: 'thirteenth',
-      name: 'Yearly bonus',
-      amount: { kind: 'fixed', minor: 50_000_00 },
-      schedule: { kind: 'repeat', every: 12, from: '2027-04' },
-      reachesBank: true,
-    });
-    const bonuses = incomePayments(raised, [], '2027-01', '2027-12').filter((payment) => payment.itemId === 'bonus');
-    expect(bonuses.map((payment) => payment.amount.minor)).toEqual([28_500_00, 28_500_00, 30_000_00, 30_000_00]);
+    // The order in which the changes are saved doesn't matter.
+    raised[0]!.items[0]!.amount = { minor: 95_000_00, changes: [{ from: '2027-10', minor: 110_000_00 }, { from: '2027-07', minor: 105_000_00 }] };
+    // A bonus is paid in January, April, July and October. This one is lower once.
+    raised[0]!.items[1]!.amount = { minor: 28_500_00, changes: [{ from: '2027-04', minor: 22_800_00 }, { from: '2027-06', minor: 31_500_00 }] };
+    const amounts = (id: string) =>
+      incomePayments(raised, [], '2027-01', '2027-12')
+        .filter((payment) => payment.itemId === id)
+        .map((payment) => payment.amount.minor / 100);
+    expect(amounts('base')).toEqual([...Array(6).fill(95_000), ...Array(3).fill(105_000), ...Array(3).fill(110_000)]);
+    expect(amounts('bonus')).toEqual([28_500, 22_800, 31_500, 31_500]);
   });
 
-  test('says which item has a wrong formula', () => {
-    const { streams: broken } = sample();
-    broken[0]!.items[1]!.values = [];
-    let error: unknown;
-    try {
-      incomePayments(broken, [], '2027-01', '2027-01');
-    } catch (caught) {
-      error = caught;
-    }
-    expect(error).toBeInstanceOf(PlanError);
-    expect(error).toMatchObject({ itemId: 'bonus', message: 'Quarterly bonus: Unknown name: target' });
+  test('a change to zero pauses an item', () => {
+    const { streams: paused } = sample();
+    paused[0]!.items[0]!.amount = { minor: 1_00, changes: [{ from: '2027-03', minor: 0 }, { from: '2027-05', minor: 2_00 }] };
+    const months = incomePayments(paused, [], '2027-01', '2027-06').filter((payment) => payment.itemId === 'base');
+    expect(months.map((payment) => payment.paidIn)).toEqual(['2027-01', '2027-02', '2027-05', '2027-06']);
   });
 });

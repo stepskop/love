@@ -57,19 +57,27 @@ love/
 - Screens take components from `ui/` and styles from `makeStyles`, which passes the theme: colors for light or dark with the chosen accent, and `wide`.
 - **`wide` is from 900 px**, where a list fits beside its form. Narrower windows get the phone layout. The design has no number for this.
 - Every weight of a font is its own family, because Android can't pick a weight from one. So use the `type` of `Text`, and never `fontWeight`.
-- `/#components` shows every component on one page, to look at and to test. On a phone, start with `EXPO_PUBLIC_COMPONENTS=1`.
+- `/components` shows every component on one page, to look at and to test. On a phone, open `love://components`. No link in the app leads there.
 - `Select` is the only component with a web file, because each platform has its own list.
-- Not there yet: the two navigation bars, the table and the charts. They come with the first screen that uses them. The chosen appearance isn't saved yet.
+- Not there yet: the table and the charts. They come with the first screen that uses them. The chosen appearance isn't saved yet.
+
+## Navigation
+
+- Expo Router. A file in `src/app/` is an address. It only names the screen, which lives in `features/`. A new screen also has to be listed in its `_layout.tsx`, or it is never shown.
+- `Bars.tsx` has the top bar for wide screens and the tabs for phones. `Page` is the frame of every screen.
+- **A form beside its list on a wide screen is its own screen on a phone.** Both are the same component. What is open is in the address: `/income?open=<id>` when wide, `/income/<id>` when narrow. So the back button and a reload work.
+- The browser gets the app in one file (`asyncRoutes: false`). With one file for each screen, a tab that stays open during an update of the server would look for files that are gone.
+- `react-native-web` is pinned in the root `package.json` (`overrides`). Expo Router brings a newer copy otherwise, and two copies don't share the theme and the styles.
 
 ## Data in the app
 
 Screens read and save through one interface, `Store`, and don't know what is behind it:
 
 ```ts
-await store.list('income_rule');                    // typed objects
+await store.list('income_item');                    // typed objects
 await store.save([
-  { kind: 'income_rule', id, fields: { amount } },  // several objects, all or none
-  { kind: 'income_rule', id: other, deleted: true },
+  { kind: 'income_item', id, fields: { amount } },  // several objects, all or none
+  { kind: 'income_item', id: other, deleted: true },
 ]);
 ```
 
@@ -111,7 +119,7 @@ A change is one field of one item:
 ```
 id          UUIDv7, created on the device
 editId      the same for all changes that were saved together
-entity      "income_rule"
+entity      "income_item"
 entityId    UUIDv7
 field       "amount"
 value       JSON
@@ -138,7 +146,7 @@ seq         given by the server, always increasing for the account
 - The rule is written twice: in TypeScript in `packages/core/src/changes.ts`, used by the server, and in SQL in `data/tables.ts`, because a phone's first sync would be slow otherwise. A test makes random edits on several devices and in the browser, and checks that all of them end up the same.
 - Keep the older value in the history, so it can be restored.
 - **Deleting** marks an item as deleted. A deleted item stays deleted, even if another device edited it offline. It can be restored by the user.
-- **Some values belong together and sync as one field:** an amount with its kind and formula, a schedule, the AutoInvest split, and money with its currency.
+- **Some values belong together and sync as one field:** an amount with its later changes, a schedule, the AutoInvest split, and money with its currency.
 - Order lists with a sortable position on each item, not by syncing a whole list.
 
 ### Never synced

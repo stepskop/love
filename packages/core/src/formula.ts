@@ -107,6 +107,9 @@ export function evaluate(source: string, names: Readonly<Record<string, number>>
   return value;
 }
 
+/** A fixed amount in the smallest unit, or a formula in whole units. */
+export type Amount = { kind: 'fixed'; minor: number } | { kind: 'formula'; expression: string };
+
 /** Turns a result in whole units into the smallest unit. This is the one place where a calculation is rounded. */
 export function toMinor(value: number): number {
   return roundHalfAway(value * 100);

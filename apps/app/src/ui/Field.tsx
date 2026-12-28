@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { TextInput, type TextInputProps } from 'react-native';
+import { Platform, TextInput, type TextInputProps } from 'react-native';
 
 import { Labelled, type LabelledProps } from './Labelled';
 import { textStyle } from './Text';
@@ -9,8 +9,8 @@ import { radius, size, space } from './tokens';
 export interface FieldProps extends LabelledProps {
   value: string;
   onChangeText(value: string): void;
-  /** `amount` opens the number keyboard, `formula` uses the formula font. Put the unit in the label: "Goal, €". */
-  kind?: 'text' | 'amount' | 'formula' | 'password';
+  /** `amount` opens the number keyboard, `signed` one that also has a minus, `formula` uses the formula font. Put the unit in the label: "Goal, €". */
+  kind?: 'text' | 'amount' | 'signed' | 'formula' | 'password';
   /** Numbers are aligned right in lists and left in forms. */
   align?: 'left' | 'right';
   placeholder?: string;
@@ -23,6 +23,8 @@ const NO_CORRECTIONS: TextInputProps = { autoCapitalize: 'none', autoCorrect: fa
 const KIND: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
   text: {},
   amount: { ...NO_CORRECTIONS, inputMode: 'decimal' },
+  // The decimal keyboard of the iPhone has no minus, neither in the app nor in Safari.
+  signed: { ...NO_CORRECTIONS, ...Platform.select<TextInputProps>({ ios: { keyboardType: 'numbers-and-punctuation' }, android: { keyboardType: 'numeric' } }) },
   // Without this the phone turns "base" into "Base", which is another name.
   formula: NO_CORRECTIONS,
   password: { ...NO_CORRECTIONS, secureTextEntry: true },

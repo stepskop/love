@@ -4,11 +4,6 @@ export interface Money {
   currency: string;
 }
 
-export function isMoney(value: unknown): value is Money {
-  const money = value as Money | null;
-  return typeof money === 'object' && money !== null && Number.isSafeInteger(money.minor) && typeof money.currency === 'string';
-}
-
 /** Reads what a person typed, such as "72 369,50". Works on the digits, so no float is involved. */
 export function parseMoney(text: string, currency: string): Money | undefined {
   const match = /^([-−]?)(\d+)(?:[.,](\d{1,2}))?$/.exec(text.replace(/\s/g, ''));

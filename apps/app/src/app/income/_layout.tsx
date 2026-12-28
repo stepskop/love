@@ -1,0 +1,17 @@
+import { Stack } from 'expo-router';
+
+import { IncomeProvider } from '../../features/income/IncomeProvider';
+
+/** So that a form opened directly still has the list to go back to. */
+export const unstable_settings = { anchor: 'index' };
+
+export default function Layout() {
+  return (
+    <IncomeProvider>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="[item]" />
+      </Stack>
+    </IncomeProvider>
+  );
+}

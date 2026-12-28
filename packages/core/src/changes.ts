@@ -1,4 +1,5 @@
-import { isMoney } from './money';
+import type { ChangingAmount } from './income';
+import { isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
 import { uuidv7 } from './uuid';
 
@@ -29,8 +30,24 @@ export const isKind = (text: string): text is Kind => Object.hasOwn(KINDS, text)
 
 const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is FieldTypes[T] } = {
   text: (value) => typeof value === 'string',
-  money: isMoney,
+  boolean: (value) => typeof value === 'boolean',
+  amount: isAmount,
+  schedule: isSchedule,
 };
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+function isAmount(value: unknown): value is ChangingAmount {
+  const { minor, changes = [] } = asRecord(value);
+  return Number.isSafeInteger(minor) && Array.isArray(changes) && changes.every((one) => isMonth(asRecord(one).from) && Number.isSafeInteger(asRecord(one).minor));
+}
+
+function isSchedule(value: unknown): value is Schedule {
+  const { kind, every, from, to, month } = asRecord(value);
+  if (kind === 'once') return isMonth(month);
+  return kind === 'repeat' && Number.isSafeInteger(every) && (every as number) >= 1 && isMonth(from) && (to === undefined || isMonth(to));
+}
 
 /** Values can come from another version of the app, so an unknown field or a wrong shape is possible. */
 export function isValid(kind: Kind, field: string, value: unknown): boolean {

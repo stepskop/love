@@ -117,7 +117,7 @@ components:
         editId:
           type: string
           description: The same for all changes that were saved together. Send them in one request, one after the other.
-        entity: { type: string, example: income_rule }
+        entity: { type: string, example: income_item }
         entityId: { type: string, description: 'UUIDv7, lowercase' }
         field: { type: string, example: amount }
         value:

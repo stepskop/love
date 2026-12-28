@@ -1,0 +1,18 @@
+import type { Status } from './store';
+
+export function describeStatus(status: Status): string {
+  switch (status.kind) {
+    case 'saved':
+      return 'Saved on this device';
+    case 'waiting':
+      return `Saved on this device. ${status.count} ${status.count === 1 ? 'change' : 'changes'} waiting to sync`;
+    case 'synced':
+      return 'Synced';
+    case 'failed':
+      return `Sync failed: ${status.message}. Your data is saved on this device.`;
+    case 'online':
+      return 'Everything is saved';
+    case 'offline':
+      return `${status.message} Changes can’t be saved until it is back.`;
+  }
+}

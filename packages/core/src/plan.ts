@@ -1,5 +1,5 @@
-import { evaluate, roundHalfAway, toMinor } from './formula';
-import { incomePayments, type Amount, type IncomePayment, type IncomeStream, type Postponement } from './income';
+import { evaluate, roundHalfAway, toMinor, type Amount } from './formula';
+import { incomePayments, type IncomePayment, type IncomeStream, type Postponement } from './income';
 import type { Money } from './money';
 import { happensIn, monthsBetween, yearOf, type Month, type Schedule } from './months';
 import { inside } from './problem';

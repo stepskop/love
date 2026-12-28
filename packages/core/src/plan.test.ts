@@ -12,7 +12,7 @@ const pay = (minor: number, currency = 'CZK', from = '2027-01'): Plan['streams']
     id: 'job',
     name: 'Job',
     currency,
-    items: [{ id: 'pay', name: 'Pay', amount: { kind: 'fixed', minor }, schedule: { kind: 'repeat', every: 1, from }, reachesBank: true }],
+    items: [{ id: 'pay', name: 'Pay', amount: { minor }, schedule: { kind: 'repeat', every: 1, from }, reachesBank: true }],
   },
 ];
 
