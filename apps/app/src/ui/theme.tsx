@@ -112,22 +112,32 @@ export function makeStyles<T extends Styles<T>>(create: (theme: Theme) => T): ()
 }
 
 /**
- * The open list of a dropdown. Chrome and Edge open their usual list as a separate window, which is white
- * until its colors fade in, so it flashes in dark mode. `base-select` draws the list in the page instead.
- * Browsers without it, and phones, keep their own list. React styles can't reach the parts of a list.
+ * The open list of a dropdown. Browsers open their usual list as a separate window, which is white until its
+ * colors fade in, so it flashes in dark mode. In Chrome and Edge `base-select` draws it in the page instead.
+ * The others get `SelectList`, and phones keep their own. React styles can't reach the parts of a list.
  */
 function dropdowns({ colors, scale }: Pick<Theme, 'colors' | 'scale'>) {
   const px = (value: number) => `${value * scale}px`;
+  const list = `box-sizing:border-box;padding:${px(space[4])};max-height:${px(LIST_HEIGHT)};border:1px solid ${colors.buttonQuiet};border-radius:${px(radius.field)};background:${colors.field};color:${colors.ink};box-shadow:0 8px 24px rgb(0 0 0/.25);overscroll-behavior:contain`;
+  const option = `box-sizing:border-box;min-height:${px(size.touch)};padding:0 ${px(space[8])};border-radius:${px(radius.chip)};outline:0`;
+  const shade = `background:${shades(colors).quiet}`;
+  const ring = `outline:2px solid ${colors.accent};outline-offset:-2px`;
   return `
 select{appearance:none}
+.love-list{${list};position:fixed;inset:auto;margin:0;overflow:auto;outline:0;cursor:default;user-select:none}
+.love-list>*{${option};display:flex;align-items:center;gap:${px(space[8])}}
+.love-list>*::before{content:'✓';visibility:hidden}
+.love-list>[aria-selected=true]::before{visibility:visible}
+.love-list>[data-active]{${shade}}
+.love-list>[data-active=keyboard]{${ring}}
 @supports (appearance:base-select){@media (hover:hover) and (pointer:fine){
 select,::picker(select){appearance:base-select}
 select{align-items:center}
 select::picker-icon{display:none}
-::picker(select){box-sizing:border-box;margin:${px(space[4])} 0;padding:${px(space[4])};max-height:${px(LIST_HEIGHT)};border:1px solid ${colors.buttonQuiet};border-radius:${px(radius.field)};background:${colors.field};color:${colors.ink};box-shadow:0 8px 24px rgb(0 0 0/.25)}
-option{box-sizing:border-box;min-height:${px(size.touch)};padding:0 ${px(space[8])};border-radius:${px(radius.chip)};outline:0}
-option:hover,option:focus-visible{background:${shades(colors).quiet}}
-option:focus-visible{outline:2px solid ${colors.accent};outline-offset:-2px}
+::picker(select){${list};margin:${px(space[4])} 0}
+option{${option}}
+option:hover,option:focus-visible{${shade}}
+option:focus-visible{${ring}}
 }}`;
 }
 

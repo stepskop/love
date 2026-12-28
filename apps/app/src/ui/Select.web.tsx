@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { FADE_MS } from './between';
@@ -6,6 +6,7 @@ import { shades } from './colors';
 import { Icon } from './Icon';
 import { Labelled } from './Labelled';
 import type { SelectProps } from './Select.shared';
+import { needsList, opensList, SelectList } from './SelectList';
 import { textStyle } from './Text';
 import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
@@ -17,19 +18,33 @@ export function Select<T extends string>({ label, hint, error, value, options, o
   const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [open, setOpen] = useState(false);
+  const field = useRef<HTMLSelectElement>(null);
   const { colors } = theme;
   const { fontFamily, fontSize } = textStyle('bodyStrong', theme);
-  const edge = focused ? `2px solid ${colors.accent}` : error === undefined ? 'none' : `1px solid ${colors.loss}`;
+  const edge = focused || open ? `2px solid ${colors.accent}` : error === undefined ? 'none' : `1px solid ${colors.loss}`;
   return (
     <Labelled id={id} label={label} hint={hint} error={error}>
       <View style={disabled && { opacity: 0.6 }}>
         <select
+          ref={field}
           aria-labelledby={`${id}-label`}
           aria-describedby={(error ?? hint) === undefined ? undefined : `${id}-hint`}
           aria-invalid={error !== undefined}
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value as T)}
+          onMouseDown={(event) => {
+            if (event.button !== 0 || !needsList()) return;
+            event.preventDefault(); // The browser's own list.
+            setOpen(!open);
+            if (open) field.current?.focus({ preventScroll: true });
+          }}
+          onKeyDown={(event) => {
+            if (!opensList(event) || !needsList()) return;
+            event.preventDefault();
+            setOpen(true);
+          }}
           onFocus={() => setFocused(true)}
           onPointerEnter={({ pointerType }) => setHovered(pointerType === 'mouse')}
           onPointerLeave={() => setHovered(false)}
@@ -57,6 +72,21 @@ export function Select<T extends string>({ label, hint, error, value, options, o
         <View style={styles.arrow}>
           <Icon name="open" color="inkMuted" />
         </View>
+        {open && (
+          <SelectList
+            labelledBy={`${id}-label`}
+            field={field}
+            value={value}
+            options={options}
+            scale={theme.scale}
+            font={{ fontFamily, fontSize }}
+            onChoose={onChange}
+            onClose={(back) => {
+              setOpen(false);
+              if (back) field.current?.focus({ preventScroll: true });
+            }}
+          />
+        )}
       </View>
     </Labelled>
   );

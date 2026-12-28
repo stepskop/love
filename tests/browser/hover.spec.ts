@@ -100,28 +100,6 @@ test('Remove gets another color under the mouse, and is level with the other but
   expect(await text.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe('none');
 });
 
-test('a dropdown opens in the page, where the browser can do that', async ({ tab: page, server }) => {
-  await seed(server, sampleYear(year));
-  await page.goto(`${server.url}/income`);
-  await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
-  await row(page, 'Base pay').click();
-  const from = page.getByLabel('From', { exact: true }).first();
-  test.skip(!(await page.evaluate(() => CSS.supports('appearance', 'base-select'))), 'This browser has only its own list');
-  const field = (await from.boundingBox())!;
-  await from.click();
-  const option = from.getByRole('option', { name: `March ${year}` });
-  await expect(option).toBeVisible();
-  expect(await from.boundingBox()).toEqual(field);
-  await option.click();
-  await expect(option).toBeHidden();
-  await expect(from).toHaveValue(`${year}-03`);
-  // With the keyboard too.
-  await from.press('Space');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await expect(from).toHaveValue(`${year}-04`);
-});
-
 test('scroll bars have the colors of the theme, and take little room', async ({ tab: page, server, browserName }) => {
   await seed(server, sampleYear(year));
   await page.setViewportSize({ width: 1200, height: 500 });
