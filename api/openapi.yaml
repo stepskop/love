@@ -1,0 +1,100 @@
+openapi: 3.0.3
+info:
+  title: Love sync
+  version: 0.1.0
+  description: Sends and fetches changes. The rules are in docs/architecture.md, under "Sync".
+paths:
+  /api/v1/changes:
+    get:
+      operationId: fetchChanges
+      summary: Every change after a number this device has already seen
+      parameters:
+        - name: after
+          in: query
+          description: The highest `seq` this device has seen, or 0.
+          schema: { type: integer, format: int64, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: The next changes, in order. Fetch again while `hasMore` is true.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FetchedChanges' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: sendChanges
+      summary: Send changes made on this device
+      description: >
+        All of them are saved, or none. Safe to repeat: a change id the server already has is not
+        saved again, and is answered the same way as the first time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SentChanges' }
+      responses:
+        '200':
+          description: One answer for each change that was sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AcceptedChanges' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  responses:
+    Error:
+      description: Something went wrong
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Change:
+      type: object
+      description: One field of one item
+      required: [id, entity, entityId, field, value, editedAt, deviceId]
+      properties:
+        id: { type: string, description: 'UUIDv7, lowercase' }
+        entity: { type: string, example: income_rule }
+        entityId: { type: string, description: 'UUIDv7, lowercase' }
+        field: { type: string, example: amount }
+        value:
+          description: Any JSON value. The server stores it without knowing what it means.
+          x-go-type: json.RawMessage
+        editedAt: { type: integer, format: int64, description: Milliseconds since 1970 }
+        deviceId: { type: string }
+    StoredChange:
+      allOf:
+        - $ref: '#/components/schemas/Change'
+        - type: object
+          required: [seq]
+          properties:
+            seq: { type: integer, format: int64, description: Always increases for the account }
+    SentChanges:
+      type: object
+      required: [changes]
+      properties:
+        changes: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/Change' } }
+    AcceptedChange:
+      type: object
+      required: [id, seq, editedAt]
+      properties:
+        id: { type: string }
+        seq: { type: integer, format: int64 }
+        editedAt:
+          type: integer
+          format: int64
+          description: The time that counts. Earlier than what was sent if that was in the future.
+    AcceptedChanges:
+      type: object
+      required: [changes]
+      properties:
+        changes: { type: array, items: { $ref: '#/components/schemas/AcceptedChange' } }
+    FetchedChanges:
+      type: object
+      required: [changes, hasMore]
+      properties:
+        changes: { type: array, items: { $ref: '#/components/schemas/StoredChange' } }
+        hasMore: { type: boolean }
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }

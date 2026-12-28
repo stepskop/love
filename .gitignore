@@ -5,5 +5,13 @@ dist/
 *.db-*
 .env*
 !.env.example
-server/internal/web/dist/
 .DS_Store
+/data/
+/bin/
+test-results/
+playwright-report/
+
+# Go only compiles if the embedded folder exists, so keep it but not its contents.
+!server/internal/web/dist/
+server/internal/web/dist/*
+!server/internal/web/dist/.gitkeep
