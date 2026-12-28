@@ -54,7 +54,7 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await saveItem(page, { name: 'Base pay', amount: '100000' });
   await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
   await page.getByRole('link', { name: 'Spending' }).click();
-  await expect(page.getByText(kc('100 000'), { exact: true })).toBeVisible();
+  await expect(page.getByText('Average income before tax').locator('..')).toContainText(kc('100 000')); // The Income screen is still there, but hidden.
   await expect(page.getByText(kc('−5 250'), { exact: true })).toBeVisible();
   await expect(page.getByText(kc('55 750'), { exact: true })).toBeVisible();
   await expect(page.getByText('Taxes aren’t counted yet.')).toBeVisible();
