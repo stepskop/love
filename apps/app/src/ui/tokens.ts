@@ -36,21 +36,21 @@ export const colorTokens = {
     "chartThird": "#6B6B72"
   },
   "dark": {
-    "page": "#111112",
-    "card": "#1C1C1E",
-    "field": "#2C2C2F",
-    "buttonQuiet": "#343437",
-    "line": "#303033",
+    "page": "#000000",
+    "card": "#0D0D0F",
+    "field": "#1E1E21",
+    "buttonQuiet": "#2A2A2E",
+    "line": "#232326",
     "controlEdge": "#7E7E83",
     "ink": "#F2F2F3",
     "inkSoft": "#B8B8BC",
     "inkMuted": "#A3A3A8",
     "onInk": "{card}",
     "accent": "#6EA3FF",
-    "onAccent": "#1C1C1E",
+    "onAccent": "#0D0D0F",
     "accentText": "#6EA3FF",
     "accentTextHover": "#A3C4FF",
-    "accentTint": "#25324A",
+    "accentTint": "#1B273D",
     "profit": "#5CC9A0",
     "loss": "#F08F6A",
     "lossFill": "#E06A3E",
@@ -87,7 +87,7 @@ export const accentTokens = {
       "accent": "#3FB98E",
       "accentText": "#5CC9A0",
       "chartBand": "#2A7A5F",
-      "accentTint": "#323235"
+      "accentTint": "#242428"
     }
   },
   "ink": {
@@ -101,7 +101,7 @@ export const accentTokens = {
       "accent": "#F2F2F3",
       "accentText": "#F2F2F3",
       "chartBand": "#6A6A71",
-      "accentTint": "#323235"
+      "accentTint": "#242428"
     }
   },
   "violet": {
@@ -115,7 +115,7 @@ export const accentTokens = {
       "accent": "#A98BFF",
       "accentText": "#A98BFF",
       "chartBand": "#5B4896",
-      "accentTint": "#332B4B"
+      "accentTint": "#28223B"
     }
   },
   "raspberry": {
@@ -129,7 +129,7 @@ export const accentTokens = {
       "accent": "#F07AB2",
       "accentText": "#F07AB2",
       "chartBand": "#8A3F66",
-      "accentTint": "#43283A"
+      "accentTint": "#35202E"
     }
   },
   "indigo": {
@@ -143,7 +143,7 @@ export const accentTokens = {
       "accent": "#8F8CFF",
       "accentText": "#8F8CFF",
       "chartBand": "#4A4796",
-      "accentTint": "#2C2B4A"
+      "accentTint": "#23223A"
     }
   },
   "sky": {
@@ -157,7 +157,7 @@ export const accentTokens = {
       "accent": "#5CC4F5",
       "accentText": "#5CC4F5",
       "chartBand": "#2A6785",
-      "accentTint": "#203845"
+      "accentTint": "#192C37"
     }
   },
   "steel": {
@@ -171,7 +171,7 @@ export const accentTokens = {
       "accent": "#A3BAD6",
       "accentText": "#A3BAD6",
       "chartBand": "#50647D",
-      "accentTint": "#2E3742"
+      "accentTint": "#242B34"
     }
   },
   "plum": {
@@ -185,7 +185,7 @@ export const accentTokens = {
       "accent": "#D39ACD",
       "accentText": "#D39ACD",
       "chartBand": "#75496F",
-      "accentTint": "#3D2B3B"
+      "accentTint": "#30222F"
     }
   },
   "fuchsia": {
@@ -199,7 +199,7 @@ export const accentTokens = {
       "accent": "#EC82F7",
       "accentText": "#EC82F7",
       "chartBand": "#87418F",
-      "accentTint": "#42264A"
+      "accentTint": "#341E3A"
     }
   },
   "yellow": {
@@ -215,8 +215,8 @@ export const accentTokens = {
       "accent": "#FFD233",
       "accentText": "#FFD233",
       "chartBand": "#84701F",
-      "accentTint": "#3C3620",
-      "onAccent": "#1C1C1E",
+      "accentTint": "#2F2B19",
+      "onAccent": "#0D0D0F",
       "chartOnce": "#5E9FE0"
     }
   }
