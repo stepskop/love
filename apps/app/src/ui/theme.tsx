@@ -2,7 +2,8 @@ import { setBackgroundColorAsync } from 'expo-system-ui';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useColorScheme, useWindowDimensions, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
-import { colorsFor, DEFAULT_ACCENT, type Accent, type Colors, type Mode } from './colors';
+import { DEFAULT_APPEARANCE, type Appearance } from './appearance';
+import { colorsFor, type Colors, type Mode } from './colors';
 import { size } from './tokens';
 
 /** From this width there is room for a list and its form side by side. Narrower screens get the phone layout. */
@@ -25,12 +26,6 @@ export interface Theme {
   scale: number;
 }
 
-export interface Appearance {
-  /** "system" follows the phone or computer. */
-  mode: 'system' | Mode;
-  accent: Accent;
-}
-
 interface ThemeContext {
   theme: Theme;
   appearance: Appearance;
@@ -39,9 +34,17 @@ interface ThemeContext {
 
 const Context = createContext<ThemeContext | undefined>(undefined);
 
-/** Everything in `ui` needs this around it. The appearance isn't saved yet: that comes with Settings. */
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [appearance, setAppearance] = useState<Appearance>({ mode: 'system', accent: DEFAULT_ACCENT });
+interface ThemeProviderProps {
+  /** What was chosen before. */
+  initial?: Appearance;
+  /** Saves what is chosen now. */
+  onChange?(appearance: Appearance): void;
+  children: ReactNode;
+}
+
+/** Everything in `ui` needs this around it. */
+export function ThemeProvider({ initial = DEFAULT_APPEARANCE, onChange, children }: ThemeProviderProps) {
+  const [appearance, setAppearance] = useState(initial);
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const mode = appearance.mode === 'system' ? system : appearance.mode;
   const wide = useWindowDimensions().width >= WIDE_FROM;
@@ -49,7 +52,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide, scale: wide ? SCALE.wide : SCALE.narrow }), [mode, appearance.accent, wide]);
   useEffect(() => paintOutside(theme), [theme]);
 
-  const value = useMemo(() => ({ theme, appearance, setAppearance }), [theme, appearance]);
+  const value = useMemo(() => {
+    const choose = (next: Appearance) => {
+      setAppearance(next);
+      onChange?.(next);
+    };
+    return { theme, appearance, setAppearance: choose };
+  }, [theme, appearance, onChange]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

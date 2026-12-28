@@ -60,7 +60,7 @@ love/
 - Every weight of a font is its own family, because Android can't pick a weight from one. So use the `type` of `Text`, and never `fontWeight`.
 - `/components` shows every component on one page, to look at and to test. On a phone, open `love://components`. No link in the app leads there.
 - `Select` is the only component with a web file, because each platform has its own list.
-- Not there yet: the table and the charts. They come with the first screen that uses them. The chosen appearance isn't saved yet.
+- Not there yet: the table and the charts. They come with the first screen that uses them.
 
 ## Navigation
 
@@ -101,6 +101,7 @@ await store.save([
 - Online only. It needs a server, and "Only on this device" isn't offered there.
 - A save is done once the server has it. If the connection is lost, what is on the screen stays, the form keeps what was typed, and the status says that nothing can be saved. If only the answer was lost, sending again with the same `editId` doesn't save twice.
 - It asks every 10 seconds, and when the tab is shown, whether anything has changed.
+- **The chosen appearance stays on each device**, also in the browser, in `localStorage`. It isn't synced, so a phone can be dark and a computer light, and it is known before the data is open. It is the only thing kept in the browser.
 - Nothing of the user's data stays in the browser, so tabs need no coordination and the browser can't delete anything.
 
 ### Desktop

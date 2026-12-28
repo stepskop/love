@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 
+import { readAppearance, saveAppearance } from '../data/appearance';
 import { StoreProvider } from '../data/StoreProvider';
 import { FormsProvider } from '../features/items/FormsProvider';
 import { MoreMenu } from '../features/navigation/MoreMenu';
@@ -13,10 +14,12 @@ import { useAppFonts } from '../ui/fonts';
 /** A screen that isn't here is never shown. */
 const SCREENS = ['index', 'income', 'invoices', 'taxes', 'spending', 'investments', 'settings', 'components', '+not-found'];
 
+const appearance = readAppearance();
+
 export default function Layout() {
   if (!useAppFonts()) return null;
   return (
-    <ThemeProvider>
+    <ThemeProvider initial={appearance} onChange={saveAppearance}>
       <Inside />
     </ThemeProvider>
   );

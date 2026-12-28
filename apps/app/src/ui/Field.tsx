@@ -51,6 +51,7 @@ export function Field(props: FieldProps) {
         autoFocus={autoFocus}
         placeholder={placeholder}
         placeholderTextColor={theme.colors.inkMuted}
+        keyboardAppearance={theme.mode}
         style={[
           styles.field,
           textStyle(kind === 'formula' ? 'formula' : 'bodyStrong', theme),

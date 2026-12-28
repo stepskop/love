@@ -9,7 +9,6 @@ import {
   Card,
   Checkbox,
   ChoiceCard,
-  ColorPicker,
   Dialog,
   Field,
   FilterPills,
@@ -26,10 +25,9 @@ import {
   SplitBar,
   TabSwitch,
   Text,
-  useAppearance,
-  type Appearance,
   type IconName,
 } from '../ui';
+import { AppearanceCard } from '../features/settings/AppearanceCard';
 
 const czk = (whole: number): Money => ({ minor: whole * 100, currency: 'CZK' });
 const eur = (whole: number): Money => ({ minor: whole * 100, currency: 'EUR' });
@@ -39,7 +37,6 @@ const ICONS: IconName[] = ['overview', 'income', 'spending', 'investments', 'inv
 /** Every component on one page. No link leads here: open /components. All names and amounts are made up. */
 export default function Components() {
   const styles = useStyles();
-  const { appearance, setAppearance } = useAppearance();
   const [repeats, setRepeats] = useState('quarterly');
   const [range, setRange] = useState('year');
   const [month, setMonth] = useState('2028-01');
@@ -60,22 +57,7 @@ export default function Components() {
 
       <View style={styles.columns}>
         <View style={styles.column}>
-          <Card title="Appearance">
-            <TabSwitch<Appearance['mode']>
-              label="Theme"
-              value={appearance.mode}
-              options={[
-                { value: 'system', label: 'System' },
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' },
-              ]}
-              onChange={(mode) => setAppearance({ ...appearance, mode })}
-            />
-            <ColorPicker value={appearance.accent} onChange={(accent) => setAppearance({ ...appearance, accent })} />
-            <Text type="small" color="inkMuted">
-              Profit stays green and losses red-orange in every color.
-            </Text>
-          </Card>
+          <AppearanceCard />
 
           <Card title="Buttons">
             <View style={styles.line}>
