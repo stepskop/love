@@ -1,9 +1,10 @@
 import { formatMoney, yearOf, type PlanPeriod } from '@love/core';
-import { useRef, type ComponentRef } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 import { PanResponder, Platform, Pressable, ScrollView, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { chosen } from '../../ui/choice';
-import { makeStyles, radius, space, Stripes, Text, useTheme } from '../../ui';
+import { makeStyles, radius, space, Stripes, Text, useMoved, useTheme } from '../../ui';
 import { CURRENCY, shortName } from '../items/items';
 import { IN, inWholeThousands, OUT, periodName, type Bar, type Span } from './overview';
 
@@ -52,6 +53,16 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
   const severalYears = yearOf(periods[0]!.period) !== yearOf(periods.at(-1)!.period);
   const every = Math.ceil(periods.length / MOST_NAMES);
 
+  // The highlight slides to the picked column, and doesn't follow the mouse. In another range the bars move into the new ones, and new bars grow.
+  const drawn = useRef(false);
+  useEffect(() => void (drawn.current = true), []);
+  const width = useMoved(100 / periods.length);
+  const left = useMoved((periods.findIndex(({ period }) => period === picked) * 100) / periods.length);
+  const highlight = useAnimatedStyle(() => ({ left: `${left.value}%`, width: `${width.value}%` }));
+  const [above, below] = [useMoved(up * scale + 3 * GAP), useMoved(down * scale + 3 * GAP)];
+  const upHeight = useAnimatedStyle(() => ({ height: above.value }));
+  const downHeight = useAnimatedStyle(() => ({ height: below.value }));
+
   const nameUnder = (period: string, i: number) => {
     const isYear = period.length === 4;
     if (!wide) return i % every > 0 && period !== shown ? ' ' : isYear ? `’${period.slice(2)}` : shortName(period)[0];
@@ -61,14 +72,16 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
 
   const columns = (
     <View style={styles.columns}>
+      {projected > 0 && <View style={[styles.projected, { left: `${(planned * 100) / periods.length}%` }]} />}
+      <Animated.View style={[styles.highlight, highlight]} />
       {periods.map((period, i) => {
         const name = period.period;
         const on = name === shown;
         const pale = isProjected(period);
-        const bars = (all: typeof IN) => barsOf(all, period).map(([bar, minor]) => <Segment key={bar} bar={bar} height={minor * scale} />);
+        const bars = (all: typeof IN) => barsOf(all, period).map(([bar, minor]) => <Segment key={bar} bar={bar} height={minor * scale} grows={drawn.current} />);
         return (
           <Pressable
-            key={name}
+            key={i}
             role="button"
             aria-label={`${periodName(name, year, months)}, ${pale ? 'projected ' : ''}free money ${formatMoney({ minor: period.freeMoney, currency: CURRENCY })}`}
             {...chosen(name === picked)}
@@ -76,11 +89,11 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
             onPress={() => onPick(name)}
             onHoverIn={wide ? () => onPoint(name, true) : undefined}
             onHoverOut={wide ? () => onPoint(name, false) : undefined}
-            style={[styles.column, { minWidth }, pale && [styles.projected, i === planned && styles.first, i === periods.length - 1 && styles.last], (on || name === picked) && styles.on]}
+            style={[styles.column, { minWidth }]}
           >
-            <View style={[styles.up, pale && styles.pale, { height: up * scale + 3 * GAP }]}>{bars(IN)}</View>
+            <Animated.View style={[styles.up, pale && styles.pale, upHeight]}>{bars(IN)}</Animated.View>
             <View style={styles.line} />
-            <View style={[styles.down, pale && styles.pale, { height: down * scale + 3 * GAP }]}>{bars(OUT)}</View>
+            <Animated.View style={[styles.down, pale && styles.pale, downHeight]}>{bars(OUT)}</Animated.View>
             <View style={[styles.name, on && styles.nameOn]}>
               <Text type="small" strong color={on ? 'onInk' : 'ink'} style={styles.center} numberOfLines={wide ? 2 : 1}>
                 {nameUnder(name, i)}
@@ -160,20 +173,22 @@ function useSlide(periods: PlanPeriod[], onPick: (period: string) => void) {
   return { ref: view, ...responder.current.panHandlers };
 }
 
-function Segment({ bar, height }: { bar: Bar; height: number }) {
+function Segment({ bar, height, grows }: { bar: Bar; height: number; grows: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   // Something small is still something.
-  const size = { height: Math.max(2, height - GAP) };
-  if (bar === 'dashed') return <View style={[styles.bar, styles.dashed, size]} />;
+  const to = Math.max(2, height - GAP);
+  const shown = useMoved(to, grows ? 0 : to);
+  const size = useAnimatedStyle(() => ({ height: shown.value }));
+  if (bar === 'dashed') return <Animated.View style={[styles.bar, styles.dashed, size]} />;
   if (bar === 'stripes') {
     return (
-      <View style={[styles.bar, styles.striped, size]}>
+      <Animated.View style={[styles.bar, styles.striped, size]}>
         <Stripes width={WIDEST} height={HEIGHT.wide} />
-      </View>
+      </Animated.View>
     );
   }
-  return <View style={[styles.bar, size, { backgroundColor: colors[bar] }]} />;
+  return <Animated.View style={[styles.bar, { backgroundColor: colors[bar] }, size]} />;
 }
 
 /** The color of a part of the chart, beside its name. */
@@ -203,10 +218,8 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   phase: { paddingHorizontal: space[8], paddingBottom: space[4] },
   center: { textAlign: 'center' },
   column: { flex: 1, alignItems: 'center', paddingTop: space[8], paddingBottom: space[12], borderRadius: radius.row },
-  projected: { backgroundColor: colors.page, borderRadius: 0 },
-  first: { borderTopLeftRadius: radius.row, borderBottomLeftRadius: radius.row },
-  last: { borderTopRightRadius: radius.row, borderBottomRightRadius: radius.row },
-  on: { backgroundColor: colors.accentTint, borderRadius: radius.row },
+  projected: { position: 'absolute', top: 0, bottom: 0, right: 0, borderRadius: radius.row, backgroundColor: colors.page },
+  highlight: { position: 'absolute', top: 0, bottom: 0, borderRadius: radius.row, backgroundColor: colors.accentTint },
   up: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', justifyContent: 'flex-end', gap: GAP, paddingBottom: GAP },
   down: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', gap: GAP, paddingTop: GAP },
   pale: { opacity: 0.55 },

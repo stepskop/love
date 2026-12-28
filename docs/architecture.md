@@ -62,6 +62,17 @@ love/
 - `Select` is the only component with a web file, because each platform has its own list.
 - Not there yet: the table and the charts. They come with the first screen that uses them.
 
+## Motion
+
+- The times, the places and the rules are in `design/system/Motion.md`. Moves use Reanimated, and all of them come from `ui/motion.tsx`, except how a page and the More menu appear, which are in `features/navigation/`.
+- `Amount` counts by itself. A list whose lines come and go is in a `FoldingList`, and a line that opens a form in its place is in a `LineOrForm`.
+- Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month.
+- With less motion set on the device, nothing is animated. `useReducedMotion` says so.
+- In a browser, Reanimated moves things from JavaScript, so they stutter while the app is busy. Whole pages and the More menu are moved by the browser itself there (`appearOnWeb`, `movedByBrowser`).
+- Going back with a gesture or the browser's own button plays nothing, because phones have their own animation for it.
+- On a wide screen, closing a form only changes the address (`setParams`). Opening the list again would replace the whole screen, and nothing could move.
+- Keep the versions of `react-native-reanimated` and `react-native-worklets` that Expo asks for (`npx expo install --check`).
+
 ## Navigation
 
 - Expo Router. A file in `src/app/` is an address. It only names the screen, which lives in `features/`. A new screen also has to be listed in its `_layout.tsx`, or it is never shown.

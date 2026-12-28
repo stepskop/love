@@ -28,7 +28,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - Chart of money in above the line (reaches your bank, on the invoice only, postponed) and out below it (taxes and regular spending, one-time spending, investing). On a wide screen, free money is written under each column. On the phone, all columns fit without scrolling, and a finger can slide over them to change the month.
 - Months after the planned year are a **projection** that repeats regular income, taxes, spending and investing. It is labelled “Projected” and drawn paler, on a grey background.
 - Picking a month or year shows where its money goes: postponed, only on the invoice, reaches the bank, taxes and regular spending, one-time spending, investing, and what is added to free money. Each line has its color from the chart and an explanation, so **the list is also the legend**. It is beside the chart on a wide screen, and under it in the same card on the phone. The owner chose this in December 2026.
-- On a wide screen, **pointing at a month or year shows it until the mouse leaves**, and a click keeps it. While a form is open, pointing does nothing.
+- On a wide screen, **pointing at a month or year shows it until the mouse leaves**, and a click keeps it. The blue background stays on the clicked one. While a form is open, pointing does nothing.
 - One-time spending can be added and edited there.
 - Warnings: free money below zero ("Your free money runs out. Cut spending, or pause investing."), or a month where more goes out than comes in.
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.

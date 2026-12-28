@@ -6,3 +6,4 @@ Phone navigation at the bottom: Overview, Income, Spending, Investments and More
 - In Invoices, Taxes and Settings, the pill sits in the More place and shows that name. Tapping it opens the sheet.
 - Leave room for the phone’s home bar under it.
 - Classes: `f-tabbar`, `on` for the pill, and `f-sheet`.
+- Motion: the pill slides to the new item. The More sheet slides up and can be pulled down to close. See Motion.

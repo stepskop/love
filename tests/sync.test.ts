@@ -725,7 +725,9 @@ describe('the server', () => {
     const get = (path: string) => fetch(server.url + path);
     expect(await (await get('/income')).text()).toContain('<div id="root">');
     const script = /src="([^"]+)"/.exec(await (await get('/')).text())![1]!;
-    expect((await get(script)).headers.get('cache-control')).toContain('immutable');
+    const file = await get(script);
+    expect(file.headers.get('cache-control')).toContain('immutable');
+    await file.arrayBuffer(); // Read to the end, or the server would wait for it when it closes.
     for (const missing of ['/missing.js', '/api/v1/missing', '/api/missing', '/../server.cjs']) expect((await get(missing)).status).toBe(404);
   });
 });

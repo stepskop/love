@@ -1,6 +1,8 @@
 import { View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import type { ColorName } from './colors';
+import { useMoved } from './motion';
 import { makeStyles, useTheme } from './theme';
 import { radius } from './tokens';
 
@@ -8,9 +10,11 @@ import { radius } from './tokens';
 export function Progress({ label, value, quiet = false }: { label: string; value: number; quiet?: boolean }) {
   const styles = useStyles();
   const percent = Math.min(100, Math.max(0, value * 100));
+  const shown = useMoved(percent);
+  const width = useAnimatedStyle(() => ({ width: `${shown.value}%` }));
   return (
     <View role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} style={styles.track}>
-      <View style={[styles.bar, quiet && styles.quiet, value > 1 && styles.over, { width: `${percent}%` }]} />
+      <Animated.View style={[styles.bar, quiet && styles.quiet, value > 1 && styles.over, width]} />
     </View>
   );
 }

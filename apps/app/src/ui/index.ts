@@ -12,6 +12,8 @@ export * from './FormulaChip';
 export * from './Icon';
 export * from './Logo';
 export * from './Mark';
+export { MOVE_MS } from './between';
+export { appearOnWeb, fade, FoldingList, LineOrForm, move, movedByBrowser, SlidingColor, useMoved, type Whereabouts } from './motion';
 export * from './Progress';
 export * from './RangePills';
 export * from './Rows';

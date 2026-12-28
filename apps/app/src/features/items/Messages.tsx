@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { Button, makeStyles, space, Text } from '../../ui';
+import { Button, FoldingList, makeStyles, space, Text } from '../../ui';
 
 interface MessagesProps {
   error?: string;
@@ -19,16 +19,26 @@ export function Messages({ error, problem, removed, undo }: MessagesProps) {
           {problem ?? error}
         </Text>
       )}
-      {removed && (
-        <View style={styles.removed}>
-          <Text role="status">{removed.name} was removed.</Text>
-          <Button label="Undo" look="text" onPress={() => void undo()} />
-        </View>
-      )}
+      {/* Its space opens and closes together with the space of the line. */}
+      <View style={styles.space}>
+        <FoldingList>
+          {removed && (
+            <View key="removed" style={styles.removed}>
+              <Text role="status">{removed.name} was removed.</Text>
+              <Button label="Undo" look="text" onPress={() => void undo()} />
+            </View>
+          )}
+        </FoldingList>
+      </View>
     </>
   );
 }
 
-const useStyles = makeStyles(() => ({
-  removed: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16] },
-}));
+const useStyles = makeStyles(({ wide }) => {
+  // The page leaves this between its parts, also when nothing was removed.
+  const gap = wide ? space[20] : space[16];
+  return {
+    space: { marginBottom: -gap },
+    removed: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16], paddingBottom: gap },
+  };
+});

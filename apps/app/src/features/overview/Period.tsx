@@ -1,7 +1,7 @@
 import type { PlanPeriod } from '@love/core';
 import { Pressable, View } from 'react-native';
 
-import { Amount, Button, Card, Icon, ListRow, makeStyles, Note, radius, size, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, FoldingList, Icon, LineOrForm, ListRow, makeStyles, Note, radius, size, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf } from '../items/items';
 import { isTaxed } from '../taxes/taxes';
 import { SpendingForm } from '../spending/SpendingForm';
@@ -131,16 +131,18 @@ function Once({ name, overview, once, start, now, year, editing, saved, onEdit, 
         {wide ? 'One-time spending' : `One-time spending in ${periodName(name, year, overview.shown)}`}
       </Text>
       <View>
-        {once.map((one) =>
-          form?.id === one.id ? (
-            formOf(one)
-          ) : (
-            <ListRow key={one.id} name={one.name} detail={isYear ? nameOf(one.month) : undefined} saved={saved === one.id} onPress={() => onEdit({ what: 'once', id: one.id })}>
-              <Amount money={{ minor: one.amount.minor, currency: CURRENCY }} />
-            </ListRow>
-          ),
-        )}
-        {form && form.id === undefined ? formOf() : <Button label="Add one-time spending" look="text" onPress={() => onEdit({ what: 'once' })} />}
+        {/* Another month has its own lines. */}
+        <FoldingList key={name}>
+          {once.map((one) => (
+            <LineOrForm key={one.id} form={form?.id === one.id && formOf(one)}>
+              <ListRow name={one.name} detail={isYear ? nameOf(one.month) : undefined} saved={saved === one.id} onPress={() => onEdit({ what: 'once', id: one.id })}>
+                <Amount money={{ minor: one.amount.minor, currency: CURRENCY }} />
+              </ListRow>
+            </LineOrForm>
+          ))}
+          {form && form.id === undefined && formOf()}
+        </FoldingList>
+        {!(form && form.id === undefined) && <Button label="Add one-time spending" look="text" onPress={() => onEdit({ what: 'once' })} />}
       </View>
     </View>
   );
