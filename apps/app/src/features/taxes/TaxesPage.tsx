@@ -1,19 +1,21 @@
-import { formatMoney, type TaxEntry } from '@love/core';
+import { formatMoney, NO_TAXES, type TaxEntry } from '@love/core';
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { View } from 'react-native';
 
-import { messageOf } from '../../data/StoreProvider';
 import { today } from '../../data/today';
-import { Amount, Button, Card, ChoiceCard, ListRow, makeStyles, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, ListRow, makeStyles, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf, whole } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { attempt, type PlanData } from '../plan/plan';
+import { useLayout } from './layout';
 import { LimitBar } from './LimitBar';
 import { Postpone } from './Postpone';
-import { nextPayments, TEMPLATES, yearOfTaxes, type YearOfTaxes } from './taxes';
+import { NoTaxes } from './NoTaxes';
+import { SetupCard, SetUpCard } from './SetupCard';
+import { SetupSummary } from './SetupSummary';
+import { describeUse, isTaxed, nextPayments, NO_SETUP, usesFrom, yearOfTaxes, yearWith, type YearOfTaxes } from './taxes';
 import { useTaxes } from './TaxesProvider';
 
 const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
@@ -30,41 +32,34 @@ export function TaxesPage() {
           {error}
         </Text>
       )}
-      {!data ? error === undefined && <Text role="status">Opening your data…</Text> : data.uses.length === 0 ? <Start /> : <Used data={data} year={year} />}
+      {!data ? error === undefined && <Text role="status">Opening your data…</Text> : !isTaxed(data.uses) ? <NotTaxed data={data} year={year} /> : <Used data={data} year={year} />}
     </Page>
   );
 }
 
 /** Before a setup is in use. */
-function Start() {
-  const styles = useStyles();
-  const { start, data } = useTaxes();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const choose = async (chosen: number) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await start(chosen);
-    } catch (reason) {
-      setProblem(`This was not saved. ${messageOf(reason)}`);
-      setBusy(false);
-    }
-  };
-  if (data!.setups.length > 0) return <SeeSetups text="No tax setup is in use, so taxes aren’t counted." />;
+function NotTaxed({ data, year }: { data: PlanData; year: number }) {
+  const layout = useLayout();
+  const { wide } = useTheme();
+  const { leave } = useFormsContext();
+  const { result, problem } = yearWith(NO_SETUP, data, year);
   return (
-    <View style={styles.start}>
-      <Text type="heading">How are you taxed?</Text>
-      {TEMPLATES.map(({ template, detail }, i) => (
-        <ChoiceCard key={template.name} name={template.name} detail={detail} onPress={() => void choose(i)} />
-      ))}
-      {problem !== undefined && (
-        <Text role="alert" color="loss">
-          {problem}
-        </Text>
-      )}
-      <Text color="inkMuted">You can compare them, change every number, and switch later. Love helps you plan and isn’t tax advice.</Text>
-    </View>
+    <>
+      <View style={layout.cards}>
+        <SetupCard name={NO_SETUP.name} about="The default" year={year} result={result} problem={problem} inUse picked />
+        <SetUpCard onPress={() => leave(() => router.push('/taxes/presets'))} />
+      </View>
+      <View style={layout.columns}>
+        <View style={layout.main}>
+          <NoTaxes used={describeUse(usesFrom(data.uses, year), NO_TAXES)} />
+        </View>
+        {wide && result && (
+          <View style={layout.summary}>
+            <SetupSummary setup={NO_SETUP} result={result} year={year} />
+          </View>
+        )}
+      </View>
+    </>
   );
 }
 
@@ -167,7 +162,6 @@ function Payments({ payments, year }: { payments: TaxEntry[]; year: number }) {
   );
 }
 
-const useStyles = makeStyles(({ wide }) => ({
-  start: { gap: space[12], width: '100%', maxWidth: wide ? 560 : undefined },
+const useStyles = makeStyles(() => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[20] },
 }));

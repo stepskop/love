@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Amount, Button, Card, ListRow, Progress, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf, shortName } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
+import { isTaxed } from '../taxes/taxes';
 import type { OverviewState } from './useOverview';
 
 const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
@@ -13,11 +14,11 @@ export function LimitCard({ overview: { taxes, problem }, data, year }: Overview
   const { leave } = useFormsContext();
   const open = (page: '/taxes' | '/taxes/setups') => leave(() => router.navigate(page));
   const { wide } = useTheme();
-  if (problem !== undefined || data.uses.length === 0) {
+  if (problem !== undefined || !isTaxed(data.uses)) {
     return (
       <Card title="Taxes" tall={wide}>
-        <Text role={problem === undefined ? undefined : 'alert'}>{problem ?? 'Taxes aren’t counted yet, so you have less free money than this.'}</Text>
-        <Button label={problem === undefined ? 'Set up taxes' : 'Open tax setups'} look="text" onPress={() => open(problem === undefined ? '/taxes' : '/taxes/setups')} />
+        <Text role={problem === undefined ? undefined : 'alert'}>{problem ?? 'No taxes are taken off your income. Set them up if you’re a freelancer, or enter your pay before tax.'}</Text>
+        <Button label={problem === undefined ? 'Set up taxes' : 'Open tax setups'} look="text" onPress={() => open('/taxes/setups')} />
       </Card>
     );
   }

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { readOpen, writeOpen, type Open } from './open';
 import { readRule, toRuleDraft } from './ruleDraft';
 import {
-  describeRule, describeUse, entriesOf, keyFor, namesFor, nextPayments, problemIn, sumOf, usedNow, withValue, yearOfTaxes, yearWith, toPostpone, partFor, whenPaid,
+  describeRule, describeUse, entriesOf, keyFor, namesFor, nextPayments, problemIn, sumOf, usedNow, withValue, yearOfTaxes, yearWith, toPostpone, partFor, whenPaid, freeName, isTaxed, usesFrom,
 } from './taxes';
 
 const YEAR = 2027;
@@ -105,7 +105,7 @@ test('describes taxes and when a setup is used', () => {
 });
 
 test('the address says what is open', () => {
-  const all: Open[] = [{ what: 'new' }, { what: 'setup' }, { what: 'use' }, { what: 'tax', key: undefined }, { what: 'tax', key: 'income_tax' }, { what: 'value', key: 'profit' }];
+  const all: Open[] = [{ what: 'new' }, { what: 'new', empty: true }, { what: 'setup' }, { what: 'use' }, { what: 'tax', key: undefined }, { what: 'tax', key: 'income_tax' }, { what: 'value', key: 'profit' }];
   for (const open of all) expect(readOpen(writeOpen(open))).toEqual(open);
   expect([readOpen(undefined), readOpen('nonsense')]).toEqual([undefined, undefined]);
 });
@@ -128,4 +128,20 @@ test('payments to postpone are the last ones of the year, by the month the money
 
 test('a part to postpone is the whole payment when it is all of it or more', () => {
   expect(['28 500', '28500,00', '30000', '10 000', '0', '-5', 'x', ''].map((text) => partFor(text, 28_500_00))).toEqual(['all', 'all', 'all', 10_000_00, undefined, undefined, undefined, undefined]);
+});
+
+test('without a setup, or before the first one, nothing is taxed', () => {
+  const none = { from: '2027-01', setupId: 'none' };
+  const march = { from: '2027-03', setupId: 'flat' };
+  expect(usesFrom([], YEAR)).toEqual([none]);
+  expect(usesFrom([march], YEAR)).toEqual([none, march]);
+  expect(usesFrom([{ ...march, from: '2026-03' }], YEAR)).toEqual([{ ...march, from: '2026-03' }]);
+  expect([isTaxed([]), isTaxed([none]), isTaxed([none, march])]).toEqual([false, false, true]);
+  expect(yearOfTaxes({ ...data, uses: [{ from: '2027-01', setupId: 'flat' }, { from: '2027-04', setupId: 'none' }] }, YEAR).total).toBe(3 * 9_661_00);
+});
+
+test('a preset that is used again has another name', () => {
+  expect(freeName('Paušální daň', [])).toBe('Paušální daň');
+  expect(freeName('Paušální daň', [flat])).toBe('Paušální daň 2');
+  expect(freeName('Paušální daň', [flat, { ...flat, name: 'Paušální daň 2' }])).toBe('Paušální daň 3');
 });

@@ -8,6 +8,7 @@ const formula = (expression: string) => ({ kind: 'formula', expression }) as con
  * The numbers change every January.
  */
 export const TAX_TEMPLATES_YEAR = 2027;
+export const TAX_TEMPLATES_CHECKED = '28 December 2026';
 
 export const taxTemplates = {
   flat: {

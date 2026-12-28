@@ -3,7 +3,7 @@ import { amountIn, incomePayments, type ChangingAmount, type IncomePayment, type
 import type { Money } from './money';
 import { addMonths, happensIn, monthsBetween, yearOf, type IsoDate, type Month, type Schedule } from './months';
 import { PlanError } from './problem';
-import { calculateTaxes, type SetupUse, type TaxEntry, type TaxSetup } from './taxes';
+import { calculateTaxes, NO_TAXES, type SetupUse, type TaxEntry, type TaxSetup } from './taxes';
 
 /** Regular when it repeats, one-time when it happens once. */
 export interface SpendingItem {
@@ -38,11 +38,12 @@ export interface TaxesInUse {
 /** Which setup applies when, for all income. Throws when one of them isn't there. */
 export function taxesInUse(uses: readonly SetupUse[], setups: readonly TaxSetup[]): TaxesInUse[] {
   const sorted = [...uses].sort((a, b) => (a.from < b.from ? -1 : 1));
-  return sorted.map(({ from, setupId }, i) => {
+  return sorted.flatMap(({ from, setupId }, i) => {
+    if (setupId === NO_TAXES) return [];
     const setup = setups.find(({ id }) => id === setupId);
     if (!setup) throw new PlanError(setupId, 'Taxes', 'The tax setup in use is missing. Choose another one');
     const next = sorted[i + 1];
-    return { setup, streams: 'all', from, ...(next && { to: addMonths(next.from, -1) }) };
+    return [{ setup, streams: 'all' as const, from, ...(next && { to: addMonths(next.from, -1) }) }];
   });
 }
 

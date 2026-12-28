@@ -284,7 +284,7 @@ test('leaving unsaved changes asks what to do with them', async ({ tab: page, se
   await fill(page, { 'Amount in Kč': '1' });
   await page.getByRole('link', { name: 'Taxes' }).click();
   await answer(page, 'Discard changes');
-  await expect(page.getByRole('heading', { name: 'Taxes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Taxes', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Income' }).click();
   await expect(row(page, 'Office rental')).toContainText(kc('7 000'));
   await expect(amount).toHaveCount(0);

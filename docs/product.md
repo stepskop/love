@@ -28,6 +28,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
 - 6 months start now, and years start in January of the planned one. The lowest point is always a month, also in ranges grouped by year.
 - **Not here yet:** total invested, the portfolio and investing in the chart come with Investments. Coming up shows planned income by stream and month, because due dates come with Invoices.
+- Without taxes, the main number says "After spending", and the card of the limit says that no taxes are taken off, with a link to set them up.
 - Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.
 
 Free money for a month = previous free money + reaches bank − taxes − regular spending − one-time spending − investing.
@@ -57,7 +58,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 ## Taxes
 
-- At first it asks **how you are taxed**. All three templates are then saved as your own setups, to compare and to switch to.
+- **At first there are no taxes.** It is for people who enter their pay after tax, or don't want taxes in the plan. What is under Income then counts as money they keep. "Set up taxes" leads to the presets.
 - Income counts towards a tax year by the date it is **paid**, not issued.
 - **Yearly income limit** with a bar: counted, postponed, and the limit. Says how much is left or by how much it is over.
 - **Postpone income:** move all or part of a payment to a later month. Only amounts paid in the next year leave this year's total. The original income item is not changed, so this can be undone. Every item is its own line, because an invoice can have parts that never reach the bank. The last three months are shown, and the rest is folded. All of a payment stays all of it when its amount changes later.
@@ -74,8 +75,16 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - Yearly taxes are paid in the following year.
 - A formula with a mistake can't be saved, also when it only fails without income. Renaming a shared value renames it in every formula.
 - Every tax has a day when it is paid. A yearly one also has the month of the next year.
-- Templates to copy from: Paušální daň, Paušální výdaje, Employee. HPP and DPP must be possible with the same rules, without new code.
-- The numbers in the templates are for 2027 and were checked in December 2026. `taxes.md` has the sources and what is simplified. They change every January, and users can edit all of them.
+- "No taxes" is always the first in the list. It can't be edited or removed, and it can be used again from any month.
+- The list has only "No taxes" and the user's own setups. The presets are on their own screen.
+- HPP and DPP must be possible with the same rules, without new code.
+
+### Presets
+
+- Setups that come with Love, in a list grouped by country: Paušální daň, Paušální výdaje and Employee for the Czech Republic. After them, "Your own setup" starts from nothing.
+- Each preset has its own page. It says who it is for, what every percentage, limit and date means with a link to its source, what it leaves out, and what would be left of the user's income.
+- **Using a preset makes a copy of it**, which is then an ordinary setup. A later version of Love never changes it. Using the same one again adds a second copy, with a number after its name.
+- The numbers in the presets are for 2027 and were checked in December 2026. `taxes.md` has the sources and what is simplified. They change every January, and users can edit all of them.
 
 ### Formula language
 
@@ -87,7 +96,7 @@ Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `
 - **From, to and changes work as in Income**, such as rent that goes up in July. There are no formulas here either. A yearly item is paid in the month of its "from".
 - Shows planned spending per month, each group's share of the year, and what is free to invest or save.
 - "A month" is the year divided by 12, without one-time spending. When months differ, because of a yearly payment or a new price, it says that it is an average.
-- Free to invest or save = average income after tax − average spending − one-time spending spread over 12 months. Investing isn't taken off, because this is the money for it. Tax means all taxes for the year, also those paid in the next one, so the money for them isn't spent. Until a tax setup is chosen, income is before tax, and the screen says so.
+- Free to invest or save = average income after tax − average spending − one-time spending spread over 12 months. Investing isn't taken off, because this is the money for it. Tax means all taxes for the year, also those paid in the next one, so the money for them isn't spent. Without taxes, all of the income counts, and the screen says so.
 - Items that ended before the planned year are folded, but kept.
 
 ## Investments

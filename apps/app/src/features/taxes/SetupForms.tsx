@@ -1,4 +1,4 @@
-import { formatAmount, parseMoney, type Month, type TaxRules } from '@love/core';
+import { formatAmount, parseMoney, taxPresets, type Month, type TaxRules } from '@love/core';
 import { useState } from 'react';
 
 import { Field, Select, Text } from '../../ui';
@@ -9,7 +9,7 @@ import { MonthSelect } from '../items/MonthSelect';
 import { useDraft } from '../items/useDraft';
 import { useSaving } from '../items/useSaving';
 import type { SetupFormProps } from './TaxForm';
-import { rulesOf, TEMPLATES } from './taxes';
+import { rulesOf } from './taxes';
 
 type FormProps = Pick<SetupFormProps, 'onClose'>;
 
@@ -58,12 +58,12 @@ export function SetupForm({ setup, onSave, onRemove, onClose }: FormProps & Pick
 }
 
 /** From when to use a setup. */
-export function UseForm({ setup, year, onUse, onClose }: FormProps & Pick<SetupFormProps, 'setup' | 'year'> & { onUse(from: Month): Promise<void> }) {
+export function UseForm({ name, year, onUse, onClose }: FormProps & Pick<SetupFormProps, 'year'> & { name: string; onUse(from: Month): Promise<void> }) {
   const [from, setFrom] = useState<Month>(`${year}-01`);
   const unsaved = from !== `${year}-01`;
   const { busy, problem, save, cancel } = useSaving({ unsaved, save: () => onUse(from), onClose });
   return (
-    <FormCard title={`Use ${setup.name}`}>
+    <FormCard title={`Use ${name}`}>
       <MonthSelect label="From" value={from} year={year} onChange={setFrom} hint="Months before keep the taxes they had." />
       <FormButtons problem={problem} unsaved={unsaved} save="Use this setup" busy={busy} onSave={save} onCancel={cancel} />
     </FormCard>
@@ -71,16 +71,17 @@ export function UseForm({ setup, year, onUse, onClose }: FormProps & Pick<SetupF
 }
 
 /** A copy of a template or of another setup. */
-export function NewSetupForm({ setups, onAdd, onClose }: FormProps & { setups: SetupFormProps['setup'][]; onAdd(fields: { name: string; taxes: TaxRules }): Promise<void> }) {
+export function NewSetupForm({ setups, empty = false, onAdd, onClose }: FormProps & { setups: SetupFormProps['setup'][]; empty?: boolean; onAdd(fields: { name: string; taxes: TaxRules }): Promise<void> }) {
   const sources = [
     ...setups.map((setup) => ({ label: `${setup.name}, as you have it`, name: `${setup.name} 2`, taxes: rulesOf(setup) })),
-    ...TEMPLATES.map(({ template }) => ({ label: `${template.name}, as it comes with Love`, name: template.name, taxes: rulesOf(template) })),
+    ...taxPresets.map(({ template }) => ({ label: `${template.name}, as it comes with Love`, name: template.name, taxes: rulesOf(template) })),
     { label: 'Nothing, I’ll add the taxes', name: '', taxes: { values: [], rules: [] } },
   ];
-  const [at, setAt] = useState(0);
+  const first = empty ? sources.length - 1 : 0;
+  const [at, setAt] = useState(first);
   const [typed, setTyped] = useState<string>();
   const name = typed ?? sources[at]!.name;
-  const unsaved = typed !== undefined || at !== 0;
+  const unsaved = typed !== undefined || at !== first;
   const { busy, tried, problem, save, cancel } = useSaving({
     unsaved,
     save: name.trim() === '' ? undefined : () => onAdd({ name: name.trim(), taxes: sources[at]!.taxes }),
