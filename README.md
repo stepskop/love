@@ -60,6 +60,6 @@ Without Docker, run `node dist/server.cjs` after `npm run build`, with these env
 
 1. Install Expo Go on the phone, and connect it to the same Wi-Fi as the computer.
 2. Run `npm run dev -- --phone 192.168.1.20` with your computer's address. `ipconfig` shows it on Windows.
-3. Scan the code in the terminal.
+3. Scan the code in the terminal. To see the web app instead, open `http://192.168.1.20:8080` in the phone's browser, and reload it after changes.
 
 There is no sign-in yet, so everyone in that network can reach the test data while this runs.

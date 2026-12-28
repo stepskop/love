@@ -6,7 +6,7 @@ import { useTheme, type Theme } from './theme';
 import { textTokens } from './tokens';
 
 type Token = keyof typeof textTokens;
-/** `body` is 16px on the phone and 15px on a wide screen. */
+/** `body` is 16px on the phone and 15px on a wide screen, before the scale. */
 export type TextType = Exclude<Token, 'bodyDesktop' | 'bodyDesktopStrong'>;
 
 /** The size for this screen. Big text is one step smaller on the phone. */
@@ -22,9 +22,9 @@ export function textStyle(type: TextType, theme: Theme): TextStyle {
   const { family, weight, fontSize, lineHeight, letterSpacing } = textTokens[tokenFor(type, theme)];
   return {
     fontFamily: fontFamily[family === 'mono' ? 'mono' : weight],
-    fontSize,
-    lineHeight,
-    letterSpacing,
+    fontSize: fontSize * theme.scale,
+    lineHeight: lineHeight * theme.scale,
+    letterSpacing: letterSpacing * theme.scale,
     fontVariant: ['tabular-nums'], // So that amounts line up in columns.
   };
 }

@@ -88,6 +88,15 @@ export async function addItem(page: Page, item: Item) {
   await saveItem(page, item);
 }
 
+/** Loads the page again as on a touch screen, where everything to tap stays big enough for a finger. */
+export async function withFinger(page: Page) {
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (query) => real(query === '(pointer: fine)' ? 'not all' : query);
+  });
+  await page.reload();
+}
+
 /** The question about unsaved changes. */
 export const dialog = (page: Page) => page.getByRole('dialog', { name: 'Save your changes?' });
 export const answer = async (page: Page, choice: 'Save' | 'Discard changes' | 'Keep editing') => {

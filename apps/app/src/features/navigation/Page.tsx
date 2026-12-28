@@ -53,11 +53,11 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   );
 }
 
-const useStyles = makeStyles(({ colors, wide }) => ({
+const useStyles = makeStyles(({ colors, wide, scale }) => ({
   fill: { flex: 1, backgroundColor: colors.page },
   page: {
     width: '100%',
-    maxWidth: wide ? size.page + 2 * space[20] : size.phone,
+    maxWidth: wide ? size.page + 2 * space[20] : size.phone / scale,
     alignSelf: 'center',
     paddingHorizontal: wide ? space[20] : space[16],
     paddingTop: space[16],

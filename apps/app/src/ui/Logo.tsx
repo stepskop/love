@@ -10,9 +10,10 @@ const COLORS = { light: { heart: '#1F5FD0', euro: '#1C1C1E' }, dark: { heart: '#
 
 /** The heart and € of the app icon, without its background. Always beside the name. */
 export function Logo({ size }: { size: number }) {
-  const { heart, euro } = COLORS[useTheme().mode];
+  const { mode, scale } = useTheme();
+  const { heart, euro } = COLORS[mode];
   return (
-    <Svg width={size} height={size} viewBox="12 12 76 76" aria-hidden>
+    <Svg width={size * scale} height={size * scale} viewBox="12 12 76 76" aria-hidden>
       <Path transform="translate(36 43) rotate(-12) scale(1.75) translate(-35.95 -50.38)" d={HEART} fill={heart} />
       <Path transform="translate(67 57) rotate(12) scale(1.75) translate(-80.18 -50)" d={EURO} fill={euro} stroke={euro} strokeWidth={0.9} strokeLinejoin="round" />
     </Svg>

@@ -254,13 +254,13 @@ export default function Components() {
   );
 }
 
-const useStyles = makeStyles(({ colors, wide }) => {
+const useStyles = makeStyles(({ colors, wide, scale }) => {
   const gap = wide ? space[20] : space[16];
   return {
     scroll: { flex: 1, backgroundColor: colors.page },
     page: {
       width: '100%',
-      maxWidth: wide ? size.page : size.phone,
+      maxWidth: wide ? size.page : size.phone / scale,
       alignSelf: 'center',
       paddingHorizontal: wide ? space[20] : space[16],
       paddingTop: wide ? space[32] : 64,

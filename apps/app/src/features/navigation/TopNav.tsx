@@ -2,7 +2,7 @@ import { formatMoney, type Money } from '@love/core';
 import { Link, usePathname } from 'expo-router';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
-import { Icon, Logo, makeStyles, radius, size, space, Text } from '../../ui';
+import { Icon, Logo, makeStyles, radius, size, space, Text, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
@@ -47,7 +47,8 @@ function Tile({ place, number }: { place: Place; number?: Money }) {
   const path = usePathname();
   const { jump } = useNavigationContext();
   const here = isAt(path, place);
-  const oneRow = useWindowDimensions().width >= ONE_ROW_FROM;
+  const { scale } = useTheme();
+  const oneRow = useWindowDimensions().width / scale >= ONE_ROW_FROM;
   return (
     <View style={oneRow ? styles.sixth : styles.third}>
       <Link href={place.href} onPress={pressed(place, path, jump)} asChild>
