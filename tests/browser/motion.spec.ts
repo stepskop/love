@@ -75,7 +75,7 @@ test('free money counts to the picked month, and the highlight slides there', as
 
   // The bars move into another range.
   const bar = column(page, 'January').locator('> div > div').first();
-  expect((await frames(highlight(page), () => click(page, '3 years'))).length).toBeGreaterThan(AT_ONCE);
+  expect((await frames(highlight(page), () => click(page, 'Next 5 years'))).length).toBeGreaterThan(AT_ONCE);
   await expect(bar).toHaveCount(0);
   await expect(page.getByText(`Free money at the end of ${year}`)).toBeVisible();
 });
