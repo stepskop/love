@@ -131,7 +131,27 @@ option:focus-visible{outline:2px solid ${colors.accent};outline-offset:-2px}
 }}`;
 }
 
-/** Colors what React doesn't draw: the space behind the app, scrollbars, and the browser's own controls. */
+/**
+ * A thin grey bar without a track or arrows, everywhere in the app. Firefox can't be told more than the
+ * colors, and Chrome ignores the rest once it gets those, so they are only for Firefox. Phones have their own.
+ */
+function scrollBars({ colors }: Pick<Theme, 'colors'>) {
+  const bars = (of: string) => `
+${of}::-webkit-scrollbar{width:12px;height:12px}
+${of}::-webkit-scrollbar-track,${of}::-webkit-scrollbar-corner{background:transparent}
+${of}::-webkit-scrollbar-track{margin:${space[4]}px}
+${of}::-webkit-scrollbar-button{display:none}
+${of}::-webkit-scrollbar-thumb{min-height:${size.touch}px;border:3px solid transparent;border-radius:${radius.pill}px;background:${colors.controlEdge} content-box}
+${of}::-webkit-scrollbar-thumb:hover,${of}::-webkit-scrollbar-thumb:active{background-color:${colors.inkMuted}}`;
+  return `
+@media (pointer:fine){${bars('')}
+@supports (appearance:base-select){${bars('::picker(select)')}
+}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:${colors.controlEdge} transparent}}
+}`;
+}
+
+/** Colors what React doesn't draw: the space behind the app, scroll bars, and the browser's own controls. */
 function paintOutside({ mode, colors, scale }: Theme) {
   if (Platform.OS !== 'web') {
     setBackgroundColorAsync(colors.page).catch((error) => console.warn('The background color could not be set', error));
@@ -150,5 +170,5 @@ function paintOutside({ mode, colors, scale }: Theme) {
     sheet.id = 'love-focus';
   }
   // React Native styles can't tell a keyboard focus from a click. Fields show their own.
-  sheet.textContent = `:focus-visible:not(input,textarea,select,option){outline:3px solid ${colors.ink};outline-offset:2px}${dropdowns({ colors, scale })}`;
+  sheet.textContent = `:focus-visible:not(input,textarea,select,option){outline:3px solid ${colors.ink};outline-offset:2px}${scrollBars({ colors })}${dropdowns({ colors, scale })}`;
 }

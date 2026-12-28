@@ -127,3 +127,12 @@ select.f-field{appearance:none;-webkit-appearance:none;padding-right:34px;backgr
 .f-range button[aria-pressed=false]:hover span{background:var(--field)}
 }
 @media (prefers-reduced-motion:reduce){.f-app *{transition:none!important}}
+/* Scroll bars. Firefox knows only the colors. */
+@media (pointer:fine){
+.f-app ::-webkit-scrollbar{width:12px;height:12px}
+.f-app ::-webkit-scrollbar-track{background:transparent;margin:4px}
+.f-app ::-webkit-scrollbar-button{display:none}
+.f-app ::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:26px;background:var(--control-edge) content-box}
+.f-app ::-webkit-scrollbar-thumb:hover{background-color:var(--ink-muted)}
+@supports not selector(::-webkit-scrollbar){.f-app *{scrollbar-width:thin;scrollbar-color:var(--control-edge) transparent}}
+}

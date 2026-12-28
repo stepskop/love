@@ -121,3 +121,22 @@ test('a dropdown opens in the page, where the browser can do that', async ({ tab
   await page.keyboard.press('Enter');
   await expect(from).toHaveValue(`${year}-04`);
 });
+
+test('scroll bars have the colors of the theme, and take little room', async ({ tab: page, server, browserName }) => {
+  await seed(server, sampleYear(year));
+  await page.setViewportSize({ width: 1200, height: 500 });
+  await page.goto(`${server.url}/income`);
+  await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
+  const bar = () =>
+    row(page, 'Base pay').evaluate((node) => {
+      let at: HTMLElement | null = node as HTMLElement;
+      while (at && !(at.scrollHeight > at.clientHeight && /auto|scroll/.test(getComputedStyle(at).overflowY))) at = at.parentElement;
+      if (!at) throw new Error('Nothing scrolls');
+      return { width: at.offsetWidth - at.clientWidth, thumb: getComputedStyle(at, '::-webkit-scrollbar-thumb').backgroundColor, colors: getComputedStyle(at).scrollbarColor };
+    });
+  const light = await bar();
+  expect(light.width).toBeLessThanOrEqual(12);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const part = browserName === 'firefox' ? 'colors' : 'thumb';
+  await expect.poll(async () => (await bar())[part]).not.toBe(light[part]);
+});
