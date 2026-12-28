@@ -43,7 +43,7 @@ The same on every screen:
 - A card people can rename or change has “Edit” next to its name. It never sits at the bottom of the card.
 - A line without “Edit” or an arrow is only a result, such as “Reaches your bank”.
 - Adding is blue text under the list: “Add tax”, “Add one-time expense”.
-- The form opens over the page, never inside the list: a narrow window on desktop, a pull-up from the bottom on the phone that also covers the bottom bar. See Form.
+- The form opens over the page, never inside the list: a pull-up from the bottom on the phone, as wide as the screen and over the bottom bar, and a narrow window on anything wider. See Form.
 
 ## Space, corners and layout
 

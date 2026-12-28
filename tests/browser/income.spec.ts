@@ -1,3 +1,5 @@
+import type { Locator } from '@playwright/test';
+
 import { addItem, addStream, answer, click, dialog, expect, fill, form, open, pressOutside, row, sampleYear, seed, status, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
@@ -393,8 +395,8 @@ test('on a phone a form is pulled up over the bar, and has its own address', asy
       return !link.contains(document.elementFromPoint(x + width / 2, y + height / 2));
     });
   expect(await covers('Overview')).toBe(true);
-  const save = (await page.getByRole('button', { name: 'Save', exact: true }).boundingBox())!;
-  expect(save.y + save.height).toBeGreaterThan(PHONE.height - 40);
+  const bottomSave = (await page.getByRole('button', { name: 'Save', exact: true }).boundingBox())!;
+  expect(bottomSave.y + bottomSave.height).toBeGreaterThan(PHONE.height - 40);
   await expect(page.getByText('In thousands of Kč')).toBeAttached();
   const bottom = await page.getByRole('button', { name: 'Add a change' }).boundingBox();
   const next = await page.getByLabel('To', { exact: true }).boundingBox();
@@ -426,7 +428,27 @@ test('on a phone a form is pulled up over the bar, and has its own address', asy
 
   // A short form is only as high as it needs to be.
   await click(page, 'Edit Northwind');
-  expect((await page.getByRole('heading', { name: 'Edit income' }).boundingBox())!.y).toBeGreaterThan(PHONE.height / 3);
+  const middle = async (button: Locator) => {
+    const { x, y, width, height } = (await button.boundingBox())!;
+    return { x: x + width / 2, y: y + height / 2 };
+  };
+  const heading = page.getByRole('heading', { name: 'Edit income' });
+  const [cross, name, trash] = await Promise.all([page.getByRole('button', { name: 'Close' }), heading, page.getByRole('button', { name: /^Remove/ })].map(middle));
+  expect(name!.y).toBeGreaterThan(PHONE.height / 3);
+  expect(cross!.x).toBeLessThan(60);
+  expect(name!.x).toBeCloseTo(PHONE.width / 2, 0);
+  expect(trash!.x).toBeGreaterThan(PHONE.width - 60);
+
+  // Wider than a phone it is a window, also over the bottom bar. A pull-up is as wide as the screen.
+  const save = async () => (await page.getByRole('button', { name: 'Save', exact: true }).boundingBox())!;
+  await page.setViewportSize({ width: 480, height: PHONE.height });
+  await expect.poll(async () => (await save()).width).toBeGreaterThan(440);
+  expect((await save()).y).toBeGreaterThan(PHONE.height - 100);
+  await page.setViewportSize({ width: 850, height: PHONE.height });
+  await expect.poll(async () => (await save()).y).toBeLessThan(PHONE.height - 200);
+  expect((await middle(heading)).x).toBeCloseTo(425, 0);
+  await expect(page.getByRole('link', { name: 'Overview' })).toBeAttached();
+  await page.setViewportSize(PHONE);
   await click(page, 'Close');
 
   await row(page, 'Base pay').click();

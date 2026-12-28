@@ -34,9 +34,9 @@ export function Dialog({ open, title, text, children, onClose }: DialogProps) {
   );
 }
 
-const useStyles = makeStyles(({ colors, wide }) => ({
-  screen: { flex: 1, alignItems: 'center', justifyContent: wide ? 'center' : 'flex-end', padding: space[16] },
+const useStyles = makeStyles(({ colors, phone }) => ({
+  screen: { flex: 1, alignItems: 'center', justifyContent: phone ? 'flex-end' : 'center', padding: space[16] },
   veil: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.veil },
-  dialog: { width: '100%', maxWidth: 480, gap: space[12], padding: wide ? space[28] : space[20], borderRadius: radius.card, backgroundColor: colors.card },
-  choices: { flexDirection: wide ? 'row' : 'column', flexWrap: wide ? 'wrap' : 'nowrap', alignItems: wide ? 'center' : 'stretch', gap: space[12], marginTop: space[8] },
+  dialog: { width: '100%', maxWidth: 480, gap: space[12], padding: phone ? space[20] : space[28], borderRadius: radius.card, backgroundColor: colors.card },
+  choices: { flexDirection: phone ? 'column' : 'row', flexWrap: phone ? 'nowrap' : 'wrap', alignItems: phone ? 'stretch' : 'center', gap: space[12], marginTop: space[8] },
 }));

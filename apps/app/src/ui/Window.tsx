@@ -38,10 +38,10 @@ const RISE = 16;
 /** How long a pull-up that was pulled down has to close, before it comes back up. */
 const CLOSES_IN_MS = 100;
 
-/** Over the page, never inside a list: a window on a wide screen, a pull-up on the phone. The page behind stays where it was. */
+/** Over the page, never inside a list: a pull-up as wide as the screen on the phone, a window on everything wider. The page behind stays where it was. */
 export function Window({ title, back, small = false, onClose, onRemove, removeLabel = 'Remove', busy = false, footer, mistakes = 0, children }: WindowProps) {
   const styles = useStyles();
-  const { wide, scale } = useTheme();
+  const { phone, scale } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
   const calm = useReducedMotion();
   const room = useRoom();
@@ -54,15 +54,15 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
   useEffect(() => () => clearTimeout(comeBack.current), []);
 
   const rise = RISE * scale;
-  const sheet = useAnimatedStyle(() => (wide ? { opacity: 1 - down.value, transform: [{ translateY: down.value * rise }] } : { opacity: 1, transform: [{ translateY: `${down.value * 100}%` }] }), [wide, rise]);
+  const sheet = useAnimatedStyle(() => (phone ? { opacity: 1, transform: [{ translateY: `${down.value * 100}%` }] } : { opacity: 1 - down.value, transform: [{ translateY: down.value * rise }] }), [phone, rise]);
   const veil = useAnimatedStyle(() => ({ opacity: 1 - down.value }));
 
   // It is gone from the app at once, so nothing waits for it. In a browser, a copy of it leaves the screen.
   const all = useRef<ComponentRef<typeof View>>(null);
   const leaving = useRef(() => {});
   leaving.current = () => {
-    if (calm || (!wide && byGesture())) return;
-    goAwayOnWeb(all.current, { sheet: sheetView.current, veil: veilView.current }, wide ? { opacity: 0, transform: `translateY(${rise}px)` } : { transform: 'translateY(100%)' });
+    if (calm || (phone && byGesture())) return;
+    goAwayOnWeb(all.current, { sheet: sheetView.current, veil: veilView.current }, phone ? { transform: 'translateY(100%)' } : { opacity: 0, transform: `translateY(${rise}px)` });
   };
   useLayoutEffect(() => () => leaving.current(), []);
 
@@ -80,7 +80,7 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
   const close = <IconButton name="close" label="Close" color="ink" hovered="inkSoft" onPress={onClose} />;
   const remove = onRemove && <IconButton name="trash" label={removeLabel} color="loss" hovered="onLossTint" disabled={busy} onPress={onRemove} />;
   const name = (
-    <Text type={wide || small ? 'heading' : 'subheading'} aria-level={2} numberOfLines={1} style={small && !wide ? styles.grow : styles.title}>
+    <Text type={phone ? 'subheading' : 'heading'} aria-level={2} numberOfLines={1} style={[styles.title, (!phone || small) && styles.between]}>
       {title}
     </Text>
   );
@@ -90,22 +90,16 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
         <Animated.View ref={veilView} style={[styles.veil, ON_WEB && !calm && movedByBrowser('opacity'), veil]}>
           <Pressable aria-hidden tabIndex={-1} testID="outside" onPress={onClose} style={styles.fill} />
         </Animated.View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[styles.place, !wide && { paddingTop: Math.max(top, room.top) + space[28], paddingBottom: room.bottom }]}>
-          <Animated.View ref={sheetView} onLayout={onLayout} style={[styles.sheet, !wide && !small && styles.big, ON_WEB && !calm && movedByBrowser('transform, opacity'), sheet]}>
-            <View {...(!wide && panHandlers)} style={[styles.head, !wide && HELD, scrolled && styles.scrolled]}>
-              {!wide && <View style={styles.handle} />}
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[styles.place, phone && { paddingTop: Math.max(top, room.top) + space[28], paddingBottom: room.bottom }]}>
+          <Animated.View ref={sheetView} onLayout={onLayout} style={[styles.sheet, phone && !small && styles.big, ON_WEB && !calm && movedByBrowser('transform, opacity'), sheet]}>
+            <View {...(phone && panHandlers)} style={[styles.head, phone && HELD, scrolled && styles.scrolled]}>
+              {phone && <View style={styles.handle} />}
               <View style={styles.bar}>
-                {wide ? (
+                {!phone || small ? (
                   <>
-                    {close}
+                    <View style={styles.side}>{close}</View>
                     {name}
                     <View style={styles.side}>{remove}</View>
-                  </>
-                ) : small ? (
-                  <>
-                    {name}
-                    {remove}
-                    <View style={styles.last}>{close}</View>
                   </>
                 ) : (
                   <>
@@ -129,7 +123,7 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
             </View>
             <ScrollView
               ref={fields}
-              style={wide || small ? styles.fields : styles.fill}
+              style={!phone || small ? styles.fields : styles.fill}
               contentContainerStyle={styles.content}
               keyboardShouldPersistTaps="handled"
               scrollEventThrottle={16}
@@ -137,7 +131,7 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
             >
               {children}
             </ScrollView>
-            {footer !== undefined && <View style={[styles.footer, !wide && { paddingBottom: Math.max(space[20], bottom + space[8]) }]}>{footer}</View>}
+            {footer !== undefined && <View style={[styles.footer, phone && { paddingBottom: Math.max(space[20], bottom + space[8]) }]}>{footer}</View>}
           </Animated.View>
         </KeyboardAvoidingView>
       </View>
@@ -219,22 +213,22 @@ function useFocusBack() {
 const CLIPPED = { overflow: ON_WEB ? 'clip' : 'hidden' } as unknown as ViewStyle;
 const HELD = ON_WEB && ({ touchAction: 'none', userSelect: 'none' } as ViewStyle);
 
-const useStyles = makeStyles(({ colors, wide }) => ({
+const useStyles = makeStyles(({ colors, wide, phone }) => ({
   fill: { flex: 1 },
   veil: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.veil },
-  place: { flex: 1, alignItems: 'center', justifyContent: wide ? 'center' : 'flex-end', ...(wide && { paddingVertical: space[32], paddingHorizontal: space[28] }) },
-  sheet: wide
-    ? { width: '100%', maxWidth: size.form, maxHeight: '100%', borderRadius: radius.sheet, backgroundColor: colors.card, overflow: 'hidden' }
-    : { width: '100%', maxWidth: size.phone, maxHeight: '100%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.card },
+  place: { flex: 1, alignItems: 'center', justifyContent: phone ? 'flex-end' : 'center', ...(!phone && { paddingVertical: space[32], paddingHorizontal: space[28] }) },
+  sheet: phone
+    ? { width: '100%', maxHeight: '100%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.card }
+    : { width: '100%', maxWidth: wide ? size.form : size.phone, maxHeight: '100%', borderRadius: radius.sheet, backgroundColor: colors.card, overflow: 'hidden' },
   big: { flex: 1 },
   // The line under it is always there, so that nothing moves when it appears.
-  head: { borderBottomWidth: 1, borderBottomColor: 'transparent', paddingHorizontal: space[16], paddingTop: wide ? space[16] : 10, paddingBottom: wide ? space[12] : 6 },
+  head: { borderBottomWidth: 1, borderBottomColor: 'transparent', paddingHorizontal: space[16], paddingTop: phone ? 10 : space[16], paddingBottom: phone ? 6 : space[12] },
   scrolled: { borderBottomColor: colors.line },
   handle: { alignSelf: 'center', width: 40, height: 5, marginBottom: space[4], borderRadius: radius.bar, backgroundColor: colors.controlEdge },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: wide ? 0 : space[8], minHeight: wide ? size.touch : size.control },
-  title: { flexShrink: 1, textAlign: 'center', ...(wide && { flexGrow: 1 }) },
-  grow: { flex: 1 },
-  side: { width: size.touch },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: phone ? space[8] : 0, minHeight: phone ? size.control : size.touch },
+  title: { flexShrink: 1, textAlign: 'center' },
+  between: { flexGrow: 1 },
+  side: { width: size.touch, marginHorizontal: phone ? -space[8] : 0 },
   left: { flexGrow: 1, flexBasis: 88, alignItems: 'flex-start' },
   right: { flexGrow: 1, flexBasis: 88, alignItems: 'flex-end' },
   last: { marginRight: -space[8] },
@@ -242,6 +236,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   icon: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.5 },
   fields: { flexGrow: 0, flexShrink: 1 },
-  content: { gap: space[20], paddingVertical: space[12], paddingHorizontal: wide ? space[28] : space[16] },
-  footer: { gap: space[12], paddingTop: wide ? space[16] : space[12], paddingHorizontal: wide ? space[28] : space[16], paddingBottom: space[28] },
+  content: { gap: space[20], paddingVertical: space[12], paddingHorizontal: phone ? space[16] : space[28] },
+  footer: { gap: space[12], paddingTop: phone ? space[12] : space[16], paddingHorizontal: phone ? space[16] : space[28], paddingBottom: space[28] },
 }));

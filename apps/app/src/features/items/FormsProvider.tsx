@@ -51,7 +51,7 @@ const SAVED_FOR_MS = 4_000;
 
 /** Knows what isn't saved yet, asks about it before it would be lost, and remembers what was just saved. */
 export function FormsProvider({ children }: { children: ReactNode }) {
-  const { wide } = useTheme();
+  const { phone } = useTheme();
   const unsaved = useRef(new Set<UnsavedForm>());
   const [leaving, setLeaving] = useState<{ go: () => void; closing: boolean; forms: UnsavedForm[] }>();
   const [busy, setBusy] = useState(false);
@@ -105,10 +105,10 @@ export function FormsProvider({ children }: { children: ReactNode }) {
 
   const question = (
     <Dialog open={leaving !== undefined} title="Save your changes?" text="You changed something here, and it isn’t saved yet." onClose={() => setLeaving(undefined)}>
-      <Button label="Save" look="main" wide={!wide} disabled={busy} onPress={() => void go(true)} />
-      <Button label="Discard changes" wide={!wide} disabled={busy} onPress={() => void go(false)} />
+      <Button label="Save" look="main" wide={phone} disabled={busy} onPress={() => void go(true)} />
+      <Button label="Discard changes" wide={phone} disabled={busy} onPress={() => void go(false)} />
       <View>
-        <Button label="Keep editing" look="text" wide={!wide} disabled={busy} onPress={() => setLeaving(undefined)} />
+        <Button label="Keep editing" look="text" wide={phone} disabled={busy} onPress={() => setLeaving(undefined)} />
       </View>
     </Dialog>
   );

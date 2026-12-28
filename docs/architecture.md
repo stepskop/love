@@ -78,7 +78,7 @@ love/
 
 - Expo Router. A file in `src/app/` is an address. It only names the screen, which lives in `features/`. A new screen also has to be listed in its `_layout.tsx`, or it is never shown.
 - `Page` is the frame of every screen. On a wide screen it starts with `TopNav`, so the navigation scrolls away with it. Phones have `TabBar` under the screens, and `MoreMenu` over them. `NavigationProvider` has what they share, such as the numbers in the tiles.
-- **A form is a screen over its list**: a window when wide, a pull-up that covers the bottom bar when narrow. Both are `ui/Window.tsx`, and `FormWindow` adds saving, removing and the question about unsaved changes. It has its own address, `/income/<id>`, so the back button and a reload work, and the list stays under it. The two forms on the Overview have no address, so there the browser's back button leaves the page.
+- **A form is a screen over its list**: a pull-up that covers the bottom bar on a phone (`phone` in the theme, up to 480px), a window on everything wider, also where the bottom bar is shown. Both are `ui/Window.tsx`, and `FormWindow` adds saving, removing and the question about unsaved changes. It has its own address, `/income/<id>`, so the back button and a reload work, and the list stays under it. The two forms on the Overview have no address, so there the browser's back button leaves the page.
 - The browser gets the app in one file (`asyncRoutes: false`). With one file for each screen, a tab that stays open during an update of the server would look for files that are gone.
 - `react-native-web` is pinned in the root `package.json` (`overrides`). Expo Router brings a newer copy otherwise, and two copies don't share the theme and the styles.
 

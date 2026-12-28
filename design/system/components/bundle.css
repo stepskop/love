@@ -118,13 +118,13 @@ select.f-field{appearance:none;-webkit-appearance:none;padding-right:34px;backgr
 .f-form:is(.big,.small)::before{content:"";flex:none;width:40px;height:5px;border-radius:3px;background:var(--control-edge);opacity:.5;margin:0 auto}
 .f-form header{flex:none;display:grid;grid-template-columns:var(--size-touch) minmax(0,1fr) var(--size-touch);align-items:center;text-align:center;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
 .f-form.big header{grid-template-columns:minmax(88px,1fr) minmax(0,auto) minmax(88px,1fr);gap:var(--space-8);padding:6px 16px}
-.f-form.small header{grid-template-columns:minmax(0,1fr) auto auto;text-align:left;padding:6px 16px 0;border:0}
+.f-form.small header{padding:6px 8px 0;border:0}
 .f-form h2{margin:0;font-size:20px;line-height:1.25;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.f-form.big h2{font-size:17px}
+.f-form:is(.big,.small) h2{font-size:17px}
 .f-form header button{border:0;padding:0;background:transparent;min-width:var(--size-touch);min-height:var(--size-touch);display:flex;align-items:center;justify-content:center}
 .f-form header .back{justify-self:start;gap:var(--space-8);color:var(--accent-text);font-weight:600}
 .f-form header .trash{justify-self:end;color:var(--loss)}
-.f-form:is(.big,.small) header button:last-child{margin-right:-8px}
+.f-form.big header button:last-child{margin-right:-8px}
 .f-form main{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 28px;display:flex;flex-direction:column;gap:var(--space-20)}
 .f-form:is(.big,.small) main{padding:12px 16px}
 .f-form.big main{flex:1 1 0}
