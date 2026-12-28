@@ -1,0 +1,33 @@
+import { router, type Href, type LinkProps } from 'expo-router';
+
+import type { IconName } from '../../ui';
+
+export interface Place {
+  name: string;
+  href: Href & string;
+  icon: IconName;
+}
+
+export const OVERVIEW: Place = { name: 'Overview', href: '/', icon: 'overview' };
+export const INCOME: Place = { name: 'Income', href: '/income', icon: 'income' };
+export const INVOICES: Place = { name: 'Invoices', href: '/invoices', icon: 'invoices' };
+export const TAXES: Place = { name: 'Taxes', href: '/taxes', icon: 'taxes' };
+export const SPENDING: Place = { name: 'Spending', href: '/spending', icon: 'spending' };
+export const INVESTMENTS: Place = { name: 'Investments', href: '/investments', icon: 'investments' };
+export const SETTINGS: Place = { name: 'Settings', href: '/settings', icon: 'settings' };
+
+export const isAt = (path: string, { href }: Place) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+
+/** Opens another screen as it was left, with what was typed there. The address alone would start it again. */
+export type Jump = (screen: string) => void;
+
+export function pressed(place: Place, path: string, jump: Jump): LinkProps['onPress'] {
+  const { href } = place;
+  return (event) => {
+    if ('metaKey' in event && (event.metaKey || event.ctrlKey || event.shiftKey)) return; // A new tab or window.
+    event.preventDefault(); // The link itself would load the whole page again.
+    if (path === href) return;
+    if (isAt(path, place)) router.dismissTo(href); // From a form back to its list.
+    else jump(href === '/' ? 'index' : href.slice(1));
+  };
+}

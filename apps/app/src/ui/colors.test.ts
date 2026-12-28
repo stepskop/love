@@ -39,9 +39,9 @@ test('the theme is made from the current design system. If this fails, run npm r
 });
 
 describe('colors', () => {
-  test('there are eleven accents, and green is first', () => {
+  test('there are eleven accents, and blue is first', () => {
     expect(accentNames).toHaveLength(11);
-    expect(accentNames[0]).toBe('green');
+    expect(accentNames[0]).toBe('blue');
   });
 
   test.each(every)('%s %s: only real colors, and all text can be read', (mode, accent) => {
@@ -61,10 +61,16 @@ describe('colors', () => {
     expect([profit, loss]).toEqual([green.profit, green.loss]);
   });
 
+  test.each(every)('%s %s: investing is a paler shade of the accent, not the same color', (mode, accent) => {
+    const { chartIncome, chartInvesting, accent: main } = colorsFor(mode, accent);
+    expect(chartIncome).toBe(main);
+    expect(chartInvesting).not.toBe(chartIncome);
+  });
+
   test('an accent replaces what the design system says', () => {
     const blue = colorsFor('light', 'blue');
-    expect(blue).toMatchObject({ accent: '#1F5FD0', accentText: '#1F5FD0', accentTint: '#E3ECFC', chartBand: '#9DBDF2', chartIncome: '#1F5FD0', onAccent: '#FFFFFF' });
+    expect(blue).toMatchObject({ accent: '#1F5FD0', accentText: '#1F5FD0', accentTint: '#E3ECFC', chartBand: '#9DBDF2', chartInvesting: '#9DBDF2', chartIncome: '#1F5FD0', onAccent: '#FFFFFF' });
     const yellow = colorsFor('light', 'yellow');
-    expect(yellow).toMatchObject({ accent: '#F2BC0C', accentText: '#18181B', onAccent: '#18181B', chartIncome: '#F2BC0C' });
+    expect(yellow).toMatchObject({ accent: '#F2BC0C', accentText: '#18181B', onAccent: '#18181B', chartIncome: '#F2BC0C', chartOnce: '#2B6CB0' });
   });
 });

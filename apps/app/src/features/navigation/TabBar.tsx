@@ -1,0 +1,79 @@
+import { Link, usePathname } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, makeStyles, radius, size, space, Text, type IconName } from '../../ui';
+import { useNavigationContext } from './NavigationProvider';
+import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES } from './places';
+
+const TABS = [OVERVIEW, INCOME, SPENDING, INVESTMENTS];
+export const IN_MENU = [INVOICES, TAXES, SETTINGS];
+
+/** Navigation on phones. Only the current place has its name. The last tab opens a menu, and has the name of a place that is in it. */
+export function TabBar() {
+  const styles = useStyles();
+  const path = usePathname();
+  const { bottom } = useSafeAreaInsets();
+  const { jump, menuOpen, setMenuOpen, setBarHeight } = useNavigationContext();
+  const inMenu = IN_MENU.find((place) => isAt(path, place));
+  return (
+    <View
+      role="navigation"
+      aria-label="Main"
+      onLayout={({ nativeEvent }) => setBarHeight(nativeEvent.layout.height)}
+      style={[styles.bar, { paddingBottom: Math.max(bottom, space[12]) }]}
+    >
+      {TABS.map((place) => {
+        const at = isAt(path, place);
+        const here = at && !menuOpen;
+        const go = pressed(place, path, jump);
+        return (
+          <Link
+            key={place.href}
+            href={place.href}
+            onPress={(event) => {
+              setMenuOpen(false);
+              go?.(event);
+            }}
+            asChild
+          >
+            <Pressable role="link" aria-label={place.name} aria-current={at ? 'page' : undefined} style={here ? styles.here : styles.tab}>
+              <Inside icon={place.icon} name={place.name} here={here} />
+            </Pressable>
+          </Link>
+        );
+      })}
+      <Pressable
+        role="button"
+        aria-label={inMenu ? `More, now in ${inMenu.name}` : 'More'}
+        aria-expanded={menuOpen}
+        onPress={() => setMenuOpen(!menuOpen)}
+        style={menuOpen || inMenu ? styles.here : styles.tab}
+      >
+        <Inside icon="more" name={menuOpen || !inMenu ? 'More' : inMenu.name} here={menuOpen || inMenu !== undefined} />
+      </Pressable>
+    </View>
+  );
+}
+
+function Inside({ icon, name, here }: { icon: IconName; name: string; here: boolean }) {
+  return (
+    <>
+      <Icon name={icon} color={here ? 'onInk' : 'inkSoft'} />
+      {here && (
+        <Text type="bodyStrong" color="onInk" numberOfLines={1}>
+          {name}
+        </Text>
+      )}
+    </>
+  );
+}
+
+const useStyles = makeStyles(({ colors }) => {
+  const tab = { minHeight: size.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[8], borderRadius: radius.pill } as const;
+  return {
+    bar: { flexDirection: 'row', paddingTop: space[8], paddingHorizontal: space[8], backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line },
+    tab: { ...tab, flex: 1 },
+    here: { ...tab, paddingHorizontal: space[16], backgroundColor: colors.ink },
+  };
+});

@@ -6,7 +6,6 @@ import { today } from '../../data/today';
 import { Amount, Button, Card, ListRow, makeStyles, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf, whole } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
-import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { attempt, type PlanData } from '../plan/plan';
 import { useLayout } from './layout';
@@ -23,10 +22,8 @@ const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 /** The yearly limit and the next payments. */
 export function TaxesPage() {
   const { data, error, year } = useTaxes();
-  const { wide } = useTheme();
-  const { leave } = useFormsContext();
   return (
-    <Page title="Taxes" above={!wide && <BackLink label="More" onPress={() => leave(() => router.navigate('/more'))} />}>
+    <Page title="Taxes">
       {error !== undefined && (
         <Text role="alert" color="loss">
           {error}

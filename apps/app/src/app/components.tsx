@@ -34,7 +34,7 @@ import {
 const czk = (whole: number): Money => ({ minor: whole * 100, currency: 'CZK' });
 const eur = (whole: number): Money => ({ minor: whole * 100, currency: 'EUR' });
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June'].map((name, i) => ({ value: `2028-0${i + 1}`, label: `${name} 2028` }));
-const ICONS: IconName[] = ['overview', 'income', 'spending', 'investments', 'more', 'device', 'server'];
+const ICONS: IconName[] = ['overview', 'income', 'spending', 'investments', 'invoices', 'taxes', 'settings', 'more', 'device', 'server'];
 
 /** Every component on one page. No link leads here: open /components. All names and amounts are made up. */
 export default function Components() {
@@ -208,7 +208,7 @@ export default function Components() {
               parts={[
                 { name: 'First fund 60%', share: 60, color: 'chartIncome' },
                 { name: 'Second fund 25%', share: 25, color: 'chartSecond' },
-                { name: 'Third fund 15%', share: 15, color: 'chartInvesting' },
+                { name: 'Third fund 15%', share: 15, color: 'chartThird' },
               ]}
             />
             <Note>Your free money runs out. Cut spending, or pause investing.</Note>

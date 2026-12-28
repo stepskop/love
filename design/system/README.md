@@ -5,7 +5,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 1. **One answer first.** Each screen opens with the number people came for. Details follow in rows.
 2. **Color has a job.** `profit` is always green and `loss` is always red-orange. The accent is for actions, and people can change it, so it never means good or bad.
 3. **Reading first, editing second.** Show values as text. Turn them into fields after Edit, with Save and Cancel. Close the form after saving, and mark the line “Saved” for a few seconds. Ask in a dialog before unsaved changes are lost.
-4. **Say it in words.** Every color, stripe and icon has a word next to it.
+4. **Say it in words.** Every color, stripe and icon has a word next to it. One exception: in the phone’s bottom bar, only the current item shows its word.
 5. **Works offline**, except in a browser. Never block the screen while something syncs.
 
 ## Writing
@@ -24,8 +24,9 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 - Put `card` on `page`. Put `field` only on `card`.
 - Text is `ink`. Second lines are `ink-soft`, labels and hints `ink-muted`.
 - A selected tab, filter or page is `ink` with `on-ink`. The accent is for the main button, links, checkboxes, progress and focus.
-- The accent has eleven versions. Green is the default. For another one, swap `accent` and `accent-text` for `accent-blue`, `accent-tint` for `accent-blue-tint`, and `chart-band` for `accent-blue-band`. Yellow also swaps `on-accent` and `accent-text` for its own two.
-- Dark mode is neutral grey and near black, never tinted green. Use the same names; the values change.
+- The accent has eleven versions. Blue is the default. For another one, such as violet, swap `accent` and `accent-text` for `accent-violet`, `accent-tint` for `accent-violet-tint`, and `chart-band` for `accent-violet-band`. Green and yellow have their own `accent-text`, and yellow also its own `on-accent`. For links under the pointer, use the text color with an underline, except in blue, which has `accent-text-hover`.
+- Charts use the accent and its paler shade, `chart-band`, plus neutral greys. The other chart colors follow by themselves. Only yellow needs a swap: `chart-once` becomes `accent-yellow-once`.
+- Greys are neutral in both modes, never tinted. Dark mode is near black. Use the same names; the values change.
 
 ## Type
 
@@ -49,11 +50,22 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 - Switched off: fields at 60%, buttons at 50%.
 - Motion: none is defined yet.
 
+## Logo
+
+A blue heart and a €, leaning away from each other: love and money. The files are in `assets/Logo` of the design system on claude.ai. The app’s own drawings are in `design/icon/`, one for each use: iPhone, iPhone tinted, three layers for Android, one without a background for browser tabs, whose colors follow light and dark mode (`browser.svg`), and a flat one on black for browsers that can’t show it (`small.svg`). The files in `apps/app/assets/` and `apps/app/public/` are made from them. The corners are square because the phone cuts the shape itself.
+
+- **App icon:** `app-icon.svg`, glass on black. This is the default look on phones and desktop.
+- **Symbol:** the heart and € without a background. Use `symbol-on-light.svg` on `card` and `page` in light mode, and `symbol-on-dark.svg` in dark mode.
+- **One color:** `symbol-black.svg` or `symbol-white.svg`, only where color isn’t possible, such as Android themed icons.
+- The logo is always blue. It doesn’t follow the accent people choose in Settings.
+- Keep the tilt, the order and the space between the two. Don’t add effects to the flat versions.
+- Leave free space around the symbol, at least a quarter of its height. Never smaller than 16px.
+- In text, write “Love” in Figtree 700. The desktop navigation shows the symbol next to it.
+- Browser tabs use the symbol, without a background.
+
 ## Icons
 
-Simple line icons in `assets/Icons`, always with a word, except small arrows. No emoji. In the app, write “Love” in Figtree 700.
-
-**App icon:** a blue heart and a white €, tilted away from each other, glass on black. The drawings are in `design/icon/`, one for each use: iPhone, iPhone tinted, three layers for Android, one without a background for browser tabs, whose colors follow light and dark mode (`browser.svg`), and a flat one on black for browsers that can’t show it (`small.svg`). The files in `apps/app/assets/` and `apps/app/public/` are made from them. The corners are square because the phone cuts the shape itself.
+Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar and the round Settings button. Those need an `aria-label`. No emoji.
 
 ## Building with it
 

@@ -248,8 +248,6 @@ test('on a phone the chosen setup stays when a form is closed', async ({ tab: pa
   await expect(page.getByRole('heading', { name: 'Paušální výdaje' })).toBeVisible();
   await click(page, 'Back to Taxes');
   await expect(page.getByText('below the limit')).toBeVisible();
-  await click(page, 'Back to More');
-  await expect(page.getByRole('heading', { name: 'More' })).toBeVisible();
 });
 
 test('without a connection a preset is not used, and says so', async ({ tab: page, server }) => {

@@ -2,7 +2,7 @@ import { setBackgroundColorAsync } from 'expo-system-ui';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useColorScheme, useWindowDimensions, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
-import { colorsFor, type Accent, type Colors, type Mode } from './colors';
+import { colorsFor, DEFAULT_ACCENT, type Accent, type Colors, type Mode } from './colors';
 
 /** From this width there is room for a list and its form side by side. Narrower screens get the phone layout. */
 export const WIDE_FROM = 900;
@@ -30,7 +30,7 @@ const Context = createContext<ThemeContext | undefined>(undefined);
 
 /** Everything in `ui` needs this around it. The appearance isn't saved yet: that comes with Settings. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [appearance, setAppearance] = useState<Appearance>({ mode: 'system', accent: 'green' });
+  const [appearance, setAppearance] = useState<Appearance>({ mode: 'system', accent: DEFAULT_ACCENT });
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const mode = appearance.mode === 'system' ? system : appearance.mode;
   const wide = useWindowDimensions().width >= WIDE_FROM;

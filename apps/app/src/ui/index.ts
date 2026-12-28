@@ -9,6 +9,7 @@ export * from './Dialog';
 export * from './Field';
 export * from './FormulaChip';
 export * from './Icon';
+export * from './Logo';
 export * from './Mark';
 export * from './Progress';
 export * from './Rows';
