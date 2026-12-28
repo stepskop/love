@@ -28,7 +28,7 @@ It is done when all of these work and are covered by tests where possible:
 
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
-3. Income, Spending, Taxes and Overview, since they need no outside service. **Navigation, Income, Spending and Taxes are built**, except for postponing income.
+3. Income, Spending, Taxes and Overview, since they need no outside service. **Navigation, Income, Spending and Taxes are built.**
 4. Real accounts, first start, sign-in, first sync, backup and restore.
 5. Trading 212 and Investments. Fakturoid and Invoices.
 6. Desktop app, then widgets.
@@ -48,6 +48,7 @@ Ask before inventing these. Income and Spending needed some of them, so they hav
 - Editing spending on a wide screen. The design has fields in every row, with no place for from, to and changes. *Rows show text, and pressing one opens the form under it.*
 - Choosing a tax setup, and switching to another one. *Three choices the first time, then “Use this setup” with the month it starts in.*
 - The day and month when a tax is paid. *Two fields under “Taken before I’m paid”.*
+- Postponing a whole invoice at once, as in “Northwind invoice”. *Each item of the invoice has its own line.*
 - Editing a tax setup. *The name and limit have their own form, so that one form is open at a time.*
 - Earlier values of a field. *They are kept, but no screen shows them.*
 - Creating an account in detail, and a forgotten password

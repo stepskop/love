@@ -156,3 +156,41 @@ test('without a connection the first choice says so, and can be made again', asy
   await page.getByRole('button', { name: /^Employee/ }).click();
   await expect(page.getByText('You have nothing to pay yourself in the next 18 months.')).toBeVisible();
 });
+
+test('a payment is postponed, in part and back', async ({ tab: page, server }) => {
+  await start(page, server, 'Paušální daň');
+  const pay = (month: string) => page.getByRole('checkbox', { name: `Northwind, Base pay, ${kc('100 000')}, planned for ${month}` });
+  await expect(page.getByRole('checkbox')).toHaveCount(3);
+  await pay('December').click();
+  await expect(page.getByText(`${kc('400 000')} below the limit`)).toBeVisible();
+  await expect(page.getByText(`${kc('100 000')} postponed to a later year`)).toBeVisible();
+  await expect(page.getByLabel('To', { exact: true })).toHaveValue(`${year + 1}-01`);
+
+  await fill(page, { 'Move, Kč': '0' });
+  await expect(page.getByText('Enter a number above 0')).toBeVisible();
+  await fill(page, { 'Move, Kč': '30 000' });
+  await click(page, 'Save amount');
+  await expect(page.getByText(`${kc('330 000')} below the limit`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save amount' })).toBeHidden();
+
+  // Moving inside the year doesn't help with the limit.
+  await click(page, 'Show earlier months (9)');
+  await pay('March').click();
+  await expect(page.getByLabel('To', { exact: true })).toHaveCount(2);
+  await page.getByLabel('To', { exact: true }).first().selectOption(`${year}-05`);
+  await expect(page.getByText(`${kc('330 000')} below the limit`)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('checkbox')).toHaveCount(4); // The postponed one isn't folded.
+  await expect(page.getByLabel('Move, Kč').last()).toHaveValue('30\u00a0000');
+  await pay('December').click();
+  await expect(page.getByText(`${kc('300 000')} below the limit`)).toBeVisible();
+});
+
+test('on a phone everything of a postponed payment fits', async ({ tab: page, server }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await start(page, server, 'Paušální daň');
+  await page.getByRole('checkbox').last().click();
+  await expect(page.getByLabel('Move, Kč')).toBeVisible();
+  expect(await page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((one) => one.getBoundingClientRect().right)))).toBeLessThanOrEqual(320);
+});

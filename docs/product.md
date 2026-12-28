@@ -54,7 +54,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - At first it asks **how you are taxed**. All three templates are then saved as your own setups, to compare and to switch to.
 - Income counts towards a tax year by the date it is **paid**, not issued.
 - **Yearly income limit** with a bar: counted, postponed, and the limit. Says how much is left or by how much it is over.
-- **Postpone income:** move all or part of a payment to a later month. Only amounts paid in the next year leave this year's total. The original income item is not changed, so this can be undone.
+- **Postpone income:** move all or part of a payment to a later month. Only amounts paid in the next year leave this year's total. The original income item is not changed, so this can be undone. Every item is its own line, because an invoice can have parts that never reach the bank. The last three months are shown, and the rest is folded. All of a payment stays all of it when its amount changes later.
 - Next tax payments with dates.
 
 ### Tax setups

@@ -14,24 +14,32 @@ const uses = [{ from: '2027-01', setupId: 'flat' }];
 test('what is from a newer version is named, not dropped in silence', () => {
   const spending = [rent, { ...rent, id: 'newer', group: undefined }, { ...rent, id: 'euro', currency: 'EUR' }] as Stored<'spending_item'>[];
   const setups = [saved, { ...saved, id: 'newer', taxes: undefined }];
-  expect(toPlanData(streams, spending, setups, [{ id: SETTINGS_ID, taxSetups: uses }])).toEqual({
+  expect(toPlanData(streams, spending, setups, [{ id: SETTINGS_ID, taxSetups: uses }], [])).toEqual({
     streams,
     spending: [rent],
     setups: [flat],
     uses,
+    postponements: [],
     unreadable: { spending: [{ id: 'newer', name: 'Rent' }, { id: 'euro', name: 'Rent' }], setups: [{ id: 'newer', name: 'Paušální daň' }] },
   });
-  expect(toPlanData([], [], [], []).uses).toEqual([]);
+  expect(toPlanData([], [], [], [], []).uses).toEqual([]);
 });
 
 test('spending takes the taxes in use off the income', () => {
-  const data = { streams, spending: [rent], setups: [flat], uses };
+  const data = { streams, spending: [rent], setups: [flat], uses, postponements: [] };
   expect(yearOfSpending(data, 2027).perMonth).toMatchObject({ income: 40_339_00, free: 20_339_00 });
   expect(yearOfSpending({ ...data, uses: [] }, 2027).perMonth.free).toBe(30_000_00);
 });
 
 test('a problem in the taxes is said, and spending still counts', () => {
-  const { problem, total } = yearOfSpending({ streams, spending: [rent], setups: [], uses }, 2027);
+  const { problem, total } = yearOfSpending({ streams, spending: [rent], setups: [], uses, postponements: [] }, 2027);
   expect([problem, total]).toEqual(['Taxes: The tax setup in use is missing. Choose another one.', 240_000_00]);
   expect(() => attempt(() => { throw new Error('a mistake in the app'); })).toThrow('a mistake in the app');
+});
+
+test('a payment is postponed once, also when two devices did it, and never to an earlier month', () => {
+  const move = { id: 'a', itemId: 'pay', month: '2027-12', part: 20_000_00, to: '2028-01' } as const;
+  const { postponements } = toPlanData(streams, [], [], [], [move, { ...move, id: 'b', part: 'all' }, { ...move, id: 'c', month: '2027-11', to: '2027-11' }, { ...move, id: 'd', month: '2027-10', part: undefined }]);
+  expect(postponements).toEqual([{ ...move, id: 'b', part: 'all' }]);
+  expect(yearOfSpending({ streams, spending: [], setups: [], uses: [], postponements }, 2027).perMonth.income).toBe(45_833_33); // 11 of 12
 });

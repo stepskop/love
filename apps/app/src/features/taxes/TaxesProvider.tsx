@@ -34,6 +34,10 @@ function useTaxesState() {
       },
       add: (id: string, fields: Pick<Objects['tax_setup'], 'name' | 'taxes'>) => store.save([{ kind: 'tax_setup', id, fields: { ...fields, currency: CURRENCY } }]),
       change: (id: string, fields: Partial<Objects['tax_setup']>) => store.save([{ kind: 'tax_setup', id, fields }]),
+      postpone: (id: string | undefined, fields: Partial<Objects['postponement']>) =>
+        store.save([{ kind: 'postponement', id: id ?? uuidv7(Date.now(), getRandomBytes(10)), fields }]),
+      /** The payment is back in its own month. */
+      bringBack: (id: string) => store.save([{ kind: 'postponement', id, deleted: true }]),
       use: (setupId: string, from: string) => store.save([settings(useSetupFrom(data?.uses ?? [], from, setupId))]),
       remove: ({ id, name }: TaxSetup) => removal.remove(name, [{ kind: 'tax_setup', id }]),
       removed: removal.removed,

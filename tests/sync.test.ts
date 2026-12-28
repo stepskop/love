@@ -514,6 +514,15 @@ describe('the browser', () => {
     expect(await a.store.history('spending_item', rent.id)).toMatchObject([{ field: 'group', value: 'Home' }]);
   });
 
+  test('a postponed payment comes back as it was saved, all of it or a part', async () => {
+    const [a, browser] = [await Device.start(), openBrowser()];
+    const moves = (['all', 20_000_00] as const).map((part, i) => ({ id: uuidv7(Date.now() + i, random(10)), itemId: 'item', month: '2027-12', part, to: '2028-01' }));
+    await a.store.save(moves.map(({ id, ...fields }) => ({ kind: 'postponement', id, fields })));
+    await a.sync();
+    expect(await a.store.list('postponement')).toEqual(moves);
+    expect(await browser.list('postponement')).toEqual(moves);
+  });
+
   test('edits of a phone and a browser follow the same conflict rule', async () => {
     const [a, browser] = [await Device.start(), openBrowser()];
     const id = await a.add('Office rental', 8000);
@@ -782,5 +791,10 @@ test('the app and the server accept the same values', () => {
   for (const value of [[], [use], [use, { ...use, from: '2028-01' }]]) expect(both('settings', 'taxSetups', value)).toEqual(['taxSetups', value, true, true]);
   for (const value of [null, 1, 'x', {}, use, [1], [null], [[]], [{}], [{ from: '2027-01' }], [{ ...use, setupId: 1 }], [{ ...use, from: '2027-13' }], [use, 'x']]) {
     expect(both('settings', 'taxSetups', value)).toEqual(['taxSetups', value, false, false]);
+  }
+  for (const value of ['2027-01', '2027-13', '2027', 'all', 202701, null, {}, []]) expect(both('postponement', 'to', value)).toEqual(['to', value, value === '2027-01', value === '2027-01']);
+  for (const value of ['all', 1, 2 ** 53 - 1, 0, -1, 1.5, 2 ** 53, '1', null, true, {}, []]) {
+    const right = value === 'all' || value === 1 || value === 2 ** 53 - 1;
+    expect(both('postponement', 'part', value)).toEqual(['part', value, right, right]);
   }
 });

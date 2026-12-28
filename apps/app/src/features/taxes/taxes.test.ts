@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { readOpen, writeOpen, type Open } from './open';
 import { readRule, toRuleDraft } from './ruleDraft';
 import {
-  describeRule, describeUse, entriesOf, keyFor, namesFor, nextPayments, problemIn, sumOf, usedNow, withValue, yearOfTaxes, yearWith,
+  describeRule, describeUse, entriesOf, keyFor, namesFor, nextPayments, problemIn, sumOf, usedNow, withValue, yearOfTaxes, yearWith, toPostpone, partFor,
 } from './taxes';
 
 const YEAR = 2027;
@@ -12,7 +12,7 @@ const setup = (id: keyof typeof taxTemplates): TaxSetup => ({ id, ...taxTemplate
 const [flat, expenses, employee] = [setup('flat'), setup('expenses'), setup('employee')];
 const monthly = { kind: 'repeat', every: 1, from: '2027-01' } as const;
 const pay = (whole: number) => [{ id: 's', name: 'Northwind', currency: 'CZK', paidAfter: 0, items: [{ id: 'p', name: 'Pay', amount: { minor: whole * 100 }, schedule: monthly, reachesBank: true }] }];
-const data = { streams: pay(100_000), spending: [], setups: [flat, expenses, employee], uses: [{ from: '2027-01', setupId: 'flat' }] };
+const data = { streams: pay(100_000), spending: [], setups: [flat, expenses, employee], uses: [{ from: '2027-01', setupId: 'flat' }], postponements: [] };
 
 test('the year has the limit of the last setup, and the taxes of all', () => {
   expect(yearOfTaxes(data, YEAR)).toMatchObject({ last: { setup: { id: 'flat' }, income: 1_200_000_00, leftToLimit: 300_000_00 }, total: 115_932_00, perMonth: 9_661_00 });
@@ -93,4 +93,24 @@ test('the address says what is open', () => {
   const all: Open[] = [{ what: 'new' }, { what: 'setup' }, { what: 'use' }, { what: 'tax', key: undefined }, { what: 'tax', key: 'income_tax' }, { what: 'value', key: 'profit' }];
   for (const open of all) expect(readOpen(writeOpen(open))).toEqual(open);
   expect([readOpen(undefined), readOpen('nonsense')]).toEqual([undefined, undefined]);
+});
+
+test('payments to postpone are the last ones of the year, by the month the money arrives', () => {
+  const [stream] = pay(100_000);
+  const deduction = { ...stream!.items[0]!, id: 'd', name: 'Unpaid week', amount: { minor: -5_000_00 } };
+  const streams = [{ ...stream!, paidAfter: 1, items: [...stream!.items, deduction] }];
+  const move = { id: 'm', itemId: 'p', month: '2027-02', part: 'all', to: '2028-01' } as const;
+  const payments = toPostpone({ ...data, streams, postponements: [move] }, YEAR);
+  expect(payments).toHaveLength(11); // January's money is from December, before the item starts.
+  expect(payments.filter(({ late }) => late).map(({ month, plannedFor, moved }) => [month, plannedFor, moved])).toEqual([
+    ['2027-02', '2027-03', move],
+    ['2027-09', '2027-10', undefined],
+    ['2027-10', '2027-11', undefined],
+    ['2027-11', '2027-12', undefined],
+  ]);
+  expect(payments[0]).toMatchObject({ itemId: 'p', name: 'Northwind, Pay', minor: 100_000_00, late: false });
+});
+
+test('a part to postpone is the whole payment when it is all of it or more', () => {
+  expect(['28 500', '28500,00', '30000', '10 000', '0', '-5', 'x', ''].map((text) => partFor(text, 28_500_00))).toEqual(['all', 'all', 'all', 10_000_00, undefined, undefined, undefined, undefined]);
 });

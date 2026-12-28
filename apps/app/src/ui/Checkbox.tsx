@@ -10,12 +10,14 @@ export interface CheckboxProps {
   label: string;
   /** A sentence of explanation. Shows the checkbox in a quiet panel. */
   explanation?: string;
+  /** A second line, such as an amount and a month. */
+  detail?: string;
   checked: boolean;
   onChange(checked: boolean): void;
   disabled?: boolean;
 }
 
-export function Checkbox({ label, explanation, checked, onChange, disabled = false }: CheckboxProps) {
+export function Checkbox({ label, explanation, detail, checked, onChange, disabled = false }: CheckboxProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const toggle = () => onChange(!checked);
@@ -29,8 +31,8 @@ export function Checkbox({ label, explanation, checked, onChange, disabled = fal
     <Pressable
       role="checkbox"
       aria-checked={checked}
-      aria-label={label}
-      accessibilityHint={explanation}
+      aria-label={detail === undefined ? label : `${label}, ${detail}`}
+      accessibilityHint={explanation ?? detail}
       disabled={disabled}
       onPress={toggle}
       onKeyDown={Platform.OS === 'web' ? pressWithSpace : undefined}
@@ -44,10 +46,10 @@ export function Checkbox({ label, explanation, checked, onChange, disabled = fal
         )}
       </View>
       <View style={styles.words}>
-        <Text type={explanation === undefined ? 'body' : 'bodyStrong'}>{label}</Text>
-        {explanation !== undefined && (
+        <Text type={explanation === undefined && detail === undefined ? 'body' : 'bodyStrong'}>{label}</Text>
+        {(explanation ?? detail) !== undefined && (
           <Text type="small" color="inkSoft">
-            {explanation}
+            {explanation ?? detail}
           </Text>
         )}
       </View>

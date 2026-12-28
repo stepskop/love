@@ -1,5 +1,5 @@
-import type { ChangingAmount } from './income';
-import type { Schedule } from './months';
+import type { ChangingAmount, Postponement } from './income';
+import type { Month, Schedule } from './months';
 import type { SetupUse, TaxRules } from './taxes';
 
 /** The kinds of value that a field can have. Each one is saved, synced and replaced as a whole. */
@@ -8,8 +8,10 @@ export interface FieldTypes {
   boolean: boolean;
   /** A number of months, from 0 to 12. */
   months: number;
+  month: Month;
   amount: ChangingAmount;
   schedule: Schedule;
+  part: Postponement['part'];
   taxes: TaxRules;
   setupUses: SetupUse[];
 }
@@ -23,6 +25,8 @@ export const KINDS = {
   income_stream: { name: 'text', currency: 'text', paidAfter: 'months' },
   income_item: { streamId: 'text', name: 'text', amount: 'amount', schedule: 'schedule', reachesBank: 'boolean' },
   spending_item: { name: 'text', group: 'text', currency: 'text', amount: 'amount', schedule: 'schedule' },
+  /** See Postponement. There is one for each item and month. */
+  postponement: { itemId: 'text', month: 'month', part: 'part', to: 'month' },
   /** Its taxes are one value, so that a formula never comes without the name it uses. */
   tax_setup: { name: 'text', currency: 'text', taxes: 'taxes' },
   /** Only one, with SETTINGS_ID. */
