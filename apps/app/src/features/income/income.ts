@@ -1,16 +1,4 @@
-import {
-  happensIn,
-  incomePayments,
-  itemAmount,
-  monthsBetween,
-  PlanError,
-  yearOf,
-  type IncomeItem,
-  type IncomeStream,
-  type Month,
-  type Schedule,
-  type Stored,
-} from '@love/core';
+import { amountIn, formatMoney, happensIn, incomePayments, monthsBetween, yearOf, type IncomeItem, type IncomeStream, type Month, type Schedule, type Stored } from '@love/core';
 
 /** The only currency until there are exchange rates. See the open questions in docs/next-steps.md. */
 export const CURRENCY = 'CZK';
@@ -46,45 +34,35 @@ function whole({ id, name, amount, schedule, reachesBank }: Stored<'income_item'
   return { id, name, amount, schedule, reachesBank };
 }
 
-export type Result<T> = { value: T; problem?: undefined } | { value?: undefined; problem: PlanError };
-
-function attempt<T>(calculate: () => T): Result<T> {
-  try {
-    return { value: calculate() };
-  } catch (error) {
-    if (error instanceof PlanError) return { problem: error };
-    throw error;
-  }
-}
-
 /** What the item pays in each month of the year, or 0. */
-export function yearOfItem(stream: IncomeStream, item: IncomeItem, year: number): Result<number[]> {
-  return attempt(() => monthsOf(year).map((month) => (happensIn(item.schedule, month) ? itemAmount(stream, item, month) : 0)));
+export function yearOfItem({ amount, schedule }: Pick<IncomeItem, 'amount' | 'schedule'>, year: number): number[] {
+  return monthsOf(year).map((month) => (happensIn(schedule, month) ? amountIn(amount, month) : 0));
 }
 
-/** What the item pays the first time it is paid in the year. If it isn't paid in that year, the first time ever. */
-export function eachTime(stream: IncomeStream, item: IncomeItem, year: number): Result<number> {
-  const { schedule } = item;
+/** What the item pays the first time in the year. If it isn't paid in that year, the first time ever. */
+export function firstAmount({ amount, schedule }: IncomeItem, year: number): number {
   const month = monthsOf(year).find((one) => happensIn(schedule, one)) ?? (schedule.kind === 'once' ? schedule.month : schedule.from);
-  return attempt(() => itemAmount(stream, item, month));
+  return amountIn(amount, month);
 }
 
-/** Before postponing. A total is missing when any item can't be calculated, because it would be wrong. */
-export function yearTotals(streams: IncomeStream[], year: number): Result<{ invoiced: number; toBank: number }> {
-  return attempt(() => {
-    const totals = { invoiced: 0, toBank: 0 };
-    for (const { amount, reachesBank } of incomePayments(streams, [], `${year}-01`, `${year}-12`)) {
-      totals.invoiced += amount.minor;
-      if (reachesBank) totals.toBank += amount.minor;
-    }
-    return totals;
-  });
+/** Before postponing. */
+export function yearTotals(streams: IncomeStream[], year: number): { invoiced: number; toBank: number } {
+  const totals = { invoiced: 0, toBank: 0 };
+  for (const { amount, reachesBank } of incomePayments(streams, [], `${year}-01`, `${year}-12`)) {
+    totals.invoiced += amount.minor;
+    if (reachesBank) totals.toBank += amount.minor;
+  }
+  return totals;
 }
 
-/** "Jan, Apr, Jul, Oct, formula" */
+/** "Every month, 105 000 Kč from Jul" */
 export function describeItem({ schedule, amount, reachesBank }: IncomeItem, year: number): string {
   const parts = [describeSchedule(schedule, year)];
-  if (amount.kind === 'formula') parts.push('formula');
+  // Counted in payments: a raise in August first shows in a quarterly bonus in October.
+  const paid = monthsOf(year).filter((month) => happensIn(schedule, month));
+  const changed = paid.filter((month, i) => i > 0 && amountIn(amount, month) !== amountIn(amount, paid[i - 1]!));
+  if (changed.length === 1) parts.push(`${formatMoney({ minor: amountIn(amount, changed[0]!), currency: CURRENCY })} from ${shortName(changed[0]!)}`);
+  if (changed.length > 1) parts.push(`changes in ${changed.map(shortName).join(', ')}`);
   if (!reachesBank) parts.push('invoice only');
   return parts.join(', ');
 }

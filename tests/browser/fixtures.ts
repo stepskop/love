@@ -63,23 +63,15 @@ export async function addStream(page: Page, name: string) {
 
 interface Item {
   name: string;
-  amount?: string;
-  formula?: string;
-  percents?: Record<string, string>;
+  amount: string;
   repeats?: 'Quarterly' | 'Once';
   month?: string;
   invoiceOnly?: boolean;
 }
 
 /** Fills in the form that is open for a new item, and saves it. */
-export async function saveItem(page: Page, { name, amount, formula, percents = {}, repeats, month, invoiceOnly }: Item) {
-  await fill(page, { Name: name });
-  if (amount !== undefined) await fill(page, { 'Amount in Kč': amount });
-  if (formula !== undefined) {
-    await click(page, 'Formula');
-    await page.getByRole('textbox', { name: 'Formula' }).fill(formula);
-    await fill(page, Object.fromEntries(Object.entries(percents).map(([key, value]) => [`${key} %`, value])));
-  }
+export async function saveItem(page: Page, { name, amount, repeats, month, invoiceOnly }: Item) {
+  await fill(page, { Name: name, 'Amount in Kč': amount });
   if (repeats) await click(page, repeats);
   if (month) await page.getByLabel('Paid in').selectOption(month);
   if (invoiceOnly) await page.getByRole('checkbox', { name: /Reaches my bank/ }).click();

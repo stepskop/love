@@ -20,7 +20,7 @@ import { TestServer } from './server';
 
 const TEST_USER = '00000000-0000-7000-8000-000000000001';
 const YEAR = 365 * 24 * 60 * 60 * 1000;
-const crowns = (whole: number) => ({ kind: 'fixed' as const, minor: whole * 100 });
+const crowns = (whole: number) => ({ minor: whole * 100 });
 
 /** What the network does to one request. */
 type Network = (request: Request, send: () => Promise<Response>) => Promise<Response>;
@@ -430,11 +430,11 @@ describe('updating the app', () => {
     const [item, change] = [uuidv7(1000, new Uint8Array(10)), (n: number) => uuidv7(n, new Uint8Array(randomBytes(10)))];
     const insert = old.prepare('INSERT INTO changes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
     insert.run(change(1), 'one:name', 'income_item', item, 'name', '"Bonus"', 1, 'd', null);
-    insert.run(change(1), 'one:amount', 'income_item', item, 'amount', '{"kind":"fixed","minor":100}', 1, 'd', null);
+    insert.run(change(1), 'one:amount', 'income_item', item, 'amount', '{"minor":100}', 1, 'd', null);
     insert.run(change(2), null, 'income_item', item, 'name', '"From elsewhere"', 2, 'e', 7);
 
     const store = await LocalStore.open(toSql(old), { now: Date.now, randomBytes: (n) => new Uint8Array(randomBytes(n)) });
-    expect(await store.list('income_item')).toEqual([{ id: item, name: 'From elsewhere', amount: { kind: 'fixed', minor: 100 } }]);
+    expect(await store.list('income_item')).toEqual([{ id: item, name: 'From elsewhere', amount: { minor: 100 } }]);
     const waiting = await store.waiting();
     expect(waiting.map((c) => [c.editId, c.field])).toEqual([['one', 'name'], ['one', 'amount']]);
     await new SyncedStore(store, createApi(server.url)).sync();
@@ -463,7 +463,7 @@ describe('updating the app', () => {
     });
     const changes = [
       other('not_known_yet', 'name', 'x', 1), other('income_item', 'color', 'red', 2),
-      other('income_item', 'amount', { kind: 'fixed', minor: 1.5 }, 3), other('income_item', 'name', null, 4),
+      other('income_item', 'amount', { minor: 1.5 }, 3), other('income_item', 'name', null, 4),
     ];
     const response = await fetch(`${server.url}/api/v1/changes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) });
     expect(response.status).toBe(200);
@@ -705,18 +705,19 @@ describe('the server', () => {
 });
 
 test('the app and the server accept the same values', () => {
-  const formula = (values: unknown) => ({ kind: 'formula', expression: 'a', values });
+  const changing = (changes: unknown) => ({ minor: 1, changes });
+  const july = { from: '2027-07', minor: 5 };
   const repeat = (more: object) => ({ kind: 'repeat', every: 1, from: '2027-01', ...more });
   const right = {
-    amount: [{ kind: 'fixed', minor: -1 }, { kind: 'fixed', minor: 2 ** 53 - 1 }, { kind: 'formula', expression: '' }, formula([]), formula([{ key: 'a', expression: '1' }])],
+    amount: [{ minor: -1 }, { minor: 2 ** 53 - 1 }, changing([]), changing([july, { from: '2028-01', minor: -5 }])],
     schedule: [repeat({}), repeat({ every: 3, to: '2028-12' }), { kind: 'once', month: '2027-10' }],
     reachesBank: [true, false],
     name: ['', 'x'],
   };
   const wrong = [
-    null, 1, 1.5, [], {}, [1], 'fixed', { kind: 'other' }, { kind: null }, { kind: 'fixed' }, { kind: 'fixed', minor: '1' }, { kind: 'fixed', minor: 1.5 },
-    { kind: 'fixed', minor: 2 ** 53 }, { kind: 'formula' }, { kind: 'formula', expression: 1 }, formula(null), formula({}), formula('x'), formula([1]), formula([null]),
-    formula([[]]), formula([{ key: 'a' }]), formula([{ key: 1, expression: '1' }]), formula([{ key: 'a', expression: '1' }, 'x']),
+    null, 1, 1.5, [], {}, [1], 'fixed', { kind: 'other' }, { kind: null }, { minor: null }, { minor: '1' }, { minor: 1.5 }, { minor: 2 ** 53 }, { changes: [july] },
+    changing(null), changing({}), changing('x'), changing([1]), changing([null]), changing([[]]), changing([{ from: '2027-07' }]), changing([{ minor: 5 }]),
+    changing([{ ...july, minor: 1.5 }]), changing([{ ...july, minor: '5' }]), changing([{ ...july, from: '2027-13' }]), changing([july, 'x']),
     repeat({ every: 0 }), repeat({ every: 1.5 }), repeat({ every: '1' }), repeat({ from: '2027-13' }), repeat({ from: '2027-00' }), repeat({ from: '2027-1' }),
     repeat({ from: undefined }), repeat({ to: null }), repeat({ to: '2027-01-01' }), { kind: 'once' }, { kind: 'once', month: 202701 }, { kind: 'once', month: '2027-19' },
   ];

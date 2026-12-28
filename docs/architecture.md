@@ -146,7 +146,7 @@ seq         given by the server, always increasing for the account
 - The rule is written twice: in TypeScript in `packages/core/src/changes.ts`, used by the server, and in SQL in `data/tables.ts`, because a phone's first sync would be slow otherwise. A test makes random edits on several devices and in the browser, and checks that all of them end up the same.
 - Keep the older value in the history, so it can be restored.
 - **Deleting** marks an item as deleted. A deleted item stays deleted, even if another device edited it offline. It can be restored by the user.
-- **Some values belong together and sync as one field:** an amount with its kind and formula, a schedule, the AutoInvest split, and money with its currency.
+- **Some values belong together and sync as one field:** an amount with its later changes, a schedule, the AutoInvest split, and money with its currency.
 - Order lists with a sortable position on each item, not by syncing a whole list.
 
 ### Never synced

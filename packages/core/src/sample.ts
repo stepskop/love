@@ -9,7 +9,7 @@ const fixed = (whole: number) => ({ kind: 'fixed', minor: whole * 100 }) as cons
 const item = (id: string, name: string, whole: number, schedule: Schedule = monthly, reachesBank = true): IncomeItem => ({
   id,
   name,
-  amount: fixed(whole),
+  amount: { minor: whole * 100 },
   schedule,
   reachesBank,
 });
@@ -39,17 +39,7 @@ export const sample = (): Plan => ({
       currency: 'CZK',
       items: [
         item('base', 'Base pay', 95_000),
-        {
-          ...item('bonus', 'Quarterly bonus', 0, { kind: 'repeat', every: 3, from: '2027-01' }),
-          amount: {
-            kind: 'formula',
-            expression: 'base * 3 * target * performance',
-            values: [
-              { key: 'target', expression: '10%' },
-              { key: 'performance', expression: '100%' },
-            ],
-          },
-        },
+        item('bonus', 'Quarterly bonus', 28_500, { kind: 'repeat', every: 3, from: '2027-01' }),
         item('rental', 'Office rental', 8_000, monthly, false),
         item('unpaid', 'Unpaid week', -15_000, once('2027-03')),
         item('conference', 'Conference bonus', 15_000, once('2027-06')),

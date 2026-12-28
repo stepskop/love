@@ -29,18 +29,14 @@ const TYPES: {
     columns: [['', 'INTEGER', '$']],
     read: (row, field) => (row[field] === null ? undefined : row[field] === 1),
   },
-  // The next two have several forms, so they are kept as JSON.
+  // The next two have parts that can be missing, so they are kept as JSON.
   amount: {
-    valid: `CASE json_type(value) WHEN 'object' THEN CASE value ->> '$.kind'
-      WHEN 'fixed' THEN json_type(value, '$.minor') IS 'integer' AND value ->> '$.minor' BETWEEN -${LARGEST} AND ${LARGEST}
-      WHEN 'formula' THEN json_type(value, '$.expression') IS 'text' AND (
-        json_type(value, '$.values') IS NULL
-        OR json_type(value, '$.values') = 'array' AND NOT EXISTS (
-          SELECT 1 FROM json_each(changes.value, '$.values') AS one
-          WHERE CASE one.type WHEN 'object'
-            THEN json_type(one.value, '$.key') IS NOT 'text' OR json_type(one.value, '$.expression') IS NOT 'text'
-            ELSE true END))
-      ELSE false END ELSE false END`,
+    valid: `CASE json_type(value) WHEN 'object' THEN ${isWhole('$.minor')} AND (
+        json_type(value, '$.changes') IS NULL
+        OR json_type(value, '$.changes') = 'array' AND NOT EXISTS (
+          SELECT 1 FROM json_each(changes.value, '$.changes') AS one
+          WHERE CASE one.type WHEN 'object' THEN NOT (${isMonth('$.from', 'one.value')} AND ${isWhole('$.minor', 'one.value')}) ELSE true END))
+      ELSE false END`,
     columns: [['', 'TEXT', '$']],
     read: readJson,
   },
@@ -55,9 +51,13 @@ const TYPES: {
   },
 };
 
-function isMonth(path: string): string {
-  return `(json_type(value, '${path}') IS 'text' AND value ->> '${path}' GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'
-    AND substr(value ->> '${path}', 6) BETWEEN '01' AND '12')`;
+function isMonth(path: string, value = 'value'): string {
+  return `(json_type(${value}, '${path}') IS 'text' AND ${value} ->> '${path}' GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'
+    AND substr(${value} ->> '${path}', 6) BETWEEN '01' AND '12')`;
+}
+
+function isWhole(path: string, value = 'value'): string {
+  return `(json_type(${value}, '${path}') IS 'integer' AND ${value} ->> '${path}' BETWEEN -${LARGEST} AND ${LARGEST})`;
 }
 
 function readJson(row: Record<string, unknown>, field: string) {

@@ -1,4 +1,4 @@
-import type { Amount } from './income';
+import type { ChangingAmount } from './income';
 import { isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
 import { uuidv7 } from './uuid';
@@ -38,15 +38,9 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
 const asRecord = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
-function isAmount(value: unknown): value is Amount {
-  const { kind, minor, expression, values = [] } = asRecord(value);
-  if (kind === 'fixed') return Number.isSafeInteger(minor);
-  return (
-    kind === 'formula' &&
-    typeof expression === 'string' &&
-    Array.isArray(values) &&
-    values.every((one) => typeof asRecord(one).key === 'string' && typeof asRecord(one).expression === 'string')
-  );
+function isAmount(value: unknown): value is ChangingAmount {
+  const { minor, changes = [] } = asRecord(value);
+  return Number.isSafeInteger(minor) && Array.isArray(changes) && changes.every((one) => isMonth(asRecord(one).from) && Number.isSafeInteger(asRecord(one).minor));
 }
 
 function isSchedule(value: unknown): value is Schedule {

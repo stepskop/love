@@ -32,10 +32,11 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 ## Income
 
 - Several **streams** (clients or jobs), each with any number of items.
-- An item has a name, an amount (fixed or a formula), how often it repeats (monthly, quarterly, once in a chosen month) and "Reaches my bank account".
+- An item has a name, an amount, how often it repeats (monthly, quarterly, once in a chosen month), the months it is paid **from** and **to**, and "Reaches my bank account".
+- **An amount can change from a month on**, such as after a raise: 95 000 Kč from January and 105 000 Kč from July. Each amount is valid until the next one starts, so the months before a raise stay as they were. A lower bonus in one quarter is entered the same way.
 - Deductions are items with a negative amount, such as an unpaid week.
 - Quarterly means January, April, July and October in the design. The data model allows any first month.
-- **Formula example, quarterly bonus:** `base * 3 * target * performance`. `base` is the stream's fixed monthly pay that reaches the bank. It is shown but not edited there. `target` and `performance` are typed in as percents.
+- **Income has no formulas**, although the design shows them. The owner chose plain amounts with a from and to instead (December 2026).
 - A 12-month preview shows when the item is paid and how much.
 
 ## Invoices
@@ -65,7 +66,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 ### Formula language
 
-Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `round`, `if(test, then, else)`. Income, taxes and spending should all use this one language. The simpler parser in the Income design is only a prototype. Errors are plain sentences, such as "Unknown name: salary". See `reference/formula.ts`.
+Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `round`, `if(test, then, else)`. Taxes and spending should both use this one language. Errors are plain sentences, such as "Unknown name: salary". See `reference/formula.ts`.
 
 ## Spending
 

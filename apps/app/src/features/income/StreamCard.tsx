@@ -2,7 +2,7 @@ import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, IncomeMark, ListRow, makeStyles, PickRow, space, Text, useTheme } from '../../ui';
-import { CURRENCY, describeItem, eachTime, yearTotals, type Stream } from './income';
+import { CURRENCY, describeItem, firstAmount, yearTotals, type Stream } from './income';
 import type { Open } from './open';
 
 /** A stream with its items. */
@@ -16,26 +16,18 @@ export function StreamCard({ stream, year, open, onOpen }: { stream: Stream; yea
         <Text type="heading" style={styles.name}>
           {stream.name}
         </Text>
-        <Text color="inkSoft">{total.value ? `${formatMoney({ minor: total.value.invoiced, currency: CURRENCY })} a year` : 'Check the formulas'}</Text>
+        <Text color="inkSoft">{formatMoney({ minor: total.invoiced, currency: CURRENCY })} a year</Text>
       </View>
 
       {stream.items.length + stream.unreadable.length > 0 && (
         <View style={wide && styles.picks}>
           {stream.items.map((item) => {
-            const amount = eachTime(stream, item, year);
             const row = {
               name: item.name,
               detail: describeItem(item, year),
               mark: <IncomeMark reachesBank={item.reachesBank} />,
               onPress: () => onOpen({ what: 'item', id: item.id }),
-              children:
-                amount.value === undefined ? (
-                  <Text type="bodyStrong" color="loss">
-                    Check the formula
-                  </Text>
-                ) : (
-                  <Amount money={{ minor: amount.value, currency: CURRENCY }} />
-                ),
+              children: <Amount money={{ minor: firstAmount(item, year), currency: CURRENCY }} />,
             };
             return wide ? <PickRow key={item.id} {...row} picked={open?.what === 'item' && open.id === item.id} /> : <ListRow key={item.id} {...row} />;
           })}

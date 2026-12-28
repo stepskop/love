@@ -17,7 +17,7 @@ const FUNCTIONS = ['min', 'max', 'round', 'if'];
 export function evaluate(source: string, names: Readonly<Record<string, number>>): number {
   // Without a limit, thousands of brackets would overflow the stack instead of giving a FormulaError.
   if (source.length > LONGEST) throw new FormulaError(`The formula is too long. Use at most ${LONGEST} characters`);
-  const tokens = tokensOf(source);
+  const tokens = source.replace(/−/g, '-').match(/\d+(?:\.\d+)?|[a-z_]\w*|>=|<=|\S/gi) ?? [];
   let at = 0;
 
   const unexpected = (token: string): FormulaError => {
@@ -107,13 +107,8 @@ export function evaluate(source: string, names: Readonly<Record<string, number>>
   return value;
 }
 
-const tokensOf = (source: string): string[] => source.replace(/−/g, '-').match(/\d+(?:\.\d+)?|[a-z_]\w*|>=|<=|\S/gi) ?? [];
-
-/** The names that a formula uses, each one once, such as base, target and performance. */
-export function namesIn(source: string): string[] {
-  const tokens = tokensOf(source);
-  return [...new Set(tokens.filter((token, i) => /^[a-z_]/i.test(token) && tokens[i + 1] !== '('))];
-}
+/** A fixed amount in the smallest unit, or a formula in whole units. */
+export type Amount = { kind: 'fixed'; minor: number } | { kind: 'formula'; expression: string };
 
 /** Turns a result in whole units into the smallest unit. This is the one place where a calculation is rounded. */
 export function toMinor(value: number): number {

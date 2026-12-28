@@ -1,15 +1,14 @@
-import { basePay, type IncomeItem } from '@love/core';
+import type { IncomeItem, Month } from '@love/core';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { messageOf } from '../../data/StoreProvider';
-import { Amount, Button, Card, Checkbox, Field, makeStyles, Select, size, space, TabSwitch, Text, useTheme } from '../../ui';
-import { changedOnly, readDraft, toDraft, valueNames, type Draft, type ItemFields } from './draft';
-import { CURRENCY, eachTime, monthName, monthsOf, yearOfItem, type Stream } from './income';
+import { Button, Card, Checkbox, Field, makeStyles, Select, space, TabSwitch, Text } from '../../ui';
+import { addAmount, changedOnly, readDraft, toDraft, type Draft, type ItemFields, type Problems } from './draft';
+import { monthName, monthsOf, yearOfItem } from './income';
 import { Preview } from './Preview';
 
 interface ItemFormProps {
-  stream: Stream;
   /** Missing for a new one. */
   item?: IncomeItem;
   year: number;
@@ -23,9 +22,8 @@ interface ItemFormProps {
 
 const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
-export function ItemForm({ stream, item, year, notice, onChanged, onSave, onCancel, onRemove }: ItemFormProps) {
+export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRemove }: ItemFormProps) {
   const styles = useStyles();
-  const { wide } = useTheme();
   // The values when editing started. Only what the person changed after that is saved.
   const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year) }));
   const [draft, setDraft] = useState(before.draft);
@@ -50,14 +48,10 @@ export function ItemForm({ stream, item, year, notice, onChanged, onSave, onCanc
     setProblem(undefined);
   };
 
-  const { fields, problems } = readDraft(draft, before.item, year);
-  // Calculated as if it was saved already, so that a mistake in the formula shows at once.
-  const next = { id: item?.id ?? 'new', ...(fields ?? { name: '', amount: { kind: 'fixed' as const, minor: 0 }, schedule: { kind: 'once' as const, month: `${year}-01` }, reachesBank: true }) };
-  const planned = { ...stream, items: [...stream.items.filter((one) => one.id !== next.id), next] };
-  const once = eachTime(planned, next, year);
-  const months = yearOfItem(planned, next, year);
-  const wrongFormula = fields && (once.problem ?? months.problem)?.problem;
-  const base = basePay(stream, draft.repeats === 'once' ? draft.month : `${year}-01`);
+  const changeAmount = (index: number, part: Partial<Draft['amounts'][number]>) =>
+    change({ amounts: draft.amounts.map((one, i) => (i === index ? { ...one, ...part } : one)) });
+
+  const { fields, problems } = readDraft(draft, before.item);
 
   const run = async (action: () => Promise<void>, failed: string) => {
     setBusy(true);
@@ -73,101 +67,22 @@ export function ItemForm({ stream, item, year, notice, onChanged, onSave, onCanc
 
   const save = () => {
     setTried(true);
-    if (!fields || wrongFormula) return;
+    if (!fields) return;
     void run(async () => {
       const changes = changedOnly(fields, before.item);
       if (Object.keys(changes).length > 0) await onSave(changes);
-      setBefore({ item: next, draft });
+      setBefore({ item: { id: item?.id ?? 'new', ...fields }, draft });
       setTried(false);
     }, 'This was not saved.');
   };
 
-  const shown = tried ? problems : { percents: {} as Record<string, string> };
-  const names = draft.kind === 'formula' ? valueNames(draft.expression) : [];
-  const twoYears = [...monthsOf(year), ...monthsOf(year + 1)];
-  const choices = twoYears.includes(draft.month) ? twoYears : [draft.month, ...twoYears];
-
-  const nameField = <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!item} />;
-  const total = (
-    <View style={wide && styles.totalWide}>
-      <Text color="inkMuted">Each time</Text>
-      {fields && once.value !== undefined ? (
-        <Amount type="amount" money={{ minor: once.value, currency: CURRENCY }} />
-      ) : (
-        <Text type="amount" color="inkMuted" aria-label="Not known yet">
-          –
-        </Text>
-      )}
-    </View>
-  );
+  const shown: Problems = tried ? problems : { amounts: [] };
+  const once = draft.repeats === 'once';
+  const amounts = once ? draft.amounts.slice(0, 1) : draft.amounts;
 
   return (
     <Card>
-      {wide ? (
-        <View style={styles.top}>
-          <View style={styles.grow}>{nameField}</View>
-          {total}
-        </View>
-      ) : (
-        <>
-          {total}
-          {nameField}
-        </>
-      )}
-
-      <View style={styles.labelled}>
-        <Text color="inkMuted">Amount</Text>
-        <TabSwitch
-          label="Amount"
-          value={draft.kind}
-          options={[
-            { value: 'fixed', label: 'Fixed' },
-            { value: 'formula', label: 'Formula' },
-          ]}
-          onChange={(kind) => change({ kind })}
-        />
-      </View>
-
-      {draft.kind === 'fixed' ? (
-        <Field
-          label="Amount in Kč"
-          kind="signed"
-          value={draft.fixed}
-          onChangeText={(fixed) => change({ fixed })}
-          hint="Start with a minus for a deduction, such as an unpaid week."
-          error={shown.fixed}
-        />
-      ) : (
-        <>
-          <Field
-            label="Formula"
-            kind="formula"
-            value={draft.expression}
-            onChangeText={(expression) => change({ expression })}
-            hint="Use + − * / and brackets. base is the fixed monthly pay that reaches your bank. Any other name gets a percent below."
-            error={wrongFormula ?? shown.expression}
-          />
-          <View style={styles.values}>
-            <View style={[styles.value, styles.base]}>
-              <Text color="inkMuted">base</Text>
-              <View style={styles.baseAmount}>
-                <Amount money={{ minor: base, currency: CURRENCY }} />
-              </View>
-            </View>
-            {names.map((name) => (
-              <View key={name} style={styles.value}>
-                <Field
-                  label={`${name} %`}
-                  kind="amount"
-                  value={draft.percents[name] ?? ''}
-                  onChangeText={(percent) => change({ percents: { ...draft.percents, [name]: percent } })}
-                  error={shown.percents[name]}
-                />
-              </View>
-            ))}
-          </View>
-        </>
-      )}
+      <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!item} />
 
       <View style={styles.labelled}>
         <Text color="inkMuted">Repeats</Text>
@@ -182,13 +97,40 @@ export function ItemForm({ stream, item, year, notice, onChanged, onSave, onCanc
           onChange={(repeats) => change({ repeats })}
         />
       </View>
-      {draft.repeats === 'once' && (
-        <Select
-          label="Paid in"
-          value={draft.month}
-          options={choices.map((month) => ({ value: month, label: monthName(month) }))}
-          onChange={(month) => change({ month })}
-        />
+
+      {amounts.map(({ text, from }, i) => (
+        <View key={i} style={styles.row}>
+          <View style={styles.cell}>
+            <Field
+              label={i === 0 ? 'Amount in Kč' : 'New amount in Kč'}
+              kind="signed"
+              value={text}
+              onChangeText={(text) => changeAmount(i, { text })}
+              hint={i === 0 ? 'Start with a minus for a deduction.' : undefined}
+              error={shown.amounts[i]?.text}
+            />
+          </View>
+          <View style={styles.cell}>
+            {once ? (
+              <MonthSelect label="Paid in" value={draft.month} year={year} onChange={(month) => change({ month })} />
+            ) : (
+              <MonthSelect label="From" value={from} year={year} onChange={(from) => changeAmount(i, { from })} error={shown.amounts[i]?.from} />
+            )}
+          </View>
+          {i > 0 && (
+            <View style={styles.under}>
+              <Button label="Remove this change" look="text" onPress={() => change({ amounts: draft.amounts.filter((_, at) => at !== i) })} />
+            </View>
+          )}
+        </View>
+      ))}
+      {!once && (
+        <>
+          <View style={styles.add}>
+            <Button label="Add a change, such as a raise" look="text" onPress={() => change({ amounts: addAmount(draft) })} />
+          </View>
+          <MonthSelect label="To" none="No end" value={draft.to} year={year} onChange={(to) => change({ to })} error={shown.to} />
+        </>
       )}
 
       <Checkbox
@@ -198,7 +140,7 @@ export function ItemForm({ stream, item, year, notice, onChanged, onSave, onCanc
         onChange={(reachesBank) => change({ reachesBank })}
       />
 
-      {fields && months.value && <Preview year={year} amounts={months.value} />}
+      {fields && <Preview year={year} amounts={yearOfItem(fields, year)} />}
 
       {(problem ?? notice) !== undefined && (
         <Text role="alert" color="loss">
@@ -223,14 +165,28 @@ export function ItemForm({ stream, item, year, notice, onChanged, onSave, onCanc
   );
 }
 
+interface MonthSelectProps<T> {
+  label: string;
+  value: T;
+  /** The planned year. The list has this one and the next. */
+  year: number;
+  /** For no month at all. */
+  none?: string;
+  error?: string;
+  onChange(value: T): void;
+}
+
+function MonthSelect<T extends Month | ''>({ label, value, year, none, error, onChange }: MonthSelectProps<T>) {
+  const months = new Set([...monthsOf(year), ...monthsOf(year + 1), ...(value ? [value as Month] : [])]);
+  const options = [...months].sort().map((month) => ({ value: month as T, label: monthName(month) }));
+  return <Select label={label} value={value} options={none === undefined ? options : [{ value: '' as T, label: none }, ...options]} onChange={onChange} error={error} />;
+}
+
 const useStyles = makeStyles(({ wide }) => ({
-  top: { flexDirection: 'row', gap: space[20], alignItems: 'flex-end' },
-  grow: { flex: 1 },
-  totalWide: { alignItems: 'flex-end', minWidth: 140 },
   labelled: { gap: 6 },
-  values: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
-  value: { flexGrow: 1, flexBasis: wide ? '30%' : '45%' },
-  base: { gap: 6 },
-  baseAmount: { minHeight: size.touch, justifyContent: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[12] },
+  cell: { flexGrow: 1, flexBasis: wide ? '40%' : '45%' },
+  under: { width: '100%', alignItems: 'flex-start', marginTop: -space[12] },
+  add: { alignItems: 'flex-start', marginTop: -space[12] },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[12] },
 }));

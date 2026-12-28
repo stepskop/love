@@ -11,18 +11,13 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await expect(page.getByText('Who pays you?')).toBeVisible();
   await addStream(page, 'Northwind');
   await saveItem(page, { name: 'Base pay', amount: '95 000' });
-  await addItem(page, {
-    name: 'Quarterly bonus',
-    formula: 'base * 3 * target * performance',
-    percents: { target: '10', performance: '100' },
-    repeats: 'Quarterly',
-  });
+  await addItem(page, { name: 'Quarterly bonus', amount: '28500', repeats: 'Quarterly' });
   await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
   await addItem(page, { name: 'Unpaid week', amount: '-15000', repeats: 'Once', month: `${year}-03` });
   await addItem(page, { name: 'Conference bonus', amount: '15000', repeats: 'Once', month: `${year}-06` });
 
   await expect(row(page, 'Quarterly bonus')).toContainText(kc('28 500'));
-  await expect(row(page, 'Quarterly bonus')).toContainText('Jan, Apr, Jul, Oct, formula');
+  await expect(row(page, 'Quarterly bonus')).toContainText('Jan, Apr, Jul, Oct');
   await expect(row(page, 'Office rental')).toContainText('Every month, invoice only');
   await expect(row(page, 'Unpaid week')).toContainText('Once, in March');
 
@@ -40,8 +35,7 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await row(page, 'Quarterly bonus').click();
   await expect(page.getByText(`${year} preview, ${kc('114 000')}`)).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('textbox', { name: 'Formula' })).toHaveValue('base * 3 * target * performance');
-  await expect(page.getByLabel('target %')).toHaveValue('10');
+  await expect(page.getByLabel('Amount in Kč')).toHaveValue('28\u00a0500');
   await expect(page.getByText(kc('1 518 000'), { exact: true })).toBeVisible();
 });
 
@@ -67,26 +61,49 @@ test('an item can be changed, removed and brought back', async ({ tab: page, ser
   await expect(row(page, 'Base pay')).toBeVisible();
 });
 
+test('a raise from a month on leaves the months before as they were', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await saveItem(page, { name: 'Base pay', amount: '95000' });
+  const newAmount = page.getByLabel('New amount in Kč');
+  const from = page.getByLabel('From');
+
+  await click(page, 'Add a change, such as a raise');
+  await newAmount.fill('105000');
+  await from.nth(1).selectOption(`${year}-07`);
+  await expect(page.getByText(`${year} preview, ${kc('1 200 000')}`)).toBeVisible();
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toContainText(`Every month, ${kc('105 000')} from Jul`);
+  await expect(page.getByText(`${kc('1 200 000')} a year`)).toBeVisible();
+
+  await page.reload();
+  await expect(newAmount).toHaveValue('105\u00a0000');
+  await expect(from.nth(1)).toHaveValue(`${year}-07`);
+  await page.getByLabel('To', { exact: true }).selectOption(`${year}-09`);
+  await click(page, 'Save');
+  await expect(row(page, 'Base pay')).toContainText('Jan to Sep');
+  await click(page, 'Remove this change');
+  await click(page, 'Save');
+  await expect(page.getByText(`${kc('855 000')} a year`)).toBeVisible();
+});
+
 test('says what is wrong in the form, and saves nothing until it is right', async ({ tab: page, server }) => {
   await open(page, server);
   await addStream(page, 'Northwind');
   await click(page, 'Save');
   await expect(page.getByText('Enter a name')).toBeVisible();
-  await expect(page.getByText('Enter the amount as a number, such as 72 369,50')).toBeVisible();
+  await expect(page.getByText('Enter a number, such as 72 369,50')).toBeVisible();
 
-  await fill(page, { Name: 'Bonus' });
-  await click(page, 'Formula');
-  await page.getByRole('textbox', { name: 'Formula' }).fill('base * (target');
-  await fill(page, { 'target %': 'ten' });
+  await fill(page, { Name: 'Base pay', 'Amount in Kč': '95000' });
+  await click(page, 'Add a change, such as a raise');
+  await fill(page, { 'New amount in Kč': '105000' });
+  await page.getByLabel('From').nth(1).selectOption(`${year}-01`);
+  await expect(page.getByText(`Choose a month after January ${year}`)).toBeVisible();
   await click(page, 'Save');
-  await expect(page.getByText('Enter a percent, such as 10')).toBeVisible();
-  await fill(page, { 'target %': '10' });
+  await expect(row(page, 'Base pay')).toHaveCount(0);
+  await page.getByLabel('From').nth(1).selectOption(`${year}-02`);
   await click(page, 'Save');
-  await expect(page.getByText('Enter a percent, such as 10')).toBeHidden();
-  await expect(row(page, 'Bonus')).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'Formula' }).fill('base * target');
-  await click(page, 'Save');
-  await expect(row(page, 'Bonus')).toBeVisible();
+  await expect(row(page, 'Base pay')).toBeVisible();
 });
 
 test('changes that are not saved are not thrown away by opening something else', async ({ tab: page, server }) => {
@@ -120,6 +137,9 @@ test('on a phone the form is its own screen', async ({ tab: page, server }) => {
   await row(page, 'Base pay').click();
   await expect(page.getByRole('heading', { name: 'Base pay' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'New stream' })).toBeHidden();
+  const bottom = await page.getByRole('button', { name: 'Add a change' }).boundingBox();
+  const next = await page.getByLabel('To', { exact: true }).boundingBox();
+  expect(next!.y - bottom!.y).toBeLessThan(120); // No hole in the form.
   await fill(page, { 'Amount in Kč': '96000' });
   await click(page, 'Back to Income');
   await expect(page.getByRole('alert')).toHaveText('Save or cancel your changes first.');

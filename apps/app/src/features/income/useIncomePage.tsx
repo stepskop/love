@@ -92,7 +92,6 @@ export function useIncomePage(address: string | undefined, param: Param) {
         <ItemForm
           key={key}
           {...shared}
-          stream={stream}
           item={item}
           year={year}
           onCancel={() => {

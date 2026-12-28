@@ -74,23 +74,16 @@ function Narrow(page: IncomePageState) {
 function Totals({ totals }: { totals: IncomePageState['totals'] }) {
   const styles = useStyles();
   const { wide } = useTheme();
-  if (!totals.value) {
-    return (
-      <Text role="alert" color="loss">
-        The totals can’t be worked out. {totals.problem.message}
-      </Text>
-    );
-  }
   const suffix = wide ? ', before postponing' : ' a year';
   return (
     <View style={styles.totals}>
       <View>
         <Text color="inkSoft">Invoiced{suffix}</Text>
-        <Amount type="amount" money={{ minor: totals.value.invoiced, currency: CURRENCY }} />
+        <Amount type="amount" money={{ minor: totals.invoiced, currency: CURRENCY }} />
       </View>
       <View>
         <Text color="inkSoft">Reaches your bank{suffix}</Text>
-        <Amount type="amount" money={{ minor: totals.value.toBank, currency: CURRENCY }} color="profit" />
+        <Amount type="amount" money={{ minor: totals.toBank, currency: CURRENCY }} color="profit" />
       </View>
       {!wide && (
         <Text type="small" color="inkSoft">

@@ -1,11 +1,11 @@
-import type { Amount } from './income';
+import type { ChangingAmount } from './income';
 import type { Schedule } from './months';
 
 /** The kinds of value that a field can have. Each one is saved, synced and replaced as a whole. */
 export interface FieldTypes {
   text: string;
   boolean: boolean;
-  amount: Amount;
+  amount: ChangingAmount;
   schedule: Schedule;
 }
 

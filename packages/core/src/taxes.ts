@@ -1,5 +1,4 @@
-import { define, evaluate, toMinor, type NamedValue } from './formula';
-import type { Amount } from './income';
+import { define, evaluate, toMinor, type Amount, type NamedValue } from './formula';
 import type { Money } from './money';
 import { dayIn, monthsBetween, type IsoDate, type Month } from './months';
 import { inside } from './problem';
