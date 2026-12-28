@@ -23,6 +23,7 @@ export function useOverview(data: PlanData) {
   const [range, setRange] = useState<RangeName>('year');
   const [custom, setCustom] = useState<Span>(() => spanOf('year', year, now));
   const [picked, setPicked] = useState<string>();
+  const [pointed, setPointed] = useState<string>();
   const [editing, setEditing] = useState<Editing>();
   const { leave, saved, showSaved } = useFormsContext();
   // Made when the form opens. If a save fails and is tried again, it is still one item.
@@ -31,7 +32,9 @@ export function useOverview(data: PlanData) {
   const span = range === 'custom' ? custom : spanOf(range, year, now);
   const overview = useMemo(() => overviewOf(data, span, year, day), [data, span.from, span.to, year, day]);
   const start = startOf(data, year);
-  const period = chosenPeriod(overview.periods, picked, now);
+  const chosen = chosenPeriod(overview.periods, picked, now);
+  // Not while a form is open, because it belongs to the chosen month.
+  const period = (!editing && overview.periods.find((one) => one.period === pointed)) || chosen;
 
   const edit = (next: Editing | undefined) => {
     newId.current = undefined;
@@ -59,7 +62,11 @@ export function useOverview(data: PlanData) {
         setRange(next);
       }),
     onCustom: (part: Partial<Span>) => leaving(() => setCustom({ ...custom, ...part })),
+    /** What the page shows: the period under the mouse, else the chosen one. */
     period,
+    chosen,
+    /** Pointing at a column shows it until the mouse leaves. */
+    onPoint: (at: string, inside: boolean) => setPointed((before) => (inside ? at : before === at ? undefined : before)),
     onPick: (next: string) => leaving(() => setPicked(next)),
     once: period ? onceIn(data.spending, period.period, span.from > start.month ? span.from : start.month) : [],
     editing,

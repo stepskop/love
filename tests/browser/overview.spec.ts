@@ -57,6 +57,28 @@ test('free money, and where a month and a year go', async ({ tab: page, server }
   await expect(page.getByRole('button', { name: /free money/ })).toHaveCount(3);
 });
 
+test('pointing at a month shows it, and a click keeps it', async ({ tab: page, server }) => {
+  await open(page, server);
+  const end = (name: string) => page.getByText(`Free money at the end of ${name}`, { exact: true });
+  await column(page, 'January').click();
+  await column(page, 'April').hover();
+  await expect(end('April')).toBeVisible();
+  await expect(page.getByText('Where April goes')).toBeVisible();
+  await expect(column(page, 'January')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByText('Lowest in this range').hover();
+  await expect(end('January')).toBeVisible();
+
+  await column(page, 'April').click();
+  await page.getByText('Lowest in this range').hover();
+  await expect(end('April')).toBeVisible();
+
+  // A form is about the chosen month.
+  await click(page, 'Add one-time spending');
+  await column(page, 'June').hover();
+  await expect(end('April')).toBeVisible();
+  await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-04`);
+});
+
 test('the cards say what is left to the limit and what comes next', async ({ tab: page, server }) => {
   await open(page, server);
   await expect(page.getByText(`${kc('17 500')} left`)).toBeVisible();
