@@ -1,0 +1,29 @@
+# Motion
+
+Smooth: things move to their new place and slow down at the end. Nothing bounces. Motion shows what changed, so anything that explains nothing stays still.
+
+## Times
+
+| What | Time | How |
+|---|---|---|
+| Something changes place or size | 280 ms | Starts fast and slows down (ease-out, `cubic-bezier(0.16, 1, 0.3, 1)`) |
+| Something appears or goes away | 180 ms | Fades, same curve |
+| An amount changes | 420 ms | Counts to the new value, same curve, never past it |
+
+## Where things move
+
+1. **Months and ranges.** The highlight slides to the picked month and the amounts count. When the range changes, the bars grow or shrink into the new one.
+2. **Editing, saving and removing a line.** The line grows into its form and the lines below move down. After saving, the form closes, the “Saved” check is drawn and the amount counts. A removed line folds up, and Undo unfolds it. On the phone, the form slides in from the right.
+3. **Moving between pages.** The `ink` tile or pill slides to the page people open. The page itself fades in and rises slightly. On the phone, More slides up from the bottom and can be pulled down to close.
+4. **Postponing income.** The bar towards the yearly limit shrinks or grows and the total counts. The bar changes to `loss-fill` past the limit.
+
+Everything else changes at once, including the first start.
+
+## Rules
+
+- Nothing waits for an animation. People can press the next thing right away, and a move turns around from where it is.
+- Nothing plays by itself when people come back to a page, and nothing moves under the pointer.
+- When a phone or computer asks for less motion, everything changes at once.
+- Screen readers get the final amount, not the numbers in between.
+
+The playable version is on the Motion page of the “Love app” design.

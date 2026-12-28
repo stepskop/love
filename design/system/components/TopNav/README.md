@@ -8,3 +8,4 @@ Desktop navigation, at the top of every page after sign-in. It sits on `page`, w
 - A page inside a section, such as Tax setups, keeps its section selected, with `aria-current="true"`.
 - On the phone, use TabBar.
 - Class: `f-topnav`, with `aria-current="page"`.
+- Motion: the `ink` rectangle slides to the page people open. See Motion.

@@ -11,6 +11,7 @@ export * from './FormulaChip';
 export * from './Icon';
 export * from './Logo';
 export * from './Mark';
+export { fade, FoldingList, holdOnWeb, LineOrForm, move, SlidingColor, useMoved, type Whereabouts } from './motion';
 export * from './Progress';
 export * from './Rows';
 export { Select } from './Select';

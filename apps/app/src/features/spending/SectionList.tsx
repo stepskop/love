@@ -2,7 +2,7 @@ import { formatMoney, type SpendingItem } from '@love/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Amount, Button, ListRow, makeStyles, Progress, space, Text } from '../../ui';
+import { Amount, Button, FoldingList, ListRow, makeStyles, Progress, space, Text } from '../../ui';
 import { CURRENCY, firstAmount, whole } from '../items/items';
 import { FormRow } from '../items/FormRow';
 import { describeSpending, percent, type Section } from './spending';
@@ -46,9 +46,11 @@ export function SectionList({ section, year, wide, open, saved, onOpen, form }: 
           </Text>
         </View>
       )}
-      {showEnded && ended.map(row)}
-      {items.map(row)}
-      {adding && form?.content}
+      <FoldingList>
+        {showEnded && ended.map(row)}
+        {items.map(row)}
+        {adding && form?.content}
+      </FoldingList>
       <View style={styles.buttons}>
         {!adding && <Button label={group === undefined ? 'Add one-time spending' : `Add to ${group}`} look="text" onPress={() => onOpen({ what: 'new', group })} />}
         {ended.length > 0 && !showEnded && <Button label={`Show ended before ${year} (${ended.length})`} look="text" onPress={() => setUnfolded(true)} />}

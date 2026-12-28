@@ -1,11 +1,13 @@
-import { useIsFocused } from 'expo-router';
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { useIsFocused, usePathname } from 'expo-router';
+import { useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
-import { makeStyles, size, space, Text, useTheme } from '../../ui';
+import { fade, holdOnWeb, makeStyles, move, size, space, Text, useTheme } from '../../ui';
+import { useNavigationContext } from './NavigationProvider';
 import { TopNav } from './TopNav';
 
 interface PageProps {
@@ -20,6 +22,9 @@ interface PageProps {
   children: ReactNode;
 }
 
+/** How far a page rises when it opens. */
+const RISE = space[14];
+
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
 export function Page({ title, intro, above, beside, children }: PageProps) {
   const styles = useStyles();
@@ -27,30 +32,65 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   const focused = useIsFocused();
   const { top } = useSafeAreaInsets();
   const status = useStatus();
+  const appearing = useAppearing(focused);
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={styles.fill} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[16] }]} keyboardShouldPersistTaps="handled">
         {/* The screens under this one are still there, and would have it too. */}
         {wide && focused && <TopNav />}
-        {above}
-        {title !== undefined && (
-          <View style={styles.top}>
-            <View style={styles.title}>
-              <Text type="title">{title}</Text>
-              {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
+        <Animated.View {...appearing}>
+          {above}
+          {title !== undefined && (
+            <View style={styles.top}>
+              <View style={styles.title}>
+                <Text type="title">{title}</Text>
+                {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
+              </View>
+              {beside}
             </View>
-            {beside}
-          </View>
-        )}
-        {status?.kind === 'offline' && (
-          <Text role="alert" color="loss">
-            {describeStatus(status)}
-          </Text>
-        )}
-        {children}
+          )}
+          {status?.kind === 'offline' && (
+            <Text role="alert" color="loss">
+              {describeStatus(status)}
+            </Text>
+          )}
+          {children}
+        </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
+}
+
+/** Another place fades in and rises. On the phone, what opens from a list slides in from the right: phones do that by themselves, browsers don't. */
+function useAppearing(focused: boolean) {
+  const { wide, scale } = useTheme();
+  const { width } = useWindowDimensions();
+  const styles = useStyles();
+  const view = useRef<ComponentRef<typeof View>>(null);
+  const calm = useReducedMotion();
+  const path = usePathname();
+  const { x, y, seen, lastPath } = useNavigationContext().page;
+  useLayoutEffect(() => {
+    if (!focused) return;
+    const before = lastPath.current;
+    lastPath.current = path;
+    if (before === undefined || before === path || calm) return;
+    const elsewhere = before.split('/')[1] !== path.split('/')[1];
+    const slides = Platform.OS === 'web' && !wide && path.startsWith(`${before}/`);
+    if (!elsewhere && !slides) return;
+    holdOnWeb(view.current, { opacity: '0' });
+    seen.value = 0;
+    seen.value = fade(1);
+    if (elsewhere) {
+      y.value = RISE * scale;
+      y.value = move(0);
+    } else {
+      x.value = width;
+      x.value = move(0);
+    }
+  }, [focused, path]);
+  const now = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ translateX: x.value }, { translateY: y.value }] }));
+  return { ref: view, style: [styles.content, now] };
 }
 
 const useStyles = makeStyles(({ colors, wide, scale }) => ({
@@ -64,6 +104,7 @@ const useStyles = makeStyles(({ colors, wide, scale }) => ({
     paddingBottom: wide ? space[56] : space[28],
     gap: wide ? space[20] : space[16],
   },
+  content: { gap: wide ? space[20] : space[16] },
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space[20] },
   title: { flexShrink: 1, maxWidth: 760, gap: space[8] },
 }));

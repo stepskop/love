@@ -1,8 +1,9 @@
 import { formatMoney, type Money } from '@love/core';
 import { Link, usePathname } from 'expo-router';
+import { useRef, type ComponentRef, type RefObject } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
-import { Icon, Logo, makeStyles, radius, size, space, Text, useTheme } from '../../ui';
+import { Icon, Logo, makeStyles, radius, size, SlidingColor, space, Text, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
@@ -13,11 +14,12 @@ const ONE_ROW_FROM = 1080;
 export function TopNav() {
   const styles = useStyles();
   const path = usePathname();
-  const { jump, numbers } = useNavigationContext();
+  const { jump, numbers, color } = useNavigationContext();
+  const nav = useRef<ComponentRef<typeof View>>(null);
   const atSettings = isAt(path, SETTINGS);
   return (
-    <View style={styles.nav}>
-      <View style={styles.top}>
+    <View ref={nav} style={styles.nav}>
+      <View style={[styles.top, atSettings && styles.over]}>
         <View style={styles.brand}>
           <Logo size={34} />
           <Text type="heading" role="none">
@@ -25,34 +27,36 @@ export function TopNav() {
           </Text>
         </View>
         <Link href={SETTINGS.href} onPress={pressed(SETTINGS, path, jump)} asChild>
-          <Pressable role="link" aria-label={SETTINGS.name} aria-current={atSettings ? 'page' : undefined} style={atSettings ? styles.settingsHere : styles.settings}>
+          <Pressable role="link" aria-label={SETTINGS.name} aria-current={atSettings ? 'page' : undefined} style={styles.settings}>
+            <SlidingColor place={SETTINGS.href} here={atSettings} whereabouts={color} inside={nav} style={styles.pill} />
             <Icon name={SETTINGS.icon} color={atSettings ? 'onInk' : 'ink'} />
           </Pressable>
         </Link>
       </View>
-      <View role="navigation" aria-label="Main" style={styles.tiles}>
-        <Tile place={OVERVIEW} number={numbers.freeMoney} />
-        <Tile place={INCOME} />
-        <Tile place={INVOICES} />
-        <Tile place={TAXES} />
-        <Tile place={SPENDING} number={numbers.spending} />
-        <Tile place={INVESTMENTS} />
+      <View role="navigation" aria-label="Main" style={[styles.tiles, !atSettings && styles.over]}>
+        <Tile place={OVERVIEW} number={numbers.freeMoney} nav={nav} />
+        <Tile place={INCOME} nav={nav} />
+        <Tile place={INVOICES} nav={nav} />
+        <Tile place={TAXES} nav={nav} />
+        <Tile place={SPENDING} number={numbers.spending} nav={nav} />
+        <Tile place={INVESTMENTS} nav={nav} />
       </View>
     </View>
   );
 }
 
-function Tile({ place, number }: { place: Place; number?: Money }) {
+function Tile({ place, number, nav }: { place: Place; number?: Money; nav: RefObject<ComponentRef<typeof View> | null> }) {
   const styles = useStyles();
   const path = usePathname();
-  const { jump } = useNavigationContext();
+  const { jump, color } = useNavigationContext();
   const here = isAt(path, place);
   const { scale } = useTheme();
   const oneRow = useWindowDimensions().width / scale >= ONE_ROW_FROM;
   return (
-    <View style={oneRow ? styles.sixth : styles.third}>
+    <View style={[oneRow ? styles.sixth : styles.third, here && styles.over]}>
       <Link href={place.href} onPress={pressed(place, path, jump)} asChild>
-        <Pressable role="link" aria-current={here ? (path === place.href ? 'page' : 'true') : undefined} style={here ? styles.here : styles.tile}>
+        <Pressable role="link" aria-current={here ? (path === place.href ? 'page' : 'true') : undefined} style={styles.tile}>
+          <SlidingColor place={place.href} here={here} whereabouts={color} inside={nav} style={styles.ink} />
           <Icon name={place.icon} color={here ? 'onInk' : 'ink'} />
           <View style={styles.words}>
             <Text type="bodyStrong" color={here ? 'onInk' : number ? 'inkSoft' : 'ink'}>
@@ -71,7 +75,6 @@ function Tile({ place, number }: { place: Place; number?: Money }) {
 }
 
 const useStyles = makeStyles(({ colors }) => {
-  // Link can't pass on a list of styles to what is inside it, so the ones for `here` repeat the others.
   const tile = {
     flexDirection: 'row',
     alignItems: 'center',
@@ -88,12 +91,14 @@ const useStyles = makeStyles(({ colors }) => {
     top: { flexDirection: 'row', alignItems: 'center', gap: space[16] },
     brand: { flexDirection: 'row', alignItems: 'center', gap: space[8], flex: 1 },
     settings,
-    settingsHere: { ...settings, backgroundColor: colors.ink },
+    pill: { borderRadius: radius.pill, backgroundColor: colors.ink },
+    // The color slides from one place to another, over what is between them.
+    over: { zIndex: 1 },
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
     sixth: { flexGrow: 1, flexBasis: 0, minWidth: 0 },
     third: { flexGrow: 1, flexBasis: '30%', minWidth: 0 },
     tile,
-    here: { ...tile, backgroundColor: colors.ink },
+    ink: { borderRadius: radius.nav, backgroundColor: colors.ink },
     words: { flex: 1 },
   };
 });

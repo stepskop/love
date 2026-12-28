@@ -55,7 +55,6 @@ Ask before inventing these. Income and Spending needed some of them, so they hav
 - Earlier values of a field. *They are kept, but no screen shows them.*
 - Creating an account in detail, and a forgotten password
 - Widgets
-- Animations
 
 ## Open questions for the owner
 

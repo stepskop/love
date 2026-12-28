@@ -22,11 +22,11 @@ export function useForms<Open>(page: '/income' | '/spending' | '/taxes', param: 
 
   /** For the form itself, which moves without asking. */
   const move = (next: Open | undefined, others = params) => {
+    // On a wide screen only the address changes, so the list stays and its lines can move. On the phone, the
+    // form slides in as a new screen. What isn't in `others` is taken away, because the rest of the address stays.
+    if (wide && (next !== undefined || param === 'open')) return router.setParams({ from: undefined, ...others, [param]: next && write(next) });
     const list = { pathname: page, params: others };
     if (next === undefined) return wide ? router.replace(list) : router.dismissTo(list);
-    // On a wide screen only the address changes. On the phone, the form slides in as a new screen.
-    // The month is taken away when it isn't in `others`, because the rest of the address stays.
-    if (wide) return router.setParams({ from: undefined, ...others, [param]: write(next) });
     return router.push({ pathname: `${page}/[item]`, params: { ...others, item: write(next) } });
   };
 

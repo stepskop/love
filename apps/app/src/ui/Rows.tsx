@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { chosen } from './choice';
 import { Icon, type IconName } from './Icon';
+import { FadeIn, useMoved } from './motion';
 import { Text } from './Text';
 import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
@@ -90,11 +92,26 @@ export function ChoiceCard({ icon, name, detail, on = false, onPress }: ChoiceCa
 export function Saved() {
   const styles = useStyles();
   return (
-    <View role="status" style={styles.saved}>
-      <Icon name="check" color="accentText" />
-      <Text type="small" color="accentText">
-        Saved
-      </Text>
+    <View role="status">
+      <FadeIn style={styles.saved}>
+        <Drawn>
+          <Icon name="check" color="accentText" />
+        </Drawn>
+        <Text type="small" color="accentText">
+          Saved
+        </Text>
+      </FadeIn>
+    </View>
+  );
+}
+
+/** The check appears from left to right, the way it is written. */
+function Drawn({ children }: { children: ReactNode }) {
+  const part = useMoved(100, 0);
+  const width = useAnimatedStyle(() => ({ width: `${part.value}%` }));
+  return (
+    <View>
+      <Animated.View style={[{ overflow: 'hidden' }, width]}>{children}</Animated.View>
     </View>
   );
 }

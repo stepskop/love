@@ -217,7 +217,8 @@ test('on a wide screen a form takes the place of its line, beside the year', asy
   await expect(row(page, 'Base pay')).toHaveCount(0);
   const form = page.getByRole('heading', { name: 'Editing Base pay' });
   expect(await top(form)).toBeGreaterThan(await top(page.getByRole('heading', { name: 'Northwind' })));
-  expect(await top(page.getByRole('button', { name: 'Save', exact: true }))).toBeLessThan(await top(row(page, 'Office rental')));
+  // The lines below are still moving down.
+  await expect(async () => expect(await top(page.getByRole('button', { name: 'Save', exact: true }))).toBeLessThan(await top(row(page, 'Office rental')))).toPass();
   await expect(page.getByText(`Reaches your bank in ${year}`)).toBeVisible();
   await click(page, 'Cancel');
 
