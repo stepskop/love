@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import { useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
+import { useFormsContext } from '../items/FormsProvider';
 import type { PlanData } from '../plan/plan';
 import type { SpendingFields } from '../spending/SpendingForm';
 import { useSpending } from '../spending/SpendingProvider';
@@ -23,8 +24,7 @@ export function useOverview(data: PlanData) {
   const [custom, setCustom] = useState<Span>(() => spanOf('year', year, now));
   const [picked, setPicked] = useState<string>();
   const [editing, setEditing] = useState<Editing>();
-  const [notice, setNotice] = useState<string>();
-  const unsaved = useRef(false);
+  const { leave, saved, showSaved } = useFormsContext();
   // Made when the form opens. If a save fails and is tried again, it is still one item.
   const newId = useRef<string>(undefined);
 
@@ -34,17 +34,15 @@ export function useOverview(data: PlanData) {
   const period = chosenPeriod(overview.periods, picked, now);
 
   const edit = (next: Editing | undefined) => {
-    unsaved.current = false;
     newId.current = undefined;
-    setNotice(undefined);
     setEditing(next);
   };
-  /** Nothing outside a form closes it while it has unsaved changes. */
-  const leaving = (go: () => void) => {
-    if (unsaved.current) return setNotice('Save or cancel your changes first.');
-    edit(undefined);
-    go();
-  };
+  /** Everything outside a form closes it. */
+  const leaving = (go: () => void) =>
+    leave(() => {
+      edit(undefined);
+      go();
+    }, true);
 
   return {
     ...messages,
@@ -65,25 +63,18 @@ export function useOverview(data: PlanData) {
     onPick: (next: string) => leaving(() => setPicked(next)),
     once: period ? onceIn(data.spending, period.period, span.from > start.month ? span.from : start.month) : [],
     editing,
-    notice,
+    saved,
     onEdit: (next: Editing) => leaving(() => edit(next)),
     close: () => edit(undefined),
-    onChanged: (changed: boolean) => {
-      unsaved.current = changed;
-      if (!changed) setNotice(undefined);
-    },
     saveOnce: async (id: string | undefined, fields: Partial<SpendingFields>) => {
       if (id !== undefined) await change(id, fields);
       else await add((newId.current ??= uuidv7(Date.now(), getRandomBytes(10))), fields);
-      edit(undefined);
+      showSaved(id ?? newId.current!);
     },
-    removeOnce: async (item: { id: string; name: string }) => {
-      await remove(item);
-      edit(undefined);
-    },
+    removeOnce: (item: { id: string; name: string }) => remove(item),
     saveStart: async (next: PlanStart) => {
       await store.save([{ kind: 'settings', id: SETTINGS_ID, fields: { start: next } }]);
-      edit(undefined);
+      showSaved('start');
     },
   };
 }

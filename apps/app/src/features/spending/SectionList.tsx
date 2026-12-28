@@ -2,15 +2,15 @@ import { formatMoney, type SpendingItem } from '@love/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Amount, Button, ListRow, makeStyles, PickRow, Progress, space, Text } from '../../ui';
+import { Amount, Button, ListRow, makeStyles, PickRow, Progress, radius, space, Text } from '../../ui';
 import { CURRENCY, firstAmount, whole } from '../items/items';
 import { describeSpending, percent, type Section } from './spending';
 import type { SpendingPageState } from './useSpendingPage';
 
-type Props = { section: Section } & Pick<SpendingPageState, 'year' | 'wide' | 'open' | 'onOpen' | 'close' | 'form'>;
+type Props = { section: Section } & Pick<SpendingPageState, 'year' | 'wide' | 'open' | 'saved' | 'onOpen' | 'form'>;
 
 /** A group, or one-time spending, with its items. */
-export function SectionList({ section, year, wide, open, onOpen, close, form }: Props) {
+export function SectionList({ section, year, wide, open, saved, onOpen, form }: Props) {
   const styles = useStyles();
   const [unfolded, setUnfolded] = useState(false);
   const { group, items, ended, total, perMonth, share } = section;
@@ -22,16 +22,18 @@ export function SectionList({ section, year, wide, open, onOpen, close, form }: 
     const parts = {
       name: item.name,
       detail: describeSpending(item, year),
+      saved: saved === item.id,
+      onPress: () => onOpen({ what: 'item', id: item.id }),
       children: <Amount money={{ minor: firstAmount(item, year), currency: CURRENCY }} />,
     };
-    if (!wide) return <ListRow key={item.id} {...parts} onPress={() => onOpen({ what: 'item', id: item.id })} />;
-    const picked = isOpen(item);
+    if (!wide) return <ListRow key={item.id} {...parts} />;
+    // The form takes the place of the row.
+    if (isOpen(item)) return <View key={item.id} style={styles.form}>{form?.content}</View>;
     return (
       <View key={item.id} style={styles.line}>
         <View style={styles.pick}>
-          <PickRow {...parts} picked={picked} onPress={() => (picked ? close() : onOpen({ what: 'item', id: item.id }))} />
+          <PickRow {...parts} />
         </View>
-        {picked && <View style={styles.form}>{form?.content}</View>}
       </View>
     );
   };
@@ -74,7 +76,7 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   line: { borderBottomWidth: 1, borderBottomColor: colors.line },
   // The rows have their own space on the sides, for the color of the picked one.
   pick: { marginHorizontal: -space[12] },
-  form: { paddingVertical: space[20] },
+  form: { marginVertical: space[8], padding: space[20], borderWidth: 2, borderColor: colors.accent, borderRadius: radius.row },
   share: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   bar: { flex: 1 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20] },

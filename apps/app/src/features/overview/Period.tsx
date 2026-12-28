@@ -71,7 +71,7 @@ function Arrow({ to, name, year, onPick }: { to: string | undefined; name: 'back
   );
 }
 
-function Once({ name, once, start, now, year, editing, notice, onEdit, onChanged, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
+function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
   const styles = useStyles();
   const form = editing?.what === 'once' ? editing : undefined;
   const item = form?.id === undefined ? undefined : once.find(({ id }) => id === form.id);
@@ -89,16 +89,15 @@ function Once({ name, once, start, now, year, editing, notice, onEdit, onChanged
           month={firstMonthOf(name, start.month)}
           year={isYear ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
           now={now}
-          notice={notice}
-          onChanged={onChanged}
+          title={item ? `Editing ${item.name}` : 'New one-time spending'}
           onSave={(fields) => saveOnce(form.id, fields)}
-          onCancel={close}
           onRemove={item && (() => removeOnce(item))}
+          onClose={close}
         />
       ) : (
         <View>
           {once.map(({ id, name, amount, month }) => (
-            <ListRow key={id} name={name} detail={isYear ? nameOf(month) : undefined} onPress={() => onEdit({ what: 'once', id })}>
+            <ListRow key={id} name={name} detail={isYear ? nameOf(month) : undefined} saved={saved === id} onPress={() => onEdit({ what: 'once', id })}>
               <Amount money={{ minor: amount.minor, currency: CURRENCY }} />
             </ListRow>
           ))}

@@ -8,6 +8,8 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - **A month is the smallest unit** for plans and charts. Exact days exist only for due dates.
 - **Two amounts for income.** What is *on the invoice* and what *reaches the bank* can differ. Office rental, for example, is invoiced but never arrives.
 - **Reading first, editing second.** Screens show values as text. Where there is an Edit button, fields appear after it, with Save and Cancel.
+- **A form opens only when something is pressed, and closes after Save or Cancel.** The line that was saved says “Saved” for a few seconds. Nothing opens by itself.
+- **Unsaved changes are never lost by accident.** Going anywhere else opens a dialog: Save, Discard changes, or Keep editing. What can't be saved stays open and says why. Closing the browser tab shows the browser's own question.
 - **Plans are never overwritten by real data.** A difference is shown to the user and never applied without asking.
 
 ## Navigation

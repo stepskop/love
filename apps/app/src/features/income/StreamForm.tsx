@@ -9,24 +9,18 @@ import { delayName, DELAYS, type Stream } from './income';
 interface StreamFormProps {
   /** Missing for a new one. */
   stream?: Stream;
-  notice?: string;
-  onChanged(unsaved: boolean): void;
   onSave(fields: StreamFields): Promise<void>;
-  onCancel(): void;
   onRemove?(): Promise<void>;
+  onClose(): void;
 }
 
-export function StreamForm({ stream, notice, onChanged, onSave, onCancel, onRemove }: StreamFormProps) {
+export function StreamForm({ stream, onSave, onRemove, onClose }: StreamFormProps) {
   const [name, setName] = useState(stream?.name ?? '');
   const [paidAfter, setPaidAfter] = useState(stream?.paidAfter ?? 0);
   const unsaved = name !== (stream?.name ?? '') || paidAfter !== (stream?.paidAfter ?? 0);
-  const { busy, tried, problem, save: run, remove } = useSaving(unsaved, onChanged);
-
-  const save = () => {
-    // Only what was changed, so that an edit from another device to the other one is kept.
-    const fields = { ...(name.trim() !== stream?.name && { name: name.trim() }), ...(paidAfter !== stream?.paidAfter && { paidAfter }) };
-    run(name.trim() !== '', () => onSave(fields));
-  };
+  // Only what was changed, so that an edit from another device to the other one is kept.
+  const fields = { ...(name.trim() !== stream?.name && { name: name.trim() }), ...(paidAfter !== stream?.paidAfter && { paidAfter }) };
+  const { busy, tried, problem, save, remove, cancel } = useSaving({ unsaved, save: name.trim() === '' ? undefined : () => onSave(fields), onClose });
 
   return (
     <Card title={stream ? 'Edit stream' : 'New stream'}>
@@ -46,7 +40,7 @@ export function StreamForm({ stream, notice, onChanged, onSave, onCancel, onRemo
         onChange={(value) => setPaidAfter(Number(value))}
         hint="Counted from the month of the invoice. Free money and taxes use the month the money arrives."
       />
-      <FormButtons problem={problem ?? notice} busy={busy} onSave={save} onCancel={onCancel} remove="Remove with its items" onRemove={onRemove && (() => remove(onRemove))} />
+      <FormButtons problem={problem} unsaved={unsaved} busy={busy} onSave={save} onCancel={cancel} remove="Remove with its items" onRemove={onRemove && (() => remove(onRemove))} />
     </Card>
   );
 }

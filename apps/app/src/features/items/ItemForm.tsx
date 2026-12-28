@@ -2,13 +2,13 @@ import { addMonths, type Month } from '@love/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { messageOf } from '../../data/StoreProvider';
 import { Button, Field, makeStyles, space, TabSwitch, Text } from '../../ui';
 import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft, type Problems } from './draft';
 import { FormButtons } from './FormButtons';
 import { monthName, nameOf, type Planned } from './items';
 import { MonthSelect } from './MonthSelect';
 import { MonthsOfYear } from './MonthsOfYear';
+import { useSaving } from './useSaving';
 
 /** What the page gives to every form. */
 export interface FormProps<T> {
@@ -17,13 +17,13 @@ export interface FormProps<T> {
   year: number;
   /** The current month. */
   now: Month;
-  /** A sentence about why another item can't be opened yet. */
-  notice?: string;
-  onChanged(unsaved: boolean): void;
+  /** Over the fields, where nothing else says what is edited: "Editing Rent". */
+  title?: string;
   /** Gets only what was changed, and everything for a new item. */
   onSave(fields: Partial<T>): Promise<void>;
-  onCancel(): void;
   onRemove?(): Promise<void>;
+  /** After saving, removing and Cancel. */
+  onClose(): void;
 }
 
 interface ItemFormProps<E extends object> extends FormProps<Planned & E> {
@@ -50,18 +50,30 @@ const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
 /** An amount that repeats and can change. The page puts it in a card. */
 export function ItemForm<E extends object>(props: ItemFormProps<E>) {
-  const { item, year, now, paidAfter = 0, notice, repeats, start, month, signed, addChange, onChanged, onSave, onCancel, onRemove } = props;
+  const { item, year, now, paidAfter = 0, title, repeats, start, month, signed, addChange, onSave, onRemove, onClose } = props;
   const styles = useStyles();
   // The values when editing started. Only what the person changed after that is saved.
   const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year, start, month), more: props.more }));
   const [draft, setDraft] = useState(before.draft);
   const [more, setMore] = useState(before.more);
   const [folded, setFolded] = useState(() => pastAmounts(draft, now));
-  const [tried, setTried] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const [busy, setBusy] = useState(false);
   const unsaved = !same(draft, before.draft) || !same(more, before.more);
-  useEffect(() => onChanged(unsaved), [unsaved]);
+
+  const { fields, problems } = readDraft(draft, { item: before.item, signed: signed !== undefined });
+  const { busy, tried, problem, save, remove, cancel } = useSaving({
+    unsaved,
+    save:
+      fields &&
+      (async () => {
+        const changes = changedOnly<Planned & E>({ ...fields, ...more }, before.item);
+        if (Object.keys(changes).length > 0) await onSave(changes);
+      }),
+    onWrong: () => {
+      // The mistake can be in an amount that isn't shown.
+      if (problems.amounts.slice(0, folded).some((one) => one.text || one.from)) setFolded(0);
+    },
+    onClose,
+  });
 
   // An edit from another device shows up here, unless this person is in the middle of their own.
   const seen = useRef(item);
@@ -75,43 +87,10 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
     setFolded(pastAmounts(draft, now));
   }, [item, unsaved, busy, year, now]);
 
-  const change = (part: Partial<Draft>) => {
-    setDraft({ ...draft, ...part });
-    setProblem(undefined);
-  };
+  const change = (part: Partial<Draft>) => setDraft({ ...draft, ...part });
 
   const changeAmount = (index: number, part: Partial<Draft['amounts'][number]>) =>
     change({ amounts: draft.amounts.map((one, i) => (i === index ? { ...one, ...part } : one)) });
-
-  const { fields, problems } = readDraft(draft, { item: before.item, signed: signed !== undefined });
-
-  const run = async (action: () => Promise<void>, failed: string) => {
-    setBusy(true);
-    try {
-      await action();
-      setProblem(undefined);
-    } catch (error) {
-      setProblem(`${failed} ${messageOf(error)}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = () => {
-    setTried(true);
-    if (!fields) {
-      // The mistake can be in an amount that isn't shown.
-      if (problems.amounts.slice(0, folded).some((one) => one.text || one.from)) setFolded(0);
-      return;
-    }
-    void run(async () => {
-      const all: Planned & E = { ...fields, ...more };
-      const changes = changedOnly(all, before.item);
-      if (Object.keys(changes).length > 0) await onSave(changes);
-      setBefore({ item: all, draft, more });
-      setTried(false);
-    }, 'This was not saved.');
-  };
 
   const shown: Problems = tried ? problems : { amounts: [] };
   const once = draft.repeats === 'once';
@@ -124,6 +103,7 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
 
   return (
     <View style={styles.form}>
+      {title !== undefined && <Text type="heading">{title}</Text>}
       <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!item} />
 
       {repeats.length > 1 && (
@@ -180,24 +160,9 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
         </>
       )}
 
-      {props.children(more, (part) => {
-        setMore({ ...more, ...part });
-        setProblem(undefined);
-      }, { fields, repeats: draft.repeats })}
+      {props.children(more, (part) => setMore({ ...more, ...part }), { fields, repeats: draft.repeats })}
 
-      <FormButtons
-        problem={problem ?? notice}
-        busy={busy}
-        onSave={save}
-        onCancel={() => {
-          setDraft(before.draft);
-          setMore(before.more);
-          setTried(false);
-          setProblem(undefined);
-          onCancel();
-        }}
-        onRemove={onRemove && (() => void run(onRemove, 'This was not removed.'))}
-      />
+      <FormButtons problem={problem} unsaved={unsaved} busy={busy} onSave={save} onCancel={cancel} onRemove={onRemove && (() => remove(onRemove))} />
     </View>
   );
 }

@@ -13,12 +13,11 @@ export function useIncomePage(address: string | undefined, param: Param) {
   const income = useIncome();
   const { streams = [], year, now, saveItem, saveStream, removeItem, removeStream } = income;
   const { wide } = useTheme();
-  const { move, onOpen, guard, create } = useForms<Open>('/income', param, writeOpen);
+  const { move, onOpen, create, saved, showSaved } = useForms<Open>('/income', param, writeOpen);
 
   const items = streams.flatMap((stream) => stream.items.map((item) => ({ stream, item })));
-  const first = items[0]?.item.id;
-  // Beside the list there is always something open.
-  const open = readOpen(address) ?? (wide && first !== undefined ? ({ what: 'item', id: first } as const) : undefined);
+  const open = readOpen(address);
+  const onClose = () => move(undefined);
 
   const form = (): { title: string; content: ReactNode } | undefined => {
     if (!open) return undefined;
@@ -33,24 +32,13 @@ export function useIncomePage(address: string | undefined, param: Param) {
         content: (
           <StreamForm
             key={key}
-            {...guard}
             stream={stream}
-            onCancel={() => move(undefined)}
             onSave={async (fields) => {
-              const id = stream?.id ?? (await create(open, (id) => saveStream(id, fields)));
-              if (stream) await saveStream(id, fields);
-              // A new stream is of no use without an item, so that is next.
-              if (stream) move(undefined);
-              else if (wide) move({ what: 'new-item', streamId: id });
-              else move(undefined);
+              if (stream) await saveStream(stream.id, fields);
+              showSaved(stream?.id ?? (await create(open, (id) => saveStream(id, fields))));
             }}
-            onRemove={
-              stream &&
-              (async () => {
-                await removeStream(stream);
-                move(undefined);
-              })
-            }
+            onRemove={stream && (() => removeStream(stream))}
+            onClose={onClose}
           />
         ),
       };
@@ -65,33 +53,24 @@ export function useIncomePage(address: string | undefined, param: Param) {
       content: (
         <IncomeForm
           key={key}
-          {...guard}
           item={item}
           year={year}
           now={now}
           paidAfter={stream.paidAfter}
-          onCancel={() => {
-            if (!wide || !item) move(undefined);
-          }}
+          // The phone has the name over the form already.
+          title={wide ? (item ? `Editing ${item.name}` : 'New income or deduction') : undefined}
           onSave={async (fields) => {
-            const id = item?.id ?? (await create(open, (id) => saveItem(id, { ...fields, streamId: stream.id })));
-            if (item) await saveItem(id, fields);
-            if (!wide) move(undefined);
-            else if (!item) move({ what: 'item', id });
+            if (item) await saveItem(item.id, fields);
+            showSaved(item?.id ?? (await create(open, (id) => saveItem(id, { ...fields, streamId: stream.id }))));
           }}
-          onRemove={
-            item &&
-            (async () => {
-              await removeItem(item);
-              move(undefined);
-            })
-          }
+          onRemove={item && (() => removeItem(item))}
+          onClose={onClose}
         />
       ),
     };
   };
 
-  return { ...income, streams, loaded: income.streams !== undefined, open, onOpen, close: () => onOpen(undefined), form: form(), totals: yearTotals(streams, year) };
+  return { ...income, streams, loaded: income.streams !== undefined, open, saved, onOpen, close: () => onOpen(undefined), form: form(), totals: yearTotals(streams, year) };
 }
 
 export type IncomePageState = ReturnType<typeof useIncomePage>;

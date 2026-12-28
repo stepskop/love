@@ -5,6 +5,7 @@ export * from './Checkbox';
 export type { Option } from './choice';
 export type { Accent, ColorName, Mode } from './colors';
 export * from './ColorPicker';
+export * from './Dialog';
 export * from './Field';
 export * from './FormulaChip';
 export * from './Icon';
