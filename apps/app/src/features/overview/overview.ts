@@ -1,9 +1,9 @@
 import {
-  addMonths, calculatePlan, comingUp, groupByYear, incomePayments, lowestPoint, yearOf,
+  addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, lowestPoint, yearOf,
   type ComingUp, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
 } from '@love/core';
 
-import { inThousands, monthName, nameOf } from '../items/items';
+import { CURRENCY, inThousands, monthName, nameOf } from '../items/items';
 import { attempt, toPlan, type PlanData } from '../plan/plan';
 import { yearOfTaxes, type YearOfTaxes } from '../taxes/taxes';
 
@@ -40,8 +40,8 @@ export interface Overview {
   lowest: PlanPeriod | undefined;
   /** The first month that ends below zero. */
   runsOut: Month | undefined;
-  /** Money that was postponed from this range, and the month it goes to if that is the same for all. */
-  postponedTo: Month | undefined;
+  /** The later year that everything postponed from this range goes to, if it is the same for all. */
+  postponedTo: number | undefined;
   taxes: YearOfTaxes;
   comingUp: ComingUp[];
   /** Why taxes aren't counted. */
@@ -56,14 +56,14 @@ export function overviewOf(data: Data, { from, to }: Span, year: number, today: 
     const months = to < start.month ? [] : calculatePlan(plan, to).months.filter(({ period }) => period >= from);
     const byYear = months.length > MOST_MONTHS;
     const moved = new Set(
-      incomePayments(plan.streams, plan.postponements, from, to).flatMap(({ plannedFor, paidIn }) => (plannedFor === paidIn ? [] : paidIn)),
+      incomePayments(plan.streams, plan.postponements, from, to).flatMap(({ plannedFor, paidIn }) => (plannedFor === paidIn ? [] : yearOf(paidIn))),
     );
     return {
       periods: byYear ? groupByYear(months) : months,
       byYear,
       lowest: lowestPoint(months),
       runsOut: months.find(({ freeMoney }) => freeMoney < 0)?.period,
-      postponedTo: moved.size === 1 ? [...moved][0] : undefined,
+      postponedTo: moved.size === 1 && [...moved][0]! > yearOf(from) ? [...moved][0] : undefined,
       taxes: yearOfTaxes(one, year),
       comingUp: comingUp(plan, today, 3),
     };
@@ -87,6 +87,62 @@ export function periodName(period: string, year: number): string {
 
 /** Under a column of the chart: "72", "−3" or "1 394" */
 export const inWholeThousands = (minor: number) => inThousands(Math.round(minor / 100_000) * 100_000).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+
+/** What a color in the chart stands for. */
+export type Bar = 'chartIncome' | 'stripes' | 'dashed' | 'chartSpending' | 'chartOnce' | 'chartInvesting';
+
+/** Above the line of the chart, from the top. */
+export const IN: [Bar, (period: PlanPeriod) => number][] = [
+  ['dashed', ({ postponed }) => postponed],
+  ['stripes', ({ invoiceOnly }) => invoiceOnly],
+  ['chartIncome', ({ toBank }) => toBank],
+];
+/** Below the line, from the top. */
+export const OUT: [Bar, (period: PlanPeriod) => number][] = [
+  ['chartSpending', ({ taxes, regularSpending }) => taxes + regularSpending],
+  ['chartOnce', ({ oneTimeSpending }) => oneTimeSpending],
+  ['chartInvesting', ({ investing }) => investing],
+];
+
+export interface Line {
+  bar: Bar;
+  name: string;
+  detail: string;
+  minor: number;
+  /** Not money that comes or goes. */
+  aside?: boolean;
+}
+
+/**
+ * Where the money of a month or a year goes, in the order of the chart, so that the list also
+ * explains its colors. What no column of the chart has is left out. `once` are the names of the
+ * one-time spending.
+ */
+export function linesOf({ periods, postponedTo }: Pick<Overview, 'periods' | 'postponedTo'>, period: PlanPeriod, taxed: boolean, once: string[]): Line[] {
+  const { postponed, invoiceOnly, toBank, withheld, taxes, regularSpending, oneTimeSpending, investing } = period;
+  const plain = (minor: number) => formatMoney({ minor, currency: CURRENCY });
+  // "0 - x", because "-x" would show nothing as −0.
+  const lines: Record<Bar, Omit<Line, 'bar'>> = {
+    dashed: {
+      name: postponedTo === undefined ? 'Postponed' : `Postponed to ${postponedTo}`,
+      detail: postponedTo === yearOf(period.period) + 1 ? 'Moved to next year' : 'Moved to a later month',
+      minor: postponed,
+      aside: true,
+    },
+    stripes: { name: 'On the invoice only', detail: 'Billed, but never reaches you', minor: invoiceOnly, aside: true },
+    chartIncome: {
+      name: 'Reaches your bank',
+      detail: withheld === 0 ? 'Paid by your clients or employer' : `After ${plain(withheld)} of taxes your employer takes`,
+      minor: toBank,
+    },
+    chartSpending: taxed
+      ? { name: 'Taxes and regular spending', detail: `Taxes ${plain(taxes)}, regular ${plain(regularSpending)}`, minor: 0 - taxes - regularSpending }
+      : { name: 'Regular spending', detail: 'Repeats, such as rent', minor: 0 - regularSpending },
+    chartOnce: { name: 'One-time spending', detail: once.join(', ') || 'Things you pay for once', minor: 0 - oneTimeSpending },
+    chartInvesting: { name: 'Investing', detail: 'Sent to your investments', minor: 0 - investing },
+  };
+  return [...IN, ...OUT].filter(([bar, size]) => bar === 'chartIncome' || periods.some((one) => size(one) !== 0)).map(([bar]) => ({ bar, ...lines[bar] }));
+}
 
 /** One-time spending of a month or a year, the earliest first. */
 export function onceIn(spending: readonly SpendingItem[], period: string, first: Month): (SpendingItem & { month: Month })[] {

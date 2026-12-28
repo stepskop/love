@@ -1,9 +1,9 @@
-import type { SpendingItem } from '@love/core';
+import { taxTemplates, type SpendingItem } from '@love/core';
 import { expect, test } from 'vitest';
 
 import { sample } from '../../../../../packages/core/src/sample';
 import type { PlanData } from '../plan/plan';
-import { chosenPeriod, inWholeThousands, onceIn, overviewOf, periodName, spanOf, startOf } from './overview';
+import { chosenPeriod, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanOf, startOf } from './overview';
 
 const { streams, spending, postponements, taxes } = sample();
 const data: PlanData = {
@@ -30,7 +30,7 @@ test('the year of the design, without investing', () => {
   expect(periods.at(-1)!.freeMoney).toBe(453_928_00 + 12 * 24_470_00);
   expect(lowest!.period).toBe('2027-01');
   expect(runsOut).toBeUndefined();
-  expect(postponedTo).toBe('2028-01');
+  expect(postponedTo).toBe(2028);
   expect(comingUp).toHaveLength(3);
 });
 
@@ -77,6 +77,41 @@ test('the chosen month, the current one, or the first', () => {
   expect(chosenPeriod(periods, undefined, '2026-12')!.period).toBe('2027-01');
   expect(chosenPeriod(over({}, spanOf('3', 2027, '2027-05')).periods, '2027-03', '2028-05')!.period).toBe('2028');
   expect(chosenPeriod([], undefined, '2027-01')).toBeUndefined();
+});
+
+test('the list of a month has every color of the chart, and adds up', () => {
+  const year = over();
+  const lines = (month: string, taxed = true, names: string[] = []) => linesOf(year, chosenPeriod(year.periods, month, month)!, taxed, names);
+  expect(lines('2027-10').map(({ name, minor }) => [name, minor])).toEqual([
+    ['Postponed to 2028', 28_500_00],
+    ['On the invoice only', 8_000_00],
+    ['Reaches your bank', 117_000_00],
+    ['Taxes and regular spending', -48_661_00],
+    ['One-time spending', 0], // Other months have some.
+  ]);
+  for (const period of year.periods) {
+    const own = linesOf(year, period, true, []).filter(({ aside }) => !aside);
+    expect(own.reduce((sum, { minor }) => sum + minor, 0)).toBe(period.added);
+  }
+  expect(lines('2027-10')[3]!.detail).toBe('Taxes 9\u00a0661\u00a0Kč, regular 39\u00a0000\u00a0Kč');
+  expect(lines('2027-10')[0]!.detail).toBe('Moved to next year');
+  expect(lines('2027-04', true, ['New laptop', 'Car']).at(-1)!.detail).toBe('New laptop, Car');
+  expect(lines('2027-04', false)[3]!.name).toBe('Regular spending');
+});
+
+test('what an employer takes is missing from what reaches the bank', () => {
+  const page = over({ setups: [{ ...taxes[0]!.setup, id: 'flat', ...taxTemplates.employee, rules: [...taxTemplates.employee.rules] }] });
+  const [first] = page.periods;
+  expect(first!.withheld).toBeGreaterThan(0);
+  const bank = linesOf(page, first!, true, []).find(({ bar }) => bar === 'chartIncome')!;
+  expect(bank.detail).toMatch(/^After .* of taxes your employer takes$/);
+  expect(bank.minor).toBe(first!.toBank);
+});
+
+test('money moved inside the year is not postponed to a year', () => {
+  const [move] = data.postponements;
+  const { postponedTo } = over({ postponements: [{ ...move!, to: '2027-12' }] });
+  expect(postponedTo).toBeUndefined();
 });
 
 test('names and thousands', () => {

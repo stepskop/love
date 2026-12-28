@@ -8,7 +8,7 @@ import type { PlanData } from '../plan/plan';
 import { useSpending } from '../spending/SpendingProvider';
 import { ComingUpCard, LimitCard } from './Cards';
 import { FreeMoney } from './FreeMoney';
-import { Period } from './Period';
+import { OnceCard, Period } from './Period';
 import { useOverview } from './useOverview';
 
 export function OverviewPage() {
@@ -48,7 +48,7 @@ function Filled({ data }: { data: PlanData }) {
       <Page>
         <Messages {...page} />
         <FreeMoney {...page} />
-        <Period {...page} />
+        <OnceCard {...page} />
         <LimitCard {...page} />
         <ComingUpCard {...page} />
       </Page>

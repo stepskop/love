@@ -1,31 +1,20 @@
 import { formatMoney, yearOf, type PlanPeriod } from '@love/core';
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useRef, type ComponentRef } from 'react';
+import { PanResponder, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { chosen } from '../../ui/choice';
-import { makeStyles, radius, space, Stripes, Text, useTheme, type ColorName } from '../../ui';
-import { CURRENCY, monthName, shortName } from '../items/items';
-import { inWholeThousands, periodName } from './overview';
+import { makeStyles, radius, space, Stripes, Text, useTheme } from '../../ui';
+import { CURRENCY, shortName } from '../items/items';
+import { IN, inWholeThousands, OUT, periodName, type Bar } from './overview';
 
-const HEIGHT = { wide: 270, narrow: 176 };
+const HEIGHT = { wide: 260, narrow: 190 };
 /** Bars don't get wider than this when there are only a few. */
 const WIDEST = 64;
 const GAP = 2;
 /** Of one character under a column. */
 const LETTER = 7;
-
-type Bar = 'chartIncome' | 'stripes' | 'dashed' | 'chartSpending' | 'chartOnce' | 'chartInvesting';
-
-const IN: [Bar, (period: PlanPeriod) => number][] = [
-  ['dashed', ({ postponed }) => postponed],
-  ['stripes', ({ invoiceOnly }) => invoiceOnly],
-  ['chartIncome', ({ toBank }) => toBank],
-];
-const OUT: [Bar, (period: PlanPeriod) => number][] = [
-  ['chartSpending', ({ taxes, regularSpending }) => taxes + regularSpending],
-  ['chartOnce', ({ oneTimeSpending }) => oneTimeSpending],
-  ['chartInvesting', ({ investing }) => investing],
-];
+/** The phone has space for this many names. In a longer range, some are left out. */
+const MOST_NAMES = 18;
 
 interface ChartProps {
   periods: PlanPeriod[];
@@ -35,10 +24,14 @@ interface ChartProps {
   onPick(period: string): void;
 }
 
-/** Money in above the line and out below it, on one scale. Free money is written under each column. */
+/**
+ * Money in above the line and out below it, on one scale. On a wide screen, free money is written
+ * under each column. On the phone all columns fit, and a finger can slide over them.
+ */
 export function Chart({ periods, year, picked, onPick }: ChartProps) {
   const styles = useStyles();
   const { wide } = useTheme();
+  const slide = useSlide(periods, picked, onPick);
   const height = wide ? HEIGHT.wide : HEIGHT.narrow;
   // Deductions can be more than the income of a month. There is nothing to draw then.
   const barsOf = (all: typeof IN, period: PlanPeriod) => all.map(([bar, size]) => [bar, Math.max(0, size(period))] as const).filter(([, minor]) => minor > 0);
@@ -46,38 +39,115 @@ export function Chart({ periods, year, picked, onPick }: ChartProps) {
   const [up, down] = [most(IN), most(OUT)];
   const scale = height / Math.max(up + down, 1);
   const letters = Math.max(...periods.map(({ freeMoney }) => inWholeThousands(freeMoney).length));
-  return (
-    <ScrollView horizontal contentContainerStyle={styles.columns} showsHorizontalScrollIndicator={false}>
-      {periods.map((period) => {
+  const minWidth = wide ? Math.max(26, letters * LETTER + space[4]) : 0;
+  const isProjected = ({ period }: PlanPeriod) => yearOf(period) > year;
+  const planned = periods.filter((period) => !isProjected(period)).length;
+  const projected = periods.length - planned;
+  const severalYears = yearOf(periods[0]!.period) !== yearOf(periods.at(-1)!.period);
+  const every = Math.ceil(periods.length / MOST_NAMES);
+
+  const nameUnder = (period: string, i: number) => {
+    const isYear = period.length === 4;
+    if (!wide) return i % every > 0 && period !== picked ? ' ' : isYear ? `’${period.slice(2)}` : shortName(period)[0];
+    if (isYear || !severalYears) return isYear ? period : shortName(period);
+    return `${shortName(period)}\n${i === 0 || period.endsWith('-01') ? yearOf(period) : ' '}`;
+  };
+
+  const columns = (
+    <View style={styles.columns}>
+      {periods.map((period, i) => {
         const name = period.period;
         const on = name === picked;
-        const pale = Number(name.slice(0, 4)) > year && styles.pale;
+        const pale = isProjected(period);
         const bars = (all: typeof IN) => barsOf(all, period).map(([bar, minor]) => <Segment key={bar} bar={bar} height={minor * scale} />);
         return (
           <Pressable
             key={name}
             role="button"
-            aria-label={`${periodName(name, year)}, free money ${formatMoney({ minor: period.freeMoney, currency: CURRENCY })}`}
+            aria-label={`${periodName(name, year)}, ${pale ? 'projected ' : ''}free money ${formatMoney({ minor: period.freeMoney, currency: CURRENCY })}`}
             {...chosen(on)}
             onPress={() => onPick(name)}
-            style={[styles.column, { minWidth: Math.max(26, letters * LETTER + space[4]) }, on && styles.on]}
+            style={[styles.column, { minWidth }, pale && [styles.projected, i === planned && styles.first, i === periods.length - 1 && styles.last], on && styles.on]}
           >
-            <View style={[styles.up, pale, { height: up * scale + 3 * GAP }]}>{bars(IN)}</View>
+            <View style={[styles.up, pale && styles.pale, { height: up * scale + 3 * GAP }]}>{bars(IN)}</View>
             <View style={styles.line} />
-            <View style={[styles.down, pale, { height: down * scale + 3 * GAP }]}>{bars(OUT)}</View>
+            <View style={[styles.down, pale && styles.pale, { height: down * scale + 3 * GAP }]}>{bars(OUT)}</View>
             <View style={[styles.name, on && styles.nameOn]}>
-              <Text type={wide ? 'small' : 'caption'} strong color={on ? 'onInk' : 'ink'} numberOfLines={1}>
-                {name.length === 4 ? name : shortName(name)}
+              <Text type="small" strong color={on ? 'onInk' : 'ink'} style={styles.center} numberOfLines={wide ? 2 : 1}>
+                {nameUnder(name, i)}
               </Text>
             </View>
-            <Text type={wide ? 'small' : 'caption'} strong color={period.freeMoney < 0 ? 'loss' : 'profit'} numberOfLines={1}>
-              {inWholeThousands(period.freeMoney)}
-            </Text>
+            {wide && (
+              <Text type="small" strong color={period.freeMoney < 0 ? 'loss' : 'profit'} numberOfLines={1}>
+                {inWholeThousands(period.freeMoney)}
+              </Text>
+            )}
           </Pressable>
         );
       })}
+    </View>
+  );
+  if (!wide) {
+    return (
+      <View {...slide} style={styles.slide}>
+        {columns}
+      </View>
+    );
+  }
+  return (
+    <ScrollView horizontal contentContainerStyle={styles.scrolled} showsHorizontalScrollIndicator={false}>
+      <View style={styles.fill}>
+        {projected > 0 && (
+          <View style={styles.columns}>
+            {planned > 0 && (
+              <View style={{ flex: planned, minWidth: planned * minWidth }}>
+                <Text type="small" strong style={styles.phase}>
+                  Plan
+                </Text>
+              </View>
+            )}
+            <View style={{ flex: projected, minWidth: projected * minWidth }}>
+              <Text type="small" strong color="inkSoft" numberOfLines={1} style={styles.phase}>
+                Projected
+              </Text>
+            </View>
+          </View>
+        )}
+        {columns}
+      </View>
     </ScrollView>
   );
+}
+
+/** Picks the column under the finger. Moving up or down still scrolls the page. */
+function useSlide(periods: PlanPeriod[], picked: string, onPick: (period: string) => void) {
+  const latest = useRef({ periods, onPick });
+  latest.current = { periods, onPick };
+  const last = useRef(picked);
+  const area = useRef({ x: 0, width: 1 });
+  const view = useRef<ComponentRef<typeof View>>(null);
+  const responder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy),
+      onPanResponderGrant: () => {
+        last.current = '';
+        view.current?.measureInWindow((x, _y, width) => {
+          area.current = { x, width };
+        });
+      },
+      onPanResponderMove: (_, { moveX }) => {
+        const { periods, onPick } = latest.current;
+        const { x, width } = area.current;
+        const at = Math.floor(((moveX - x) / width) * periods.length);
+        const { period } = periods[Math.min(Math.max(at, 0), periods.length - 1)]!;
+        if (period === last.current) return;
+        last.current = period;
+        onPick(period);
+      },
+      onPanResponderTerminationRequest: () => false,
+    }),
+  );
+  return { ref: view, ...responder.current.panHandlers };
 }
 
 function Segment({ bar, height }: { bar: Bar; height: number }) {
@@ -96,56 +166,37 @@ function Segment({ bar, height }: { bar: Bar; height: number }) {
   return <View style={[styles.bar, size, { backgroundColor: colors[bar] }]} />;
 }
 
-/** What the colors mean. Only those that are in the chart. */
-export function Legend({ periods, postponedTo, title }: { periods: PlanPeriod[]; postponedTo?: string; title: string }) {
+/** The color of a part of the chart, beside its name. */
+export function Swatch({ bar }: { bar: Bar }) {
   const styles = useStyles();
-  const { wide, colors } = useTheme();
-  const names: Record<Bar, string> = {
-    chartIncome: 'Reaches your bank',
-    stripes: 'On the invoice only',
-    dashed: postponedTo === undefined ? 'Postponed' : `Postponed to ${monthName(postponedTo)}`,
-    chartSpending: 'Taxes and regular spending',
-    chartOnce: 'One-time spending',
-    chartInvesting: 'Investing',
-  };
-  const shown = [...[...IN].reverse(), ...OUT].filter(([, size]) => periods.some((period) => size(period) > 0)).map(([bar]) => bar);
-  const key = (bar: Bar): ReactNode => {
-    if (bar === 'dashed') return <View style={[styles.key, styles.dashed]} />;
-    if (bar === 'stripes') {
-      return (
-        <View style={[styles.key, styles.striped]}>
-          <Stripes width={space[14]} height={space[14]} />
-        </View>
-      );
-    }
-    return <View style={[styles.key, { backgroundColor: colors[bar satisfies ColorName] }]} />;
-  };
-  return (
-    <View style={styles.legend}>
-      {wide && (
-        <Text type="small" strong>
-          {title}
-        </Text>
-      )}
-      {shown.map((bar) => (
-        <View key={bar} style={styles.named}>
-          {key(bar)}
-          <Text type="small" color="inkSoft">
-            {names[bar]}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
+  const { colors } = useTheme();
+  if (bar === 'dashed') return <View style={[styles.key, styles.dashed]} />;
+  if (bar === 'stripes') {
+    return (
+      <View style={[styles.key, styles.striped]}>
+        <Stripes width={space[14]} height={space[14]} />
+      </View>
+    );
+  }
+  return <View style={[styles.key, { backgroundColor: colors[bar] }]} />;
 }
 
 /** Whether something is after the planned year. */
 export const hasProjection = (periods: PlanPeriod[], year: number) => periods.some(({ period }) => yearOf(period) > year);
 
 const useStyles = makeStyles(({ colors, wide }) => ({
-  columns: { flexGrow: 1 },
+  scrolled: { flexGrow: 1 },
+  fill: { flexGrow: 1 },
+  // Without it, a mobile browser would take the finger for scrolling.
+  slide: Platform.OS === 'web' ? ({ touchAction: 'pan-y', userSelect: 'none' } as object) : {},
+  columns: { flexDirection: 'row' },
+  phase: { paddingHorizontal: space[8], paddingBottom: space[4] },
+  center: { textAlign: 'center' },
   column: { flex: 1, alignItems: 'center', paddingTop: space[8], paddingBottom: space[12], borderRadius: radius.row },
-  on: { backgroundColor: colors.accentTint },
+  projected: { backgroundColor: colors.page, borderRadius: 0 },
+  first: { borderTopLeftRadius: radius.row, borderBottomLeftRadius: radius.row },
+  last: { borderTopRightRadius: radius.row, borderBottomRightRadius: radius.row },
+  on: { backgroundColor: colors.accentTint, borderRadius: radius.row },
   up: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', justifyContent: 'flex-end', gap: GAP, paddingBottom: GAP },
   down: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', gap: GAP, paddingTop: GAP },
   pale: { opacity: 0.55 },
@@ -153,9 +204,7 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   bar: { width: '100%', maxWidth: WIDEST, borderRadius: radius.bar, overflow: 'hidden' },
   striped: { backgroundColor: colors.buttonQuiet },
   dashed: { borderWidth: 2, borderStyle: 'dashed', borderColor: colors.chartOnce },
-  name: { marginTop: space[8], marginBottom: space[4], paddingVertical: 2, paddingHorizontal: wide ? space[8] : 1, borderRadius: radius.chip },
+  name: { marginTop: space[8], marginBottom: space[4], paddingVertical: 2, paddingHorizontal: wide ? space[8] : space[4], minWidth: wide ? undefined : 24, borderRadius: radius.chip },
   nameOn: { backgroundColor: colors.ink },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[20], rowGap: space[8] },
-  named: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
   key: { width: space[14], height: space[14], borderRadius: radius.bar, overflow: 'hidden' },
 }));
