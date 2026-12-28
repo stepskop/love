@@ -33,7 +33,7 @@ test('spending takes the taxes in use off the income', () => {
 
 test('a problem in the taxes is said, and spending still counts', () => {
   const { problem, total } = yearOfSpending({ streams, spending: [rent], setups: [], uses, postponements: [] }, 2027);
-  expect([problem, total]).toEqual(['Taxes: The tax setup in use is missing. Choose another one.', 240_000_00]);
+  expect([problem, total]).toEqual(['Taxes: What you use now is missing. Choose how you’re taxed again.', 240_000_00]);
   expect(() => attempt(() => { throw new Error('a mistake in the app'); })).toThrow('a mistake in the app');
 });
 

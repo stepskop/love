@@ -1,6 +1,6 @@
 import { TaxesPage } from '../../features/taxes/TaxesPage';
 
-/** The yearly limit and the next payments. */
+/** How the user is taxed, and on a wide screen /taxes?open=... in it. */
 export default function Taxes() {
-  return <TaxesPage />;
+  return <TaxesPage param="open" />;
 }

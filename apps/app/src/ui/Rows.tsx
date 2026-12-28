@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { chosen } from './choice';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
-import { makeStyles } from './theme';
+import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
 
 interface RowProps {
@@ -19,7 +19,7 @@ interface RowProps {
   saved?: boolean;
 }
 
-/** Name on the left, amount on the right, and a line under it. With `onPress` it opens something. */
+/** Name on the left, amount on the right, and a line under it. With `onPress` it can be changed, and says so. */
 export function ListRow({ name, detail, mark, children, saved = false, onPress }: RowProps & { onPress?(): void }) {
   const styles = useStyles();
   const inside = (
@@ -28,6 +28,7 @@ export function ListRow({ name, detail, mark, children, saved = false, onPress }
       <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />
       {saved && <Saved />}
       <Right>{children}</Right>
+      {onPress && <EditMark />}
     </>
   );
   if (!onPress) return <View style={[styles.row, styles.line]}>{inside}</View>;
@@ -38,15 +39,23 @@ export function ListRow({ name, detail, mark, children, saved = false, onPress }
   );
 }
 
+interface PickRowProps extends RowProps {
+  picked?: boolean;
+  /** Opens a form instead of picking something. */
+  edit?: boolean;
+  onPress(): void;
+}
+
 /** A row with space on its sides for a color, when it is picked or just saved. */
-export function PickRow({ name, detail, mark, children, saved = false, picked = false, onPress }: RowProps & { picked?: boolean; onPress(): void }) {
+export function PickRow({ name, detail, mark, children, saved = false, picked = false, edit = false, onPress }: PickRowProps) {
   const styles = useStyles();
   return (
-    <Pressable role="button" {...chosen(picked)} onPress={onPress} style={[styles.row, styles.pick, (picked || saved) && styles.picked]}>
+    <Pressable role="button" {...(!edit && chosen(picked))} onPress={onPress} style={[styles.row, styles.pick, (picked || saved) && styles.picked]}>
       {mark}
       <Words name={name} detail={detail} color="inkSoft" strong />
       {saved && <Saved />}
       <Right>{children}</Right>
+      {edit && <EditMark />}
     </Pressable>
   );
 }
@@ -90,6 +99,18 @@ export function Saved() {
   );
 }
 
+/** At the end of a line that can be changed. The phone has no space for the word. */
+function EditMark() {
+  const styles = useStyles();
+  const { wide } = useTheme();
+  if (!wide) return <Icon name="forward" color="inkMuted" />;
+  return (
+    <Text type="bodyStrong" color="accentText" style={styles.edit}>
+      Edit
+    </Text>
+  );
+}
+
 function Right({ children }: { children: ReactNode }) {
   const styles = useStyles();
   return <View style={styles.right}>{typeof children === 'string' ? <Text type="bodyStrong">{children}</Text> : children}</View>;
@@ -117,6 +138,7 @@ const useStyles = makeStyles(({ colors }) => ({
   picked: { backgroundColor: colors.accentTint },
   words: { flex: 1 }, // Long names wrap, amounts don't.
   saved: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  edit: { marginLeft: space[8] },
   right: { flexShrink: 0, maxWidth: '70%' },
   choice: {
     flexDirection: 'row',

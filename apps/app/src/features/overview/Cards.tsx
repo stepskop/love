@@ -13,13 +13,13 @@ const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 export function LimitCard({ overview: { taxes, problem }, data, year }: OverviewState) {
   const styles = useStyles();
   const { leave } = useFormsContext();
-  const open = (page: '/taxes' | '/taxes/setups') => leave(() => router.navigate(page));
+  const open = (page: '/taxes' | '/taxes/presets') => leave(() => router.navigate(page));
   const { wide } = useTheme();
   if (problem !== undefined || !isTaxed(data.uses)) {
     return (
       <Card title="Taxes" quiet tall={wide}>
         <Text role={problem === undefined ? undefined : 'alert'}>{problem ?? 'No taxes are taken off your income. Set them up if you’re a freelancer, or enter your pay before tax.'}</Text>
-        <Button label={problem === undefined ? 'Set up taxes' : 'Open tax setups'} look="text" onPress={() => open('/taxes/setups')} />
+        <Button label={problem === undefined ? 'Set up taxes' : 'Open taxes'} look="text" onPress={() => open(problem === undefined ? '/taxes/presets' : '/taxes')} />
       </Card>
     );
   }
@@ -57,7 +57,7 @@ export function ComingUpCard({ overview: { comingUp }, data, year }: OverviewSta
           const amount = <Amount money={{ minor: one.minor, currency: CURRENCY }} sign />;
           if (one.kind === 'tax') {
             const { dueOn } = one;
-            // A setup with one tax is known by its own name, such as Paušální daň.
+            // What has one tax is known by its own name, such as Paušální daň.
             const setup = data.setups.find(({ id }) => id === one.setupId);
             const name = setup?.rules.length === 1 ? setup.name : one.name;
             return (

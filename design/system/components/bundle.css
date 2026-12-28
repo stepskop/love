@@ -43,6 +43,12 @@ select.f-field{appearance:none;-webkit-appearance:none;padding-right:34px;backgr
 .f-row{display:flex;justify-content:space-between;align-items:center;gap:var(--space-16);padding:var(--space-12) 0;border-bottom:1px solid var(--line)}
 .f-row small{display:block;font-size:14px;color:var(--ink-muted)}
 .f-row strong{font-weight:600;white-space:nowrap}
+.f-row.edit{width:100%;min-height:var(--size-touch);border:0;border-bottom:1px solid var(--line);background:transparent;gap:var(--space-12);text-align:left}
+.f-row.edit>span{flex:1 1 auto;min-width:0}
+.f-row.edit b{font-weight:600}
+.f-row.edit i{flex:none;margin-left:12px;font-style:normal;font-weight:600;color:var(--accent-text)}
+.f-row.edit svg{flex:none;fill:none;stroke:var(--ink-muted);stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}
+.f-name{display:flex;align-items:center;gap:var(--space-16)}
 .f-pick{width:100%;border:0;border-radius:var(--radius-row);background:transparent;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
 .f-pick[aria-pressed=true]{background:var(--accent-tint)}
 .f-pick small{display:block;font-size:14px;color:var(--ink-soft)}

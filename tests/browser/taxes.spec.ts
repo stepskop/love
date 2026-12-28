@@ -21,24 +21,14 @@ async function start(page: Page, server: TestServer, preset: string) {
   await page.goto(`${server.url}/taxes/presets`);
   await choice(page, preset).click();
   await click(page, 'Use this preset');
-  await expect(inUse(page)).toBeVisible();
-  await page.goto(`${server.url}/taxes`);
-  await expect(page.getByText(`${year} income`)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Taxes', exact: true })).toBeVisible();
+  await expect(title(page, preset)).toBeVisible();
 }
-/** The Taxes screen under this one can say it too. */
-const inUse = (page: Page) => page.getByText(`In use. From January ${year}`).filter({ visible: true });
+/** The name of the taxes, on their card. */
+const title = (page: Page, name: string) => page.getByRole('heading', { name, exact: true }).filter({ visible: true });
 /** A preset in the list. */
 const choice = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) }).filter({ visible: true });
-/** Without the screens under this one. */
-const shown = (page: Page, name: string) => card(page, name).filter({ visible: true });
-/** Adds a preset to the setups, without using it. */
-async function copy(page: Page, preset: string) {
-  await click(page, 'New setup');
-  await page.getByLabel('Copy from').selectOption({ label: `${preset}, as it comes with Love` });
-  await click(page, 'Add setup');
-  await expect(page.getByRole('heading', { name: preset })).toBeVisible();
-}
-const card = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}.*You keep`) });
+const limit = (page: Page) => row(page, 'Yearly income limit');
 
 test('nothing is taxed until a preset is used, and taxes can end again', async ({ tab: page, server }) => {
   await withIncome(page, server);
@@ -46,13 +36,13 @@ test('nothing is taxed until a preset is used, and taxes can end again', async (
   await expect(page.getByText('No taxes are taken off your income.')).toBeVisible();
   await expect(page.getByText('After spending', { exact: true })).toBeVisible();
   await page.goto(`${server.url}/taxes`);
-  await expect(inUse(page)).toBeVisible();
-  await expect(page.getByText('Nothing to pay.')).toBeVisible();
+  await expect(page.getByText(`In use. From January ${year}`)).toBeVisible();
   await expect(page.getByText(`You keep ${kc('100 000')} a month`)).toBeVisible();
 
   await page.getByRole('button', { name: /^Set up taxes/ }).click();
   await expect(page.getByRole('heading', { name: 'Presets for the Czech Republic' })).toBeVisible();
   await expect(choice(page, 'Paušální daň')).toContainText('9.7% of income');
+  await expect(choice(page, 'No taxes')).toContainText('In use');
   await choice(page, 'Paušální výdaje').click();
   await expect(page.getByText('For freelancers who don’t want to keep receipts.')).toBeVisible();
   await click(page, 'Back to How are you taxed?');
@@ -64,21 +54,25 @@ test('nothing is taxed until a preset is used, and taxes can end again', async (
   expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.getByLabel('Use it from').selectOption(`${year}-03`);
   await click(page, 'Use this preset');
-  await expect(page.getByText(`In use. From March ${year}`)).toBeVisible();
-  await expect(shown(page, 'Paušální daň')).toContainText('Your setup');
-  await expect(shown(page, 'Employee')).toHaveCount(0); // Only what the user has.
-  await click(page, 'Browse presets');
-  await expect(choice(page, 'Paušální daň')).toContainText('In your setups');
-  await click(page, 'Back to Tax setups');
+  await expect(page.getByText(`From March ${year}`)).toBeVisible();
+  await expect(page.getByText(`${kc('96 610')} for ${year}`, { exact: false })).toBeVisible(); // Ten months
 
-  await shown(page, 'No taxes').click();
-  await expect(page.getByText(`In use. January ${year} to February ${year}`)).toBeVisible();
-  await click(page, 'Use this setup');
-  await page.getByLabel('From').selectOption(`${year}-06`);
-  await page.getByRole('button', { name: 'Use this setup' }).click();
-  await expect(page.getByText(`In use. January ${year} to February ${year}, from June ${year}`)).toBeVisible();
-  await click(page, 'Back to Taxes');
-  await expect(page.getByText(`${kc('28 983')} for ${year}`)).toBeVisible(); // Three months
+  await click(page, 'Change how you’re taxed');
+  await expect(choice(page, 'Paušální daň')).toContainText('In use');
+  await expect(choice(page, 'No taxes')).not.toContainText('In use');
+  await choice(page, 'No taxes').click();
+  await page.getByLabel('Use it from').selectOption(`${year}-06`);
+  await click(page, 'Stop counting taxes');
+  // The page is about January, so these months come later, and are folded.
+  await expect(page.getByText(`March to May ${year}`)).toBeVisible();
+  await expect(row(page, 'Monthly payment')).toContainText(kc('9 661'));
+  await expect(page.getByText(`${kc('28 983')} for ${year}`, { exact: false })).toBeVisible(); // Three months
+  const none = page.getByText('What you enter under Income is counted as money you keep.');
+  await expect(none).toBeVisible(); // Open, because it was just saved.
+  await click(page, `Hide From June ${year}`);
+  await expect(none).toHaveCount(0);
+  await page.goto(server.url);
+  await expect(page.getByText('After spending', { exact: true })).toHaveCount(0);
 });
 
 test('the limit, the next payments, and spending after tax', async ({ tab: page, server }) => {
@@ -86,7 +80,8 @@ test('the limit, the next payments, and spending after tax', async ({ tab: page,
   await expect(page.getByText(`${kc('300 000')} below the limit`)).toBeVisible();
   await expect(page.getByRole('img', { name: '80% of the limit' })).toBeVisible();
   await expect(page.getByText(`${kc('9 661')} a month`)).toBeVisible();
-  await expect(page.getByText(`${kc('115 932')} for ${year}`)).toBeVisible();
+  await expect(page.getByText(`${kc('115 932')} for ${year}, 9.7% of income`)).toBeVisible();
+  await expect(limit(page)).toContainText(`${kc('300 000')} left in ${year}`);
   await expect(page.getByText(/^20 \w+( \d+)?$/)).toHaveCount(3);
 
   await page.goto(`${server.url}/spending`);
@@ -94,45 +89,80 @@ test('the limit, the next payments, and spending after tax', async ({ tab: page,
   await expect(page.getByText('Free to invest or save').locator('..')).toContainText(kc('90 339'));
 
   await page.goto(`${server.url}/taxes`);
-  await click(page, 'Compare tax setups');
-  await click(page, 'Edit setup');
+  await limit(page).click();
+  await expect(page.getByRole('heading', { name: 'Name, limit and start' })).toBeVisible();
+  await expect(limit(page)).toHaveCount(0);
+  await fill(page, { 'Yearly income limit in Kč': 'a lot' });
+  await click(page, 'Save');
+  await expect(page.getByText('Enter a number, such as 1 500 000, or nothing')).toBeVisible();
   await fill(page, { 'Yearly income limit in Kč': '1 000 000' });
   await click(page, 'Save');
-  await expect(page.getByRole('button', { name: 'Edit setup' })).toBeVisible(); // Saved, and the form is closed.
-  await click(page, 'Back to Taxes');
   await expect(page.getByText(`${kc('200 000')} over the limit`)).toBeVisible();
+  await expect(limit(page)).toContainText(`${kc('200 000')} over in ${year}`);
+
+  await click(page, 'Edit Paušální daň');
+  await fill(page, { Name: '', 'Yearly income limit in Kč': '' });
+  await click(page, 'Save');
+  await expect(page.getByText('Enter a name')).toBeVisible();
+  await fill(page, { Name: 'Flat' });
+  await click(page, 'Save');
+  await expect(title(page, 'Flat')).toBeVisible();
+  await expect(limit(page)).toContainText('None');
+  await expect(page.getByText('the limit', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0); // Nothing to postpone for.
 });
 
-test('setups are compared, and another one is used from a month on', async ({ tab: page, server }) => {
+test('new rates start as a copy, and leave the months before alone', async ({ tab: page, server }) => {
   await start(page, server, 'Paušální daň');
-  await click(page, 'Compare tax setups');
-  await expect(card(page, 'Paušální daň')).toContainText('In use');
-  await expect(card(page, 'Paušální daň')).toContainText('9.7% of income');
-  await copy(page, 'Employee');
-  await expect(page.getByText('Not in use')).toBeVisible();
-  await click(page, 'Use this setup');
-  await page.getByLabel('From').selectOption(`${year}-07`);
-  await page.getByRole('button', { name: 'Use this setup' }).last().click();
-  await expect(page.getByText(`In use. From July ${year}`)).toBeVisible();
-  await card(page, 'Paušální daň').click();
-  await expect(page.getByText(`In use. January ${year} to June ${year}`)).toBeVisible();
-  await click(page, 'Edit setup');
-  await expect(page.getByText('This setup is in use, so it can’t be removed.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Remove this setup' })).toHaveCount(0);
+  await click(page, 'New rates from a month');
+  await expect(page.getByText('It starts as a copy of Paušální daň.', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('From', { exact: true })).toHaveValue(`${year + 1}-01`);
+  await click(page, 'Add new rates');
+  // It is open under the current ones, ready to be changed.
+  await expect(row(page, 'Monthly payment')).toHaveCount(2);
+  await expect(page.getByText(`January to December ${year}`)).toBeVisible();
+  await row(page, 'Monthly payment').last().click();
+  await fill(page, { 'Amount in Kč': '10 000' });
+  await click(page, 'Save');
+  await expect(row(page, 'Monthly payment').last()).toContainText(kc('10 000'));
+  await expect(row(page, 'Monthly payment').last()).toContainText('Saved');
+  await expect(row(page, 'Monthly payment').first()).toContainText(kc('9 661'));
+
+  // The current ones open their own form, also while the others are unfolded.
+  await row(page, 'Monthly payment').first().click();
+  await expect(page.getByLabel('Amount in Kč')).toHaveValue(/^9.661$/);
+  await click(page, 'Cancel');
+
+  // Two can't start in the same month.
+  await click(page, `Show From January ${year + 1}`);
+  await page.getByRole('button', { name: 'Edit Paušální daň' }).last().click();
+  await page.getByLabel('From', { exact: true }).selectOption(`${year}-01`);
+  await click(page, 'Save');
+  await expect(page.getByRole('heading', { name: 'Name, limit and start' })).toBeVisible();
+  await page.getByLabel('From', { exact: true }).selectOption(`${year}-07`);
+  await click(page, 'Save');
+  await expect(page.getByText(`January to June ${year}`)).toBeVisible();
+  await expect(page.getByText(`You keep in ${year}`)).toBeVisible();
+  await expect(page.getByText(kc('1 082 034'), { exact: true }).first()).toBeVisible(); // Six months of each
+
+  await page.getByRole('button', { name: 'Edit Paušální daň' }).last().click();
+  await click(page, 'Remove these taxes');
+  await expect(row(page, 'Monthly payment')).toHaveCount(1);
+  await expect(page.getByText('Other months')).toHaveCount(0);
+  await click(page, 'Undo');
+  await expect(page.getByText('Other months')).toBeVisible();
 });
 
 test('a formula with a mistake is not saved, and a shared value is renamed everywhere', async ({ tab: page, server }) => {
   await start(page, server, 'Paušální výdaje');
-  await expect(page.getByText('This tax setup has no yearly limit.')).toBeVisible();
-  await expect(page.getByText('Health insurance')).toBeVisible(); // Named, because several are paid.
-  await click(page, 'Compare tax setups');
+  await expect(limit(page)).toContainText('You can set one');
   const formula = page.getByLabel('Formula', { exact: true });
-  await expect(page.getByText(`1 May ${year + 1}`).last()).toBeVisible();
+  await expect(page.getByText(`1 May ${year + 1}`).first()).toBeVisible();
   await row(page, 'Income tax').click();
   await formula.fill('profits * 15%');
   await expect(page.getByText('Income tax: Unknown name: profits.')).toBeVisible();
   await click(page, 'Save');
-  await card(page, 'No taxes').click();
+  await row(page, 'Social insurance').click();
   await answer(page, 'Save');
   await expect(page.getByRole('heading', { name: 'Editing Income tax' })).toBeVisible(); // It can't be saved.
   await formula.fill('');
@@ -141,7 +171,7 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await formula.pressSequentially(' * 10%');
   await expect(page.getByText(kc('48 000'))).toBeVisible(); // 10% of 40% of 1 200 000
   await click(page, 'Save');
-  await expect(row(page, 'Income tax')).toContainText(`${kc('48 000')} for ${year}`);
+  await expect(row(page, 'Income tax')).toContainText(kc('48 000'));
 
   await expect(row(page, 'Income tax')).toContainText('Saved');
   await expect(formula).toHaveCount(0);
@@ -157,10 +187,8 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await expect(formula).toHaveValue('base * 10%');
 });
 
-test('on a wide screen a setup says what is kept, and a form takes the place of its line', async ({ tab: page, server }) => {
+test('on a wide screen the year is beside the taxes, and a form takes the place of its line', async ({ tab: page, server }) => {
   await start(page, server, 'Paušální daň');
-  await click(page, 'Compare tax setups');
-  await expect(page.getByText('Every month, day 20').locator('..')).toContainText(kc('9 661'));
   await expect(page.getByText(kc('1 084 068'), { exact: true })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'You keep, share of income' })).toHaveAttribute('aria-valuenow', '90');
 
@@ -168,23 +196,22 @@ test('on a wide screen a setup says what is kept, and a form takes the place of 
   await expect(row(page, 'Monthly payment')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Editing Monthly payment' })).toBeVisible();
   await expect(page.getByText(`You keep in ${year}`)).toBeVisible();
-  await click(page, 'Add value');
+  await click(page, 'Add shared value');
   await expect(page.getByRole('heading', { name: 'New shared value' })).toBeVisible();
   await expect(row(page, 'Monthly payment')).toBeVisible();
-  await page.goto(`${server.url}/taxes/setups?open=tax-gone`);
+  await page.goto(`${server.url}/taxes?open=tax-gone`);
   await expect(page.getByText('This was removed, maybe on another device.')).toBeVisible();
 });
 
-test('a tax and a setup can be added and removed', async ({ tab: page, server }) => {
-  await start(page, server, 'Paušální daň');
-  await click(page, 'Compare tax setups');
-  await click(page, 'New setup');
-  await page.getByLabel('Copy from').selectOption({ label: 'Nothing, I’ll add the taxes' });
-  await click(page, 'Add setup');
+test('your own rules start from nothing, and can be removed', async ({ tab: page, server }) => {
+  await withIncome(page, server);
+  await page.goto(`${server.url}/taxes/presets`);
+  await choice(page, 'Your own rules').click();
+  await click(page, 'Use these rules');
   await expect(page.getByText('Enter a name')).toBeVisible();
-  await fill(page, { 'Setup name': 'DPP' });
-  await click(page, 'Add setup');
-  await expect(page.getByRole('heading', { name: 'DPP' })).toBeVisible();
+  await fill(page, { Name: 'DPP' });
+  await click(page, 'Use these rules');
+  await expect(title(page, 'DPP')).toBeVisible();
 
   await click(page, 'Add tax');
   await fill(page, { Name: 'Srážková daň' });
@@ -192,17 +219,21 @@ test('a tax and a setup can be added and removed', async ({ tab: page, server })
   await page.getByLabel('Formula', { exact: true }).fill('income * 15%');
   await page.getByRole('checkbox', { name: 'Taken before I’m paid' }).click();
   await click(page, 'Save');
-  await expect(row(page, 'Srážková daň')).toContainText(kc('180 000'));
-  await expect(card(page, 'DPP')).toContainText('15.0% of income');
+  await expect(row(page, 'Srážková daň')).toContainText(kc('15 000'));
+  await expect(page.getByText('15.0% of income')).toBeVisible();
+  await expect(page.getByText('You have nothing to pay yourself in the next 18 months.')).toBeVisible();
   await row(page, 'Srážková daň').click();
   await click(page, 'Remove this tax');
   await expect(row(page, 'Srážková daň')).toHaveCount(0);
 
-  await click(page, 'Edit setup');
-  await click(page, 'Remove this setup');
-  await expect(card(page, 'DPP')).toHaveCount(0);
+  await click(page, 'Change how you’re taxed');
+  await expect(choice(page, 'Your own rules')).toContainText('In use');
+  await click(page, 'Back to Taxes');
+  await click(page, 'Edit DPP');
+  await click(page, 'Remove these taxes');
+  await expect(page.getByRole('button', { name: /^Set up taxes/ })).toBeVisible();
   await click(page, 'Undo');
-  await expect(card(page, 'DPP')).toBeVisible();
+  await expect(title(page, 'DPP')).toBeVisible();
 });
 
 test('on a phone a preset opens on its own screen', async ({ tab: page, server }) => {
@@ -215,39 +246,27 @@ test('on a phone a preset opens on its own screen', async ({ tab: page, server }
   await click(page, 'Back to How are you taxed?');
   await choice(page, 'Paušální výdaje').click();
   await click(page, 'Use this preset');
-  await expect(inUse(page)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Tax setups' })).toBeVisible();
-  await click(page, 'Back to Taxes');
   await expect(page.getByRole('heading', { name: 'Taxes', exact: true })).toBeVisible();
+  await expect(title(page, 'Paušální výdaje')).toBeVisible();
 });
 
-test('a setup can be made without a preset, and the same preset used twice', async ({ tab: page, server }) => {
-  await start(page, server, 'Employee');
-  await page.goto(`${server.url}/taxes/presets`);
-  await choice(page, 'Your own setup').click();
-  await expect(page.getByLabel('Copy from').locator('option:checked')).toHaveText('Nothing, I’ll add the taxes');
-  await click(page, 'Cancel');
-  await click(page, 'Browse presets');
-  await expect(page.getByRole('heading', { name: 'How are you taxed?' })).toBeVisible();
-  await choice(page, 'Employee').click();
-  await click(page, 'Use this preset');
-  await expect(shown(page, 'Employee 2')).toContainText('In use');
-});
-
-test('on a phone the chosen setup stays when a form is closed', async ({ tab: page, server }) => {
+test('on a phone a form has its own screen, and the other months stay open after it', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
-  await start(page, server, 'Paušální daň');
-  await click(page, 'Compare tax setups');
-  await copy(page, 'Paušální výdaje');
+  await start(page, server, 'Paušální výdaje');
   await row(page, 'Social insurance').click();
-  await expect(page.getByRole('heading', { name: 'Social insurance' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Editing Social insurance' })).toBeVisible();
   await page.reload();
   await fill(page, { Name: 'Sociální' });
   await click(page, 'Save');
   await expect(row(page, 'Sociální')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Paušální výdaje' })).toBeVisible();
+
+  await click(page, 'New rates from a month');
+  await click(page, 'Add new rates');
+  await expect(row(page, 'Health insurance')).toHaveCount(2);
+  await row(page, 'Health insurance').last().click();
+  await expect(page.getByRole('heading', { name: 'Editing Health insurance' })).toBeVisible();
   await click(page, 'Back to Taxes');
-  await expect(page.getByText('below the limit')).toBeVisible();
+  await expect(row(page, 'Health insurance')).toHaveCount(2);
 });
 
 test('without a connection a preset is not used, and says so', async ({ tab: page, server }) => {
@@ -258,8 +277,7 @@ test('without a connection a preset is not used, and says so', async ({ tab: pag
   await expect(page.getByText('This was not saved. There is no connection to the server.')).toBeVisible();
   await server.start();
   await click(page, 'Use this preset');
-  await expect(inUse(page)).toBeVisible();
-  await click(page, 'Back to Taxes');
+  await expect(title(page, 'Employee')).toBeVisible();
   await expect(page.getByText('You have nothing to pay yourself in the next 18 months.')).toBeVisible();
 });
 
@@ -278,7 +296,7 @@ test('a payment is postponed, in part and back', async ({ tab: page, server }) =
   await click(page, 'Cancel');
   await expect(page.getByLabel('Move, Kč')).toHaveValue('100\u00a0000');
   await fill(page, { 'Move, Kč': '30 000' });
-  await click(page, 'Compare tax setups');
+  await click(page, 'Change how you’re taxed');
   await answer(page, 'Keep editing');
   await click(page, 'Save amount');
   await expect(page.getByText(`${kc('330 000')} below the limit`)).toBeVisible();

@@ -10,6 +10,8 @@ type Look = 'main' | 'quiet' | 'outline' | 'text' | 'remove';
 export interface ButtonProps {
   /** Names what happens: "Issue in Fakturoid". */
   label: string;
+  /** For screen readers, when the label needs its context: "Edit Northwind". It starts with the label. */
+  fullLabel?: string;
   onPress(): void;
   /** One `main` in a card. `text` adds a row, `outline` adds a big thing, `remove` deletes. */
   look?: Look;
@@ -27,10 +29,10 @@ const TEXT_COLOR: Record<Look, ColorName> = {
   remove: 'loss',
 };
 
-export function Button({ label, onPress, look = 'quiet', wide = false, disabled = false }: ButtonProps) {
+export function Button({ label, fullLabel, onPress, look = 'quiet', wide = false, disabled = false }: ButtonProps) {
   const styles = useStyles();
   return (
-    <Pressable role="button" onPress={onPress} disabled={disabled} style={[styles.button, styles[look], wide && styles.wide, disabled && styles.disabled]}>
+    <Pressable role="button" aria-label={fullLabel} onPress={onPress} disabled={disabled} style={[styles.button, styles[look], wide && styles.wide, disabled && styles.disabled]}>
       <Text type="bodyStrong" color={TEXT_COLOR[look]} style={styles.label}>
         {label}
       </Text>

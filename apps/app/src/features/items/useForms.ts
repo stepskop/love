@@ -14,7 +14,7 @@ export type Param = 'open' | 'item';
  * `Open` says what is open, and `write` turns it into text for the address. `params` is what else is
  * in the address.
  */
-export function useForms<Open>(page: '/income' | '/spending' | '/taxes/setups', param: Param, write: (open: Open) => string, params: Record<string, string> = {}) {
+export function useForms<Open>(page: '/income' | '/spending' | '/taxes', param: Param, write: (open: Open) => string, params: Record<string, string> = {}) {
   const { wide } = useTheme();
   const { leave, saved, showSaved } = useFormsContext();
   // Made when the form opens. If a save fails and is tried again, it is still one item.
@@ -25,7 +25,8 @@ export function useForms<Open>(page: '/income' | '/spending' | '/taxes/setups', 
     const list = { pathname: page, params: others };
     if (next === undefined) return wide ? router.replace(list) : router.dismissTo(list);
     // On a wide screen only the address changes. On the phone, the form slides in as a new screen.
-    if (wide) return router.setParams({ ...others, [param]: write(next) });
+    // The month is taken away when it isn't in `others`, because the rest of the address stays.
+    if (wide) return router.setParams({ from: undefined, ...others, [param]: write(next) });
     return router.push({ pathname: `${page}/[item]`, params: { ...others, item: write(next) } });
   };
 

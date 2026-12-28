@@ -3,7 +3,7 @@ import {
   type IsoDate, type Month, type NamedValue, type Postponement, type SetupUse, type TaxEntry, type TaxPreset, type TaxRule, type TaxRules, type TaxSetup, type TaxYear,
 } from '@love/core';
 
-import { CURRENCY, monthName, nameOf } from '../items/items';
+import { CURRENCY, monthName, monthsOf, nameOf } from '../items/items';
 import { attempt, toPlan, type PlanData, type SavedPostponement } from '../plan/plan';
 
 type Data = Omit<PlanData, 'unreadable'>;
@@ -12,14 +12,6 @@ type Data = Omit<PlanData, 'unreadable'>;
 export const NO_SETUP: TaxSetup = { id: NO_TAXES, name: 'No taxes', currency: CURRENCY, values: [], rules: [] };
 
 export const setupOf = ({ id, template }: TaxPreset): TaxSetup => ({ id, ...template });
-
-/** A name that no other setup has: "Paušální daň 2". The list could have the same preset for two years. */
-export function freeName(name: string, own: readonly TaxSetup[]): string {
-  const taken = (one: string) => own.some((other) => other.name === one);
-  let number = 1;
-  while (taken(number === 1 ? name : `${name} ${number}`)) number++;
-  return number === 1 ? name : `${name} ${number}`;
-}
 
 /** Without a setup, or before the first one, there are no taxes. */
 export function usesFrom(uses: readonly SetupUse[], year: number): SetupUse[] {
@@ -32,12 +24,23 @@ export const isTaxed = (uses: readonly SetupUse[]) => uses.some(({ setupId }) =>
 
 export const rulesOf = ({ values, rules, yearlyIncomeLimit }: TaxRules): TaxRules => ({ values, rules, ...(yearlyIncomeLimit !== undefined && { yearlyIncomeLimit }) });
 
+/** Where a part of the income goes. */
+export interface Part {
+  key: string;
+  name: string;
+  minor: number;
+}
+
 export interface YearOfTaxes {
   /** Of the setup that is in use at the end of the year, for its months. */
   last?: TaxYear & { setup: TaxSetup };
   /** For the year, with all its setups. */
   total: number;
-  perMonth: number;
+  /** All income of the year, also in months without taxes. */
+  income: number;
+  kept: number;
+  keptPerMonth: number;
+  parts: Part[];
 }
 
 export function yearOfTaxes(data: Data, year: number): YearOfTaxes {
@@ -46,7 +49,22 @@ export function yearOfTaxes(data: Data, year: number): YearOfTaxes {
     .filter(({ from, to }) => from <= `${year}-12` && (to === undefined || to >= `${year}-01`))
     .map((use) => ({ ...calculateTaxYear(plan, year, use), setup: use.setup }));
   const total = all.reduce((sum, { taxes }) => sum + taxes, 0);
-  return { last: all.at(-1), total, perMonth: roundHalfAway(total / 12) };
+  const { income, kept: toBank } = calculateTaxYear(plan, year, { setup: NO_SETUP, streams: 'all', from: `${year}-01` });
+  const kept = toBank - total;
+  return { last: all.at(-1), total, income, kept, keptPerMonth: roundHalfAway(kept / 12), parts: partsOf({ income, kept, taxes: total }, all) };
+}
+
+/** What is kept, each tax, and what is only on the invoice. The same tax with new rates is one part. */
+export function partsOf({ income, kept, taxes }: Pick<TaxYear, 'income' | 'kept' | 'taxes'>, years: { setup: TaxSetup; entries: TaxEntry[] }[]): Part[] {
+  const byName = new Map<string, number>();
+  for (const { setup, entries } of years) {
+    for (const { key, name } of setup.rules) byName.set(name, (byName.get(name) ?? 0) + sumOf(entries.filter(({ ruleKey }) => ruleKey === key)));
+  }
+  return [
+    { key: 'kept', name: 'You keep', minor: kept },
+    ...[...byName].map(([name, minor]) => ({ key: `tax ${name}`, name, minor })),
+    { key: 'invoice', name: 'On the invoice only', minor: income - taxes - kept },
+  ].filter(({ minor }) => minor !== 0);
 }
 
 /** The next payments, on up to three days. What an employer takes isn't here. */
@@ -139,29 +157,56 @@ export function namesFor({ values, rules }: TaxRules, one: { value?: string } | 
   return [...names, ...values.map(({ key }) => key), ...before(rules, one.rule).filter(({ per }) => per === one.per).map(({ key }) => key)];
 }
 
-/** "Every month, taken before you’re paid" */
-export function describeRule({ per, collected, dueMonth = 1 }: TaxRule): string {
-  if (per === 'month') return collected === 'before_payout' ? 'Every month, taken before you’re paid' : 'Every month';
+/** "Every month, day 20" */
+export function describeRule({ per, collected, dueDay, dueMonth = 1 }: TaxRule): string {
+  if (per === 'month') return collected === 'before_payout' ? 'Every month, taken before you’re paid' : `Every month, day ${dueDay}`;
   return collected === 'before_payout' ? 'Once a year, taken before you’re paid' : `Once a year, paid the next ${nameOf(`2000-${String(dueMonth).padStart(2, '0')}`)}`;
 }
 
-/** When a setup is used: "From January 2027", or "January 2027 to June 2027, from January 2029" */
-export function describeUse(uses: readonly SetupUse[], setupId: string): string | undefined {
-  const sorted = [...uses].sort((a, b) => (a.from < b.from ? -1 : 1));
-  const spans = sorted.flatMap(({ from, setupId: id }, i) => {
-    if (id !== setupId) return [];
-    const next = sorted[i + 1];
-    return next ? `${monthName(from)} to ${monthName(addMonths(next.from, -1))}` : `from ${monthName(from)}`;
-  });
-  const text = spans.join(', ');
-  return text === '' ? undefined : text[0]!.toUpperCase() + text.slice(1);
+/** Months in a row with the same taxes. */
+export interface Period {
+  from: Month;
+  /** Included. The last one has no end. */
+  to?: Month;
+  /** Or NO_TAXES. */
+  setupId: string;
 }
 
-/** The one that is used now, or first if that is later. */
-export function usedNow(uses: readonly SetupUse[], month: string): string | undefined {
+export function periodsOf(uses: readonly SetupUse[]): Period[] {
   const sorted = [...uses].sort((a, b) => (a.from < b.from ? -1 : 1));
-  return (sorted.findLast(({ from }) => from <= month) ?? sorted[0])?.setupId;
+  return sorted.map(({ from, setupId }, i) => ({ from, setupId, ...(sorted[i + 1] && { to: addMonths(sorted[i + 1]!.from, -1) }) }));
 }
+
+/** "From January 2027", or "January to June 2027" */
+export function describePeriod({ from, to }: Period): string {
+  if (to === undefined) return `From ${monthName(from)}`;
+  if (to === from) return monthName(from);
+  return `${from.slice(0, 4) === to.slice(0, 4) ? nameOf(from) : monthName(from)} to ${monthName(to)}`;
+}
+
+/** The one that `month` is in, or the first one if all are later. */
+export const periodIn = (periods: readonly Period[], month: Month): Period | undefined => periods.findLast(({ from }) => from <= month) ?? periods[0];
+
+/** Starts at another month, and ends when the next one starts. */
+export const moveUse = (uses: readonly SetupUse[], from: Month, to: Month): SetupUse[] => uses.map((use) => (use.from === from ? { ...use, from: to } : use));
+
+/** What a period costs in `year`, or in the nearest year it is in. */
+export function taxesIn({ from, to }: Period, setup: TaxSetup, data: Data, year: number) {
+  const shown = to !== undefined && to < `${year}-01` ? Number(to.slice(0, 4)) : Math.max(year, Number(from.slice(0, 4)));
+  const months = monthsOf(shown).filter((month) => month >= from && (to === undefined || month <= to)).length;
+  return {
+    year: shown,
+    ...attempt(() => {
+      const plan = toPlan({ ...data, uses: [] }, shown);
+      const calculate = (setup: TaxSetup) => calculateTaxYear(plan, shown, { setup, streams: 'all', from, to });
+      const result = calculate(setup);
+      return { ...result, perMonth: roundHalfAway(result.taxes / months), values: setup.values.map(({ key }) => sumOf(calculate({ ...setup, rules: [ruleFor(key)] }).entries)) };
+    }),
+  };
+}
+
+/** Works out a shared value as if it were a yearly tax, to show it. */
+export const ruleFor = (value: string): TaxRule => ({ key: 'value_shown', name: value, amount: { kind: 'formula', expression: value }, per: 'year', collected: 'by_you', dueDay: 1 });
 
 export interface Payment {
   itemId: string;

@@ -35,6 +35,16 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 - `body` is 16px on the phone, `body-desktop` 15px on desktop. Weight 600 for values and actions, 700 for headings and big amounts.
 - Nothing below 14px, except `caption` for bottom tabs and chart labels on the phone.
 
+## Editing
+
+The same on every screen:
+
+- A line people can change ends with a blue “Edit” after its amount. Pressing anywhere on the line works too. On the phone it ends with a small grey arrow, because there is no room for the word.
+- A card people can rename or change has “Edit” next to its name. It never sits at the bottom of the card.
+- A line without “Edit” or an arrow is only a result, such as “Reaches your bank”.
+- Adding is blue text under the list: “Add tax”, “Add one-time spending”.
+- On desktop the form takes the place of what it changes. On the phone it is a screen of its own.
+
 ## Space, corners and layout
 
 - Desktop: content up to `size-page`, cards `space-20` apart, `space-28` inside.

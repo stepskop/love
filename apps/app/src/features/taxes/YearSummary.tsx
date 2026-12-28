@@ -1,16 +1,22 @@
-import { formatMoney, type TaxSetup, type TaxYear } from '@love/core';
+import { formatMoney, type TaxYear } from '@love/core';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Amount, Card, makeStyles, Progress, space, Text, useTheme } from '../../ui';
 import { whole } from '../items/items';
-import { entriesOf, sumOf, whenPaid } from './taxes';
+import { whenPaid, type YearOfTaxes } from './taxes';
 
-/** What a setup means for the whole year. `children` are what to do next. */
-export function SetupSummary({ setup, result, year, children }: { setup: TaxSetup; result: TaxYear; year: number; children?: ReactNode }) {
+type YearSummaryProps = Pick<YearOfTaxes, 'income' | 'kept' | 'keptPerMonth' | 'parts'> & {
+  year: number;
+  /** In a narrow column, or under other cards. */
+  small?: boolean;
+  children?: ReactNode;
+};
+
+/** What is kept in the whole year, and where the rest goes. */
+export function YearSummary({ income, kept, keptPerMonth, parts, year, small = false, children }: YearSummaryProps) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { income, taxes, kept, keptPerMonth } = result;
   if (income <= 0) {
     return (
       <Card>
@@ -19,16 +25,11 @@ export function SetupSummary({ setup, result, year, children }: { setup: TaxSetu
       </Card>
     );
   }
-  const parts = [
-    { key: 'kept', name: 'You keep', minor: kept },
-    ...setup.rules.map(({ key, name }) => ({ key: `tax ${key}`, name, minor: sumOf(entriesOf(result, key)) })),
-    { key: 'invoice', name: 'On the invoice only', minor: income - taxes - kept },
-  ].filter(({ minor }) => minor !== 0);
   return (
     <Card>
       <View>
         <Text color="inkMuted">You keep in {year}</Text>
-        <Amount type={wide ? 'amountLarge' : 'amount'} money={whole(kept)} color={kept < 0 ? 'loss' : 'profit'} />
+        <Amount type={wide && !small ? 'amountLarge' : 'amount'} money={whole(kept)} color={kept < 0 ? 'loss' : 'profit'} />
         <Text color="inkMuted">{formatMoney(whole(keptPerMonth))} a month on average</Text>
       </View>
 
@@ -44,22 +45,27 @@ export function SetupSummary({ setup, result, year, children }: { setup: TaxSetu
           </View>
         ))}
       </View>
-
-      <View>
-        <Text type="subheading">When you pay</Text>
-        {taxes === 0 ? (
-          <Text color="inkSoft">Nothing to pay.</Text>
-        ) : (
-          whenPaid(result).map(({ when, minor }) => (
-            <View key={when} style={[styles.row, styles.line]}>
-              <Text style={styles.name}>{when}</Text>
-              <Text type="bodyStrong">{minor === undefined ? 'Changes' : formatMoney(whole(minor))}</Text>
-            </View>
-          ))
-        )}
-      </View>
       {children}
     </Card>
+  );
+}
+
+export function WhenPaid({ result }: { result: TaxYear }) {
+  const styles = useStyles();
+  return (
+    <View>
+      <Text type="subheading">When you pay</Text>
+      {result.taxes === 0 ? (
+        <Text color="inkSoft">Nothing to pay.</Text>
+      ) : (
+        whenPaid(result).map(({ when, minor }) => (
+          <View key={when} style={[styles.row, styles.line]}>
+            <Text style={styles.name}>{when}</Text>
+            <Text type="bodyStrong">{minor === undefined ? 'Changes' : formatMoney(whole(minor))}</Text>
+          </View>
+        ))
+      )}
+    </View>
   );
 }
 
