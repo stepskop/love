@@ -115,6 +115,8 @@ test('scroll bars have the colors of the theme, and take little room', async ({ 
   await page.setViewportSize({ width: 1200, height: 2500 });
   expect(await left()).toBe(long);
   await page.setViewportSize({ width: 1200, height: 500 });
+  // Chrome sometimes doesn't tell the page about dark mode when that comes while it still draws the new size.
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
 
   await page.emulateMedia({ colorScheme: 'dark' });
   const part = browserName === 'firefox' ? 'colors' : 'thumb';
