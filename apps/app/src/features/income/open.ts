@@ -1,5 +1,5 @@
 /**
- * What is open beside the list, or on its own screen on the phone, as it is in the address:
+ * What is open in the list, or on its own screen on the phone, as it is in the address:
  * an item's id, "new", "new-<stream id>" or "stream-<stream id>".
  */
 export type Open = { what: 'item'; id: string } | { what: 'new-item'; streamId: string } | { what: 'stream'; id?: string };

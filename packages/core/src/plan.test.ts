@@ -78,6 +78,7 @@ describe('the sample year in the design', () => {
     expect(Math.round(whole(result.taxes))).toBe(tax);
     expect(Math.round(result.shareOfIncome * 1000) / 10).toBe(share);
     expect(Math.round(whole(result.keptPerMonth))).toBe(kept);
+    expect(Math.abs(result.kept - 12 * result.keptPerMonth)).toBeLessThanOrEqual(6); // Rounded once, at the end.
   });
 });
 

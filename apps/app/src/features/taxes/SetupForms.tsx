@@ -1,8 +1,9 @@
 import { formatAmount, parseMoney, type Month, type TaxRules } from '@love/core';
 import { useState } from 'react';
 
-import { Card, Field, Select, Text } from '../../ui';
+import { Field, Select, Text } from '../../ui';
 import { FormButtons } from '../items/FormButtons';
+import { FormCard } from '../items/FormCard';
 import { CURRENCY } from '../items/items';
 import { MonthSelect } from '../items/MonthSelect';
 import { useDraft } from '../items/useDraft';
@@ -28,7 +29,7 @@ export function SetupForm({ setup, onSave, onRemove, onClose }: FormProps & Pick
     onClose,
   });
   return (
-    <Card title="Edit setup">
+    <FormCard title="Edit setup">
       <Field label="Setup name" value={name} onChangeText={(name) => change({ name })} error={tried && !name.trim() ? 'Enter a name' : undefined} />
       <Field
         label="Yearly income limit in Kč"
@@ -52,7 +53,7 @@ export function SetupForm({ setup, onSave, onRemove, onClose }: FormProps & Pick
         remove="Remove this setup"
         onRemove={onRemove && (() => remove(onRemove))}
       />
-    </Card>
+    </FormCard>
   );
 }
 
@@ -62,10 +63,10 @@ export function UseForm({ setup, year, onUse, onClose }: FormProps & Pick<SetupF
   const unsaved = from !== `${year}-01`;
   const { busy, problem, save, cancel } = useSaving({ unsaved, save: () => onUse(from), onClose });
   return (
-    <Card title={`Use ${setup.name}`}>
+    <FormCard title={`Use ${setup.name}`}>
       <MonthSelect label="From" value={from} year={year} onChange={setFrom} hint="Months before keep the taxes they had." />
       <FormButtons problem={problem} unsaved={unsaved} save="Use this setup" busy={busy} onSave={save} onCancel={cancel} />
-    </Card>
+    </FormCard>
   );
 }
 
@@ -86,7 +87,7 @@ export function NewSetupForm({ setups, onAdd, onClose }: FormProps & { setups: S
     onClose,
   });
   return (
-    <Card title="New setup">
+    <FormCard title="New setup">
       <Select label="Copy from" value={String(at)} options={sources.map(({ label }, i) => ({ value: String(i), label }))} onChange={(value) => setAt(Number(value))} />
       <Field label="Setup name" value={name} onChangeText={setTyped} error={tried && !name.trim() ? 'Enter a name' : undefined} />
       <FormButtons
@@ -97,6 +98,6 @@ export function NewSetupForm({ setups, onAdd, onClose }: FormProps & { setups: S
         onSave={save}
         onCancel={cancel}
       />
-    </Card>
+    </FormCard>
   );
 }

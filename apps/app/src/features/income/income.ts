@@ -28,15 +28,37 @@ function whole({ id, name, amount, schedule, reachesBank }: Stored<'income_item'
   return { id, name, amount, schedule, reachesBank };
 }
 
+export interface YearTotals {
+  invoiced: number;
+  /** The part of it that never reaches the bank. */
+  invoiceOnly: number;
+  toBank: number;
+  /** What reaches the bank in each month, January first. */
+  months: number[];
+}
+
 /** Before postponing. Invoices count in the month they are for, and money in the month it arrives. */
-export function yearTotals(streams: IncomeStream[], year: number): { invoiced: number; toBank: number } {
-  const totals = { invoiced: 0, toBank: 0 };
+export function yearTotals(streams: IncomeStream[], year: number): YearTotals {
+  const totals: YearTotals = { invoiced: 0, invoiceOnly: 0, toBank: 0, months: Array(12).fill(0) };
   // The invoices of the end of this year can be paid in the next one.
   for (const { amount, reachesBank, invoicedIn, plannedFor } of incomePayments(streams, [], `${year}-01`, `${year + 1}-12`)) {
-    if (yearOf(invoicedIn) === year) totals.invoiced += amount.minor;
-    if (reachesBank && yearOf(plannedFor) === year) totals.toBank += amount.minor;
+    if (yearOf(invoicedIn) === year) {
+      totals.invoiced += amount.minor;
+      if (!reachesBank) totals.invoiceOnly += amount.minor;
+    }
+    if (reachesBank && yearOf(plannedFor) === year) {
+      totals.toBank += amount.minor;
+      totals.months[Number(plannedFor.slice(5)) - 1]! += amount.minor;
+    }
   }
   return totals;
+}
+
+/** The months with the most money, from January. None when there are too many of them to say something. */
+export function bestMonths(months: number[]): number[] {
+  const most = Math.max(...months);
+  const best = months.flatMap((minor, i) => (minor === most ? [i] : []));
+  return most > 0 && best.length <= 4 ? best : [];
 }
 
 /** "Every month, 105 000 Kč from Jul, invoice only" */

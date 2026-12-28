@@ -1,6 +1,7 @@
 import type { IncomeItem } from '@love/core';
 
-import { Card, Checkbox } from '../../ui';
+import { Checkbox } from '../../ui';
+import { FormCard } from '../items/FormCard';
 import { ItemForm, type FormProps } from '../items/ItemForm';
 import { yearOfItem } from '../items/items';
 import { Preview } from '../items/Preview';
@@ -11,7 +12,7 @@ export type IncomeFields = Omit<IncomeItem, 'id'>;
 export function IncomeForm({ paidAfter, ...props }: FormProps<IncomeFields> & { paidAfter: number }) {
   const { item, year } = props;
   return (
-    <Card>
+    <FormCard>
       <ItemForm
         {...props}
         paidAfter={paidAfter}
@@ -33,6 +34,6 @@ export function IncomeForm({ paidAfter, ...props }: FormProps<IncomeFields> & { 
           </>
         )}
       </ItemForm>
-    </Card>
+    </FormCard>
   );
 }

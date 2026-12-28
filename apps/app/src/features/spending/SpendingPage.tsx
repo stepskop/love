@@ -58,7 +58,7 @@ function Narrow(page: SpendingPageState) {
   if (form) {
     return (
       <Page title={form.title} above={<BackLink label="Spending" onPress={close} />}>
-        <Card>{form.content}</Card>
+        {form.content}
       </Page>
     );
   }

@@ -178,7 +178,7 @@ test('a form closes after saving, and its line says so for a moment', async ({ t
   await expect(row(page, 'Base pay')).toContainText('Saved');
   await expect(page.getByLabel('Name')).toHaveCount(0);
   await expect(page).toHaveURL(`${server.url}/income`);
-  await expect(page.getByText('Pick an income or a deduction to change it.')).toBeVisible();
+  await expect(page.getByText(`Reaches your bank in ${year}`)).toBeVisible();
   await expect(row(page, 'Base pay')).not.toContainText('Saved');
 
   await row(page, 'Base pay').click();
@@ -189,6 +189,51 @@ test('a form closes after saving, and its line says so for a moment', async ({ t
   await expect(page.getByLabel('Name')).toHaveCount(0);
   await expect(row(page, 'Base pay')).toContainText(kc('95 000'));
   await expect(row(page, 'Base pay')).not.toContainText('Saved');
+});
+
+test('on a wide screen a form takes the place of its line, beside the year', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await addItem(page, { name: 'Base pay', amount: '95000' });
+  await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
+  await expect(page.getByText('Who pays you')).toHaveCount(0); // Only one does.
+  await click(page, 'New stream');
+  await fill(page, { Name: 'Lumen Studio' });
+  await page.getByLabel('Money arrives').selectOption('1');
+  await click(page, 'Save');
+  await expect(page.getByRole('heading', { name: 'Lumen Studio' })).toBeVisible();
+  await addItem(page, { name: 'Retainer', amount: '22000' });
+
+  const line = (name: string) => page.getByText(name, { exact: true }).locator('..');
+  await expect(line('Invoiced')).toContainText(kc('1 500 000'));
+  await expect(line('On the invoice only')).toContainText(kc('−96 000'));
+  await expect(line('Paid in a different year')).toContainText(kc('−22 000'));
+  await expect(page.getByText(kc('1 382 000'), { exact: true })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Northwind, share of the year' })).toHaveAttribute('aria-valuenow', '82');
+  await expect(page.getByRole('img', { name: `Jan ${kc('95 000')}, Feb ${kc('117 000')}` })).toBeVisible();
+
+  const top = async (one: ReturnType<typeof page.getByText>) => (await one.boundingBox())!.y;
+  await row(page, 'Base pay').click();
+  await expect(row(page, 'Base pay')).toHaveCount(0);
+  const form = page.getByRole('heading', { name: 'Editing Base pay' });
+  expect(await top(form)).toBeGreaterThan(await top(page.getByRole('heading', { name: 'Northwind' })));
+  expect(await top(page.getByRole('button', { name: 'Save', exact: true }))).toBeLessThan(await top(row(page, 'Office rental')));
+  await expect(page.getByText(`Reaches your bank in ${year}`)).toBeVisible();
+  await click(page, 'Cancel');
+
+  // A new item is in its own stream, and a stream is changed where its name is.
+  await page.getByRole('button', { name: 'Add income or deduction' }).first().click();
+  const lumen = page.getByRole('heading', { name: 'Lumen Studio' });
+  expect(await top(page.getByRole('heading', { name: 'New income or deduction' }))).toBeLessThan(await top(lumen));
+  await click(page, 'Cancel');
+  await page.getByRole('button', { name: 'Edit stream' }).last().click();
+  await expect(lumen).toHaveCount(0);
+  expect(await top(page.getByRole('heading', { name: 'Edit stream' }))).toBeLessThan(await top(row(page, 'Retainer')));
+
+  // Something that is gone has no line.
+  await page.goto(`${server.url}/income?open=gone`);
+  await expect(page.getByText('This was removed, maybe on another device.')).toBeVisible();
+  await expect(row(page, 'Base pay')).toBeVisible();
 });
 
 test('leaving unsaved changes asks what to do with them', async ({ tab: page, server }) => {
@@ -386,7 +431,7 @@ test('says when a removal was not saved', async ({ tab: page, server }) => {
   await server.stop();
   await click(page, 'Remove');
   await expect(page.getByText('This was not removed. There is no connection to the server.')).toBeVisible();
-  await expect(row(page, 'Office rental')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Editing Office rental' })).toBeVisible();
 });
 
 test('opens by itself when the server comes back', async ({ tab: page, server }) => {
@@ -414,7 +459,7 @@ test('another browser gets the changes, but not over what is being typed', async
   await row(a!, 'Office rental').click();
   await fill(a!, { 'Amount in Kč': '9000' });
   await click(a!, 'Save');
-  await expect(row(b!, 'Office rental')).toContainText(kc('9 000'), { timeout: 15_000 });
+  await expect(b!.getByText(`${kc('108 000')} a year`)).toBeVisible({ timeout: 15_000 });
   await expect(b!.getByLabel('Name')).toHaveValue('Desk rental');
   // Only the name was changed here, so the new amount from the other browser stays.
   await click(b!, 'Save');

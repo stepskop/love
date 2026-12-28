@@ -70,7 +70,22 @@ export function useIncomePage(address: string | undefined, param: Param) {
     };
   };
 
-  return { ...income, streams, loaded: income.streams !== undefined, open, saved, onOpen, close: () => onOpen(undefined), form: form(), totals: yearTotals(streams, year) };
+  // On a wide screen a form opens where its line is. This one has no line, because it is new or it was removed.
+  const alone =
+    open &&
+    !(open.what === 'stream' ? streams.some(({ id }) => id === open.id) : open.what === 'new-item' ? streams.some(({ id }) => id === open.streamId) : items.some(({ item }) => item.id === open.id));
+
+  return {
+    ...income,
+    streams: streams.map((stream) => ({ ...stream, ...yearTotals([stream], year) })),
+    alone,
+    loaded: income.streams !== undefined, open,
+    saved,
+    onOpen,
+    close: () => onOpen(undefined),
+    form: form(),
+    totals: yearTotals(streams, year),
+  };
 }
 
 export type IncomePageState = ReturnType<typeof useIncomePage>;

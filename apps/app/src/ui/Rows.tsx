@@ -38,7 +38,7 @@ export function ListRow({ name, detail, mark, children, saved = false, onPress }
   );
 }
 
-/** A row that can be picked, such as an item whose form is beside the list. */
+/** A row with space on its sides for a color, when it is picked or just saved. */
 export function PickRow({ name, detail, mark, children, saved = false, picked = false, onPress }: RowProps & { picked?: boolean; onPress(): void }) {
   const styles = useStyles();
   return (

@@ -55,7 +55,7 @@ love/
 
 - `npm run generate` turns `design/system/tokens.json` and the icons into `apps/app/src/ui/tokens.ts`. Run it after changing the design system. A test fails when it was forgotten.
 - Screens take components from `ui/` and styles from `makeStyles`, which passes the theme: colors for light or dark with the chosen accent, and `wide`.
-- **`wide` is from 900 px**, where a list fits beside its form. Narrower windows get the phone layout. The design has no number for this.
+- **`wide` is from 900 px**, where a list fits beside a summary. Narrower windows get the phone layout. The design has no number for this.
 - Every weight of a font is its own family, because Android can't pick a weight from one. So use the `type` of `Text`, and never `fontWeight`.
 - `/components` shows every component on one page, to look at and to test. On a phone, open `love://components`. No link in the app leads there.
 - `Select` is the only component with a web file, because each platform has its own list.
@@ -65,7 +65,7 @@ love/
 
 - Expo Router. A file in `src/app/` is an address. It only names the screen, which lives in `features/`. A new screen also has to be listed in its `_layout.tsx`, or it is never shown.
 - `Bars.tsx` has the top bar for wide screens and the tabs for phones. `Page` is the frame of every screen.
-- **A form beside its list on a wide screen is its own screen on a phone.** Both are the same component. What is open is in the address: `/income?open=<id>` when wide, `/income/<id>` when narrow. So the back button and a reload work.
+- **A form that opens inside its list on a wide screen is its own screen on a phone.** Both are the same component. What is open is in the address: `/income?open=<id>` when wide, `/income/<id>` when narrow. So the back button and a reload work.
 - The browser gets the app in one file (`asyncRoutes: false`). With one file for each screen, a tab that stays open during an update of the server would look for files that are gone.
 - `react-native-web` is pinned in the root `package.json` (`overrides`). Expo Router brings a newer copy otherwise, and two copies don't share the theme and the styles.
 

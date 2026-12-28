@@ -65,7 +65,7 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await expect(page.getByText('Health insurance')).toBeVisible(); // Named, because several are paid.
   await click(page, 'Compare tax setups');
   const formula = page.getByLabel('Formula', { exact: true });
-  await expect(page.getByText('Pick a tax or a shared value to change it.')).toBeVisible();
+  await expect(page.getByText(`1 May ${year + 1}`).last()).toBeVisible();
   await row(page, 'Income tax').click();
   await formula.fill('profits * 15%');
   await expect(page.getByText('Income tax: Unknown name: profits.')).toBeVisible();
@@ -93,6 +93,24 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await click(page, 'Save');
   await row(page, 'Income tax').click();
   await expect(formula).toHaveValue('base * 10%');
+});
+
+test('on a wide screen a setup says what is kept, and a form takes the place of its line', async ({ tab: page, server }) => {
+  await start(page, server, 'Paušální daň');
+  await click(page, 'Compare tax setups');
+  await expect(page.getByText('Every month, day 20').locator('..')).toContainText(kc('9 661'));
+  await expect(page.getByText(kc('1 084 068'), { exact: true })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'You keep, share of income' })).toHaveAttribute('aria-valuenow', '90');
+
+  await row(page, 'Monthly payment').click();
+  await expect(row(page, 'Monthly payment')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Editing Monthly payment' })).toBeVisible();
+  await expect(page.getByText(`You keep in ${year}`)).toBeVisible();
+  await click(page, 'Add value');
+  await expect(page.getByRole('heading', { name: 'New shared value' })).toBeVisible();
+  await expect(row(page, 'Monthly payment')).toBeVisible();
+  await page.goto(`${server.url}/taxes/setups?open=tax-gone`);
+  await expect(page.getByText('This was removed, maybe on another device.')).toBeVisible();
 });
 
 test('a tax and a setup can be added and removed', async ({ tab: page, server }) => {
