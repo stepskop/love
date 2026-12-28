@@ -53,7 +53,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 
 Simple line icons in `assets/Icons`, always with a word, except small arrows. No emoji. In the app, write “Love” in Figtree 700.
 
-**App icon:** a heart made of four chart columns with a blue stock arrow, on black. The drawings are in `design/icon/`, one for each use: iPhone, iPhone tinted, three layers for Android, and a bolder flat one for 48 px and smaller. The PNG files in `apps/app/assets/` are made from them. The corners are square because the phone cuts the shape itself.
+**App icon:** a blue heart and a white €, tilted away from each other, glass on black. The drawings are in `design/icon/`, one for each use: iPhone, iPhone tinted, three layers for Android, and a flat one for browser tabs. The PNG files in `apps/app/assets/` are made from them. The corners are square because the phone cuts the shape itself.
 
 ## Building with it
 
