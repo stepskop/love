@@ -33,7 +33,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 - Figtree for everything, JetBrains Mono only for formulas.
 - Digits are always equally wide.
 - `body` is 16px on the phone, `body-desktop` 15px on desktop. Weight 600 for values and actions, 700 for headings and big amounts.
-- Nothing below 14px, except `caption` for bottom tabs and chart labels on the phone.
+- Nothing below 14px, before the 80% on desktop, except `caption` for bottom tabs and chart labels on the phone.
 
 ## Editing
 
@@ -47,12 +47,13 @@ The same on every screen:
 
 ## Space, corners and layout
 
+- **Desktop is drawn at 80%.** Sizes here are before that, so `body-desktop` is 12px on the screen and `size-touch` 35px. Text, controls and spaces shrink together. The phone keeps the full size, and what a finger taps never gets under `size-touch`.
 - Desktop: content up to `size-page`, cards `space-20` apart, `space-28` inside.
 - Phone: cards `space-16` apart, `space-16` at the sides.
 - The bigger the thing, the rounder: `radius-field`, `radius-row`, `radius-card`. Anything you press to act or choose is a full pill.
 - No shadows and no borders around cards. Lines only between rows.
 - Desktop shows a list with a summary beside it, and a form opens in the place of its line. The phone shows the list, then the form on its own screen.
-- Everything you can tap is at least `size-touch` high.
+- Everything you can tap is at least `size-touch` high, before the 80% on desktop.
 
 ## States
 
