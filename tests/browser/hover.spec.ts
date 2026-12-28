@@ -109,6 +109,13 @@ test('scroll bars have the colors of the theme, and take little room', async ({ 
     });
   const light = await bar();
   expect(light.width).toBeLessThanOrEqual(12);
+  // A page that is too short to scroll is in the same place.
+  const left = async () => (await row(page, 'Base pay').boundingBox())!.x;
+  const long = await left();
+  await page.setViewportSize({ width: 1200, height: 2500 });
+  expect(await left()).toBe(long);
+  await page.setViewportSize({ width: 1200, height: 500 });
+
   await page.emulateMedia({ colorScheme: 'dark' });
   const part = browserName === 'firefox' ? 'colors' : 'thumb';
   await expect.poll(async () => (await bar())[part]).not.toBe(light[part]);
