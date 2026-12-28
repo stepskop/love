@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, View } from 'react-native';
 
 import type { Status } from '../../data/store';
-import { Button, Field, makeStyles, size, space, Text } from '../../ui';
+import { Button, Card, Field, makeStyles, size, space, Text } from '../../ui';
 import { messageOf, useIncome, type IncomeFields, type IncomeItem } from './useIncome';
 
 /** A plain page that proves storage and sync. The real Income screen replaces it. */
@@ -160,7 +160,7 @@ function Form({ name: firstName = '', amount: firstAmount, onSave, onCancel }: F
   };
 
   return (
-    <View style={styles.item}>
+    <Card>
       <Field label="Name" value={name} onChangeText={setName} />
       <Field label="Amount, Kč" kind="amount" value={amount} onChangeText={setAmount} />
       {problem && (
@@ -172,7 +172,7 @@ function Form({ name: firstName = '', amount: firstAmount, onSave, onCancel }: F
         <Button label="Save" look="main" onPress={() => void save()} />
         <Button label="Cancel" onPress={onCancel} />
       </View>
-    </View>
+    </Card>
   );
 }
 

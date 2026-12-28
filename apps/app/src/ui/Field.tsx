@@ -87,7 +87,9 @@ const useStyles = makeStyles(({ colors }) => ({
     borderColor: colors.field,
     backgroundColor: colors.field,
     color: colors.ink,
+    // The browser's own outline ignores a width of 0 until it has a style.
     outlineWidth: 0,
+    outlineStyle: 'solid',
   },
   wrong: { borderWidth: 1, paddingHorizontal: space[14] - 1, borderColor: colors.loss },
   focused: { borderWidth: EDGE, paddingHorizontal: space[14] - EDGE, borderColor: colors.accent },

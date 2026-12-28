@@ -81,6 +81,21 @@ test('fields say what they are and what is wrong', async ({ tab: page }) => {
   await expect(page.getByLabel('To', { exact: true })).toHaveValue('2028-03');
 });
 
+test('a field being edited has an accent outline, and only that', async ({ tab: page }) => {
+  const edges = (label: string) =>
+    page.getByLabel(label, { exact: true }).evaluate((element) => {
+      const { borderColor, outlineStyle, outlineWidth, outlineColor } = getComputedStyle(element);
+      // The browser's own outline is "auto". It is drawn even with a width of 0.
+      const none = outlineStyle === 'none' || (outlineStyle !== 'auto' && outlineWidth === '0px');
+      return { border: borderColor, outline: none ? 'none' : `${outlineWidth} ${outlineStyle} ${outlineColor}` };
+    });
+  await page.getByLabel('Name', { exact: true }).click();
+  await expect.poll(() => edges('Name')).toEqual({ border: 'rgb(10, 122, 85)', outline: 'none' });
+  await page.getByLabel('To', { exact: true }).focus();
+  await expect.poll(async () => (await edges('To')).outline).toBe('2px solid rgb(10, 122, 85)');
+  expect((await edges('Name')).border).toBe('rgb(238, 242, 239)');
+});
+
 test('a switched off button does nothing', async ({ tab: page }) => {
   await button(page, 'Switched off').click({ force: true });
   await expect(page.getByText('Pressed 0 times')).toBeVisible();
