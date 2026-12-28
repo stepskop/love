@@ -2,10 +2,11 @@ import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
+import { CURRENCY } from '../items/items';
+import { Messages } from '../items/Messages';
+import type { Param } from '../items/useForms';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
-import { CURRENCY } from './income';
-import type { Param } from './open';
 import { StreamCard } from './StreamCard';
 import { useIncomePage, type IncomePageState } from './useIncomePage';
 
@@ -102,29 +103,9 @@ function Empty() {
   );
 }
 
-function Messages({ error, problem, removed, undo }: IncomePageState) {
-  const styles = useStyles();
-  return (
-    <>
-      {(problem ?? error) !== undefined && (
-        <Text role="alert" color="loss">
-          {problem ?? error}
-        </Text>
-      )}
-      {removed && (
-        <View style={styles.removed}>
-          <Text role="status">{removed.name} was removed.</Text>
-          <Button label="Undo" look="text" onPress={() => void undo()} />
-        </View>
-      )}
-    </>
-  );
-}
-
 const useStyles = makeStyles(({ wide }) => ({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space[20] },
   list: { width: 400, flexShrink: 1, gap: space[20] },
   form: { flex: 1.2 },
   totals: { flexDirection: wide ? 'row' : 'column', gap: wide ? space[32] : space[12] },
-  removed: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16] },
 }));

@@ -1,0 +1,68 @@
+import type { ReactNode } from 'react';
+
+import { Text, useTheme } from '../../ui';
+import { useForms, type Param } from '../items/useForms';
+import { readOpen, writeOpen, type Open } from './open';
+import { toSections, yearOfSpending } from './spending';
+import { SpendingForm } from './SpendingForm';
+import { useSpending } from './SpendingProvider';
+
+/** What the wide and the narrow layout have in common. */
+export function useSpendingPage(address: string | undefined, param: Param) {
+  const { data, year, now, add, change, remove, ...rest } = useSpending();
+  const { items = [], unreadable = [], streams = [] } = data ?? {};
+  const { wide } = useTheme();
+  const { move, onOpen, guard, create } = useForms<Open>('/spending', param, writeOpen);
+  const open = readOpen(address);
+
+  const form = (): { title: string; content: ReactNode } | undefined => {
+    if (!open) return undefined;
+    const item = open.what === 'item' ? items.find(({ id }) => id === open.id) : undefined;
+    if (open.what === 'item' && !item) return { title: 'Not here any more', content: <Text color="inkSoft">This was removed, maybe on another device.</Text> };
+    const group = open.what === 'new' ? open.group : undefined;
+    return {
+      title: item?.name ?? (group === undefined ? 'New one-time spending' : `New in ${group}`),
+      content: (
+        <SpendingForm
+          key={writeOpen(open)}
+          {...guard}
+          item={item}
+          group={group}
+          year={year}
+          now={now}
+          onCancel={() => move(undefined)}
+          onSave={async (fields) => {
+            if (item) await change(item.id, fields);
+            else await create(open, (id) => add(id, fields));
+            move(undefined);
+          }}
+          onRemove={
+            item &&
+            (async () => {
+              await remove(item);
+              move(undefined);
+            })
+          }
+        />
+      ),
+    };
+  };
+
+  const spending = yearOfSpending(items, streams, year);
+  return {
+    ...rest,
+    wide,
+    year,
+    loaded: data !== undefined,
+    unreadable,
+    hasIncome: streams.some((stream) => stream.items.length > 0),
+    spending,
+    sections: toSections(items, spending, year),
+    open,
+    onOpen,
+    close: () => onOpen(undefined),
+    form: form(),
+  };
+}
+
+export type SpendingPageState = ReturnType<typeof useSpendingPage>;

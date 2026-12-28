@@ -1,5 +1,5 @@
 /**
- * The formula language for income, taxes and spending. It has no eval.
+ * The formula language for taxes. It has no eval.
  *
  *   numbers and percents   1200, 15%
  *   operators              + - * /  >= <= > <  ( )

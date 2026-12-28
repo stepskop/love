@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { makeStyles, radius, size, space, Text } from '../../ui';
-import { shortNames } from './income';
+import { shortNames } from './items';
 
 /** Any months of the year, as numbers from 1 to 12. */
 export function MonthsOfYear({ value, onChange, error }: { value: number[]; onChange(value: number[]): void; error?: string }) {

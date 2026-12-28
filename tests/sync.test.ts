@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi } from '@love/api-client';
-import { isValid, uuidv7, type Edit, type Objects } from '@love/core';
+import { isValid, kinds, uuidv7, type Edit, type Objects } from '@love/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { LocalStore } from '../apps/app/src/data/local';
@@ -448,7 +448,8 @@ describe('updating the app', () => {
     await a.edit(id, { name: 'Yearly bonus' });
     const before = await a.item(id);
     const db = new DatabaseSync(a.file);
-    db.exec('DROP TABLE income_stream; DROP TABLE income_item; CREATE TABLE income_item (old TEXT); CREATE TABLE gone (old TEXT)');
+    for (const kind of kinds) db.exec(`DROP TABLE ${kind}`);
+    db.exec('CREATE TABLE income_item (old TEXT); CREATE TABLE gone (old TEXT)');
     db.exec(`UPDATE meta SET value = '[["income_item"],["gone"]]' WHERE name = 'tables'`);
     db.close();
     await a.restart();
@@ -495,6 +496,22 @@ describe('the browser', () => {
     await a.sync();
     expect(await a.item(id)).toMatchObject({ deleted: true, amount: crowns(9000), olderAmounts: [crowns(8000)] });
     await expectServerAgrees(a);
+  });
+
+  test('spending syncs like income, although its “group” is a word of SQL', async () => {
+    const [a, browser] = [await Device.start(), openBrowser()];
+    const rent: Edit = {
+      kind: 'spending_item',
+      id: newId(),
+      fields: { name: 'Rent', group: 'Home', currency: 'CZK', amount: { ...crowns(19_500), changes: [{ from: '2027-07', ...crowns(21_000) }] }, schedule: { kind: 'repeat', every: 1, from: '2027-01' } },
+    };
+    await a.store.save([rent]);
+    await a.sync();
+    expect(await browser.list('spending_item')).toEqual([{ id: rent.id, ...rent.fields }]);
+    await browser.save([{ kind: 'spending_item', id: rent.id, fields: { group: 'Everyday' } }]);
+    await a.sync();
+    expect(await a.store.list('spending_item')).toEqual([{ id: rent.id, ...rent.fields, group: 'Everyday' }]);
+    expect(await a.store.history('spending_item', rent.id)).toMatchObject([{ field: 'group', value: 'Home' }]);
   });
 
   test('edits of a phone and a browser follow the same conflict rule', async () => {

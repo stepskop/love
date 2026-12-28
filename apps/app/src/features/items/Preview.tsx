@@ -2,7 +2,7 @@ import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
 import { makeStyles, radius, space, Text } from '../../ui';
-import { CURRENCY, inThousands, monthsOf, shortName } from './income';
+import { CURRENCY, inThousands, monthsOf, shortName } from './items';
 
 /** In which months of the year, and how much. */
 export function Preview({ title, year, amounts }: { title: string; year: number; amounts: number[] }) {

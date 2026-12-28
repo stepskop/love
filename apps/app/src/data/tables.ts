@@ -5,6 +5,8 @@ import { DELETED, KINDS, kinds, type FieldTypes, type Kind } from '@love/core';
  *
  * The tables hold nothing of their own. They are worked out from the changes, so when a kind gets
  * a new field, they are thrown away and filled again, and need no migration.
+ *
+ * Names are in quotes, because a field can be a word of SQL, such as "group".
  */
 
 const LARGEST = Number.MAX_SAFE_INTEGER;
@@ -92,7 +94,7 @@ export const validChange = (kind: Kind) =>
 
 const createTable = (kind: Kind) => {
   const columns = fieldsOf(kind).flatMap(([field, type]) =>
-    TYPES[type].columns.map(([suffix, sqlType]) => `${field}${suffix} ${sqlType}`),
+    TYPES[type].columns.map(([suffix, sqlType]) => `"${field}${suffix}" ${sqlType}`),
   );
   return `CREATE TABLE ${kind} (id TEXT PRIMARY KEY NOT NULL, deleted INTEGER NOT NULL, ${columns.join(', ')})`;
 };
@@ -105,24 +107,24 @@ const createTable = (kind: Kind) => {
  */
 export function refresh(kind: Kind, which: 'all' | 'listed'): string {
   const columns = fieldsOf(kind).flatMap(([field, type]) =>
-    TYPES[type].columns.map(([suffix, , path]) => ({ name: field + suffix, value: `json_extract(${field}, '${path}')` })),
+    TYPES[type].columns.map(([suffix, , path]) => ({ name: field + suffix, value: `json_extract("${field}", '${path}')` })),
   );
   const newest = validFields(kind).map(
     ([field, valid]) => `(
       SELECT value FROM changes
       WHERE entity = '${kind}' AND entity_id = ids.id AND field = '${field}' AND ${valid}
       ORDER BY ${NEWEST_FIRST} LIMIT 1
-    ) AS ${field}`,
+    ) AS "${field}"`,
   );
   const ids =
     which === 'all'
       ? `SELECT DISTINCT entity_id AS id FROM changes WHERE entity = '${kind}'`
       : `SELECT value AS id FROM json_each(?)`;
   return `
-    INSERT OR REPLACE INTO ${kind} (id, deleted, ${columns.map((column) => column.name).join(', ')})
+    INSERT OR REPLACE INTO ${kind} (id, deleted, ${columns.map((column) => `"${column.name}"`).join(', ')})
     SELECT id, coalesce(json_extract(deleted, '$'), 0), ${columns.map((column) => column.value).join(', ')}
     FROM (SELECT id, ${newest.join(', ')} FROM (${ids}) AS ids)
-    WHERE coalesce(${validFields(kind).map(([field]) => field).join(', ')}) IS NOT NULL`;
+    WHERE coalesce(${validFields(kind).map(([field]) => `"${field}"`).join(', ')}) IS NOT NULL`;
 }
 
 /** Everything that decides what the tables look like. When it changes, they are built again. */
