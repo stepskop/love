@@ -7,10 +7,10 @@ import { makeStyles } from './theme';
 import { radius, space } from './tokens';
 
 /** Holds one subject. Never put a card in a card. */
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Card({ title, tall = false, children }: { title?: string; /** As tall as the cards next to it. */ tall?: boolean; children: ReactNode }) {
   const styles = useStyles();
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, tall && styles.tall]}>
       {title !== undefined && <Text type="heading">{title}</Text>}
       {children}
     </View>
@@ -47,6 +47,7 @@ const useStyles = makeStyles(({ colors, wide }) => ({
     paddingHorizontal: wide ? space[28] : space[16],
     gap: space[20],
   },
+  tall: { flex: 1 },
   note: { padding: space[14], borderRadius: radius.field, backgroundColor: colors.lossTint },
   badge: { alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 10, borderRadius: radius.field, backgroundColor: colors.accent },
   badgeText: { fontFamily: fontFamily[600] },

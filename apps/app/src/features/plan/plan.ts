@@ -1,6 +1,6 @@
 import {
   calculateSpending, PlanError, SETTINGS_ID, taxesInUse,
-  type IncomeStream, type Plan, type Postponement, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
+  type IncomeStream, type Plan, type PlanStart, type Postponement, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
 } from '@love/core';
 
 import type { Store } from '../../data/store';
@@ -21,6 +21,8 @@ export interface PlanData {
   setups: TaxSetup[];
   uses: SetupUse[];
   postponements: SavedPostponement[];
+  /** Missing until it is filled in. */
+  start?: PlanStart;
   /** From a newer version of the app, so this one can't count it. */
   unreadable: { spending: Unreadable[]; setups: Unreadable[] };
 }
@@ -44,11 +46,13 @@ export function toPlanData(
   settings: Stored<'settings'>[],
   postponements: Stored<'postponement'>[],
 ): PlanData {
+  const { taxSetups = [], start } = settings.find(({ id }) => id === SETTINGS_ID) ?? {};
   return {
     streams,
     spending: spending.flatMap((one) => wholeSpending(one) ?? []),
     setups: setups.flatMap((one) => wholeSetup(one) ?? []),
-    uses: settings.find(({ id }) => id === SETTINGS_ID)?.taxSetups ?? [],
+    uses: taxSetups,
+    ...(start && { start }),
     postponements: onePerMonth(postponements.flatMap((one) => wholePostponement(one) ?? [])),
     unreadable: { spending: named(spending.filter((one) => !wholeSpending(one))), setups: named(setups.filter((one) => !wholeSetup(one))) },
   };

@@ -1,6 +1,7 @@
 import type { ChangingAmount, Postponement } from './income';
 import { isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
+import type { PlanStart } from './plan';
 import type { SetupUse, TaxRules } from './taxes';
 import { uuidv7 } from './uuid';
 
@@ -39,6 +40,7 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
   part: (value): value is Postponement['part'] => value === 'all' || isBetween(value, 1, Number.MAX_SAFE_INTEGER),
   taxes: isTaxes,
   setupUses: isSetupUses,
+  planStart: (value): value is PlanStart => isMonth(asRecord(value).month) && Number.isSafeInteger(asRecord(value).minor),
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>

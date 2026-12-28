@@ -28,7 +28,7 @@ It is done when all of these work and are covered by tests where possible:
 
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
-3. Income, Spending, Taxes and Overview, since they need no outside service. **Navigation, Income, Spending and Taxes are built.**
+3. Income, Spending, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices and Investments.
 4. Real accounts, first start, sign-in, first sync, backup and restore.
 5. Trading 212 and Investments. Fakturoid and Invoices.
 6. Desktop app, then widgets.
@@ -49,6 +49,8 @@ Ask before inventing these. Income and Spending needed some of them, so they hav
 - Choosing a tax setup, and switching to another one. *Three choices the first time, then “Use this setup” with the month it starts in.*
 - The day and month when a tax is paid. *Two fields under “Taken before I’m paid”.*
 - Postponing a whole invoice at once, as in “Northwind invoice”. *Each item of the invoice has its own line.*
+- Entering what someone already has. *“Change what you start with” under the chart of the Overview.*
+- The Overview before there is any data, or a tax setup. *It says what to add first, and that taxes aren’t counted.*
 - Editing a tax setup. *The name and limit have their own form, so that one form is open at a time.*
 - Earlier values of a field. *They are kept, but no screen shows them.*
 - Creating an account in detail, and a forgotten password
@@ -59,7 +61,7 @@ Ask before inventing these. Income and Spending needed some of them, so they hav
 
 The calculations use the assumption written in *italics* until the owner decides.
 
-1. **Starting balance.** Free money starts at 0 Kč on 1 January in the design. Can people enter what they already have? *Yes. The plan has a starting balance, and it is 0 unless it is filled in.*
+1. **Starting balance.** Free money starts at 0 Kč on 1 January in the design. Can people enter what they already have? *Yes, on the Overview, with the month it is from. While it isn’t filled in, free money starts from 0 Kč in January of the planned year, so it starts again when the year changes.*
 2. **Exchange rate.** Where does the Kč per euro rate come from, and how often does it change? The design uses a fixed 24.47. *One rate for each currency, used for every month of the plan. Until this is decided, streams can only be in Kč.*
 3. **5-year returns.** Which price source? The design uses typed-in example values. *The return is passed in, and an average above 20% counts as 20%, as in the design.*
 4. **Language.** The design is in English with Czech tax names. Will there be a Czech version?

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculatePlan, calculateSpending, calculateTaxYear, groupByYear, lowestPoint, taxesInUse, useSetupFrom, warningsFor, type Plan } from './index';
+import { calculatePlan, calculateSpending, calculateTaxYear, comingUp, groupByYear, lowestPoint, taxesInUse, useSetupFrom, warningsFor, type Plan } from './index';
 import { sample, setup } from './sample';
 
 const whole = (minor: number) => minor / 100;
@@ -229,4 +229,35 @@ describe('free money', () => {
       even: true,
     });
   });
+});
+
+describe('coming up', () => {
+  test('what arrives in a month by stream, then its taxes by day, without what is only on the invoice', () => {
+    expect(comingUp(sample(), '2027-01-20', 4)).toEqual([
+      { kind: 'income', month: '2027-01', streamId: 'northwind', minor: 123_500_00 },
+      { kind: 'income', month: '2027-01', streamId: 'lumen', minor: 22_000_00 },
+      { kind: 'tax', dueOn: '2027-01-20', setupId: 'flat', name: 'Monthly payment', minor: -9_661_00 },
+      { kind: 'income', month: '2027-02', streamId: 'northwind', minor: 95_000_00 },
+    ]);
+    // The day after, the tax is paid.
+    expect(comingUp(sample(), '2027-01-21', 3)[2]).toMatchObject({ kind: 'income', month: '2027-02' });
+  });
+
+  test('postponed money comes in its new month', () => {
+    const [northwind] = comingUp(sample(), '2027-12-21', 9).filter((one) => one.kind === 'income' && one.month === '2028-01');
+    expect(northwind).toMatchObject({ streamId: 'northwind', minor: 123_500_00 + 28_500_00 + 95_000_00 });
+    expect(comingUp(sample(), '2027-12-01', 1)).toEqual([{ kind: 'income', month: '2027-12', streamId: 'lumen', minor: 22_000_00 }]);
+  });
+
+  test('a job counts without the taxes the employer takes', () => {
+    const job = bare({ streams: pay(50_000_00), taxes: [{ setup: setup('employee'), streams: 'all', from: '2027-01' }] });
+    const { toBank, withheld } = month(job, '2027-01');
+    expect(withheld).toBeGreaterThan(0);
+    expect(comingUp(job, '2027-01-01', 1)).toEqual([{ kind: 'income', month: '2027-01', streamId: 'job', minor: toBank }]);
+    // With two jobs, the taxes can't be split between them.
+    const two = { ...job, streams: [...job.streams, { ...job.streams[0]!, id: 'second' }] };
+    expect(comingUp(two, '2027-01-01', 1)).toEqual([{ kind: 'income', month: '2027-01', minor: month(two, '2027-01').toBank }]);
+  });
+
+  test('nothing without a plan', () => expect(comingUp(bare({}), '2027-01-01', 3)).toEqual([]));
 });

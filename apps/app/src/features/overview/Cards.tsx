@@ -1,0 +1,69 @@
+import { formatMoney } from '@love/core';
+import { router } from 'expo-router';
+import { View } from 'react-native';
+
+import { Amount, Button, Card, ListRow, Progress, Text, useTheme } from '../../ui';
+import { CURRENCY, nameOf, shortName } from '../items/items';
+import type { OverviewState } from './useOverview';
+
+const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
+
+export function LimitCard({ overview: { taxes, problem }, data, year }: OverviewState) {
+  const { wide } = useTheme();
+  if (problem !== undefined || data.uses.length === 0) {
+    return (
+      <Card title="Taxes" tall={wide}>
+        <Text role={problem === undefined ? undefined : 'alert'}>{problem ?? 'Taxes aren’t counted yet, so you have less free money than this.'}</Text>
+        <Button label={problem === undefined ? 'Set up taxes' : 'Open tax setups'} look="text" onPress={() => router.navigate(problem === undefined ? '/taxes' : '/taxes/setups')} />
+      </Card>
+    );
+  }
+  const { limit, leftToLimit = 0, income = 0, postponed = 0 } = taxes.last ?? {};
+  if (limit === undefined) return null;
+  return (
+    <Card title="Yearly income limit" tall={wide}>
+      <Text type="amount" color={leftToLimit < 0 ? 'loss' : 'ink'} numberOfLines={1} adjustsFontSizeToFit>
+        {money(Math.abs(leftToLimit))} {leftToLimit < 0 ? 'over' : 'left'}
+      </Text>
+      <Progress label="Yearly income limit" value={limit > 0 ? income / limit : 2} />
+      <Text color="inkMuted">
+        {money(income)} of {money(limit)} in {year}
+        {postponed > 0 ? `, with ${money(postponed)} postponed` : ''}.
+      </Text>
+      <Button label={postponed > 0 ? 'Review postponed income' : 'Postpone income'} look="text" onPress={() => router.navigate('/taxes')} />
+    </Card>
+  );
+}
+
+/** What is planned next. Invoices with their due dates come with the Invoices screen. */
+export function ComingUpCard({ overview: { comingUp }, data, year }: OverviewState) {
+  const { wide } = useTheme();
+  const inYear = (month: string) => (month.startsWith(String(year)) ? '' : ` ${month.slice(0, 4)}`);
+  return (
+    <Card title="Coming up" tall={wide}>
+      {comingUp.length === 0 && <Text color="inkSoft">Nothing is planned for the next 12 months.</Text>}
+      <View>
+        {comingUp.map((one) => {
+          const amount = <Amount money={{ minor: one.minor, currency: CURRENCY }} sign />;
+          if (one.kind === 'tax') {
+            const { dueOn } = one;
+            // A setup with one tax is known by its own name, such as Paušální daň.
+            const setup = data.setups.find(({ id }) => id === one.setupId);
+            const name = setup?.rules.length === 1 ? setup.name : one.name;
+            return (
+              <ListRow key={`${dueOn} ${name}`} name={name} detail={`Due ${Number(dueOn.slice(8))} ${shortName(dueOn.slice(0, 7))}${inYear(dueOn)}`}>
+                {amount}
+              </ListRow>
+            );
+          }
+          const { month, streamId } = one;
+          return (
+            <ListRow key={`${month} ${streamId}`} name={data.streams.find(({ id }) => id === streamId)?.name ?? 'Income'} detail={`In ${nameOf(month)}${inYear(month)}`}>
+              {amount}
+            </ListRow>
+          );
+        })}
+      </View>
+    </Card>
+  );
+}
