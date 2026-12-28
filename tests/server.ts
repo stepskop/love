@@ -39,7 +39,7 @@ export class TestServer {
       if (await fetch(`${this.url}/api/v1/state`).then((r) => r.ok, () => false)) return;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    throw new Error('The server did not start. Run "npm run build" first.');
+    throw new Error('The server did not start. Run "pnpm run build" first.');
   }
 
   async stop() {

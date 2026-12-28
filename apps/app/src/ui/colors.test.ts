@@ -29,7 +29,7 @@ const TEXT_ON: [ColorName, ColorName[]][] = [
   ['onLossTint', ['page', 'card', 'lossTint']], // Without the tint, it is `loss` under the mouse.
 ];
 
-test('the theme is made from the current design system. If this fails, run npm run generate', async () => {
+test('the theme is made from the current design system. If this fails, run pnpm generate', async () => {
   expect(await readFile(new URL('./tokens.ts', import.meta.url), 'utf8')).toBe(await themeSource());
 });
 

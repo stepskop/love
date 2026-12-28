@@ -9,14 +9,14 @@ import { root, run } from './run.mjs';
 const dist = join(root, 'dist');
 await rm(dist, { recursive: true, force: true });
 await Promise.all([
-  run('npx', ['expo', 'export', '--platform', 'web', '--output-dir', join(dist, 'web')], { cwd: join(root, 'apps/app') }),
+  run('pnpm', ['exec', 'expo', 'export', '--platform', 'web', '--output-dir', join(dist, 'web')], { cwd: join(root, 'apps/app') }),
   // All packages go into the one file, so running it needs only Node.
   build({
     entryPoints: [join(root, 'server/src/main.ts')],
     outfile: join(dist, 'server.cjs'),
     bundle: true,
     platform: 'node',
-    target: 'node22',
+    target: 'node24',
     sourcemap: true,
     external: ['pg-native'], // An optional part of pg that we don't use.
     logLevel: 'warning',

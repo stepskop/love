@@ -1,10 +1,11 @@
-FROM node:22-slim AS build
+FROM node:24-slim AS build
 WORKDIR /love
 COPY . .
-RUN npm ci && npm run build
+# Corepack gets the pnpm that package.json names.
+RUN corepack enable && pnpm install --frozen-lockfile && pnpm run build
 
 # The build is one file and the web app, so the final image needs no packages.
-FROM node:22-slim
+FROM node:24-slim
 WORKDIR /love
 COPY --from=build /love/dist .
 ENV HOST=0.0.0.0

@@ -1,6 +1,6 @@
 // Starts Postgres, the server and the app together. Open http://localhost:8080.
 //
-// To test on a phone in the same Wi-Fi, pass this computer's address: npm run dev -- --phone 192.168.1.20
+// To test on a phone in the same Wi-Fi, pass this computer's address: pnpm dev --phone 192.168.1.20
 // Everyone in that network can then reach the test data, because there is no sign-in yet.
 import { join } from 'node:path';
 
@@ -10,7 +10,7 @@ import { root, start } from './run.mjs';
 const at = process.argv.indexOf('--phone');
 const phone = at === -1 ? undefined : process.argv[at + 1];
 if (at !== -1 && !phone) {
-  console.error('Add the address of this computer: npm run dev -- --phone 192.168.1.20');
+  console.error('Add the address of this computer: pnpm dev --phone 192.168.1.20');
   process.exit(1);
 }
 
@@ -18,11 +18,11 @@ if (at !== -1 && !phone) {
 const postgres = await startPostgres(join(root, 'data/postgres'), { port: 54329 });
 
 const children = [
-  start('npx', ['expo', 'start', '--port', '8081'], {
+  start('pnpm', ['exec', 'expo', 'start', '--port', '8081'], {
     cwd: join(root, 'apps/app'),
     env: phone && { EXPO_PUBLIC_SERVER_URL: `http://${phone}:8080` },
   }),
-  start('npx', ['tsx', 'watch', 'server/src/main.ts'], {
+  start('pnpm', ['exec', 'tsx', 'watch', 'server/src/main.ts'], {
     env: { DATABASE_URL: postgres.url, HOST: phone ? '0.0.0.0' : '127.0.0.1', EXPO_ADDRESS: 'http://localhost:8081' },
   }),
 ];

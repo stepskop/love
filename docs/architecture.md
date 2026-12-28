@@ -49,12 +49,12 @@ love/
 
 - **Two names in the code are older than the ones on the screen.** An income (a client or a job) is a `stream`, and expenses are `spending`, also in the saved data (`income_stream`, `spending_item`). In the code, `expenses` means tax expenses, as in the setup of paušální výdaje. The owner renamed them on the screen in December 2026.
 - `ui` and `data` stay inside the app until a second app needs them.
-- `npm run build` writes `dist/server.cjs`, one file with the server and all its packages, and the web app next to it. `Dockerfile` puts both in an image.
-- Wide and narrow layouts are expected for Overview, Incomes, Invoices, Taxes, Expenses and Investments. The other screens can adapt with one layout.
+- `pnpm run build` writes `dist/server.cjs`, one file with the server and all its packages, and the web app next to it. `Dockerfile` puts both in an image.
+- Wide and narrow layouts are expected for Overview, Income, Invoices, Taxes, Spending and Investments. The other screens can adapt with one layout.
 
 ## Look of the app
 
-- `npm run generate` turns `design/system/tokens.json` and the icons into `apps/app/src/ui/tokens.ts`. Run it after changing the design system. A test fails when it was forgotten.
+- `pnpm generate` turns `design/system/tokens.json` and the icons into `apps/app/src/ui/tokens.ts`. Run it after changing the design system. A test fails when it was forgotten.
 - Screens take components from `ui/` and styles from `makeStyles`, which passes the theme: colors for light or dark with the chosen accent, and `wide`.
 - **`wide` is from 900 px**, where a list fits beside a summary. Narrower windows get the phone layout. The design has no number for this.
 - **The wide layout is drawn at 80% of the design's size**, and the phone layout at its full size, set by `SCALE` in `ui/theme.tsx`. Write the sizes from the design: `makeStyles`, `Text`, `Icon` and `Logo` make them smaller. A size that is calculated in a component, such as the height of a bar, needs the `scale` of `useTheme`. On touch screens a height or width of 44 px or more never gets under 44 px. With a mouse it can, down to about 35 px.
@@ -72,7 +72,7 @@ love/
 - In a browser, Reanimated moves things from JavaScript, so they stutter while the app is busy. Whole pages and the More menu are moved by the browser itself there (`appearOnWeb`, `movedByBrowser`).
 - Going back with a gesture or the browser's own button plays nothing, because phones have their own animation for it.
 - A form is gone from the app as soon as it closes, so nothing waits for it. In a browser, a copy of it that can't be pressed leaves the screen (`goAwayOnWeb`). The list under it is never replaced, so its lines and amounts can move.
-- Keep the versions of `react-native-reanimated` and `react-native-worklets` that Expo asks for (`npx expo install --check`).
+- Keep the versions of `react-native-reanimated` and `react-native-worklets` that Expo asks for (`pnpm exec expo install --check` in `apps/app`).
 
 ## Navigation
 
@@ -177,7 +177,7 @@ seq         given by the server, always increasing for the account
 - Saves of one user run one at a time, by locking that user's row. This keeps `seq` in order. Different users don't wait for each other.
 - Run one copy of the server. Two copies of the same version would work, but two different versions would build the objects differently.
 - **Self-hosting is `docker compose up -d`**, which starts the server and Postgres. Backing up is one `pg_dump` command. Both are in `README.md`.
-- For development and tests, npm installs a real Postgres (`embedded-postgres`), so Docker isn't needed.
+- For development and tests, pnpm installs a real Postgres (`embedded-postgres`), so Docker isn't needed.
 - The web app and server share one address, so the browser has no cross-site problems.
 - Passwords hashed with Argon2id. Sessions in secure, HTTP-only cookies on the web, and in the phone's secure storage in the apps. Limit sign-in attempts.
 - Access keys for outside services are encrypted in the database with a key kept outside it. The app can never read them back.

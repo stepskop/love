@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
 
-/** Starts a program with its output on this terminal. npm and npx are scripts on Windows, so they need a shell there. */
+/** Starts a program with its output on this terminal. pnpm is a script on Windows, so it needs a shell there. */
 export function start(command, args, { cwd = root, env } = {}) {
-  const shell = process.platform === 'win32' && (command === 'npm' || command === 'npx');
+  const shell = process.platform === 'win32' && command === 'pnpm';
   return spawn(command, args, { cwd, env: { ...process.env, ...env }, stdio: 'inherit', shell });
 }
 

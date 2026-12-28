@@ -1,0 +1,21 @@
+packages:
+  - apps/*
+  - packages/*
+  - server
+
+# pnpm runs the install script of these only. Postgres has one package for each kind of computer.
+allowBuilds:
+  '@embedded-postgres/darwin-arm64': true
+  '@embedded-postgres/darwin-x64': true
+  '@embedded-postgres/linux-arm': true
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/linux-ia32': true
+  '@embedded-postgres/linux-ppc64': true
+  '@embedded-postgres/linux-x64': true
+  '@embedded-postgres/windows-x64': true
+  esbuild: true
+
+overrides:
+  react-native-web: ^0.21.4
+  # openapi-typescript asks for TypeScript 5, but writes the same types with 6.
+  openapi-typescript>typescript:peer: ^5.0.0 || ^6.0.0
