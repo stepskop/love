@@ -1,6 +1,7 @@
 import type { ChangingAmount } from './income';
 import { isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
+import type { SetupUse, TaxRules } from './taxes';
 import { uuidv7 } from './uuid';
 
 /** One field of one object, as it is stored and synced. */
@@ -34,6 +35,8 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
   months: isMonthCount,
   amount: isAmount,
   schedule: isSchedule,
+  taxes: isTaxes,
+  setupUses: isSetupUses,
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -56,6 +59,31 @@ function isSchedule(value: unknown): value is Schedule {
   if (!isMonth(from) || (to !== undefined && !isMonth(to))) return false;
   if (kind === 'months') return Array.isArray(months) && months.length > 0 && months.every((one) => isBetween(one, 1, 12));
   return kind === 'repeat' && isBetween(every, 1, Number.MAX_SAFE_INTEGER);
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string';
+
+function isTaxes(value: unknown): value is TaxRules {
+  const { values, rules, yearlyIncomeLimit: limit } = asRecord(value);
+  if (!Array.isArray(values) || !Array.isArray(rules) || (limit !== undefined && !isBetween(limit, 0, Number.MAX_SAFE_INTEGER))) return false;
+  return values.map(asRecord).every(({ key, expression }) => isText(key) && isText(expression)) && rules.map(asRecord).every(isRule);
+}
+
+function isRule({ key, name, amount, per, collected, dueDay, dueMonth }: Record<string, unknown>): boolean {
+  const { kind, minor, expression } = asRecord(amount);
+  return (
+    isText(key) &&
+    isText(name) &&
+    ((kind === 'fixed' && Number.isSafeInteger(minor)) || (kind === 'formula' && isText(expression))) &&
+    (per === 'month' || per === 'year') &&
+    (collected === 'before_payout' || collected === 'by_you') &&
+    isBetween(dueDay, 1, 31) &&
+    (dueMonth === undefined || isBetween(dueMonth, 1, 12))
+  );
+}
+
+function isSetupUses(value: unknown): value is SetupUse[] {
+  return Array.isArray(value) && value.map(asRecord).every(({ from, setupId }) => isMonth(from) && isText(setupId));
 }
 
 /** Values can come from another version of the app, so an unknown field or a wrong shape is possible. */

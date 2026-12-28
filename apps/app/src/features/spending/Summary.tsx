@@ -2,25 +2,25 @@ import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
 import { Amount, Card, makeStyles, Progress, space, Text } from '../../ui';
-import { CURRENCY } from '../items/items';
-import { average, percent } from './spending';
+import { CURRENCY, whole } from '../items/items';
+import { percent } from './spending';
 import type { SpendingPageState } from './useSpendingPage';
 
 /** On the phone, the shares are in the groups instead. */
-export function Summary({ spending, sections, year, wide, hasIncome }: Pick<SpendingPageState, 'spending' | 'sections' | 'year' | 'wide' | 'hasIncome'>) {
+export function Summary({ spending, sections, year, wide, hasIncome, taxed }: Pick<SpendingPageState, 'spending' | 'sections' | 'year' | 'wide' | 'hasIncome' | 'taxed'>) {
   const styles = useStyles();
-  const { total, oneTime, perMonth, even } = spending;
+  const { total, oneTime, perMonth, even, problem } = spending;
   const line = (name: string, minor: number) => (
     <View style={styles.row}>
       <Text style={styles.name}>{name}</Text>
-      <Text>{formatMoney(average(minor))}</Text>
+      <Text>{formatMoney(whole(minor))}</Text>
     </View>
   );
   return (
     <Card>
       <View>
         <Text color="inkMuted">{even ? 'Planned every month' : 'Planned a month, on average'}</Text>
-        <Amount type="amountLarge" money={average(perMonth.regular)} />
+        <Amount type="amountLarge" money={whole(perMonth.regular)} />
         <Text color="inkMuted">
           {formatMoney({ minor: total, currency: CURRENCY })} in {year}
           {oneTime > 0 && ', with one-time spending'}
@@ -43,19 +43,23 @@ export function Summary({ spending, sections, year, wide, hasIncome }: Pick<Spen
       )}
 
       <View style={styles.free}>
-        {hasIncome ? (
+        {problem !== undefined ? (
+          <Text role="alert" color="loss">
+            {problem} Change it on the Taxes screen to see what is free to invest or save.
+          </Text>
+        ) : hasIncome ? (
           <>
-            {wide && line('Average income before tax', perMonth.income)}
+            {wide && line(taxed ? 'Average income after tax' : 'Average income before tax', perMonth.income)}
             {wide && line('Spending', -perMonth.regular)}
             {wide && oneTime > 0 && line('One-time, spread over 12 months', -perMonth.oneTime)}
             <View style={styles.row}>
               <Text type="bodyStrong" style={styles.name}>
                 Free to invest or save
               </Text>
-              <Amount type="amount" money={average(perMonth.free)} color={perMonth.free < 0 ? 'loss' : 'profit'} />
+              <Amount type="amount" money={whole(perMonth.free)} color={perMonth.free < 0 ? 'loss' : 'profit'} />
             </View>
             <Text type="small" color="inkMuted">
-              A month on average, before tax. Taxes aren’t counted yet.
+              {taxed ? 'A month on average.' : 'A month on average, before tax. Choose how you are taxed on the Taxes screen.'}
             </Text>
           </>
         ) : (

@@ -28,7 +28,7 @@ It is done when all of these work and are covered by tests where possible:
 
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
-3. Income, Spending, Taxes and Overview, since they need no outside service. **Navigation, Income and Spending are built.**
+3. Income, Spending, Taxes and Overview, since they need no outside service. **Navigation, Income, Spending and Taxes are built**, except for postponing income.
 4. Real accounts, first start, sign-in, first sync, backup and restore.
 5. Trading 212 and Investments. Fakturoid and Invoices.
 6. Desktop app, then widgets.
@@ -46,6 +46,9 @@ Ask before inventing these. Income and Spending needed some of them, so they hav
 - Saving a form. *Save and Cancel, where the phone design has Done. With unsaved changes, nothing else opens until one is pressed. On a phone, the back gesture and the tab at the bottom still leave the form without saving.*
 - The first and last month of an item, and a later amount such as a raise. *From and To in the form, and “Add a change” under the amount, with past ones folded into “Earlier amounts”. New items start in January of the planned year and don't end.*
 - Editing spending on a wide screen. The design has fields in every row, with no place for from, to and changes. *Rows show text, and pressing one opens the form under it.*
+- Choosing a tax setup, and switching to another one. *Three choices the first time, then “Use this setup” with the month it starts in.*
+- The day and month when a tax is paid. *Two fields under “Taken before I’m paid”.*
+- Editing a tax setup. *The name and limit have their own form, so that one form is open at a time.*
 - Earlier values of a field. *They are kept, but no screen shows them.*
 - Creating an account in detail, and a forgotten password
 - Widgets
@@ -65,6 +68,7 @@ The calculations use the assumption written in *italics* until the owner decides
 8. **Insurance paid during the year.** With paušální výdaje, the design pays all insurance in the following year. In reality a minimum is paid every month, at least 8 769 Kč in 2027, and only the rest in the following year. *As in the design, so free money looks too high in the first year.*
 9. **Yearly spending.** The design has "a year" without a month. *It is paid in one month, the one in “From”.*
 10. **Limit of paušální daň.** 1 500 000 Kč with the lowest payment is only for people with at least 75% of income from work with 80% or 60% expenses. For others the limit is 1 000 000 Kč, or 1 500 000 Kč with a payment of 16 745 Kč. *The template keeps 1 500 000 Kč and 9 661 Kč, as in the design.*
+11. **A job and freelance work at the same time.** Each has other taxes. *One setup is used for all income. The calculations can already use one for each stream.*
 
 ## Known differences between the screens and the design system
 

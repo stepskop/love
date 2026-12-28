@@ -1,0 +1,96 @@
+import { taxTemplates, type TaxRule, type TaxSetup } from '@love/core';
+import { expect, test } from 'vitest';
+
+import { readOpen, writeOpen, type Open } from './open';
+import { readRule, toRuleDraft } from './ruleDraft';
+import {
+  describeRule, describeUse, entriesOf, keyFor, namesFor, nextPayments, problemIn, sumOf, usedNow, withValue, yearOfTaxes, yearWith,
+} from './taxes';
+
+const YEAR = 2027;
+const setup = (id: keyof typeof taxTemplates): TaxSetup => ({ id, ...taxTemplates[id], rules: [...taxTemplates[id].rules] });
+const [flat, expenses, employee] = [setup('flat'), setup('expenses'), setup('employee')];
+const monthly = { kind: 'repeat', every: 1, from: '2027-01' } as const;
+const pay = (whole: number) => [{ id: 's', name: 'Northwind', currency: 'CZK', paidAfter: 0, items: [{ id: 'p', name: 'Pay', amount: { minor: whole * 100 }, schedule: monthly, reachesBank: true }] }];
+const data = { streams: pay(100_000), spending: [], setups: [flat, expenses, employee], uses: [{ from: '2027-01', setupId: 'flat' }] };
+
+test('the year has the limit of the last setup, and the taxes of all', () => {
+  expect(yearOfTaxes(data, YEAR)).toMatchObject({ last: { setup: { id: 'flat' }, income: 1_200_000_00, leftToLimit: 300_000_00 }, total: 115_932_00, perMonth: 9_661_00 });
+  const both = { ...data, uses: [{ from: '2027-12', setupId: 'employee' }, { from: '2027-01', setupId: 'flat' }] };
+  const { last, total } = yearOfTaxes(both, YEAR);
+  expect([last!.setup.id, last!.income]).toEqual(['employee', 100_000_00]);
+  expect(total).toBe(11 * 9_661_00 + last!.taxes);
+  expect(yearOfTaxes({ ...data, uses: [{ from: '2028-01', setupId: 'flat' }] }, YEAR)).toEqual({ last: undefined, total: 0, perMonth: 0 });
+});
+
+test('the next payments are on three days, without what the employer takes', () => {
+  const days = (uses: string, today: string) => nextPayments({ ...data, uses: [{ from: '2027-01', setupId: uses }] }, today).map(({ dueOn, name }) => `${dueOn} ${name}`);
+  expect(days('flat', '2026-12-28')).toEqual(['2027-01-20 Monthly payment', '2027-02-20 Monthly payment', '2027-03-20 Monthly payment']);
+  expect(days('flat', '2027-02-20')[0]).toBe('2027-02-20 Monthly payment'); // Today still counts.
+  expect(days('expenses', '2026-12-28')).toEqual(['2028-04-01 Income tax', '2028-05-01 Social insurance', '2028-05-01 Health insurance']);
+  expect(days('expenses', '2028-04-02').slice(0, 2)).toEqual(['2028-05-01 Social insurance', '2028-05-01 Health insurance']);
+  expect(days('employee', '2026-12-28')).toEqual([]);
+});
+
+test('setups are compared for the whole year, whichever is in use', () => {
+  const { result } = yearWith(employee, data, YEAR);
+  expect(result!.entries).toHaveLength(36);
+  expect(sumOf(entriesOf(result, 'social'))).toBe(85_200_00);
+});
+
+test('a mistake in a formula is found before it is saved, also one that needs other income', () => {
+  const withFormula = (expression: string): TaxSetup => ({ ...flat, rules: [{ ...flat.rules[0]!, amount: { kind: 'formula', expression } }] });
+  expect(problemIn(expenses, data, YEAR)).toBeUndefined();
+  expect(problemIn(withFormula('salary * 15%'), data, YEAR)).toBe('Monthly payment: Unknown name: salary.');
+  expect(problemIn(withFormula('100 / income'), data, YEAR)).toBe('Monthly payment: Cannot divide by zero.');
+  expect(problemIn({ ...expenses, values: [] }, data, YEAR)).toBe('Income tax: Unknown name: profit.');
+});
+
+test('a tax gets a name for formulas that is free', () => {
+  expect(keyFor('Daň z příjmu', flat)).toBe('dan_z_prijmu');
+  expect(keyFor('Flat!', flat)).toBe('flat_2');
+  expect([keyFor('Income', flat), keyFor('Max', flat), keyFor('2. pilíř', flat), keyFor('税', flat)]).toEqual(['income_2', 'max_2', 'tax_2_pilir', 'tax']);
+});
+
+test('renaming a shared value renames it in formulas, and only whole words', () => {
+  const start: TaxSetup = { ...expenses, values: [...expenses.values, { key: 'profit_half', expression: 'profit / 2' }, { key: 'more', expression: 'profit_half + profit' }] };
+  const { values, rules } = withValue(start, 'profit', { key: 'base', expression: 'income * 50%' });
+  expect(values).toEqual([{ key: 'base', expression: 'income * 50%' }, { key: 'profit_half', expression: 'base / 2' }, { key: 'more', expression: 'profit_half + base' }]);
+  expect(rules[2]!.amount).toEqual({ kind: 'formula', expression: 'max(41856, base * 50% * 13.5%)' });
+  expect(withValue(flat, undefined, { key: 'a', expression: '1' })).toEqual({ ...flat, values: [{ key: 'a', expression: '1' }] });
+});
+
+test('a formula can use what is before it, for the same period', () => {
+  expect(namesFor(expenses, { per: 'year', rule: 'social' })).toEqual(['income', 'income_year', 'profit', 'tax']);
+  expect(namesFor(expenses, { per: 'year' })).toEqual(['income', 'income_year', 'profit', 'tax', 'social', 'health']);
+  expect(namesFor(expenses, { per: 'month' })).toEqual(['income', 'income_year', 'profit']);
+  expect(namesFor(expenses, { value: 'profit' })).toEqual(['income', 'income_year']);
+});
+
+test('opening and saving a tax changes nothing', () => {
+  for (const one of [flat, expenses, employee]) {
+    for (const rule of one.rules) expect(readRule(toRuleDraft(rule), rule, one).rule).toEqual(rule);
+  }
+});
+
+test('says what is missing in a new tax', () => {
+  const draft = toRuleDraft(undefined);
+  expect(readRule(draft, undefined, flat)).toEqual({ problems: { name: 'Enter a name', amount: 'Enter a number, such as 9 661' } });
+  expect(readRule({ ...draft, name: 'Church', kind: 'formula' }, undefined, flat).problems).toEqual({ expression: 'Enter a formula, such as income * 15%' });
+  const rule: TaxRule = { key: 'church', name: 'Church', amount: { kind: 'fixed', minor: 100_00 }, per: 'year', collected: 'before_payout', dueDay: 20, dueMonth: 4 };
+  expect(readRule({ ...draft, name: ' Church ', amount: '100', per: 'year', before: true }, undefined, flat).rule).toEqual(rule);
+});
+
+test('describes taxes and when a setup is used', () => {
+  expect([flat.rules[0]!, expenses.rules[0]!, employee.rules[0]!].map(describeRule)).toEqual(['Every month', 'Once a year, paid the next April', 'Every month, taken before you’re paid']);
+  const uses = [{ from: '2029-01', setupId: 'a' }, { from: '2027-01', setupId: 'a' }, { from: '2027-07', setupId: 'b' }];
+  expect(describeUse(uses, 'a')).toBe('January 2027 to June 2027, from January 2029');
+  expect([describeUse(uses, 'b'), describeUse(uses, 'c')]).toEqual(['July 2027 to December 2028', undefined]);
+  expect(['2026-12', '2027-06', '2027-07', '2030-01'].map((month) => usedNow(uses, month))).toEqual(['a', 'a', 'b', 'a']);
+});
+
+test('the address says what is open', () => {
+  const all: Open[] = [{ what: 'new' }, { what: 'setup' }, { what: 'use' }, { what: 'tax', key: undefined }, { what: 'tax', key: 'income_tax' }, { what: 'value', key: 'profit' }];
+  for (const open of all) expect(readOpen(writeOpen(open))).toEqual(open);
+  expect([readOpen(undefined), readOpen('nonsense')]).toEqual([undefined, undefined]);
+});

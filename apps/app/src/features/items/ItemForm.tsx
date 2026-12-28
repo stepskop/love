@@ -3,9 +3,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { messageOf } from '../../data/StoreProvider';
-import { Button, Field, makeStyles, Select, space, TabSwitch, Text } from '../../ui';
+import { Button, Field, makeStyles, space, TabSwitch, Text } from '../../ui';
 import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft, type Problems } from './draft';
-import { monthName, monthsOf, nameOf, type Planned } from './items';
+import { FormButtons } from './FormButtons';
+import { monthName, nameOf, type Planned } from './items';
+import { MonthSelect } from './MonthSelect';
 import { MonthsOfYear } from './MonthsOfYear';
 
 /** What the page gives to every form. */
@@ -179,46 +181,21 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
         setProblem(undefined);
       }, { fields, repeats: draft.repeats })}
 
-      {(problem ?? notice) !== undefined && (
-        <Text role="alert" color="loss">
-          {problem ?? notice}
-        </Text>
-      )}
-      <View style={styles.buttons}>
-        <Button label="Save" look="main" disabled={busy} onPress={save} />
-        <Button
-          label="Cancel"
-          disabled={busy}
-          onPress={() => {
-            setDraft(before.draft);
-            setMore(before.more);
-            setTried(false);
-            setProblem(undefined);
-            onCancel();
-          }}
-        />
-        {onRemove && <Button label="Remove" look="remove" disabled={busy} onPress={() => void run(onRemove, 'This was not removed.')} />}
-      </View>
+      <FormButtons
+        problem={problem ?? notice}
+        busy={busy}
+        onSave={save}
+        onCancel={() => {
+          setDraft(before.draft);
+          setMore(before.more);
+          setTried(false);
+          setProblem(undefined);
+          onCancel();
+        }}
+        onRemove={onRemove && (() => void run(onRemove, 'This was not removed.'))}
+      />
     </View>
   );
-}
-
-interface MonthSelectProps<T> {
-  label: string;
-  value: T;
-  /** The planned year. The list also has the one before and the next. */
-  year: number;
-  /** For no month at all. */
-  none?: string;
-  hint?: string;
-  error?: string;
-  onChange(value: T): void;
-}
-
-function MonthSelect<T extends Month | ''>({ label, value, year, none, hint, error, onChange }: MonthSelectProps<T>) {
-  const months = new Set([...monthsOf(year - 1), ...monthsOf(year), ...monthsOf(year + 1), ...(value ? [value as Month] : [])]);
-  const options = [...months].sort().map((month) => ({ value: month as T, label: monthName(month) }));
-  return <Select label={label} value={value} options={none === undefined ? options : [{ value: '' as T, label: none }, ...options]} onChange={onChange} hint={hint} error={error} />;
 }
 
 const useStyles = makeStyles(({ wide }) => ({
@@ -229,5 +206,4 @@ const useStyles = makeStyles(({ wide }) => ({
   earlier: { alignItems: 'flex-start', marginBottom: -space[12] },
   under: { width: '100%', alignItems: 'flex-start', marginTop: -space[12] },
   add: { alignItems: 'flex-start', marginTop: -space[12] },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[12] },
 }));

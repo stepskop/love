@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi } from '@love/api-client';
-import { isValid, kinds, uuidv7, type Edit, type Objects } from '@love/core';
+import { isValid, kinds, taxTemplates, uuidv7, type Edit, type Kind, type Objects } from '@love/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { LocalStore } from '../apps/app/src/data/local';
@@ -742,7 +742,7 @@ test('the app and the server accept the same values', () => {
   ];
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE changes (field TEXT, value TEXT)');
-  const inSql = (field: string, value: unknown, kind: 'income_item' | 'income_stream' = 'income_item') => {
+  const inSql = (field: string, value: unknown, kind: Kind = 'income_item') => {
     db.exec('DELETE FROM changes');
     db.prepare('INSERT INTO changes VALUES (?, ?)').run(field, JSON.stringify(value));
     return db.prepare(`SELECT 1 FROM changes WHERE ${validChange(kind)}`).all().length === 1;
@@ -758,5 +758,29 @@ test('the app and the server accept the same values', () => {
   for (const value of [0, 1, 12, -1, 13, 1.5, '1', null, true, [1], {}]) {
     const right = value === 0 || value === 1 || value === 12;
     expect([value, isValid('income_stream', 'paidAfter', value), inSql('paidAfter', value, 'income_stream')]).toEqual([value, right, right]);
+  }
+
+  const both = (kind: Kind, field: string, value: unknown) => [field, value, isValid(kind, field, value), inSql(field, value, kind)];
+  const rule = { key: 'tax', name: 'Tax', amount: { kind: 'fixed', minor: 1 }, per: 'month', collected: 'by_you', dueDay: 20 };
+  const taxes = (more: object) => ({ values: [], rules: [], ...more });
+  const withRule = (more: object) => taxes({ rules: [rule, { ...rule, ...more }] });
+  const rightTaxes = [
+    taxes({}), taxes({ yearlyIncomeLimit: 0 }), taxes({ values: [{ key: 'a', expression: '' }] }), withRule({}), withRule({ per: 'year', dueDay: 31, dueMonth: 12 }),
+    withRule({ amount: { kind: 'formula', expression: 'income * 15%' }, collected: 'before_payout', dueDay: 1, dueMonth: 1 }),
+    ...Object.values(taxTemplates).map(({ values, rules, ...more }) => ({ values, rules, ...('yearlyIncomeLimit' in more && { yearlyIncomeLimit: more.yearlyIncomeLimit }) })),
+  ];
+  const wrongTaxes = [
+    ...wrong, taxes({ values: undefined }), taxes({ rules: undefined }), taxes({ values: {} }), taxes({ rules: 'x' }), taxes({ yearlyIncomeLimit: -1 }), taxes({ yearlyIncomeLimit: null }), taxes({ yearlyIncomeLimit: 1.5 }),
+    taxes({ values: [1] }), taxes({ values: [null] }), taxes({ values: [[]] }), taxes({ values: [{ key: 'a' }] }), taxes({ values: [{ key: 1, expression: '' }] }), taxes({ rules: [null] }), taxes({ rules: ['x'] }),
+    ...['key', 'name', 'amount', 'per', 'collected', 'dueDay'].flatMap((field) => [undefined, null, 1.5, [], {}, 'other'].filter((value) => typeof value !== 'string' || (field !== 'key' && field !== 'name')).map((value) => withRule({ [field]: value }))),
+    withRule({ amount: { kind: 'fixed' } }), withRule({ amount: { kind: 'fixed', minor: 1.5 } }), withRule({ amount: { kind: 'formula', minor: 1 } }), withRule({ amount: { kind: 'formula', expression: 1 } }), withRule({ amount: { kind: 1, minor: 1 } }),
+    withRule({ dueDay: 0 }), withRule({ dueDay: 32 }), withRule({ dueMonth: 0 }), withRule({ dueMonth: 13 }), withRule({ dueMonth: null }), withRule({ dueMonth: '4' }),
+  ];
+  for (const value of rightTaxes) expect(both('tax_setup', 'taxes', value)).toEqual(['taxes', value, true, true]);
+  for (const value of wrongTaxes) expect(both('tax_setup', 'taxes', value)).toEqual(['taxes', value, false, false]);
+  const use = { from: '2027-01', setupId: 'a' };
+  for (const value of [[], [use], [use, { ...use, from: '2028-01' }]]) expect(both('settings', 'taxSetups', value)).toEqual(['taxSetups', value, true, true]);
+  for (const value of [null, 1, 'x', {}, use, [1], [null], [[]], [{}], [{ from: '2027-01' }], [{ ...use, setupId: 1 }], [{ ...use, from: '2027-13' }], [use, 'x']]) {
+    expect(both('settings', 'taxSetups', value)).toEqual(['taxSetups', value, false, false]);
   }
 });
