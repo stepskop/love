@@ -74,38 +74,38 @@ function Arrow({ to, name, year, onPick }: { to: string | undefined; name: 'back
 function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
   const styles = useStyles();
   const form = editing?.what === 'once' ? editing : undefined;
-  const item = form?.id === undefined ? undefined : once.find(({ id }) => id === form.id);
-  // Removed on another device: the form closes by itself.
-  const open = form && (form.id === undefined || item);
   const isYear = name.length === 4;
+  const formOf = (item?: OverviewState['once'][number]) => (
+    <SpendingForm
+      key={item?.id ?? 'new'}
+      onlyOnce
+      item={item && withoutMonth(item)}
+      month={firstMonthOf(name, start.month)}
+      year={isYear ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
+      now={now}
+      title={item ? `Editing ${item.name}` : 'New one-time spending'}
+      onSave={(fields) => saveOnce(item?.id, fields)}
+      onRemove={item && (() => removeOnce(item))}
+      onClose={close}
+    />
+  );
   return (
     <View style={styles.once}>
       <Text type="bodyStrong" role="heading" aria-level={3}>
         One-time spending
       </Text>
-      {open ? (
-        <SpendingForm
-          key={form.id ?? 'new'}
-          onlyOnce
-          item={item && withoutMonth(item)}
-          month={firstMonthOf(name, start.month)}
-          year={isYear ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
-          now={now}
-          title={item ? `Editing ${item.name}` : 'New one-time spending'}
-          onSave={(fields) => saveOnce(form.id, fields)}
-          onRemove={item && (() => removeOnce(item))}
-          onClose={close}
-        />
-      ) : (
-        <View>
-          {once.map(({ id, name, amount, month }) => (
-            <ListRow key={id} name={name} detail={isYear ? nameOf(month) : undefined} saved={saved === id} onPress={() => onEdit({ what: 'once', id })}>
-              <Amount money={{ minor: amount.minor, currency: CURRENCY }} />
+      <View>
+        {once.map((one) =>
+          form?.id === one.id ? (
+            formOf(one)
+          ) : (
+            <ListRow key={one.id} name={one.name} detail={isYear ? nameOf(one.month) : undefined} saved={saved === one.id} onPress={() => onEdit({ what: 'once', id: one.id })}>
+              <Amount money={{ minor: one.amount.minor, currency: CURRENCY }} />
             </ListRow>
-          ))}
-          <Button label="Add one-time spending" look="text" onPress={() => onEdit({ what: 'once' })} />
-        </View>
-      )}
+          ),
+        )}
+        {form && form.id === undefined ? formOf() : <Button label="Add one-time spending" look="text" onPress={() => onEdit({ what: 'once' })} />}
+      </View>
     </View>
   );
 }

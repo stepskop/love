@@ -18,10 +18,13 @@ export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
   const top = (
     <>
       <View style={styles.top}>
-        <Text type="heading" style={styles.name}>
-          {stream.name}
-        </Text>
-        {saved === stream.id && <Saved />}
+        <View style={styles.name}>
+          <Text type="heading" style={styles.shrink}>
+            {stream.name}
+          </Text>
+          <Button label="Edit" fullLabel={`Edit ${stream.name}`} look="text" onPress={() => onOpen({ what: 'stream', id: stream.id })} />
+          {saved === stream.id && <Saved />}
+        </View>
         <Text color="inkMuted">{formatMoney({ minor: stream.invoiced, currency: CURRENCY })} a year</Text>
       </View>
       {stream.paidAfter > 0 && (
@@ -57,17 +60,14 @@ export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
         </View>
       )}
 
-      <View style={styles.buttons}>
-        {!adding && <Button label="Add income or deduction" look="text" onPress={() => onOpen({ what: 'new-item', streamId: stream.id })} />}
-        {!editing && <Button label="Edit stream" look="text" onPress={() => onOpen({ what: 'stream', id: stream.id })} />}
-      </View>
+      {!adding && <Button label="Add income or deduction" look="text" onPress={() => onOpen({ what: 'new-item', streamId: stream.id })} />}
     </Card>
   );
 }
 
 const useStyles = makeStyles(() => ({
-  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space[12] },
-  name: { flexShrink: 1 },
+  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space[12] },
+  name: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: space[16] },
+  shrink: { flexShrink: 1 },
   delay: { marginTop: -space[8] },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20] },
 }));

@@ -1,58 +1,85 @@
 import { formatMoney, NO_TAXES, type TaxEntry } from '@love/core';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { today } from '../../data/today';
-import { Amount, Button, Card, ListRow, makeStyles, space, Text, useTheme } from '../../ui';
-import { CURRENCY, nameOf, whole } from '../items/items';
+import { Amount, Card, ListRow, Text, useTheme } from '../../ui';
+import { CURRENCY, nameOf } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
+import { Messages } from '../items/Messages';
+import type { Param } from '../items/useForms';
+import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { attempt, type PlanData } from '../plan/plan';
 import { useLayout } from './layout';
 import { LimitBar } from './LimitBar';
+import { PeriodCard } from './PeriodCard';
 import { Postpone } from './Postpone';
-import { NoTaxes } from './NoTaxes';
-import { SetupCard, SetUpCard } from './SetupCard';
-import { SetupSummary } from './SetupSummary';
-import { describeUse, isTaxed, nextPayments, NO_SETUP, usesFrom, yearOfTaxes, yearWith, type YearOfTaxes } from './taxes';
-import { useTaxes } from './TaxesProvider';
+import { NoTaxesCard, SetUpCard } from './StartCards';
+import { describePeriod, isTaxed, nextPayments, NO_SETUP, yearOfTaxes, yearWith, type YearOfTaxes } from './taxes';
+import { useTaxesPage, type TaxesPageState } from './useTaxesPage';
+import { WhenPaid, YearSummary } from './YearSummary';
 
 const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 
-/** The yearly limit and the next payments. */
-export function TaxesPage() {
-  const { data, error, year } = useTaxes();
+/** How the user is taxed, and what it means for the year. `param` is the part of the address that says what is open. */
+export function TaxesPage({ param }: { param: Param }) {
+  const params = useLocalSearchParams<{ open?: string; item?: string; from?: string }>();
+  const { wide } = useTheme();
+  const page = useTaxesPage(params.from, params[param], param);
+  const { data, error, form, close, current } = page;
+  if (!data) {
+    return (
+      <Page title="Taxes">
+        <Text role="status">{error ?? 'Opening your data…'}</Text>
+      </Page>
+    );
+  }
+  if (!wide && form) {
+    return (
+      <Page title={form.title} above={<BackLink label="Taxes" onPress={close} />}>
+        {form.content}
+      </Page>
+    );
+  }
   return (
     <Page title="Taxes">
-      {error !== undefined && (
-        <Text role="alert" color="loss">
-          {error}
-        </Text>
-      )}
-      {!data ? error === undefined && <Text role="status">Opening your data…</Text> : !isTaxed(data.uses) ? <NotTaxed data={data} year={year} /> : <Used data={data} year={year} />}
+      <Messages {...page} />
+      {current && isTaxed(data.uses) ? <Taxed page={page} data={data} current={current} /> : <NotTaxed data={data} year={page.year} />}
     </Page>
   );
 }
 
-/** Before a setup is in use. */
+/** Before anything is set up. */
 function NotTaxed({ data, year }: { data: PlanData; year: number }) {
   const layout = useLayout();
   const { wide } = useTheme();
   const { leave } = useFormsContext();
-  const { result, problem } = yearWith(NO_SETUP, data, year);
+  const { result, problem } = attempt(() => yearOfTaxes(data, year));
+  const none = yearWith(NO_SETUP, data, year).result;
+  const { from } = data.uses[0] ?? { from: `${year}-01` };
   return (
     <>
       <View style={layout.cards}>
-        <SetupCard name={NO_SETUP.name} about="The default" year={year} result={result} problem={problem} inUse picked />
+        {none && <NoTaxesCard year={year} result={none} />}
         <SetUpCard onPress={() => leave(() => router.push('/taxes/presets'))} />
       </View>
       <View style={layout.columns}>
         <View style={layout.main}>
-          <NoTaxes used={describeUse(usesFrom(data.uses, year), NO_TAXES)} />
+          <Card>
+            <View>
+              <Text type="heading">No taxes</Text>
+              <Text color="inkSoft">In use. {describePeriod({ from, setupId: NO_TAXES })}</Text>
+            </View>
+            <Text color="inkSoft">You enter your pay after tax, or don’t want taxes in your plan. What you enter under Income is counted as money you keep.</Text>
+          </Card>
         </View>
-        {wide && result && (
+        {problem !== undefined && <Text color="loss">{problem}</Text>}
+        {wide && result && none && (
           <View style={layout.summary}>
-            <SetupSummary setup={NO_SETUP} result={result} year={year} />
+            <YearSummary {...result} year={year}>
+              <WhenPaid result={none} />
+            </YearSummary>
           </View>
         )}
       </View>
@@ -60,61 +87,51 @@ function NotTaxed({ data, year }: { data: PlanData; year: number }) {
   );
 }
 
-function SeeSetups({ text }: { text: string }) {
-  return (
-    <Card>
-      <Text role="alert">{text}</Text>
-      <Button label="Tax setups" look="outline" onPress={() => router.push('/taxes/setups')} />
-    </Card>
-  );
-}
-
-function Used({ data, year }: { data: PlanData; year: number }) {
+function Taxed({ page, data, current }: { page: TaxesPageState; data: PlanData; current: NonNullable<TaxesPageState['current']> }) {
+  const layout = useLayout();
+  const { year, alone, form } = page;
   const { result, problem } = attempt(() => ({ taxes: yearOfTaxes(data, year), payments: nextPayments(data, today()) }));
-  const { wide } = useTheme();
-  if (!result) return <SeeSetups text={problem} />;
-  const { taxes, payments } = result;
+  const limited = result?.taxes.last?.limit !== undefined;
   return (
     <>
-      <Limit taxes={taxes} year={year} />
-      <Postpone data={data} year={year} />
-      <Card title={wide ? 'Next tax payments' : undefined}>
-        {!wide && <Total taxes={taxes} year={year} />}
-        <Payments payments={payments} year={year} />
-        {!wide && <Compare />}
-      </Card>
+      {problem !== undefined && (
+        <Text role="alert" color="loss">
+          {problem}
+        </Text>
+      )}
+      <View style={layout.columns}>
+        <View style={layout.main}>
+          {alone && form?.content}
+          <PeriodCard page={page} current={current} />
+          {limited && <Limit taxes={result.taxes} year={year} />}
+          {/* Without a limit there is no reason to postpone, but what is postponed can still be brought back. */}
+          {(limited || data.postponements.length > 0) && <Postpone data={data} year={year} />}
+        </View>
+        {result && (
+          <View style={layout.side}>
+            <YearSummary {...result.taxes} year={year} small />
+            <Card title="Next payments">
+              <Payments payments={result.payments} year={year} />
+            </Card>
+          </View>
+        )}
+      </View>
     </>
   );
 }
 
-function Limit({ taxes, year }: { taxes: YearOfTaxes; year: number }) {
-  const styles = useStyles();
-  const { wide } = useTheme();
-  const { income = 0, postponed = 0, limit, leftToLimit = 0 } = taxes.last ?? {};
+function Limit({ taxes: { last }, year }: { taxes: YearOfTaxes; year: number }) {
+  const { income = 0, postponed = 0, limit = 0, leftToLimit = 0 } = last ?? {};
   return (
     <Card>
-      <View style={styles.top}>
-        <View>
-          <Text color="inkMuted">
-            {year} income{limit === undefined ? '' : ' towards your yearly limit'}
-          </Text>
-          <Amount type="amountLarge" money={{ minor: income, currency: CURRENCY }} />
-          {limit === undefined ? (
-            <Text color="inkMuted">This tax setup has no yearly limit.</Text>
-          ) : (
-            <Text type="bodyStrong" color={leftToLimit < 0 ? 'loss' : 'profit'}>
-              {money(Math.abs(leftToLimit))} {leftToLimit < 0 ? 'over' : 'below'} the limit
-            </Text>
-          )}
-        </View>
-        {wide && (
-          <View>
-            <Total taxes={taxes} year={year} />
-            <Compare />
-          </View>
-        )}
+      <View>
+        <Text color="inkMuted">{year} income towards your yearly limit</Text>
+        <Amount type="amountLarge" money={{ minor: income, currency: CURRENCY }} />
+        <Text type="bodyStrong" color={leftToLimit < 0 ? 'loss' : 'profit'}>
+          {money(Math.abs(leftToLimit))} {leftToLimit < 0 ? 'over' : 'below'} the limit
+        </Text>
       </View>
-      {limit !== undefined && <LimitBar income={income} postponed={postponed} limit={limit} />}
+      <LimitBar income={income} postponed={postponed} limit={limit} />
       {postponed > 0 && (
         <Text type="small" color="inkSoft">
           {money(postponed)} postponed to a later year
@@ -122,23 +139,6 @@ function Limit({ taxes, year }: { taxes: YearOfTaxes; year: number }) {
       )}
     </Card>
   );
-}
-
-function Total({ taxes: { last, total, perMonth }, year }: { taxes: YearOfTaxes; year: number }) {
-  return (
-    <View>
-      <Text color="inkMuted">Taxes, {last?.setup.name ?? `none in ${year}`}</Text>
-      <Text type="amount">{formatMoney(whole(perMonth))} a month</Text>
-      <Text color="inkMuted">
-        {money(total)} for {year}
-      </Text>
-    </View>
-  );
-}
-
-function Compare() {
-  const { leave } = useFormsContext();
-  return <Button label="Compare tax setups" look="text" onPress={() => leave(() => router.push('/taxes/setups'))} />;
 }
 
 function Payments({ payments, year }: { payments: TaxEntry[]; year: number }) {
@@ -158,7 +158,3 @@ function Payments({ payments, year }: { payments: TaxEntry[]; year: number }) {
     </View>
   );
 }
-
-const useStyles = makeStyles(() => ({
-  top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[20] },
-}));

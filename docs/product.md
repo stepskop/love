@@ -7,7 +7,8 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - **Free money** is what is left after taxes, spending and investing. It adds up month by month and is the main number of the app.
 - **A month is the smallest unit** for plans and charts. Exact days exist only for due dates.
 - **Two amounts for income.** What is *on the invoice* and what *reaches the bank* can differ. Office rental, for example, is invoiced but never arrives.
-- **Reading first, editing second.** Screens show values as text. Where there is an Edit button, fields appear after it, with Save and Cancel.
+- **Reading first, editing second.** Screens show values as text, and a form with Save and Cancel appears after pressing Edit.
+- **What can be changed looks the same everywhere.** On a wide screen its line ends with “Edit”, on the phone with an arrow, and the whole line can be pressed. A card with a name has “Edit” beside it. A line without either is only a result.
 - **A form opens only when something is pressed, and closes after Save or Cancel.** The line that was saved says “Saved” for a few seconds. Nothing opens by itself.
 - **Unsaved changes are never lost by accident.** Going anywhere else opens a dialog: Save, Discard changes, or Keep editing. What can't be saved stays open and says why. Closing the browser tab shows the browser's own question.
 - **Plans are never overwritten by real data.** A difference is shown to the user and never applied without asking.
@@ -65,26 +66,27 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - **Postpone income:** move all or part of a payment to a later month. Only amounts paid in the next year leave this year's total. The original income item is not changed, so this can be undone. Every item is its own line, because an invoice can have parts that never reach the bank. The last three months are shown, and the rest is folded. All of a payment stays all of it when its amount changes later.
 - Next tax payments with dates.
 
-### Tax setups
+### One way to be taxed at a time
 
-- A setup is a name, an optional yearly income limit, shared values and a list of taxes. Several can exist to compare: tax for the year, share of income, and money kept per month.
-- On a wide screen the chosen setup has a summary beside it: what is kept in the year, where the income goes, and when the taxes are paid.
-- **One is in use at a time, from a month on**, until the next one starts. Switching, or new rates in January, never changes the months before.
+- The Taxes page has **one card with the taxes that are used now**: their name, what they cost a month and in the year, every shared value, every tax, and the yearly income limit. Everything in it can be changed there. There is no list of setups to keep and compare. The owner chose this in December 2026.
+- **Taxes are used from a month on**, until other ones start. “New rates from a month” makes a copy that starts later, for the new numbers every January. “Change how you're taxed” opens the presets. Neither changes the months before, which are folded under **Other months** and can still be corrected.
+- Name, limit and start are one form. Removing the taxes gives their months back to the ones before them.
+- Taxes that no month uses any more are removed. Undo brings them back.
+- On a wide screen, what is kept in the year, where the income goes, and the next payments are beside the card.
 - A tax has a name, a fixed amount or a formula, a period (every month or once a year), and "Taken before I'm paid" for jobs where the employer pays it.
 - `income` means that month's income in a monthly tax and the whole year's in a yearly one. `income_year` is always the whole year.
 - **Shared values** are named formulas worked out first, such as `profit = income * 40%`. Later formulas can also use the results of earlier ones by name. They run in order, so they can't form a loop.
 - Yearly taxes are paid in the following year.
 - A formula with a mistake can't be saved, also when it only fails without income. Renaming a shared value renames it in every formula.
 - Every tax has a day when it is paid. A yearly one also has the month of the next year.
-- "No taxes" is always the first in the list. It can't be edited or removed, and it can be used again from any month.
-- The list has only "No taxes" and the user's own setups. The presets are on their own screen.
 - HPP and DPP must be possible with the same rules, without new code.
+- In the code and the data, one set of taxes is still called a *tax setup*. No screen uses that word.
 
 ### Presets
 
-- Setups that come with Love, in a list grouped by country: Paušální daň, Paušální výdaje and Employee for the Czech Republic. After them, "Your own setup" starts from nothing.
+- Taxes that come with Love, in a list grouped by country: Paušální daň, Paušální výdaje and Employee for the Czech Republic. After them, “Your own rules” starts from nothing, and “No taxes” stops counting them. The list marks the one in use, by its name.
 - Each preset has its own page. It says who it is for, what every percentage, limit and date means with a link to its source, what it leaves out, and what would be left of the user's income.
-- **Using a preset makes a copy of it**, which is then an ordinary setup. A later version of Love never changes it. Using the same one again adds a second copy, with a number after its name.
+- **Using a preset makes a copy of it.** A later version of Love never changes it.
 - The numbers in the presets are for 2027 and were checked in December 2026. `taxes.md` has the sources and what is simplified. They change every January, and users can edit all of them.
 
 ### Formula language

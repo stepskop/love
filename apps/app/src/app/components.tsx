@@ -86,7 +86,7 @@ export default function Components() {
             <View style={styles.line}>
               <Button label="Add income" look="text" onPress={press} />
               <Button label="Remove" look="remove" onPress={press} />
-              <Button label="New setup" look="outline" onPress={press} />
+              <Button label="New client" look="outline" onPress={press} />
               <Button label="Open a dialog" onPress={() => setAsking(true)} />
             </View>
             <Button label="New stream" look="main" wide onPress={press} />
@@ -172,6 +172,14 @@ export default function Components() {
               </ListRow>
               <ListRow name="A client with a very long name that needs two lines" detail="Due 8 Jan">
                 <Amount money={czk(15_000)} />
+              </ListRow>
+            </View>
+            <View>
+              <ListRow name="Monthly payment" detail="Every month, day 20" onPress={press}>
+                <Amount money={czk(9_661)} />
+              </ListRow>
+              <ListRow name="Yearly income limit" detail="17 500 Kč left in 2027" onPress={press}>
+                <Amount money={czk(1_500_000)} />
               </ListRow>
             </View>
             <View>

@@ -41,7 +41,7 @@ export function taxesInUse(uses: readonly SetupUse[], setups: readonly TaxSetup[
   return sorted.flatMap(({ from, setupId }, i) => {
     if (setupId === NO_TAXES) return [];
     const setup = setups.find(({ id }) => id === setupId);
-    if (!setup) throw new PlanError(setupId, 'Taxes', 'The tax setup in use is missing. Choose another one');
+    if (!setup) throw new PlanError(setupId, 'Taxes', 'What you use now is missing. Choose how you’re taxed again');
     const next = sorted[i + 1];
     return [{ setup, streams: 'all' as const, from, ...(next && { to: addMonths(next.from, -1) }) }];
   });

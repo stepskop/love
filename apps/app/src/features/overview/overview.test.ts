@@ -63,9 +63,9 @@ test('says when free money runs out', () => {
   expect(lowest!.period).toBe('2027-04');
 });
 
-test('without the tax setup in use, everything else is still right', () => {
+test('without the taxes in use, everything else is still right', () => {
   const { problem, periods } = over({ setups: [] });
-  expect(problem).toContain('tax setup');
+  expect(problem).toContain('is missing');
   expect(periods[0]!.taxes).toBe(0);
   expect(periods[0]!.toBank).toBe(145_500_00);
 });
