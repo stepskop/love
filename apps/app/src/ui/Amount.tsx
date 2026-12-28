@@ -4,8 +4,8 @@ import { Text, type TextProps, type TextType } from './Text';
 
 export interface AmountProps extends Omit<TextProps, 'children' | 'type'> {
   money: Money;
-  /** One `amountHero` or `amountLarge` on a screen. */
-  type?: Extract<TextType, `amount${string}` | 'bodyStrong'>;
+  /** One `amountHero` or `amountLarge` on a screen. With `heading` it is only as big as one. */
+  type?: Extract<TextType, `amount${string}` | 'bodyStrong' | 'heading' | 'subheading'>;
   /** For a change: "+€2 411". */
   sign?: boolean;
 }
@@ -14,7 +14,7 @@ export interface AmountProps extends Omit<TextProps, 'children' | 'type'> {
 export function Amount({ money, type = 'bodyStrong', sign, ...props }: AmountProps) {
   return (
     // A very long amount gets smaller instead of breaking over two lines.
-    <Text type={type} numberOfLines={1} adjustsFontSizeToFit {...props}>
+    <Text type={type} role={type.endsWith('heading') ? 'none' : undefined} numberOfLines={1} adjustsFontSizeToFit {...props}>
       {formatMoney(money, { sign })}
     </Text>
   );

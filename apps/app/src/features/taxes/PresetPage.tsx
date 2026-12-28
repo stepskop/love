@@ -17,18 +17,10 @@ import { useTaxes } from './TaxesProvider';
 
 /** What one preset means, and from when to use it. */
 export function PresetPage({ id }: { id: string }) {
-  const layout = useLayout();
   const { data, error, year } = useTaxes();
   const preset = taxPresets.find((one) => one.id === id);
   return (
-    <Page title={preset?.template.name ?? 'Not a preset'} above={<BackLink label="How are you taxed?" onPress={() => router.dismissTo('/taxes/presets')} />}>
-      {preset ? (
-        <Text color="inkSoft" style={layout.intro}>
-          Preset for the Czech tax system. {preset.who}
-        </Text>
-      ) : (
-        <Text color="inkSoft">There is no preset at this address. Go back to choose one.</Text>
-      )}
+    <Page title={preset?.template.name ?? 'Not a preset'} intro={preset ? `Preset for the Czech tax system. ${preset.who}` : 'There is no preset at this address. Go back to choose one.'} above={<BackLink label="How are you taxed?" onPress={() => router.dismissTo('/taxes/presets')} />}>
       {!data && <Text role="status">{error ?? 'Opening your data…'}</Text>}
       {preset && data && <Explained preset={preset} data={data} year={year} />}
     </Page>

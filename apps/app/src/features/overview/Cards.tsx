@@ -2,7 +2,7 @@ import { formatMoney } from '@love/core';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, ListRow, Progress, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, ListRow, makeStyles, Progress, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf, shortName } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
 import { isTaxed } from '../taxes/taxes';
@@ -11,12 +11,13 @@ import type { OverviewState } from './useOverview';
 const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 
 export function LimitCard({ overview: { taxes, problem }, data, year }: OverviewState) {
+  const styles = useStyles();
   const { leave } = useFormsContext();
   const open = (page: '/taxes' | '/taxes/setups') => leave(() => router.navigate(page));
   const { wide } = useTheme();
   if (problem !== undefined || !isTaxed(data.uses)) {
     return (
-      <Card title="Taxes" tall={wide}>
+      <Card title="Taxes" quiet tall={wide}>
         <Text role={problem === undefined ? undefined : 'alert'}>{problem ?? 'No taxes are taken off your income. Set them up if you’re a freelancer, or enter your pay before tax.'}</Text>
         <Button label={problem === undefined ? 'Set up taxes' : 'Open tax setups'} look="text" onPress={() => open('/taxes/setups')} />
       </Card>
@@ -25,10 +26,15 @@ export function LimitCard({ overview: { taxes, problem }, data, year }: Overview
   const { limit, leftToLimit = 0, income = 0, postponed = 0 } = taxes.last ?? {};
   if (limit === undefined) return null;
   return (
-    <Card title="Yearly income limit" tall={wide}>
-      <Text type="amount" color={leftToLimit < 0 ? 'loss' : 'ink'} numberOfLines={1} adjustsFontSizeToFit>
-        {money(Math.abs(leftToLimit))} {leftToLimit < 0 ? 'over' : 'left'}
-      </Text>
+    <Card tall={wide}>
+      <View style={styles.limit}>
+        <Text type={wide ? 'subheading' : 'bodyStrong'} role="heading" aria-level={2}>
+          Yearly income limit
+        </Text>
+        <Text type={wide ? 'amount' : 'heading'} role="none" color={leftToLimit < 0 ? 'loss' : 'ink'} numberOfLines={1} adjustsFontSizeToFit>
+          {money(Math.abs(leftToLimit))} {leftToLimit < 0 ? 'over' : 'left'}
+        </Text>
+      </View>
       <Progress label="Yearly income limit" value={limit > 0 ? income / limit : 2} />
       <Text color="inkMuted">
         {money(income)} of {money(limit)} in {year}
@@ -44,7 +50,7 @@ export function ComingUpCard({ overview: { comingUp }, data, year }: OverviewSta
   const { wide } = useTheme();
   const inYear = (month: string) => (month.startsWith(String(year)) ? '' : ` ${month.slice(0, 4)}`);
   return (
-    <Card title="Coming up" tall={wide}>
+    <Card title="Coming up" quiet tall={wide}>
       {comingUp.length === 0 && <Text color="inkSoft">Nothing is planned for the next 12 months.</Text>}
       <View>
         {comingUp.map((one) => {
@@ -71,3 +77,7 @@ export function ComingUpCard({ overview: { comingUp }, data, year }: OverviewSta
     </Card>
   );
 }
+
+const useStyles = makeStyles(({ wide }) => ({
+  limit: wide ? { gap: space[8] } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space[16] },
+}));

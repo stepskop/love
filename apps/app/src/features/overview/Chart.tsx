@@ -66,11 +66,11 @@ export function Chart({ periods, year, picked, onPick }: ChartProps) {
             <View style={styles.line} />
             <View style={[styles.down, pale, { height: down * scale + 3 * GAP }]}>{bars(OUT)}</View>
             <View style={[styles.name, on && styles.nameOn]}>
-              <Text type={wide ? 'small' : 'caption'} color={on ? 'onInk' : 'ink'} numberOfLines={1}>
+              <Text type={wide ? 'small' : 'caption'} strong color={on ? 'onInk' : 'ink'} numberOfLines={1}>
                 {name.length === 4 ? name : shortName(name)}
               </Text>
             </View>
-            <Text type={wide ? 'bodyStrong' : 'caption'} color={period.freeMoney < 0 ? 'loss' : 'profit'} numberOfLines={1}>
+            <Text type={wide ? 'small' : 'caption'} strong color={period.freeMoney < 0 ? 'loss' : 'profit'} numberOfLines={1}>
               {inWholeThousands(period.freeMoney)}
             </Text>
           </Pressable>
@@ -122,7 +122,11 @@ export function Legend({ periods, postponedTo, title }: { periods: PlanPeriod[];
   };
   return (
     <View style={styles.legend}>
-      {wide && <Text type="small">{title}</Text>}
+      {wide && (
+        <Text type="small" strong>
+          {title}
+        </Text>
+      )}
       {shown.map((bar) => (
         <View key={bar} style={styles.named}>
           {key(bar)}

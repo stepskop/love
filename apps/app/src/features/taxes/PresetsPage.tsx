@@ -25,14 +25,13 @@ export function PresetsPage() {
   const presets = taxPresets.map((preset) => ({ preset, ...yearWith(setupOf(preset), data, year) }));
   const income = presets[0]?.result?.income ?? 0;
   return (
-    <Page title="How are you taxed?" above={<BackLink label={back.label} onPress={() => router.dismissTo(back.to)} />}>
-      {income > 0 && (
-        <Text color="inkMuted">
-          The numbers use your income of {formatMoney({ minor: income, currency: CURRENCY })} in {year}.
-        </Text>
-      )}
+    <Page
+      title="How are you taxed?"
+      intro={income > 0 ? `The numbers use your income of ${formatMoney({ minor: income, currency: CURRENCY })} in ${year}.` : undefined}
+      above={<BackLink label={back.label} onPress={() => router.dismissTo(back.to)} />}
+    >
       <View style={styles.group}>
-        <View>
+        <View style={styles.words}>
           <Text type="heading">Presets for the Czech Republic</Text>
           <Text color="inkMuted">Numbers for {TAX_TEMPLATES_YEAR}, with an explanation and a source for each. You can change all of them later.</Text>
         </View>
@@ -40,14 +39,14 @@ export function PresetsPage() {
           <Pressable key={id} role="button" onPress={() => router.push(`/taxes/presets/${id}`)} style={styles.row}>
             <View style={styles.words}>
               <View style={styles.name}>
-                <Text type="bodyStrong">{template.name}</Text>
+                <Text type="subheading" role="none">{template.name}</Text>
                 {data.setups.some(({ name }) => name === template.name) && <Badge quiet>In your setups</Badge>}
               </View>
               <Text color="inkSoft">{short}</Text>
             </View>
             {result && income > 0 && (
               <View style={styles.numbers}>
-                <Amount money={whole(result.taxes)} />
+                <Amount type="subheading" money={whole(result.taxes)} />
                 <Text type="small" color="inkMuted">
                   {(result.shareOfIncome * 100).toFixed(1)}% of income
                 </Text>
@@ -65,7 +64,7 @@ export function PresetsPage() {
           style={styles.row}
         >
           <View style={styles.words}>
-            <Text type="bodyStrong">Your own setup</Text>
+            <Text type="subheading" role="none">Your own setup</Text>
             <Text color="inkSoft">Start from nothing, and add fixed amounts or formulas.</Text>
           </View>
         </Pressable>

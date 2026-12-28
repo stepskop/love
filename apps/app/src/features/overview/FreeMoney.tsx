@@ -38,9 +38,7 @@ export function FreeMoney(page: OverviewState) {
             <Text color="inkMuted">{overview.problem !== undefined ? 'After spending, before taxes' : isTaxed(data.uses) ? 'After taxes and spending' : 'After spending'}</Text>
           </View>
           <View>
-            <Text type="small" color="inkMuted">
-              Lowest in this range
-            </Text>
+            <Text color="inkMuted">Lowest in this range</Text>
             <Text type="heading" color={lowest.freeMoney < 0 ? 'loss' : 'ink'} role="none">
               {formatMoney({ minor: lowest.freeMoney, currency: CURRENCY })}
             </Text>

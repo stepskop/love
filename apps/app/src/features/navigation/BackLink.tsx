@@ -16,5 +16,5 @@ export function BackLink({ label, onPress }: { label: string; onPress(): void })
 }
 
 const useStyles = makeStyles(() => ({
-  back: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.touch, alignSelf: 'flex-start' },
+  back: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: size.touch, alignSelf: 'flex-start', marginBottom: -space[12] },
 }));
