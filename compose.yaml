@@ -1,0 +1,29 @@
+# Everything needed to run your own Love server: docker compose up -d
+services:
+  love:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://love:love@db:5432/love
+    ports:
+      # Only this computer can reach it, because there is no sign-in yet.
+      - 127.0.0.1:8080:8080
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      # This password can stay simple: nothing outside these two services can reach the database.
+      POSTGRES_USER: love
+      POSTGRES_PASSWORD: love
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U love
+      interval: 2s
+      retries: 30
+
+volumes:
+  data:

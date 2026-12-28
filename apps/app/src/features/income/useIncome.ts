@@ -19,7 +19,7 @@ export function useIncome() {
   const store = useRef<Store>(undefined);
   const [income, setIncome] = useState<Income>();
   const [error, setError] = useState<string>();
-  const [blocked, setBlocked] = useState(false);
+  const [problem, setProblem] = useState<string>();
 
   useEffect(() => {
     let loading = false;
@@ -33,16 +33,21 @@ export function useIncome() {
         while (again) {
           again = false;
           setIncome(await read(store.current));
+          setError(undefined);
         }
       } catch (reason) {
+        // In the browser, the connection can be lost. What is on the screen stays, with the new status.
+        const status = await store.current.status();
+        setIncome((shown) => shown && { ...shown, status });
         setError(messageOf(reason));
       } finally {
         loading = false;
       }
     };
-    connect({ onChange: () => void load(), onBlocked: setBlocked }).then(
+    connect().then(
       (connected) => {
         store.current = connected;
+        connected.subscribe(() => void load());
         void load();
       },
       (reason) => setError(messageOf(reason)),
@@ -54,10 +59,16 @@ export function useIncome() {
   return {
     income,
     error,
-    blocked,
-    add: (fields: IncomeFields) => save({ id: uuidv7(Date.now(), getRandomBytes(10)), fields }),
+    newId: () => uuidv7(Date.now(), getRandomBytes(10)),
+    add: (id: string, fields: IncomeFields) => save({ id, fields }),
     edit: (id: string, fields: Partial<IncomeFields>) => save({ id, fields }),
-    setDeleted: (id: string, deleted: boolean) => save({ id, deleted }),
+    /** Why the last delete or restore didn't work. A form shows its own problems. */
+    problem,
+    setDeleted: (id: string, deleted: boolean) =>
+      save({ id, deleted }).then(
+        () => setProblem(undefined),
+        (reason) => setProblem(`This was not saved. ${messageOf(reason)}`),
+      ),
     history: async (id: string): Promise<OlderValue<'income_rule'>[]> => (await store.current?.history('income_rule', id)) ?? [],
     sync: () => store.current?.sync(),
   };

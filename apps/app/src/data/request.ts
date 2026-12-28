@@ -1,0 +1,35 @@
+const ANSWER_WITHIN_MS = 15_000;
+
+/** The server answered, but not with success. */
+export class ServerError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** The data in the answer. Throws if there was an error. */
+export function answer<T>({ data, error, response }: { data?: T; error?: unknown; response: Response }): T {
+  if (data !== undefined) return data;
+  const message = (error as { message?: unknown } | undefined)?.message;
+  throw new ServerError(
+    typeof message === 'string' ? message : `The server answered with an error (${response.status}).`,
+    response.status,
+  );
+}
+
+/** fetch reports a lost connection as a TypeError, and a timeout as an AbortError. */
+export function isNetworkError(error: unknown): boolean {
+  return error instanceof TypeError || (error as Error | undefined)?.name === 'AbortError';
+}
+
+/** React Native has no AbortSignal.timeout. */
+export function timeout(): AbortSignal {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ANSWER_WITHIN_MS);
+  // Lets Node stop while this is running. Browsers and phones return a number here.
+  (timer as { unref?: () => void }).unref?.();
+  return controller.signal;
+}

@@ -6,7 +6,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 2. **Color has a job.** `profit` is always green and `loss` is always red-orange. The accent is for actions, and people can change it, so it never means good or bad.
 3. **Reading first, editing second.** Show values as text. Turn them into fields after Edit, with Save and Cancel.
 4. **Say it in words.** Every color, stripe and icon has a word next to it.
-5. **Works offline.** Never block the screen while something syncs.
+5. **Works offline**, except in a browser. Never block the screen while something syncs.
 
 ## Writing
 

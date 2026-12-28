@@ -1,20 +1,22 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export const LOVED = join(import.meta.dirname, '..', 'bin', process.platform === 'win32' ? 'loved.exe' : 'loved');
+import pg from 'pg';
 
-/** The real server program, with its own empty data folder. It can be stopped and started again. */
+const SERVER = join(import.meta.dirname, '../dist/server.cjs');
+
+/** The real, built server with its own empty database. It can be stopped and started again. */
 export class TestServer {
   #process: ChildProcess | undefined;
-  readonly #data = mkdtempSync(join(tmpdir(), 'love-test-'));
+  readonly #name = `love_${randomBytes(8).toString('hex')}`;
 
   private constructor(readonly port: number) {}
 
   static async start(): Promise<TestServer> {
     const server = new TestServer(await freePort());
+    await admin(`CREATE DATABASE ${server.#name}`);
     await server.start();
     return server;
   }
@@ -23,13 +25,21 @@ export class TestServer {
     return `http://localhost:${this.port}`;
   }
 
+  get databaseUrl() {
+    return databaseUrl(this.#name);
+  }
+
   async start() {
-    this.#process = spawn(LOVED, ['-addr', `127.0.0.1:${this.port}`, '-data', this.#data], { stdio: 'ignore' });
-    for (let attempt = 0; attempt < 100; attempt++) {
-      if (await fetch(`${this.url}/api/v1/changes`).then((r) => r.ok, () => false)) return;
+    const child = spawn(process.execPath, [SERVER], {
+      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port) },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+    this.#process = child;
+    for (let attempt = 0; attempt < 200 && child.exitCode === null; attempt++) {
+      if (await fetch(`${this.url}/api/v1/state`).then((r) => r.ok, () => false)) return;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    throw new Error(`The server did not start. Is ${LOVED} built?`);
+    throw new Error('The server did not start. Run "npm run build" first.');
   }
 
   async stop() {
@@ -43,7 +53,28 @@ export class TestServer {
 
   async remove() {
     await this.stop();
-    rmSync(this.#data, { recursive: true, force: true });
+    await admin(`DROP DATABASE ${this.#name} WITH (FORCE)`);
+  }
+
+  async query<Row extends pg.QueryResultRow>(source: string, values: unknown[] = []): Promise<Row[]> {
+    return query<Row>(this.databaseUrl, source, values);
+  }
+}
+
+const databaseUrl = (name: string) => {
+  const url = new URL(process.env.TEST_DATABASE_URL!);
+  url.pathname = name;
+  return url.href;
+};
+const admin = (source: string) => query(process.env.TEST_DATABASE_URL!, source, []);
+
+async function query<Row extends pg.QueryResultRow>(url: string, source: string, values: unknown[]): Promise<Row[]> {
+  const client = new pg.Client(url);
+  await client.connect();
+  try {
+    return (await client.query<Row>(source, values)).rows;
+  } finally {
+    await client.end();
   }
 }
 

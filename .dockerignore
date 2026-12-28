@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/.expo
+dist
+data
+design
+reference
+test-results
+.env*
+*.dump

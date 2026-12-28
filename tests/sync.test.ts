@@ -12,9 +12,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { LocalStore } from '../apps/app/src/data/local';
 import { MIGRATIONS } from '../apps/app/src/data/migrations';
 import type { Sql } from '../apps/app/src/data/sql';
+import { RemoteStore } from '../apps/app/src/data/remote';
 import { SyncedStore } from '../apps/app/src/data/synced';
+import { Store as ServerStore } from '../server/src/store';
 import { TestServer } from './server';
 
+const TEST_USER = '00000000-0000-7000-8000-000000000001';
 const YEAR = 365 * 24 * 60 * 60 * 1000;
 const crowns = (whole: number) => ({ minor: whole * 100, currency: 'CZK' });
 
@@ -73,8 +76,8 @@ class Device {
     return id;
   }
 
-  async edit(id: string, { deleted, ...fields }: Partial<Objects['income_rule']> & { deleted?: boolean }, editId?: string) {
-    await this.store.save([{ kind: 'income_rule', id, fields, deleted }], editId);
+  async edit(id: string, { deleted, ...fields }: Partial<Objects['income_rule']> & { deleted?: boolean }) {
+    await this.store.save([{ kind: 'income_rule', id, fields, deleted }]);
     await pause(); // So that edits made one after the other have different times.
   }
 
@@ -133,9 +136,31 @@ async function twoDevices() {
   return { a, b, id };
 }
 
+/** Both devices and the server show the same. The devices work out the objects in SQL, and the server in TypeScript. */
 async function expectSame(a: Device, b: Device, id: string) {
   expect(await a.item(id)).toEqual(await b.item(id));
+  await expectServerAgrees(a);
 }
+
+async function expectServerAgrees(device: Device) {
+  const browser = openBrowser();
+  for (const deleted of [false, true]) {
+    const items = await device.store.list('income_rule', { deleted });
+    expect(await browser.list('income_rule', { deleted })).toEqual(items);
+    for (const { id } of items) {
+      expect(await browser.history('income_rule', id)).toEqual(await device.store.history('income_rule', id));
+    }
+  }
+}
+
+/** The store that the web app uses. */
+function openBrowser(network: Network = online) {
+  const api = createApi(server.url, (request) => network(request, () => fetch(request)));
+  return new RemoteStore(api, { now: Date.now, randomBytes: random });
+}
+
+const random = (count: number) => new Uint8Array(randomBytes(count));
+const newId = () => uuidv7(Date.now(), random(10));
 
 describe('conflicts', () => {
   test('different fields: both devices get both changes', async () => {
@@ -291,14 +316,6 @@ describe('lost connections', () => {
 });
 
 describe('saving on the device', () => {
-  test('saving again with the same key changes nothing', async () => {
-    const a = await Device.start();
-    const id = await a.add('Bonus', 100);
-    await a.edit(id, { name: 'New' }, 'same-key');
-    await a.edit(id, { name: 'New' }, 'same-key');
-    expect((await a.item(id)).olderNames).toEqual(['Bonus']);
-  });
-
   test('a value that is too long is refused, and nothing of that save stays', async () => {
     const a = await Device.start();
     const id = await a.add('Bonus', 100);
@@ -447,7 +464,7 @@ describe('updating the app', () => {
       other('not_known_yet', 'name', 'x', 1), other('income_rule', 'color', 'red', 2),
       other('income_rule', 'amount', { minor: 1.5, currency: 'CZK' }, 3), other('income_rule', 'name', null, 4),
     ];
-    const response = await fetch(`${server.url}/api/v1/changes`, { method: 'POST', body: JSON.stringify({ changes }) });
+    const response = await fetch(`${server.url}/api/v1/changes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) });
     expect(response.status).toBe(200);
     const before = await a.item(id);
     await a.sync();
@@ -461,5 +478,227 @@ describe('updating the app', () => {
     const db = new DatabaseSync(':memory:');
     db.exec('PRAGMA user_version = 99');
     await expect(LocalStore.open(toSql(db), { now: Date.now, randomBytes: () => new Uint8Array(10) })).rejects.toThrow('newer version');
+  });
+});
+
+describe('the browser', () => {
+  test('a phone and a browser see each other’s edits', async () => {
+    const [a, browser] = [await Device.start(), openBrowser()];
+    const id = await a.add('Office rental', 8000);
+    await a.sync();
+    expect(await browser.list('income_rule')).toEqual([{ id, name: 'Office rental', amount: crowns(8000) }]);
+
+    await browser.save([{ kind: 'income_rule', id, fields: { amount: crowns(9000) } }]);
+    await browser.save([{ kind: 'income_rule', id, deleted: true }]);
+    expect(await browser.list('income_rule')).toEqual([]);
+    await a.sync();
+    expect(await a.item(id)).toMatchObject({ deleted: true, amount: crowns(9000), olderAmounts: [crowns(8000)] });
+    await expectServerAgrees(a);
+  });
+
+  test('edits of a phone and a browser follow the same conflict rule', async () => {
+    const [a, browser] = [await Device.start(), openBrowser()];
+    const id = await a.add('Office rental', 8000);
+    await a.sync();
+    await a.edit(id, { name: 'From the phone', amount: crowns(1) });
+    await browser.save([{ kind: 'income_rule', id, fields: { amount: crowns(2) } }]);
+    await a.sync();
+    expect(await a.item(id)).toMatchObject({ name: 'From the phone', amount: crowns(2) });
+    await expectServerAgrees(a);
+  });
+
+  test('several objects are saved together, or not at all', async () => {
+    const browser = openBrowser();
+    const [one, two] = [newId(), newId()];
+    const fields = { name: 'Good', amount: crowns(1) };
+    const broken = { kind: 'income_rule', id: two, fields: { amount: 1.5 } } as unknown as Edit;
+    await expect(browser.save([{ kind: 'income_rule', id: one, fields }, broken])).rejects.toThrow('Reload');
+    expect(await browser.list('income_rule')).toEqual([]);
+    expect(await onServer()).toEqual([]);
+
+    await browser.save([one, two].map((id) => ({ kind: 'income_rule', id, fields })));
+    expect(await browser.list('income_rule')).toHaveLength(2);
+  });
+
+  test('a save whose answer is lost is sent again, and saved once', async () => {
+    let requests = 0;
+    const browser = openBrowser((request, send) => (requests++ === 0 ? answerLost(request, send) : send()));
+    await browser.save([{ kind: 'income_rule', id: newId(), fields: { name: 'Bonus' } }]);
+    expect(requests).toBe(2);
+    expect(await onServer()).toHaveLength(1);
+  });
+
+  test('without a connection it says so, and recovers', async () => {
+    let network = offline;
+    const browser = openBrowser((request, send) => network(request, send));
+    let changes = 0;
+    browser.subscribe(() => changes++);
+    await expect(browser.save([{ kind: 'income_rule', id: newId(), fields: { name: 'Lost' } }])).rejects.toThrow('no connection');
+    expect(await browser.status()).toMatchObject({ kind: 'offline' });
+    network = online;
+    const before = changes;
+    await browser.sync();
+    expect(await browser.status()).toEqual({ kind: 'online' });
+    expect(changes).toBe(before + 1);
+    await browser.sync(); // Nothing is new, so the screen isn't told to read again.
+    expect(changes).toBe(before + 1);
+  });
+
+  test('a text that is too long or can’t be stored is refused with a reason', async () => {
+    const browser = openBrowser();
+    const save = (name: string) => browser.save([{ kind: 'income_rule', id: newId(), fields: { name } }]);
+    await expect(save('x'.repeat(20_000))).rejects.toThrow('too long');
+    await expect(save('a\u0000b')).rejects.toThrow('can’t be saved');
+    await save('Příjem 💰 \\u0000 "quoted"');
+    expect((await browser.list('income_rule'))[0]!.name).toBe('Příjem 💰 \\u0000 "quoted"');
+  });
+});
+
+describe('the server', () => {
+  test('agrees with the devices after many random edits', async () => {
+    const devices = [await Device.start(), await Device.start(), await Device.start()];
+    const browser = openBrowser();
+    const ids = Array.from({ length: 5 }, newId);
+    const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)]!;
+    const edit = (): Edit => ({
+      kind: 'income_rule',
+      id: pick(ids),
+      ...pick([{ fields: { name: `Name ${Math.random()}` } }, { fields: { amount: crowns(Math.floor(Math.random() * 100)) } }, { deleted: true }, { deleted: false }]),
+    });
+    // Clocks that jump, so that many edits get the same or a wrong time.
+    for (const device of devices) device.clock = () => Date.now() + pick([-YEAR, 0, 0, 0, YEAR]);
+    for (let i = 0; i < 150; i++) {
+      const device = pick(devices);
+      if (Math.random() < 0.2) await browser.save([edit(), edit()]);
+      else await device.store.save([edit(), edit()]);
+      if (Math.random() < 0.3) await device.sync();
+    }
+    for (const device of [...devices, ...devices]) await device.sync();
+    for (const device of devices) await expectServerAgrees(device);
+    expect(devices[1]!.changes().map((c) => c.id)).toEqual(devices[0]!.changes().map((c) => c.id));
+  });
+
+  test('numbers changes in order when many devices send at once', async () => {
+    const devices = await Promise.all(Array.from({ length: 8 }, () => Device.start()));
+    for (const device of devices) device.network = online;
+    const reader = await Device.start();
+    const id = newId();
+    let sending = true;
+    const reading = (async () => {
+      while (sending) await reader.sync();
+    })();
+    await Promise.all(
+      devices.map(async (device, d) => {
+        for (let i = 0; i < 15; i++) await device.store.save([{ kind: 'income_rule', id, fields: { name: `${d}-${i}` } }]);
+        await device.sync();
+      }),
+    );
+    sending = false;
+    await reading;
+    await reader.sync();
+    expect((await onServer()).map((change) => change.seq)).toEqual(Array.from({ length: 120 }, (_, i) => i + 1));
+    expect(reader.changes()).toHaveLength(120); // It read all the time, and missed nothing.
+    await expectServerAgrees(reader);
+  });
+
+  test('makes the objects again when it learns a new field', async () => {
+    const { a, id } = await twoDevices();
+    await a.edit(id, { name: 'Desk rental' });
+    await a.sync();
+    await server.stop();
+    await server.query('DELETE FROM objects');
+    await server.query(`UPDATE meta SET value = '{}' WHERE name = 'kinds'`); // As if saved by an older version.
+    await server.start();
+    await expectServerAgrees(a);
+  });
+
+  test('does not start on a database from a newer version', async () => {
+    await server.stop();
+    await server.query(`UPDATE meta SET value = '99' WHERE name = 'version'`);
+    await expect(server.start()).rejects.toThrow('did not start');
+  });
+
+  test('never splits an edit over two pages', async () => {
+    const store = await ServerStore.open(server.databaseUrl, { now: Date.now, randomBytes: random });
+    try {
+      const changes = ['a', 'b', 'b', 'b', 'c'].map((editId) => ({ ...valid(), editId }));
+      await store.append(TEST_USER, changes);
+      const page = async (after: number, limit: number) => {
+        const { changes, hasMore } = await store.after(TEST_USER, after, limit);
+        return [changes.map((change) => change.editId).join(''), hasMore];
+      };
+      expect(await page(0, 3)).toEqual(['a', true]); // b would be cut, so only a.
+      expect(await page(1, 3)).toEqual(['bbb', true]);
+      expect(await page(1, 4)).toEqual(['bbbc', false]);
+      expect(await page(1, 2)).toEqual(['bb', true]); // b can't fit, but the reader must still get further.
+    } finally {
+      await store.close();
+    }
+  });
+
+  test('keeps the users apart', async () => {
+    const other = randomUUID();
+    const clock = { now: Date.now, randomBytes: random };
+    const store = await ServerStore.open(server.databaseUrl, clock);
+    try {
+      await store.addUser(other);
+      const [a, id] = [await Device.start(), newId()];
+      // The same object and change ids for both, to be sure that the user is a part of every key.
+      await a.store.save([{ kind: 'income_rule', id, fields: { name: 'Mine' } }]);
+      await a.sync();
+      const mine = (await store.after(TEST_USER, 0, 10)).changes;
+      await store.append(other, mine.map((change) => ({ ...change, value: 'Theirs' })));
+      expect(await store.list(other, 'income_rule', false)).toEqual([{ id, fields: { name: 'Theirs' } }]);
+      expect(await store.list(TEST_USER, 'income_rule', false)).toEqual([{ id, fields: { name: 'Mine' } }]);
+      await store.save(other, newId(), [{ kind: 'income_rule', id, deleted: true }]);
+      expect(await store.lastSeq(TEST_USER)).toBe(1);
+      expect(await store.history(TEST_USER, 'income_rule', id)).toEqual([]);
+      expect((await store.after(TEST_USER, 0, 10)).changes).toEqual(mine);
+      await expect(store.save(randomUUID(), newId(), [{ kind: 'income_rule', id, deleted: true }])).rejects.toThrow('no such user');
+    } finally {
+      await store.close();
+    }
+  });
+
+  const valid = () => ({
+    id: newId(), editId: 'e', entity: 'income_rule', entityId: newId(), field: 'name', value: 'x', editedAt: 1, deviceId: 'd',
+  });
+  test.each<[string, object]>([
+    ['id in capitals', { id: newId().toUpperCase() }],
+    ['no editId', { editId: undefined }],
+    ['no value', { value: undefined }],
+    ['value too large', { value: 'x'.repeat(17_000) }],
+    ['character that Postgres refuses', { value: { a: ['\u0000'] } }],
+    ['half a character', { value: '\ud83d' }],
+    ['time as text', { editedAt: '1' }],
+    ['negative time', { editedAt: -1 }],
+    ['long field name', { field: 'x'.repeat(65) }],
+  ])('refuses a change with a wrong shape: %s', async (_, wrong) => {
+    const send = (changes: unknown) => fetch(`${server.url}/api/v1/changes`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }),
+    });
+    const answer = await send([valid(), { ...valid(), ...wrong }]);
+    expect(answer.status).toBe(400);
+    expect((await answer.json()).message).toMatch(/^Change 2: /);
+    expect(await onServer()).toEqual([]);
+    expect((await send([valid(), { ...valid(), value: null }])).status).toBe(200);
+    expect(await onServer()).toHaveLength(2);
+  });
+
+  test('refuses changes from another website, and serves the app', async () => {
+    const send = (headers: Record<string, string>) =>
+      fetch(`${server.url}/api/v1/edits`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ editId: newId(), edits: [] }),
+      }).then((answer) => answer.status);
+    expect(await send({ 'Sec-Fetch-Site': 'cross-site' })).toBe(403);
+    expect(await send({ Origin: 'https://example.com' })).toBe(403);
+    expect(await send({ Origin: server.url })).toBe(200);
+    expect(await send({})).toBe(200);
+
+    const get = (path: string) => fetch(server.url + path);
+    expect(await (await get('/income')).text()).toContain('<div id="root">');
+    const script = /src="([^"]+)"/.exec(await (await get('/')).text())![1]!;
+    expect((await get(script)).headers.get('cache-control')).toContain('immutable');
+    for (const missing of ['/missing.js', '/api/v1/missing', '/api/missing', '/../server.cjs']) expect((await get(missing)).status).toBe(404);
   });
 });

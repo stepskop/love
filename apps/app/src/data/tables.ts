@@ -1,4 +1,4 @@
-import { KINDS, type FieldTypes, type Kind } from '@love/core';
+import { DELETED, KINDS, kinds, type FieldTypes, type Kind } from '@love/core';
 
 /**
  * One table for each kind of object, with the current values as normal columns.
@@ -6,9 +6,6 @@ import { KINDS, type FieldTypes, type Kind } from '@love/core';
  * The tables hold nothing of their own. They are worked out from the changes, so when a kind gets
  * a new field, they are thrown away and filled again, and need no migration.
  */
-
-/** Saved as a change like any field, so that deleting syncs, and can be undone. */
-export const DELETED = 'deleted';
 
 const LARGEST = Number.MAX_SAFE_INTEGER;
 
@@ -41,13 +38,12 @@ const TYPES: {
   },
 };
 
-export const kinds = Object.keys(KINDS) as Kind[];
 const fieldsOf = (kind: Kind) => Object.entries(KINDS[kind]) as [string, keyof FieldTypes][];
 
-/** The one conflict rule: the newer edit wins, and the change id breaks a tie. */
+/** The conflict rule from core, see isNewer: the newer edit wins, and the change id breaks a tie. */
 export const NEWEST_FIRST = 'edited_at DESC, id DESC';
 
-/** Which JSON values are right for each field of a kind. */
+/** Which JSON values are right for each field of a kind. The same as isValid in core. */
 const validFields = (kind: Kind): [field: string, valid: string][] => [
   [DELETED, `json_type(value) IN ('true', 'false')`],
   ...fieldsOf(kind).map(([field, type]): [string, string] => [field, TYPES[type].valid]),

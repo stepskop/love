@@ -2,15 +2,14 @@ import type { Api } from '@love/api-client';
 import type { Edit, Kind } from '@love/core';
 
 import type { LocalStore } from './local';
-import type { OwnStore, Status } from './store';
-
-const ANSWER_WITHIN_MS = 15_000;
+import { answer, isNetworkError, ServerError, timeout } from './request';
+import type { Status, Store } from './store';
 
 /**
  * A LocalStore that also syncs. It never writes to both sides at once: a save goes to the device,
  * where it waits in a queue, and is sent to the server when there is a connection.
  */
-export class SyncedStore implements OwnStore {
+export class SyncedStore implements Store {
   #syncing: Promise<void> | undefined;
   #again = false;
   #outcome: 'none' | 'ok' | 'unreachable' | { message: string } = 'none';
@@ -31,8 +30,8 @@ export class SyncedStore implements OwnStore {
     return this.local.history(kind, id);
   }
 
-  async save(edits: Edit[], editId?: string): Promise<void> {
-    await this.local.save(edits, editId);
+  async save(edits: Edit[]): Promise<void> {
+    await this.local.save(edits);
     void this.sync();
   }
 
@@ -88,7 +87,7 @@ export class SyncedStore implements OwnStore {
     const changes = await this.local.waiting();
     if (changes.length === 0) return false;
     const accepted = answer(await this.api.POST('/api/v1/changes', { body: { changes }, signal: timeout() })).changes;
-    if (accepted.length !== changes.length) throw new ServerError('The server did not answer for every change');
+    if (accepted.length !== changes.length) throw new Error('The server did not answer for every change');
     await this.local.markSent(changes, accepted);
     return true;
   }
@@ -104,26 +103,4 @@ export class SyncedStore implements OwnStore {
   #changed() {
     for (const listener of this.#listeners) listener();
   }
-}
-
-class ServerError extends Error {}
-
-function answer<T>({ data, error, response }: { data?: T; error?: unknown; response: Response }): T {
-  if (data !== undefined) return data;
-  const message = (error as { message?: unknown } | undefined)?.message;
-  throw new ServerError(typeof message === 'string' ? message : `The server answered with an error (${response.status})`);
-}
-
-/** fetch reports a lost connection as a TypeError, and a timeout as an AbortError. */
-function isNetworkError(error: unknown): boolean {
-  return error instanceof TypeError || (error as Error | undefined)?.name === 'AbortError';
-}
-
-/** React Native has no AbortSignal.timeout. */
-function timeout(): AbortSignal {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ANSWER_WITHIN_MS);
-  // Lets Node stop while this is running. Browsers and phones return a number here.
-  (timer as { unref?: () => void }).unref?.();
-  return controller.signal;
 }

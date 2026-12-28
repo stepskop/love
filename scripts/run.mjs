@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
-export const exe = process.platform === 'win32' ? '.exe' : '';
 
 /** Starts a program with its output on this terminal. npm and npx are scripts on Windows, so they need a shell there. */
 export function start(command, args, { cwd = root, env } = {}) {

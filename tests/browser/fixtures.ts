@@ -1,7 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
 import { formatMoney, parseMoney } from '@love/core';
 import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
 
@@ -22,17 +18,14 @@ export const test = base.extend<Fixtures>({
     await server.remove();
   },
 
-  // Playwright's usual page is like a private window. Browsers treat storage there differently, so
-  // these tests use a normal profile in a folder.
-  newBrowser: async ({ playwright, browserName }, use, info) => {
-    const started: { context: BrowserContext; folder: string }[] = [];
+  newBrowser: async ({ browser }, use, info) => {
+    const started: BrowserContext[] = [];
     await use(async () => {
-      const folder = mkdtempSync(join(tmpdir(), 'love-browser-'));
-      const context = await playwright[browserName].launchPersistentContext(folder);
-      started.push({ context, folder });
+      const context = await browser.newContext();
+      started.push(context);
       return context;
     });
-    for (const { context, folder } of started) {
+    for (const context of started) {
       if (info.status !== info.expectedStatus) {
         for (const page of context.pages()) {
           const text = await page.locator('body').innerText({ timeout: 2_000 }).catch((error) => String(error));
@@ -40,7 +33,6 @@ export const test = base.extend<Fixtures>({
         }
       }
       await context.close();
-      rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
     }
   },
 
@@ -48,11 +40,10 @@ export const test = base.extend<Fixtures>({
 });
 export { expect };
 
-/** Opens the app and waits until its files are kept for opening offline. */
+/** Opens the app and waits until it shows the data. */
 export async function open(page: Page, server: TestServer) {
   await page.goto(server.url);
   await page.getByRole('heading', { name: 'Income' }).waitFor({ timeout: 15_000 });
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 }
 
 export const status = (page: Page) => page.getByTestId('status');

@@ -1,8 +1,10 @@
 openapi: 3.0.3
 info:
-  title: Love sync
+  title: Love
   version: 0.1.0
-  description: Sends and fetches changes. The rules are in docs/architecture.md, under "Sync".
+  description: >
+    Phones and the desktop app send and fetch changes. The browser reads and saves objects.
+    The rules are in docs/architecture.md, under "Sync".
 paths:
   /api/v1/changes:
     get:
@@ -12,7 +14,7 @@ paths:
         - name: after
           in: query
           description: The highest `seq` this device has seen, or 0.
-          schema: { type: integer, format: int64, minimum: 0, default: 0 }
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         '200':
           description: >
@@ -40,6 +42,64 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AcceptedChanges' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/state:
+    get:
+      operationId: fetchState
+      summary: Shows cheaply whether anything has changed
+      responses:
+        '200':
+          description: The state of the account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/objects/{kind}:
+    get:
+      operationId: listObjects
+      summary: The current objects of one kind, oldest first
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string } }
+        - { name: deleted, in: query, description: Lists the deleted ones instead, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: The objects
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObjectList' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/objects/{kind}/{id}/history:
+    get:
+      operationId: fetchHistory
+      summary: The values of an object that were replaced, newest first
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The older values
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/History' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/edits:
+    post:
+      operationId: saveEdits
+      summary: Saves edits to one or more objects
+      description: >
+        All of them are saved, or none. Safe to repeat: an editId that the server already has is not
+        saved again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SentEdits' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   responses:
     Error:
@@ -62,8 +122,7 @@ components:
         field: { type: string, example: amount }
         value:
           description: Any JSON value. The server stores it without knowing what it means.
-          x-go-type: json.RawMessage
-        editedAt: { type: integer, format: int64, description: Milliseconds since 1970 }
+        editedAt: { type: integer, description: Milliseconds since 1970 }
         deviceId: { type: string }
     StoredChange:
       allOf:
@@ -71,7 +130,7 @@ components:
         - type: object
           required: [seq]
           properties:
-            seq: { type: integer, format: int64, description: Always increases for the account }
+            seq: { type: integer, description: Always increases for the account }
     SentChanges:
       type: object
       required: [changes]
@@ -82,10 +141,9 @@ components:
       required: [id, seq, editedAt]
       properties:
         id: { type: string }
-        seq: { type: integer, format: int64 }
+        seq: { type: integer }
         editedAt:
           type: integer
-          format: int64
           description: The time that counts. Earlier than what was sent if that was in the future.
     AcceptedChanges:
       type: object
@@ -98,6 +156,54 @@ components:
       properties:
         changes: { type: array, items: { $ref: '#/components/schemas/StoredChange' } }
         hasMore: { type: boolean }
+    State:
+      type: object
+      required: [seq]
+      properties:
+        seq: { type: integer, description: The number of the last change in the account }
+    ObjectList:
+      type: object
+      required: [objects]
+      properties:
+        objects:
+          type: array
+          items:
+            type: object
+            required: [id, fields]
+            properties:
+              id: { type: string }
+              fields:
+                type: object
+                description: The fields of the kind, as in packages/core/src/objects.ts. A field without a value is left out.
+                additionalProperties: true
+    History:
+      type: object
+      required: [values]
+      properties:
+        values:
+          type: array
+          items:
+            type: object
+            required: [field, value, editedAt]
+            properties:
+              field: { type: string }
+              value: { description: Any JSON value }
+              editedAt: { type: integer, description: Milliseconds since 1970 }
+    SentEdits:
+      type: object
+      required: [editId, edits]
+      properties:
+        editId: { type: string, description: 'UUIDv7, lowercase' }
+        edits:
+          type: array
+          items:
+            type: object
+            required: [kind, id]
+            properties:
+              kind: { type: string }
+              id: { type: string, description: 'UUIDv7, lowercase' }
+              fields: { type: object, additionalProperties: true }
+              deleted: { type: boolean }
     Error:
       type: object
       required: [message]

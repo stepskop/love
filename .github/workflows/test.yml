@@ -15,10 +15,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
       - run: npm ci
       - run: npx playwright install --with-deps
       - run: npm test

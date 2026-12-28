@@ -1,0 +1,34 @@
+// The Love server. It saves and syncs the data, and serves the web app. The settings are in README.md.
+import { randomBytes } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
+
+import { createApp } from './app';
+import { Store } from './store';
+
+const TEST_USER = '00000000-0000-7000-8000-000000000001';
+
+async function main() {
+  const { DATABASE_URL, HOST = '127.0.0.1', PORT = '8080', EXPO_ADDRESS } = process.env;
+  if (!DATABASE_URL) throw new Error('Set DATABASE_URL, such as postgres://love:password@localhost:5432/love');
+
+  const store = await Store.open(DATABASE_URL, { now: Date.now, randomBytes });
+  await store.addUser(TEST_USER);
+  // The build puts the web app next to this program.
+  const web = EXPO_ADDRESS ? { address: EXPO_ADDRESS } : { folder: join(dirname(resolve(process.argv[1]!)), 'web') };
+  const app = await createApp({ store, userId: TEST_USER, web });
+
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, async () => {
+      await app.close(); // Lets requests that are being answered finish.
+      await store.close();
+    });
+  }
+  await app.listen({ host: HOST, port: Number(PORT) });
+  console.log(`Love is running on http://${HOST}:${PORT}`);
+  console.log('There is no sign-in yet. Anyone who can reach this address can read and change the data.');
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
