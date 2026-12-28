@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
-import { fade, holdOnWeb, makeStyles, move, size, space, Text, useTheme } from '../../ui';
+import { appearOnWeb, fade, makeStyles, move, MOVE_MS, size, space, Text, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { TopNav } from './TopNav';
 
@@ -24,6 +24,8 @@ interface PageProps {
 
 /** How far a page rises when it opens. */
 const RISE = space[14];
+/** How much of the screen a list comes back from, because it was under the form. */
+const BEHIND = 0.3;
 
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
 export function Page({ title, intro, above, beside, children }: PageProps) {
@@ -61,7 +63,10 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   );
 }
 
-/** Another place fades in and rises. On the phone, what opens from a list slides in from the right: phones do that by themselves, browsers don't. */
+/**
+ * Another place fades in and rises. On the phone, what opens from a list slides in from the right, and
+ * the list comes back from the left. The apps do that by themselves, browsers don't.
+ */
 function useAppearing(focused: boolean) {
   const { wide, scale } = useTheme();
   const { width } = useWindowDimensions();
@@ -69,29 +74,43 @@ function useAppearing(focused: boolean) {
   const view = useRef<ComponentRef<typeof View>>(null);
   const calm = useReducedMotion();
   const path = usePathname();
-  const { x, y, seen, lastPath } = useNavigationContext().page;
+  const { y, seen, onWeb, lastPath } = useNavigationContext().page;
   useLayoutEffect(() => {
     if (!focused) return;
     const before = lastPath.current;
     lastPath.current = path;
-    if (before === undefined || before === path || calm) return;
-    const elsewhere = before.split('/')[1] !== path.split('/')[1];
-    const slides = Platform.OS === 'web' && !wide && path.startsWith(`${before}/`);
-    if (!elsewhere && !slides) return;
-    holdOnWeb(view.current, { opacity: '0' });
-    seen.value = 0;
-    seen.value = fade(1);
-    if (elsewhere) {
-      y.value = RISE * scale;
+    if (calm) return;
+    const from = before === undefined || before === path ? undefined : comesFrom(before, path, wide ? 0 : width);
+    if (Platform.OS === 'web') {
+      const now = performance.now();
+      if (from) onWeb.current = { x: from.x, y: from.y * scale, at: now };
+      // A page that gets its data goes on where the page that waited for it was.
+      const passed = onWeb.current && now - onWeb.current.at;
+      if (passed !== undefined && passed < MOVE_MS) appearOnWeb(view.current, onWeb.current!, passed);
+    } else if (from && from.y > 0) {
+      seen.value = 0;
+      seen.value = fade(1);
+      y.value = from.y * scale;
       y.value = move(0);
-    } else {
-      x.value = width;
-      x.value = move(0);
     }
   }, [focused, path]);
-  const now = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ translateX: x.value }, { translateY: y.value }] }));
+  const now = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ translateY: y.value }] }));
   return { ref: view, style: [styles.content, now] };
 }
+
+/** `width` is how far it slides, or 0. */
+function comesFrom(before: string, path: string, width: number) {
+  if (before.split('/')[1] !== path.split('/')[1]) return { x: 0, y: RISE };
+  // Phones have their own animation for the back gesture in the browser. Two would play.
+  if (width === 0 || byGesture()) return;
+  if (path.startsWith(`${before}/`)) return { x: width, y: 0 };
+  if (before.startsWith(`${path}/`)) return { x: -width * BEHIND, y: 0 };
+}
+
+let browserMoved = -Infinity;
+if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => (browserMoved = performance.now()), true);
+/** Whether the browser itself went back or forward just now. A button in the app changes the page first, and the browser follows. */
+const byGesture = () => Platform.OS === 'web' && performance.now() - browserMoved < 100;
 
 const useStyles = makeStyles(({ colors, wide, scale }) => ({
   fill: { flex: 1, backgroundColor: colors.page },

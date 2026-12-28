@@ -175,6 +175,52 @@ test('More slides up, and closes when it is pulled down', async ({ tab: page, se
   await expect(menu).toHaveCount(0);
 });
 
+test('on a phone a form slides in, and its list comes back from the other side', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/income', row(page, 'Base pay'));
+  // The title of the page that is shown, in every frame.
+  const watch = async (act: () => Promise<void>) => {
+    await page.evaluate(() => {
+      const seen: { x: number; text: string }[] = [];
+      Object.assign(window, { seen });
+      const look = () => {
+        const title = [...document.querySelectorAll('h1')].find((one) => one.checkVisibility({ visibilityProperty: true }));
+        if (title) seen.push({ x: title.getBoundingClientRect().x, text: title.textContent! });
+        if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
+      };
+      look();
+    });
+    await act();
+    await page.waitForTimeout(600);
+    return page.evaluate(() => (window as unknown as { seen: { x: number; text: string }[] }).seen);
+  };
+  const xOf = (all: { x: number; text: string }[], text: string) => all.filter((one) => one.text === text).map(({ x }) => x);
+
+  const opened = xOf(await watch(() => row(page, 'Base pay').click()), 'Base pay');
+  expect(opened[0]).toBeGreaterThan(100);
+  expectSteady(opened);
+  const back = xOf(await watch(() => click(page, 'Back to Income')), 'Income').slice(1);
+  expect(Math.min(...back)).toBeLessThan(0);
+  expect(back.at(-1)).toBeCloseTo(opened.at(-1)!, 0);
+
+  // Browsers have their own animation for going back.
+  await row(page, 'Base pay').click();
+  await expect(page.getByRole('button', { name: 'Back to Income' })).toBeVisible();
+  await page.waitForTimeout(400);
+  const swiped = xOf(await watch(async () => void (await page.goBack())), 'Income');
+  expect(new Set(swiped.map(Math.round)).size).toBe(1);
+});
+
+test('the color of a switch slides to the chosen option', async ({ tab: page, server }) => {
+  await open(page, server, '/income', row(page, 'Base pay'));
+  await row(page, 'Base pay').click();
+  await page.waitForTimeout(400);
+  const ink = page.getByRole('group', { name: 'Repeats' }).locator('> div > div > div').first();
+  expectSteady((await frames(ink, () => click(page, 'Once'))).map(({ x }) => x));
+  const [has, wants] = [(await ink.boundingBox())!, (await page.getByRole('button', { name: 'Once', exact: true }).boundingBox())!];
+  for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(has[side] - wants[side])).toBeLessThan(0.6);
+});
+
 test('with less motion everything changes at once', async ({ tab: page, server }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, server, '/', title(page));

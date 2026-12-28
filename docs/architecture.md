@@ -68,7 +68,8 @@ love/
 - `Amount` counts by itself. A list whose lines come and go is in a `FoldingList`, and a line that opens a form in its place is in a `LineOrForm`.
 - Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month.
 - With less motion set on the device, nothing is animated. `useReducedMotion` says so.
-- In a browser, a new view is drawn once before its first move starts. Without `holdOnWeb` it would flash in its final place.
+- In a browser, Reanimated moves things from JavaScript, so they stutter while the app is busy. Whole pages and the More menu are moved by the browser itself there (`appearOnWeb`, `movedByBrowser`).
+- Going back with a gesture or the browser's own button plays nothing, because phones have their own animation for it.
 - On a wide screen, closing a form only changes the address (`setParams`). Opening the list again would replace the whole screen, and nothing could move.
 - Keep the versions of `react-native-reanimated` and `react-native-worklets` that Expo asks for (`npx expo install --check`).
 

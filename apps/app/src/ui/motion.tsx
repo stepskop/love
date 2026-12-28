@@ -24,9 +24,24 @@ export const move = (to: number, onEnd?: () => void) =>
 /** Something appears or goes away. */
 export const fade = (to: number) => withTiming(to, { duration: FADE_MS, easing: slowingDown });
 
-/** In a browser, a new view is drawn once before its first move starts. This is how it looks until then. */
-export function holdOnWeb(view: unknown, style: { height?: string; opacity?: string }) {
-  if (Platform.OS === 'web' && view) Object.assign((view as HTMLElement).style, style);
+/** In a browser, a new view is drawn once before its first move starts. This is how high it is until then. */
+function holdOnWeb(view: unknown, height: string) {
+  if (Platform.OS === 'web' && view) (view as HTMLElement).style.height = height;
+}
+
+/** Styles for a move that the browser does by itself, also while the app is busy. Not used on phones, which do that with `move`. */
+export const movedByBrowser = (property: 'transform' | 'opacity') =>
+  ({ transitionProperty: property, transitionDuration: `${MOVE_MS}ms`, transitionTimingFunction: `cubic-bezier(${CURVE.join(', ')})`, willChange: property }) as ViewStyle;
+
+/** A page that appears in a browser from `x` and `y`, which it left `passed` ms ago. The browser moves it by itself. */
+export function appearOnWeb(view: unknown, { x, y }: { x: number; y: number }, passed: number) {
+  const easing = `cubic-bezier(${CURVE.join(', ')})`;
+  const element = view as HTMLElement;
+  const moves = [
+    element.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing }),
+    element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing }),
+  ];
+  for (const one of moves) one.currentTime = passed;
 }
 
 /** A number that moves to `target` whenever that changes, from where it is. It starts there too, unless `from` says otherwise. */
@@ -100,12 +115,12 @@ export function Resizing({ kind, unfold = false, onHeight, children }: ResizingP
   useLayoutEffect(() => {
     const from = height.value === AUTO ? known.current : height.value;
     // A browser would scroll up when the page gets shorter for a moment, while this measures.
-    if (from !== undefined) holdOnWeb(frame.current, { height: `${from}px` });
+    if (from !== undefined) holdOnWeb(frame.current, `${from}px`);
     const to = inside.current!.getBoundingClientRect().height;
     known.current = to;
     // A screen under another one has no height.
     if (calm || from === undefined || from === to || to === 0) {
-      holdOnWeb(frame.current, { height: 'auto' });
+      holdOnWeb(frame.current, 'auto');
       height.value = AUTO;
       seen.value = 1;
       return;

@@ -10,6 +10,13 @@ import { readPlan } from '../plan/plan';
 import { NO_NUMBERS, numbersOf, type Numbers } from './numbers';
 import type { Jump } from './places';
 
+/** Where a page comes from in a browser, and when it started. */
+interface Appearing {
+  x: number;
+  y: number;
+  at: number;
+}
+
 interface Navigation {
   /** Asks first when something on this screen isn't saved. Closes the menu. */
   jump: Jump;
@@ -25,7 +32,7 @@ interface Navigation {
   /** Where the color of the current place is, on wide screens in `TopNav` and on phones in `TabBar`. */
   color: Whereabouts;
   /** How the current page appears. Shared, because a page that gets its data is another one than the page that waited for it. */
-  page: { x: SharedValue<number>; y: SharedValue<number>; seen: SharedValue<number>; lastPath: RefObject<string | undefined> };
+  page: { y: SharedValue<number>; seen: SharedValue<number>; onWeb: RefObject<Appearing | undefined>; lastPath: RefObject<string | undefined> };
 }
 
 const Context = createContext<Navigation | undefined>(undefined);
@@ -47,8 +54,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const { wide } = useTheme();
   // The tiles and the tabs are in other places.
   const color = useMemo<Whereabouts>(() => ({ places: new Map() }), [wide]);
-  const [x, y, seen, lastPath] = [useSharedValue(0), useSharedValue(0), useSharedValue(1), useRef<string>(undefined)];
-  const page = useMemo(() => ({ x, y, seen, lastPath }), []);
+  const [y, seen, onWeb, lastPath] = [useSharedValue(0), useSharedValue(1), useRef<Appearing>(undefined), useRef<string>(undefined)];
+  const page = useMemo(() => ({ y, seen, onWeb, lastPath }), []);
   const go = useRef<Jump>(undefined);
   const connect = useCallback((jump: Jump) => void (go.current = jump), []);
   const jump = useCallback<Jump>(
