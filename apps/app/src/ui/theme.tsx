@@ -9,10 +9,10 @@ import { size } from './tokens';
 export const WIDE_FROM = 900;
 
 /**
- * How big everything is, on phones and computers: 1 is the size in the design. Text, controls and
- * spaces change together. For a finger, nothing gets smaller than `size.touch`.
+ * How big everything is in the wide layout and on phones: 1 is the size in the design. Text, controls
+ * and spaces change together. For a finger, nothing gets smaller than `size.touch`.
  */
-export const SCALE = 0.8;
+export const SCALE = { wide: 0.8, narrow: 1 };
 
 const hasMouse = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 
@@ -46,7 +46,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const mode = appearance.mode === 'system' ? system : appearance.mode;
   const wide = useWindowDimensions().width >= WIDE_FROM;
 
-  const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide, scale: SCALE }), [mode, appearance.accent, wide]);
+  const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide, scale: wide ? SCALE.wide : SCALE.narrow }), [mode, appearance.accent, wide]);
   useEffect(() => paintOutside(theme), [theme]);
 
   const value = useMemo(() => ({ theme, appearance, setAppearance }), [theme, appearance]);
@@ -107,7 +107,7 @@ function paintOutside({ mode, colors }: Theme) {
   }
   document.documentElement.style.colorScheme = mode;
   document.body.style.backgroundColor = colors.page;
-  // Safari on the iPhone zooms in on a field with text under 16px, and stays there. This stops that, and people can still zoom.
+  // Safari on the iPad and on a wide iPhone zooms in on a field with text under 16px, and stays there. This stops that, and people can still zoom.
   // On Android it would stop them, so it isn't in index.html.
   if (/iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
     document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no');
