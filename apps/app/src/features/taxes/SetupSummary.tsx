@@ -1,18 +1,21 @@
 import { formatMoney, type TaxSetup, type TaxYear } from '@love/core';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Amount, Card, makeStyles, Progress, space, Text } from '../../ui';
+import { Amount, Card, makeStyles, Progress, space, Text, useTheme } from '../../ui';
 import { whole } from '../items/items';
 import { entriesOf, sumOf, whenPaid } from './taxes';
 
-/** What a setup means for the whole year, beside it on a wide screen. */
-export function SetupSummary({ setup, result, year }: { setup: TaxSetup; result: TaxYear; year: number }) {
+/** What a setup means for the whole year. `children` are what to do next. */
+export function SetupSummary({ setup, result, year, children }: { setup: TaxSetup; result: TaxYear; year: number; children?: ReactNode }) {
   const styles = useStyles();
+  const { wide } = useTheme();
   const { income, taxes, kept, keptPerMonth } = result;
   if (income <= 0) {
     return (
       <Card>
         <Text color="inkSoft">Add your income to see how much of it you keep.</Text>
+        {children}
       </Card>
     );
   }
@@ -25,7 +28,7 @@ export function SetupSummary({ setup, result, year }: { setup: TaxSetup; result:
     <Card>
       <View>
         <Text color="inkMuted">You keep in {year}</Text>
-        <Amount type="amountLarge" money={whole(kept)} color={kept < 0 ? 'loss' : 'profit'} />
+        <Amount type={wide ? 'amountLarge' : 'amount'} money={whole(kept)} color={kept < 0 ? 'loss' : 'profit'} />
         <Text color="inkMuted">{formatMoney(whole(keptPerMonth))} a month on average</Text>
       </View>
 
@@ -42,17 +45,20 @@ export function SetupSummary({ setup, result, year }: { setup: TaxSetup; result:
         ))}
       </View>
 
-      {taxes !== 0 && (
-        <View>
-          <Text type="subheading">When you pay</Text>
-          {whenPaid(result).map(({ when, minor }) => (
+      <View>
+        <Text type="subheading">When you pay</Text>
+        {taxes === 0 ? (
+          <Text color="inkSoft">Nothing to pay.</Text>
+        ) : (
+          whenPaid(result).map(({ when, minor }) => (
             <View key={when} style={[styles.row, styles.line]}>
               <Text style={styles.name}>{when}</Text>
               <Text type="bodyStrong">{minor === undefined ? 'Changes' : formatMoney(whole(minor))}</Text>
             </View>
-          ))}
-        </View>
-      )}
+          ))
+        )}
+      </View>
+      {children}
     </Card>
   );
 }

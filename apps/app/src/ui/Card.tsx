@@ -28,11 +28,12 @@ export function Note({ children }: { children: string }) {
 }
 
 /** Marks the one item that is active: "In use". Not for statuses in a list. */
-export function Badge({ children }: { children: string }) {
+/** `quiet` is for what is good to know, not for what is on. */
+export function Badge({ children, quiet = false }: { children: string; quiet?: boolean }) {
   const styles = useStyles();
   return (
-    <View style={styles.badge}>
-      <Text type="small" color="onAccent" style={styles.badgeText}>
+    <View style={[styles.badge, quiet && styles.quiet]}>
+      <Text type="small" color={quiet ? 'accentText' : 'onAccent'} style={styles.badgeText}>
         {children}
       </Text>
     </View>
@@ -50,5 +51,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   tall: { flex: 1 },
   note: { padding: space[14], borderRadius: radius.field, backgroundColor: colors.lossTint },
   badge: { alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 10, borderRadius: radius.field, backgroundColor: colors.accent },
+  quiet: { backgroundColor: colors.accentTint },
   badgeText: { fontFamily: fontFamily[600] },
 }));

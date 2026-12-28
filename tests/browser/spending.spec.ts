@@ -54,10 +54,10 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await addItem(page, { name: 'Base pay', amount: '100000' });
   await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
   await page.getByRole('link', { name: 'Spending' }).click();
-  await expect(page.getByText('Average income before tax').locator('..')).toContainText(kc('100 000')); // The Income screen is still there, but hidden.
+  await expect(page.getByText('Average income').locator('..')).toContainText(kc('100 000')); // The Income screen is still there, but hidden.
   await expect(page.getByText(kc('−5 250'), { exact: true })).toBeVisible();
   await expect(page.getByText(kc('55 750'), { exact: true })).toBeVisible();
-  await expect(page.getByText(/before tax. Choose how you are taxed/)).toBeVisible();
+  await expect(page.getByText(/No taxes are taken off/)).toBeVisible();
 });
 
 test('a price can change from a month on, and yearly spending is in its month', async ({ tab: page, server }) => {
