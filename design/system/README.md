@@ -59,6 +59,13 @@ The same on every screen:
 
 - Focus from the keyboard: a 3px `ink` outline, 2px away. A field being edited: a 2px `accent` outline.
 - Switched off: fields at 60%, buttons at 50%.
+- Under the mouse, what can be pressed changes within 180 ms. What is already chosen doesn't, and a finger never leaves it on:
+  - Buttons, tabs, filters, dropdowns and months: 8% `ink` over their background, 16% on the main button. On an accent that is almost as light or dark as `ink`, such as yellow in dark mode, 16% `on-accent` instead.
+  - Navigation tiles, the round Settings button and cards: a 2px `button-quiet` ring. They would look like `page` if they got darker.
+  - Lines with “Edit”: a `field` background, `space-12` wider on both sides than the text.
+  - Time ranges: a `field` background.
+  - Links and text buttons: `accent-text-hover`, or an underline when the accent isn't blue. Always an underline for removing.
+  - Checkboxes and colors: a darker edge.
 - Motion: things move smoothly to their new place in about 0.3 seconds. See `Motion.md` for the times and the four places that move.
 
 ## Logo

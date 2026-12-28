@@ -40,7 +40,7 @@ Ask before inventing these. Income and Spending needed some of them, so they hav
 - Pull-up menu on the phone and dialog on desktop
 - Empty screens for a new user. *Income says to add a stream for each client or job.*
 - Offline, syncing and "sync failed" messages. *Settings always shows the state. In the browser, every screen says when nothing can be saved.*
-- Hover and pressed looks. *Under the mouse, buttons and fields get a little darker, or lighter in dark mode. Tiles and cards get a grey ring, lines in a card a grey background, and links the hover color or an underline. Nothing changes while something is pressed.*
+- How something looks while it is pressed. *Nothing changes yet. Under the mouse it does, see “States” in the design system.*
 - Confirming or undoing a delete. *Removing asks nothing, and shows Undo until the app is closed or something else is removed.*
 - Renaming or removing a stream. *“Edit” beside its name.*
 - Saving a form. *Save and Cancel, where the phone design has Done. The form closes after both. With unsaved changes, going elsewhere asks first. One exception: when the browser's back button goes to another tab of the app, nothing is asked, because the form stays there with what was typed.*

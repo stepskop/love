@@ -114,3 +114,16 @@ select.f-field{appearance:none;-webkit-appearance:none;padding-right:34px;backgr
 .f-colors button{border:0;background:transparent;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px}
 .f-colors [aria-pressed=true]{font-weight:600}
 .f-colors svg{display:block}
+/* Under the mouse. Not for a finger, and not for what is already chosen. */
+@media (hover:hover){
+.f-button,.f-switch button,.f-filters button,.f-range span,select.f-field,.f-check.panel,.f-pick,.f-choice,.f-topnav a{transition:box-shadow .18s,background-color .18s}
+:is(.f-button:not(.text,.remove,:disabled),select.f-field:enabled,.f-check.panel,.f-switch button[aria-pressed=false],.f-filters button[aria-pressed=false],.f-pick:not([aria-pressed=true])):hover{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--ink) 8%,transparent)}
+.f-button.main:not(:disabled):hover{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--ink) 16%,transparent)}
+.f-button.text:not(:disabled):hover,.f-chip:hover,.f-row.edit:hover i{color:var(--accent-text-hover)!important}
+.f-button.remove:not(:disabled):hover{text-decoration:underline}
+:is(.f-choice,.f-topnav a:not([aria-current])):hover{box-shadow:0 0 0 2px var(--button-quiet)}
+.f-row.edit{position:relative;isolation:isolate}
+.f-row.edit:hover::before{content:"";position:absolute;inset:0 calc(-1*var(--space-12));z-index:-1;border-radius:var(--radius-row);background:var(--field)}
+.f-range button[aria-pressed=false]:hover span{background:var(--field)}
+}
+@media (prefers-reduced-motion:reduce){.f-app *{transition:none!important}}

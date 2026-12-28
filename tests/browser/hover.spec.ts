@@ -63,3 +63,18 @@ test('a finger leaves nothing behind', async ({ browser, server }) => {
   expect(await shadow(page.getByRole('button', { name: 'More' }))).toBe('none');
   await context.close();
 });
+
+test('a time range changes under the mouse, and the chosen one stays', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  await page.goto(server.url);
+  const ranges = page.getByRole('group', { name: 'Range' }).getByRole('button');
+  await expect(ranges.first()).toBeVisible({ timeout: 15_000 });
+  const background = (what: Locator) => what.locator('> div').evaluate((node) => getComputedStyle(node).backgroundColor);
+  const [on, off] = [ranges.and(page.locator('[aria-pressed=true]')), ranges.and(page.locator('[aria-pressed=false]')).first()];
+  const [chosen, other] = [await background(on), await background(off)];
+  await off.hover();
+  expect(await background(off)).not.toBe(other);
+  await on.hover();
+  expect(await background(on)).toBe(chosen);
+  expect(await background(off)).toBe(other);
+});
