@@ -29,13 +29,13 @@ test('light and dark follow the system until one is chosen, and the accent can c
 });
 
 for (const width of [320, 390, 1280]) {
-  test(`at ${width}px everything fits, and everything to tap is at least 44px high`, async ({ tab: page }) => {
+  test(`at ${width}px everything fits, and everything to tap is at least 44px high, before the desktop scale`, async ({ tab: page }) => {
     await page.setViewportSize({ width, height: 800 });
     // The layout follows the new width a moment later.
     await expect(async () => {
       const problems = await page.evaluate(() => {
         const all = [...document.querySelectorAll<HTMLElement>('button, input, select, [role=button], [role=checkbox]')];
-        const small = all.filter((element) => element.getBoundingClientRect().height < 44);
+        const small = all.filter((element) => element.getBoundingClientRect().height < 44 * Number(document.body.style.zoom) - 0.1);
         const outside = [...document.querySelectorAll<HTMLElement>('#root *')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1);
         return { count: all.length, small: small.map((element) => element.outerHTML), outside: outside.map((element) => element.textContent) };
       });
@@ -55,7 +55,8 @@ test('everything works from the keyboard, and shows where the focus is', async (
   if (browserName === 'chromium') {
     await page.keyboard.press('Tab');
     await expect(button(page, 'Cancel')).toBeFocused();
-    expect(await color(page, 'Cancel', 'outline')).toContain('3px');
+    // 3px, before the desktop scale.
+    expect(await color(page, 'Cancel', 'outline')).toMatch(/solid 2(\.\d+)?px|2(\.\d+)?px solid/);
     await page.keyboard.press('Tab');
     // The switched off button is skipped.
     await expect(button(page, 'Add income')).toBeFocused();
@@ -110,7 +111,7 @@ test('a field being edited has an accent outline, and only that', async ({ tab: 
   await page.getByLabel('Name', { exact: true }).click();
   await expect.poll(() => edges('Name')).toEqual({ border: 'rgb(31, 95, 208)', outline: 'none' });
   await page.getByLabel('To', { exact: true }).focus();
-  await expect.poll(async () => (await edges('To')).outline).toBe('2px solid rgb(31, 95, 208)');
+  await expect.poll(async () => (await edges('To')).outline).toMatch(/^[12](\.\d+)?px solid rgb\(31, 95, 208\)$/);
   expect((await edges('Name')).border).toBe('rgb(239, 239, 241)');
 });
 

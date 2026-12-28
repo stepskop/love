@@ -7,11 +7,22 @@ import { colorsFor, DEFAULT_ACCENT, type Accent, type Colors, type Mode } from '
 /** From this width there is room for a list and its form side by side. Narrower screens get the phone layout. */
 export const WIDE_FROM = 900;
 
+/**
+ * How big everything is on a computer: 1 is the size in the design. Text, controls and spaces change
+ * together, the same as with the zoom of the browser. Touch screens always have 1, so that what is
+ * tapped stays big enough.
+ */
+export const DESKTOP_SCALE = 0.8;
+
+const hasMouse = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
+
 export interface Theme {
   mode: Mode;
   colors: Colors;
   /** The desktop layout, with its text sizes and spacing. */
   wide: boolean;
+  /** The size of everything, already applied. Only what is compared with the width of the window needs it. */
+  scale: number;
 }
 
 export interface Appearance {
@@ -35,7 +46,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const mode = appearance.mode === 'system' ? system : appearance.mode;
   const wide = useWindowDimensions().width >= WIDE_FROM;
 
-  const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide }), [mode, appearance.accent, wide]);
+  const scale = wide && hasMouse ? DESKTOP_SCALE : 1;
+
+  const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide, scale }), [mode, appearance.accent, wide, scale]);
   useEffect(() => paintOutside(theme), [theme]);
 
   const value = useMemo(() => ({ theme, appearance, setAppearance }), [theme, appearance]);
@@ -74,14 +87,16 @@ export function makeStyles<T extends Styles<T>>(create: (theme: Theme) => T): ()
   };
 }
 
-/** Colors what React doesn't draw: the space behind the app, scrollbars, and the browser's own controls. */
-function paintOutside({ mode, colors }: Theme) {
+/** Colors what React doesn't draw: the space behind the app, scrollbars, and the browser's own controls. Also sets the scale. */
+function paintOutside({ mode, colors, scale }: Theme) {
   if (Platform.OS !== 'web') {
     setBackgroundColorAsync(colors.page).catch((error) => console.warn('The background color could not be set', error));
     return;
   }
   document.documentElement.style.colorScheme = mode;
   document.body.style.backgroundColor = colors.page;
+  // Not on the document, because that would change the width that `wide` comes from. Dialogs are in the body too.
+  document.body.style.zoom = String(scale);
   let sheet = document.getElementById('love-focus');
   if (!sheet) {
     sheet = document.head.appendChild(document.createElement('style'));
