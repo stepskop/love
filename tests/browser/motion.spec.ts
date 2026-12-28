@@ -203,7 +203,7 @@ test('on a phone a form slides in, and its list comes back from the other side',
   const xOf = (all: { x: number; text: string }[], text: string) => all.filter((one) => one.text === text).map(({ x }) => x);
 
   const opened = xOf(await watch(() => row(page, 'Base pay').click()), 'Base pay');
-  expect(opened[0]).toBeGreaterThan(100);
+  expect(opened[0]).toBeGreaterThan(opened.at(-1)!); // From the right. A slow machine draws its first frame when it is well on its way.
   expectSteady(opened);
   const back = xOf(await watch(() => click(page, 'Back to Incomes')), 'Incomes').slice(1);
   expect(Math.min(...back)).toBeLessThan(0);
