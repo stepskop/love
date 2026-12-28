@@ -155,8 +155,8 @@ test('More slides up, and closes when it is pulled down', async ({ tab: page, se
   const pull = async (by: number) => {
     await page.mouse.move(195, box.y + 12);
     await page.mouse.down();
-    await page.mouse.move(195, box.y + 12 + by, { steps: 10 });
-    await page.waitForTimeout(100); // So that it is far and not fast.
+    await page.mouse.move(195, box.y + 12 + by, { steps: 3 });
+    await page.waitForTimeout(100); // It was fast, but then it stopped.
     await page.mouse.up();
   };
   await pull(30);

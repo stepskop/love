@@ -11,6 +11,8 @@ import { IN_MENU } from './TabBar';
 /** Pulled down this far, or this fast, the menu closes. */
 const FAR = 0.3;
 const FAST = 0.5;
+/** After this many milliseconds without a move, the finger has stopped. */
+const STOPPED_MS = 50;
 const SCRIM = 0.55;
 const ON_WEB = Platform.OS === 'web';
 
@@ -79,6 +81,7 @@ function useSheet(open: boolean, close: () => void) {
   const calm = useReducedMotion();
   const height = useRef(1);
   const pulled = useRef(false);
+  const movedAt = useRef(0);
   const [menuView, scrimView] = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)];
   /** In a browser, the styles below move the menu, also while the app is busy opening a page. Not while a finger holds it. */
   const settle = (to: number) => {
@@ -107,9 +110,14 @@ function useSheet(open: boolean, close: () => void) {
         pulled.current = true;
         latest.current.follow(false);
       },
-      onPanResponderMove: (_, { dy }) => void (down.value = Math.min(1, Math.max(0, dy / height.current))),
+      onPanResponderMove: (_, { dy }) => {
+        movedAt.current = Date.now();
+        down.value = Math.min(1, Math.max(0, dy / height.current));
+      },
       onPanResponderRelease: (_, { dy, vy }) => {
-        if (dy / height.current > FAR || vy > FAST) latest.current.close();
+        // `vy` stays at the speed of the last move, also when the finger then stops.
+        const speed = Date.now() - movedAt.current < STOPPED_MS ? vy : 0;
+        if (dy / height.current > FAR || speed > FAST) latest.current.close();
         else latest.current.settle(0);
       },
       onPanResponderTerminate: () => latest.current.settle(0),
