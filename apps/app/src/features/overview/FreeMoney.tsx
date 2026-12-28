@@ -3,9 +3,9 @@ import { View } from 'react-native';
 
 import { Amount, Button, Card, makeStyles, Note, RangePills, Saved, Select, space, Text, useTheme, type Option, type Range } from '../../ui';
 import { CURRENCY, monthName } from '../items/items';
-import { Chart, hasProjection } from './Chart';
+import { Chart, EmptyChart, hasProjection } from './Chart';
 import { isTaxed } from '../taxes/taxes';
-import { endName, periodName, type RangeName } from './overview';
+import { endName, periodName, spanName, type RangeName } from './overview';
 import { PeriodUnderChart } from './Period';
 import { StartForm } from './StartForm';
 import type { OverviewState } from './useOverview';
@@ -17,7 +17,7 @@ const YEARS_AHEAD = 30;
 export function FreeMoney(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { overview, period, chosen, year, now, start, range, onRange, onPick, onPoint, data } = page;
+  const { overview, period, chosen, year, now, start, range, onRange, onPick, onPoint, data, span } = page;
   const { periods, lowest, runsOut, byYear, shown } = overview;
   const ending = period && endName(period.period, year, shown);
   // On the phone the month or year is the title of the page.
@@ -83,7 +83,33 @@ export function FreeMoney(page: OverviewState) {
         </>
       ) : (
         <>
-          <Text color="inkSoft">{`Nothing to show yet. Your plan starts in ${monthName(start.month)}.`}</Text>
+          {/* As tall as with data, so that the ranges stay under the mouse or the finger. */}
+          <View style={styles.top}>
+            <View>
+              <Text color="inkMuted" {...(wide && { role: 'heading', 'aria-level': 1 })}>
+                Free money
+              </Text>
+              <Text type="amountHero" color="inkMuted" aria-hidden>
+                –
+              </Text>
+              {/* On the phone, the months are the title of the page. */}
+              <Text color="inkMuted">{wide ? spanName(span) : 'Before your plan starts'}</Text>
+            </View>
+            {/* Under the first one on the phone, as with data. */}
+            <View aria-hidden style={!wide && styles.under}>
+              <Text color="inkMuted">{wide ? 'Lowest in this range' : 'Lowest'}</Text>
+              <Text type="heading" color="inkMuted" role="none">
+                –
+              </Text>
+              <Text type="small"> </Text>
+            </View>
+          </View>
+          {wide && (
+            <Text type="small" strong role="heading" aria-level={2}>
+              In and out each month
+            </Text>
+          )}
+          <EmptyChart span={span} now={now} title="Nothing to show yet" text={`Your plan starts in ${monthName(start.month)}.`} />
           {choice}
         </>
       )}
@@ -146,6 +172,7 @@ function StartFormSpace({ children }: { children: React.ReactNode }) {
 
 const useStyles = makeStyles(({ wide }) => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[20] },
+  under: { width: '100%' },
   about: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20], rowGap: space[4] },
   custom: { flexDirection: 'row', gap: space[12], maxWidth: wide ? 400 : undefined },
   month: { flex: 1 },

@@ -6,12 +6,14 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { chosen } from '../../ui/choice';
 import { makeStyles, radius, space, Stripes, Text, useMoved, useTheme } from '../../ui';
 import { CURRENCY, shortName } from '../items/items';
-import { IN, inWholeThousands, OUT, periodName, type Bar, type Span } from './overview';
+import { columnsOf, IN, inWholeThousands, OUT, periodName, type Bar, type Span } from './overview';
 
 const HEIGHT = { wide: 260, narrow: 190 };
 /** Bars don't get wider than this when there are only a few. */
 const WIDEST = 64;
 const GAP = 2;
+/** How much of an empty chart is above the line. */
+const EMPTY_ABOVE = 0.7;
 /** Of one character under a column. */
 const LETTER = 7;
 /** The phone has space for this many names. In a longer range, some are left out. */
@@ -50,8 +52,7 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
   const isProjected = ({ period }: PlanPeriod) => yearOf(period) > year;
   const planned = periods.filter((period) => !isProjected(period)).length;
   const projected = periods.length - planned;
-  const severalYears = yearOf(periods[0]!.period) !== yearOf(periods.at(-1)!.period);
-  const every = Math.ceil(periods.length / MOST_NAMES);
+  const names = namesUnder(periods.map(({ period }) => period), wide, shown);
 
   // The highlight slides to the picked column, and doesn't follow the mouse. In another range the bars move into the new ones, and new bars grow.
   const drawn = useRef(false);
@@ -62,13 +63,6 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
   const [above, below] = [useMoved(up * scale + 3 * GAP), useMoved(down * scale + 3 * GAP)];
   const upHeight = useAnimatedStyle(() => ({ height: above.value }));
   const downHeight = useAnimatedStyle(() => ({ height: below.value }));
-
-  const nameUnder = (period: string, i: number) => {
-    const isYear = period.length === 4;
-    if (!wide) return i % every > 0 && period !== shown ? ' ' : isYear ? `’${period.slice(2)}` : shortName(period)[0];
-    if (isYear || !severalYears) return isYear ? period : shortName(period);
-    return `${shortName(period)}\n${i === 0 || period.endsWith('-01') ? yearOf(period) : ' '}`;
-  };
 
   const columns = (
     <View style={styles.columns}>
@@ -96,7 +90,7 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
             <Animated.View style={[styles.down, pale && styles.pale, downHeight]}>{bars(OUT)}</Animated.View>
             <View style={[styles.name, on && styles.nameOn]}>
               <Text type="small" strong color={on ? 'onInk' : 'ink'} style={styles.center} numberOfLines={wide ? 2 : 1}>
-                {nameUnder(name, i)}
+                {names[i]}
               </Text>
             </View>
             {wide && (
@@ -139,6 +133,55 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
         {columns}
       </View>
     </ScrollView>
+  );
+}
+
+/** The names of months or years, short enough for their columns. */
+function namesUnder(periods: string[], wide: boolean, shown?: string): string[] {
+  const severalYears = yearOf(periods[0]!) !== yearOf(periods.at(-1)!);
+  const every = Math.ceil(periods.length / MOST_NAMES);
+  return periods.map((period, i) => {
+    const isYear = period.length === 4;
+    if (!wide) return i % every > 0 && period !== shown ? ' ' : isYear ? `’${period.slice(2)}` : shortName(period)[0]!;
+    if (isYear || !severalYears) return isYear ? period : shortName(period);
+    return `${shortName(period)}\n${i === 0 || period.endsWith('-01') ? yearOf(period) : ' '}`;
+  });
+}
+
+/** The chart of a range without data: its columns and the line stay, and a message is where the bars would be. */
+export function EmptyChart({ span, now, title, text }: { span: Span; now: string; title: string; text: string }) {
+  const styles = useStyles();
+  const { wide, scale } = useTheme();
+  const periods = columnsOf(span);
+  const names = namesUnder(periods, wide);
+  const height = (wide ? HEIGHT.wide : HEIGHT.narrow) * scale + 6 * GAP;
+  return (
+    <View>
+      <View style={[styles.message, { height: height * EMPTY_ABOVE }]}>
+        <Text strong style={styles.center}>
+          {title}
+        </Text>
+        <Text color="inkMuted" style={styles.center}>
+          {text}
+        </Text>
+      </View>
+      <View aria-hidden style={styles.columns}>
+        {periods.map((period, i) => (
+          <View key={period} style={[styles.column, styles.emptyColumn]}>
+            <View style={styles.line} />
+            <View style={{ height: height * (1 - EMPTY_ABOVE) }} />
+            {/* The space of the numbers, which are under the names when there is data. */}
+            {wide && <Text type="small"> </Text>}
+            <View style={styles.name}>
+              <Text type="small" strong color="inkMuted" style={styles.center} numberOfLines={wide ? 2 : 1}>
+                {names[i]}
+              </Text>
+            </View>
+            {now.startsWith(period) && <View style={styles.now} />}
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -218,6 +261,9 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   phase: { paddingHorizontal: space[8], paddingBottom: space[4] },
   center: { textAlign: 'center' },
   column: { flex: 1, alignItems: 'center', paddingTop: space[8], paddingBottom: space[12], borderRadius: radius.row },
+  // The space above a column is over the message here.
+  emptyColumn: { paddingTop: 0 },
+  message: { marginTop: space[8], alignItems: 'center', justifyContent: 'center', gap: space[4], paddingHorizontal: space[12] },
   projected: { position: 'absolute', top: 0, bottom: 0, right: 0, borderRadius: radius.row, backgroundColor: colors.page },
   highlight: { position: 'absolute', top: 0, bottom: 0, borderRadius: radius.row, backgroundColor: colors.accentTint },
   up: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', justifyContent: 'flex-end', gap: GAP, paddingBottom: GAP },
