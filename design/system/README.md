@@ -66,7 +66,7 @@ The same on every screen:
   - Time ranges: a `field` background.
   - Links and text buttons: `accent-text-hover`, or an underline when the accent isn't blue. Removing goes from `loss` to `on-loss-tint`.
   - Checkboxes and colors: a darker edge.
-- An open dropdown on desktop: a `field` background, `radius-field`, a 1px `button-quiet` edge and a tick at the chosen option. It opens at once. Phones, Firefox and Safari show their own list.
+- An open dropdown on desktop: a `field` background, `radius-field`, a 1px `button-quiet` edge and a tick at the chosen option. It opens at once. Phones show their own list.
 - Scroll bars on desktop: 6px wide, round, `control-edge`, and `ink-muted` under the mouse. No track and no arrows. Phones keep their own.
 - Motion: things move smoothly to their new place in about 0.3 seconds. See `Motion.md` for the times and the four places that move.
 
