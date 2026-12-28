@@ -1,6 +1,7 @@
 // The sync rules, tested with the real store of the app and the real server.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -643,6 +644,16 @@ describe('the server', () => {
     await server.stop();
     await server.query(`UPDATE meta SET value = '99' WHERE name = 'version'`);
     await expect(server.start()).rejects.toThrow('did not start');
+  });
+
+  test('stops although a browser keeps a connection it never used', async () => {
+    const unused = connect(server.port, 'localhost').on('error', () => {});
+    await new Promise((resolve) => unused.once('connect', resolve));
+    await server.query('SELECT 1'); // Time for the server to accept it.
+    const started = Date.now();
+    await server.stop();
+    expect(Date.now() - started).toBeLessThan(6_000);
+    unused.destroy();
   });
 
   test('never splits an edit over two pages', async () => {
