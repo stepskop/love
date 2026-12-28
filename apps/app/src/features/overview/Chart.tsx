@@ -20,18 +20,21 @@ interface ChartProps {
   periods: PlanPeriod[];
   /** Months after it are a projection. */
   year: number;
-  picked: string;
+  /** What the page is about. It can be only pointed at. */
+  shown: string;
+  picked: string | undefined;
   onPick(period: string): void;
+  onPoint(period: string, inside: boolean): void;
 }
 
 /**
  * Money in above the line and out below it, on one scale. On a wide screen, free money is written
  * under each column. On the phone all columns fit, and a finger can slide over them.
  */
-export function Chart({ periods, year, picked, onPick }: ChartProps) {
+export function Chart({ periods, year, shown, picked, onPick, onPoint }: ChartProps) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const slide = useSlide(periods, picked, onPick);
+  const slide = useSlide(periods, onPick);
   const height = wide ? HEIGHT.wide : HEIGHT.narrow;
   // Deductions can be more than the income of a month. There is nothing to draw then.
   const barsOf = (all: typeof IN, period: PlanPeriod) => all.map(([bar, size]) => [bar, Math.max(0, size(period))] as const).filter(([, minor]) => minor > 0);
@@ -48,7 +51,7 @@ export function Chart({ periods, year, picked, onPick }: ChartProps) {
 
   const nameUnder = (period: string, i: number) => {
     const isYear = period.length === 4;
-    if (!wide) return i % every > 0 && period !== picked ? ' ' : isYear ? `’${period.slice(2)}` : shortName(period)[0];
+    if (!wide) return i % every > 0 && period !== shown ? ' ' : isYear ? `’${period.slice(2)}` : shortName(period)[0];
     if (isYear || !severalYears) return isYear ? period : shortName(period);
     return `${shortName(period)}\n${i === 0 || period.endsWith('-01') ? yearOf(period) : ' '}`;
   };
@@ -57,7 +60,7 @@ export function Chart({ periods, year, picked, onPick }: ChartProps) {
     <View style={styles.columns}>
       {periods.map((period, i) => {
         const name = period.period;
-        const on = name === picked;
+        const on = name === shown;
         const pale = isProjected(period);
         const bars = (all: typeof IN) => barsOf(all, period).map(([bar, minor]) => <Segment key={bar} bar={bar} height={minor * scale} />);
         return (
@@ -65,9 +68,11 @@ export function Chart({ periods, year, picked, onPick }: ChartProps) {
             key={name}
             role="button"
             aria-label={`${periodName(name, year)}, ${pale ? 'projected ' : ''}free money ${formatMoney({ minor: period.freeMoney, currency: CURRENCY })}`}
-            {...chosen(on)}
+            {...chosen(name === picked)}
             onPress={() => onPick(name)}
-            style={[styles.column, { minWidth }, pale && [styles.projected, i === planned && styles.first, i === periods.length - 1 && styles.last], on && styles.on]}
+            onHoverIn={wide ? () => onPoint(name, true) : undefined}
+            onHoverOut={wide ? () => onPoint(name, false) : undefined}
+            style={[styles.column, { minWidth }, pale && [styles.projected, i === planned && styles.first, i === periods.length - 1 && styles.last], (on || name === picked) && styles.on]}
           >
             <View style={[styles.up, pale && styles.pale, { height: up * scale + 3 * GAP }]}>{bars(IN)}</View>
             <View style={styles.line} />
@@ -120,10 +125,10 @@ export function Chart({ periods, year, picked, onPick }: ChartProps) {
 }
 
 /** Picks the column under the finger. Moving up or down still scrolls the page. */
-function useSlide(periods: PlanPeriod[], picked: string, onPick: (period: string) => void) {
+function useSlide(periods: PlanPeriod[], onPick: (period: string) => void) {
   const latest = useRef({ periods, onPick });
   latest.current = { periods, onPick };
-  const last = useRef(picked);
+  const last = useRef('');
   const area = useRef({ x: 0, width: 1 });
   const view = useRef<ComponentRef<typeof View>>(null);
   const responder = useRef(

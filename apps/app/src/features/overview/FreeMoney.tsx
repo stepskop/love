@@ -17,7 +17,7 @@ const YEARS_AHEAD = 30;
 export function FreeMoney(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { overview, period, year, range, onRange, onPick, data } = page;
+  const { overview, period, chosen, year, range, onRange, onPick, onPoint, data } = page;
   const { periods, lowest, runsOut, byYear } = overview;
   const ranges: Option<RangeName>[] = [
     { value: '6', label: '6 months' },
@@ -63,11 +63,11 @@ export function FreeMoney(page: OverviewState) {
                 {byYear ? 'In and out each year' : 'In and out each month'}
               </Text>
               <Text type="small" color="inkSoft">
-                Click a {byYear ? 'year' : 'month'} to see where it goes. The list explains the colors.
+                Point at a {byYear ? 'year' : 'month'} to see where it goes, and click to keep it. The list explains the colors.
               </Text>
             </View>
           )}
-          <Chart periods={periods} year={year} picked={period.period} onPick={onPick} />
+          <Chart periods={periods} year={year} shown={period.period} picked={chosen?.period} onPick={onPick} onPoint={onPoint} />
           {!wide && <PeriodUnderChart {...page} />}
         </>
       ) : (
