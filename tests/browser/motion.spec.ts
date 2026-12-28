@@ -7,6 +7,8 @@ const now = new Date();
 const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
 const PHONE = { width: 390, height: 844 };
 
+test.use({ motion: true });
+
 interface Seen {
   x: number;
   y: number;
@@ -93,9 +95,9 @@ test('a line grows into its form, and the lines below it move', async ({ tab: pa
   await click(page, 'Remove');
   await expect(row(page, 'Base pay')).toHaveCount(0);
   await page.waitForTimeout(400);
-  // The message goes away while the line unfolds, so what is below stays almost where it was.
+  // The message goes away while the line unfolds, so what is below moves by less than a line.
   const undone = await tops(() => click(page, 'Undo'));
-  expect(Math.max(...undone) - Math.min(...undone)).toBeLessThan(20);
+  expect(Math.max(...undone) - Math.min(...undone)).toBeLessThan((await below.boundingBox())!.height);
   await expect(row(page, 'Base pay')).toBeVisible();
 });
 

@@ -7,6 +7,8 @@ import { sample } from '../../packages/core/src/sample';
 import { TestServer } from '../server';
 
 interface Fixtures {
+  /** Off by default. These tests fill in and save a form before it has unfolded, which no person can, and then miss a button that moves. */
+  motion: boolean;
   server: TestServer;
   /** Starts a separate browser with its own data, like another computer. */
   newBrowser: () => Promise<BrowserContext>;
@@ -15,16 +17,18 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+  motion: [false, { option: true }],
+
   server: async ({}, use) => {
     const server = await TestServer.start();
     await use(server);
     await server.remove();
   },
 
-  newBrowser: async ({ browser }, use, info) => {
+  newBrowser: async ({ browser, motion }, use, info) => {
     const started: BrowserContext[] = [];
     await use(async () => {
-      const context = await browser.newContext();
+      const context = await browser.newContext({ reducedMotion: motion ? 'no-preference' : 'reduce' });
       started.push(context);
       return context;
     });
