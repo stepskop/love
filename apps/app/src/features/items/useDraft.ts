@@ -24,5 +24,10 @@ export function useDraft<T extends object>(saved: T) {
     change: (part: Partial<T>) => setDraft({ ...draft, ...part }),
     /** Call it once the draft is saved. */
     settle: () => setFirst(draft),
+    /** Throws the changes away. */
+    reset: () => {
+      setFirst(saved);
+      setDraft(saved);
+    },
   };
 }

@@ -11,18 +11,16 @@ import { useSaving } from '../items/useSaving';
 interface StartFormProps {
   start: PlanStart;
   year: number;
-  notice?: string;
-  onChanged(unsaved: boolean): void;
   onSave(start: PlanStart): Promise<void>;
-  onCancel(): void;
+  onClose(): void;
 }
 
 /** What free money starts from. */
-export function StartForm({ start, year, notice, onChanged, onSave, onCancel }: StartFormProps) {
+export function StartForm({ start, year, onSave, onClose }: StartFormProps) {
   const styles = useStyles();
   const { draft, unsaved, change } = useDraft({ text: formatAmount({ minor: start.minor, currency: CURRENCY }), month: start.month });
-  const { busy, tried, problem, save } = useSaving(unsaved, onChanged);
   const minor = parseMoney(draft.text, CURRENCY)?.minor;
+  const { busy, tried, problem, save, cancel } = useSaving({ unsaved, save: minor === undefined ? undefined : () => onSave({ month: draft.month, minor }), onClose });
   return (
     <View style={styles.form}>
       <View style={styles.fields}>
@@ -40,7 +38,7 @@ export function StartForm({ start, year, notice, onChanged, onSave, onCancel }: 
           <MonthSelect label="At the beginning of" value={draft.month} year={year} onChange={(month) => change({ month })} hint="Earlier months aren’t counted." />
         </View>
       </View>
-      <FormButtons problem={problem ?? notice} busy={busy} onSave={() => save(minor !== undefined, () => onSave({ month: draft.month, minor: minor! }))} onCancel={onCancel} />
+      <FormButtons problem={problem} unsaved={unsaved} busy={busy} onSave={save} onCancel={cancel} />
     </View>
   );
 }

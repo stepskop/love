@@ -1,11 +1,12 @@
 import { planYear } from '@love/core';
-import { Link, usePathname, type Href } from 'expo-router';
+import { Link, router, usePathname, type Href } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { today } from '../../data/today';
 import { Icon, makeStyles, radius, size, space, Text, type IconName } from '../../ui';
+import { useFormsContext } from '../items/FormsProvider';
 
 interface Destination {
   name: string;
@@ -33,23 +34,31 @@ const isAt = (path: string, href: string) => (href === '/' ? path === '/' : path
 /** Opens another screen as it was left, with what was typed there. The address alone would start it again. */
 type Jump = (screen: string) => void;
 
-function pressed(href: string, path: string, here: boolean, jump: Jump): ComponentProps<typeof Link>['onPress'] {
+function pressed(href: Href & string, path: string, jump: Jump): ComponentProps<typeof Link>['onPress'] {
   return (event) => {
     if ('metaKey' in event && (event.metaKey || event.ctrlKey || event.shiftKey)) return; // A new tab or window.
-    if (here && path !== href) return; // From a form back to its list.
-    event.preventDefault();
-    if (!here) jump(href === '/' ? 'index' : href.slice(1));
+    event.preventDefault(); // The link itself would load the whole page again.
+    if (path === href) return;
+    if (isAt(path, href)) router.dismissTo(href); // From a form back to its list.
+    else jump(href === '/' ? 'index' : href.slice(1));
   };
 }
 
+/** Asks first when something on this screen isn't saved. */
+function useAsking(jump: Jump): Jump {
+  const { leave } = useFormsContext();
+  return (screen) => leave(() => jump(screen));
+}
+
 /** Navigation on wide screens. */
-export function TopNav({ jump }: { jump: Jump }) {
+export function TopNav(props: { jump: Jump }) {
   const styles = useStyles();
+  const jump = useAsking(props.jump);
   const path = usePathname();
   const link = ({ name, href }: Destination) => {
     const here = isAt(path, href);
     return (
-      <Link key={href} href={href} onPress={pressed(href, path, here, jump)} asChild>
+      <Link key={href} href={href} onPress={pressed(href, path, jump)} asChild>
         <Pressable role="link" aria-current={here ? 'page' : undefined} style={here ? styles.here : styles.link}>
           <Text type="bodyStrong" color={here ? 'onInk' : 'inkSoft'}>
             {name}
@@ -71,8 +80,9 @@ export function TopNav({ jump }: { jump: Jump }) {
 }
 
 /** Navigation on phones. */
-export function TabBar({ jump }: { jump: Jump }) {
+export function TabBar(props: { jump: Jump }) {
   const styles = useStyles();
+  const jump = useAsking(props.jump);
   const path = usePathname();
   const { bottom } = useSafeAreaInsets();
   return (
@@ -81,7 +91,7 @@ export function TabBar({ jump }: { jump: Jump }) {
         const here = [href, ...also].some((one) => isAt(path, one));
         const color = here ? 'accentText' : 'inkSoft';
         return (
-          <Link key={href} href={href} onPress={pressed(href, path, here, jump)} asChild>
+          <Link key={href} href={href} onPress={pressed(href, path, jump)} asChild>
             <Pressable role="link" aria-current={here ? 'page' : undefined} style={styles.tab}>
               <Icon name={icon} color={color} />
               <Text type="caption" color={color} numberOfLines={1}>

@@ -1,7 +1,7 @@
 import { addMonths, formatMoney, monthsBetween, type Month } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, FilterPills, makeStyles, Note, Select, space, Text, useTheme, type Option } from '../../ui';
+import { Amount, Button, Card, FilterPills, makeStyles, Note, Saved, Select, space, Text, useTheme, type Option } from '../../ui';
 import { CURRENCY, monthName } from '../items/items';
 import { Chart, hasProjection, Legend } from './Chart';
 import { periodName, type RangeName } from './overview';
@@ -89,7 +89,8 @@ function Custom({ custom, onCustom, start, year }: OverviewState) {
   );
 }
 
-function Explanation({ overview: { periods, byYear }, start, year, editing, notice, onChanged, saveStart, close, onEdit }: OverviewState) {
+function Explanation({ overview: { periods, byYear }, start, year, editing, saved, saveStart, close, onEdit }: OverviewState) {
+  const styles = useStyles();
   const starts = `It starts from ${formatMoney({ minor: start.minor, currency: CURRENCY })} on 1 ${monthName(start.month)}.`;
   return (
     <View>
@@ -99,10 +100,13 @@ function Explanation({ overview: { periods, byYear }, start, year, editing, noti
       </Text>
       {editing?.what === 'start' ? (
         <StartFormSpace>
-          <StartForm start={start} year={year} notice={notice} onChanged={onChanged} onSave={saveStart} onCancel={close} />
+          <StartForm start={start} year={year} onSave={saveStart} onClose={close} />
         </StartFormSpace>
       ) : (
-        <Button label="Change what you start with" look="text" onPress={() => onEdit({ what: 'start' })} />
+        <View style={styles.change}>
+          <Button label="Change what you start with" look="text" onPress={() => onEdit({ what: 'start' })} />
+          {saved === 'start' && <Saved />}
+        </View>
       )}
     </View>
   );
@@ -118,4 +122,5 @@ const useStyles = makeStyles(({ wide }) => ({
   custom: { flexDirection: 'row', gap: space[12], maxWidth: wide ? 400 : undefined },
   month: { flex: 1 },
   form: { marginTop: space[20] },
+  change: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16] },
 }));

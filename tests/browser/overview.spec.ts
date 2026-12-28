@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { click, expect, fill, sampleYear, seed, test } from './fixtures';
+import { answer, click, expect, fill, sampleYear, seed, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -71,7 +71,7 @@ test('one-time spending is added, changed and removed in its month', async ({ ta
 
   // Another month would lose what is typed.
   await column(page, 'May').click();
-  await expect(page.getByText('Save or cancel your changes first.')).toBeVisible();
+  await answer(page, 'Keep editing');
   await click(page, 'Save');
   await expect(page.getByText('Your free money runs out in March.')).toBeVisible();
   await expect(line(page, 'One-time spending').first()).toBeVisible();
@@ -98,6 +98,7 @@ test('free money starts from what you have', async ({ tab: page, server }) => {
   await expect(page.getByText('Enter a number, such as')).toBeVisible();
   await fill(page, { 'What you have in Kč': '50 000' });
   await click(page, 'Save');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await expect(page.getByText(`It starts from ${kc('50 000')} on 1 January ${year}.`)).toBeVisible();
   await expect(column(page, 'January')).toHaveAccessibleName(`January, free money ${kc('146 839')}`);
   // The taxes in use are saved in the same place, and stay.

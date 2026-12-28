@@ -10,19 +10,23 @@ import { useSaving } from '../items/useSaving';
 import type { SetupFormProps } from './TaxForm';
 import { rulesOf, TEMPLATES } from './taxes';
 
-type FormProps = Pick<SetupFormProps, 'notice' | 'onChanged' | 'onCancel'>;
+type FormProps = Pick<SetupFormProps, 'onClose'>;
 
 /** The name and the limit. Without `onRemove` the setup is in use. */
-export function SetupForm({ setup, notice, onChanged, onSave, onCancel, onRemove }: FormProps & Pick<SetupFormProps, 'setup' | 'onSave'> & { onRemove?(): Promise<void> }) {
+export function SetupForm({ setup, onSave, onRemove, onClose }: FormProps & Pick<SetupFormProps, 'setup' | 'onSave'> & { onRemove?(): Promise<void> }) {
   const { draft, unsaved, change } = useDraft({
     name: setup.name,
     limit: setup.yearlyIncomeLimit === undefined ? '' : formatAmount({ minor: setup.yearlyIncomeLimit, currency: CURRENCY }),
   });
   const { name, limit } = draft;
-  const { busy, tried, problem, save, remove } = useSaving(unsaved, onChanged);
   const minor = parseMoney(limit, CURRENCY)?.minor;
   const none = limit.trim() === '';
   const right = none || (minor !== undefined && minor >= 0);
+  const { busy, tried, problem, save, remove, cancel } = useSaving({
+    unsaved,
+    save: name.trim() !== '' && right ? () => onSave({ ...setup, name: name.trim(), yearlyIncomeLimit: none ? undefined : minor }) : undefined,
+    onClose,
+  });
   return (
     <Card title="Edit setup">
       <Field label="Setup name" value={name} onChangeText={(name) => change({ name })} error={tried && !name.trim() ? 'Enter a name' : undefined} />
@@ -40,10 +44,11 @@ export function SetupForm({ setup, notice, onChanged, onSave, onCancel, onRemove
         </Text>
       )}
       <FormButtons
-        problem={problem ?? notice}
+        problem={problem}
+        unsaved={unsaved}
         busy={busy}
-        onSave={() => save(name.trim() !== '' && right, () => onSave({ ...setup, name: name.trim(), yearlyIncomeLimit: none ? undefined : minor }))}
-        onCancel={onCancel}
+        onSave={save}
+        onCancel={cancel}
         remove="Remove this setup"
         onRemove={onRemove && (() => remove(onRemove))}
       />
@@ -52,19 +57,20 @@ export function SetupForm({ setup, notice, onChanged, onSave, onCancel, onRemove
 }
 
 /** From when to use a setup. */
-export function UseForm({ setup, year, notice, onChanged, onCancel, onUse }: FormProps & Pick<SetupFormProps, 'setup' | 'year'> & { onUse(from: Month): Promise<void> }) {
+export function UseForm({ setup, year, onUse, onClose }: FormProps & Pick<SetupFormProps, 'setup' | 'year'> & { onUse(from: Month): Promise<void> }) {
   const [from, setFrom] = useState<Month>(`${year}-01`);
-  const { busy, problem, save } = useSaving(from !== `${year}-01`, onChanged);
+  const unsaved = from !== `${year}-01`;
+  const { busy, problem, save, cancel } = useSaving({ unsaved, save: () => onUse(from), onClose });
   return (
     <Card title={`Use ${setup.name}`}>
       <MonthSelect label="From" value={from} year={year} onChange={setFrom} hint="Months before keep the taxes they had." />
-      <FormButtons problem={problem ?? notice} save="Use this setup" busy={busy} onSave={() => save(true, () => onUse(from))} onCancel={onCancel} />
+      <FormButtons problem={problem} unsaved={unsaved} save="Use this setup" busy={busy} onSave={save} onCancel={cancel} />
     </Card>
   );
 }
 
 /** A copy of a template or of another setup. */
-export function NewSetupForm({ setups, notice, onChanged, onCancel, onAdd }: FormProps & { setups: SetupFormProps['setup'][]; onAdd(fields: { name: string; taxes: TaxRules }): Promise<void> }) {
+export function NewSetupForm({ setups, onAdd, onClose }: FormProps & { setups: SetupFormProps['setup'][]; onAdd(fields: { name: string; taxes: TaxRules }): Promise<void> }) {
   const sources = [
     ...setups.map((setup) => ({ label: `${setup.name}, as you have it`, name: `${setup.name} 2`, taxes: rulesOf(setup) })),
     ...TEMPLATES.map(({ template }) => ({ label: `${template.name}, as it comes with Love`, name: template.name, taxes: rulesOf(template) })),
@@ -72,18 +78,24 @@ export function NewSetupForm({ setups, notice, onChanged, onCancel, onAdd }: For
   ];
   const [at, setAt] = useState(0);
   const [typed, setTyped] = useState<string>();
-  const { busy, tried, problem, save } = useSaving(typed !== undefined || at !== 0, onChanged);
   const name = typed ?? sources[at]!.name;
+  const unsaved = typed !== undefined || at !== 0;
+  const { busy, tried, problem, save, cancel } = useSaving({
+    unsaved,
+    save: name.trim() === '' ? undefined : () => onAdd({ name: name.trim(), taxes: sources[at]!.taxes }),
+    onClose,
+  });
   return (
     <Card title="New setup">
       <Select label="Copy from" value={String(at)} options={sources.map(({ label }, i) => ({ value: String(i), label }))} onChange={(value) => setAt(Number(value))} />
       <Field label="Setup name" value={name} onChangeText={setTyped} error={tried && !name.trim() ? 'Enter a name' : undefined} />
       <FormButtons
-        problem={problem ?? notice}
+        problem={problem}
+        unsaved={unsaved}
         save="Add setup"
         busy={busy}
-        onSave={() => save(name.trim() !== '', () => onAdd({ name: name.trim(), taxes: sources[at]!.taxes }))}
-        onCancel={onCancel}
+        onSave={save}
+        onCancel={cancel}
       />
     </Card>
   );

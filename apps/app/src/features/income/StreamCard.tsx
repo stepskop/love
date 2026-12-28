@@ -1,13 +1,13 @@
 import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, IncomeMark, ListRow, makeStyles, PickRow, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, IncomeMark, ListRow, makeStyles, PickRow, Saved, space, Text, useTheme } from '../../ui';
 import { CURRENCY, firstAmount } from '../items/items';
 import { delayName, describeIncome, yearTotals, type Stream } from './income';
 import type { Open } from './open';
 
 /** A stream with its items. */
-export function StreamCard({ stream, year, open, onOpen }: { stream: Stream; year: number; open?: Open; onOpen(open: Open): void }) {
+export function StreamCard({ stream, year, open, saved, onOpen }: { stream: Stream; year: number; open?: Open; saved?: string; onOpen(open: Open): void }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const total = yearTotals([stream], year);
@@ -17,6 +17,7 @@ export function StreamCard({ stream, year, open, onOpen }: { stream: Stream; yea
         <Text type="heading" style={styles.name}>
           {stream.name}
         </Text>
+        {saved === stream.id && <Saved />}
         <Text color="inkSoft">{formatMoney({ minor: total.invoiced, currency: CURRENCY })} a year</Text>
       </View>
       {stream.paidAfter > 0 && (
@@ -32,6 +33,7 @@ export function StreamCard({ stream, year, open, onOpen }: { stream: Stream; yea
               name: item.name,
               detail: describeIncome(item, year),
               mark: <IncomeMark reachesBank={item.reachesBank} />,
+              saved: saved === item.id,
               onPress: () => onOpen({ what: 'item', id: item.id }),
               children: <Amount money={{ minor: firstAmount(item, year), currency: CURRENCY }} />,
             };

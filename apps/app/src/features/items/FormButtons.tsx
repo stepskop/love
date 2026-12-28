@@ -3,8 +3,10 @@ import { View } from 'react-native';
 import { Button, makeStyles, space, Text } from '../../ui';
 
 interface FormButtonsProps {
-  /** Why nothing was saved, or another form can't be opened. */
+  /** Why nothing was saved. */
   problem?: string;
+  /** Something was changed since the form opened. */
+  unsaved: boolean;
   save?: string;
   busy: boolean;
   onSave(): void;
@@ -14,7 +16,7 @@ interface FormButtonsProps {
 }
 
 /** The end of a form. */
-export function FormButtons({ problem, save = 'Save', busy, onSave, onCancel, remove = 'Remove', onRemove }: FormButtonsProps) {
+export function FormButtons({ problem, unsaved, save = 'Save', busy, onSave, onCancel, remove = 'Remove', onRemove }: FormButtonsProps) {
   const styles = useStyles();
   return (
     <>
@@ -26,6 +28,11 @@ export function FormButtons({ problem, save = 'Save', busy, onSave, onCancel, re
       <View style={styles.buttons}>
         <Button label={save} look="main" disabled={busy} onPress={onSave} />
         <Button label="Cancel" disabled={busy} onPress={onCancel} />
+        {unsaved && (
+          <Text type="small" color="inkSoft">
+            Unsaved changes
+          </Text>
+        )}
         {onRemove && <Button label={remove} look="remove" disabled={busy} onPress={onRemove} />}
       </View>
     </>

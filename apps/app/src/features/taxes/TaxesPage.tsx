@@ -7,6 +7,7 @@ import { messageOf } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { Amount, Button, Card, ChoiceCard, ListRow, makeStyles, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf, whole } from '../items/items';
+import { useFormsContext } from '../items/FormsProvider';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { attempt, type PlanData } from '../plan/plan';
@@ -21,8 +22,9 @@ const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 export function TaxesPage() {
   const { data, error, year } = useTaxes();
   const { wide } = useTheme();
+  const { leave } = useFormsContext();
   return (
-    <Page title="Taxes" above={!wide && <BackLink label="More" onPress={() => router.navigate('/more')} />}>
+    <Page title="Taxes" above={!wide && <BackLink label="More" onPress={() => leave(() => router.navigate('/more'))} />}>
       {error !== undefined && (
         <Text role="alert" color="loss">
           {error}
@@ -142,7 +144,10 @@ function Total({ taxes: { last, total, perMonth }, year }: { taxes: YearOfTaxes;
   );
 }
 
-const Compare = () => <Button label="Compare tax setups" look="text" onPress={() => router.push('/taxes/setups')} />;
+function Compare() {
+  const { leave } = useFormsContext();
+  return <Button label="Compare tax setups" look="text" onPress={() => leave(() => router.push('/taxes/setups'))} />;
+}
 
 function Payments({ payments, year }: { payments: TaxEntry[]; year: number }) {
   if (payments.length === 0) return <Text color="inkSoft">You have nothing to pay yourself in the next 18 months.</Text>;

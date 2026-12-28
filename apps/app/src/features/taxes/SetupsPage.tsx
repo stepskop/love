@@ -2,7 +2,7 @@ import { formatMoney } from '@love/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { Amount, Badge, Button, Card, ListRow, makeStyles, PickRow, Progress, radius, space, Text, useTheme } from '../../ui';
+import { Amount, Badge, Button, Card, ListRow, makeStyles, PickRow, Progress, radius, Saved, space, Text, useTheme } from '../../ui';
 import { CURRENCY, whole } from '../items/items';
 import { Messages } from '../items/Messages';
 import type { Param } from '../items/useForms';
@@ -51,7 +51,7 @@ export function SetupsPage({ param }: { param: Param }) {
             <Setup {...page} setup={page.setup} />
           </View>
         )}
-        {wide && <View style={styles.form}>{form?.content}</View>}
+        {wide && <View style={styles.form}>{form?.content ?? (page.setup && <Text color="inkSoft">Pick a tax or a shared value to change it.</Text>)}</View>}
       </View>
       {loaded && <Button label="New setup" look="outline" wide={!wide} onPress={() => onOpen({ what: 'new' })} />}
     </Page>
@@ -70,6 +70,7 @@ function SetupCard({ setup, inUse, result, problem, page }: SetupsPageState['set
           {setup.name}
         </Text>
         {inUse && <Badge>In use</Badge>}
+        {page.saved === setup.id && <Saved />}
         {!wide && result && <Amount money={whole(result.taxes)} />}
       </View>
       {result ? (
@@ -99,13 +100,13 @@ function SetupCard({ setup, inUse, result, problem, page }: SetupsPageState['set
 }
 
 /** What the chosen setup is made of. */
-function Setup({ setup, setups, uses, year, open, onOpen }: SetupsPageState & { setup: NonNullable<SetupsPageState['setup']> }) {
+function Setup({ setup, setups, uses, year, open, saved, onOpen }: SetupsPageState & { setup: NonNullable<SetupsPageState['setup']> }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const result = setups.find((one) => one.setup.id === setup.id)?.result;
   const used = describeUse(uses, setup.id);
   const row = (what: 'tax' | 'value', key: string, name: string, detail: string, amount?: string) => {
-    const parts = { name, detail, children: amount, onPress: () => onOpen({ what, key }) };
+    const parts = { name, detail, children: amount, saved: saved === `${setup.id} ${what} ${key}`, onPress: () => onOpen({ what, key }) };
     return wide ? <PickRow key={key} {...parts} picked={open?.what === what && open.key === key} /> : <ListRow key={key} {...parts} />;
   };
   const { yearlyIncomeLimit: limit } = setup;

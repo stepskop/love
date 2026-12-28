@@ -1,34 +1,104 @@
-import { useEffect, useState } from 'react';
+import { useNavigation, usePreventRemove } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 
 import { messageOf } from '../../data/StoreProvider';
+import { useFormsContext, type UnsavedForm } from './FormsProvider';
 
-/** What small forms have in common: they say when they have unsaved changes, and why something wasn't saved. */
-export function useSaving(unsaved: boolean, onChanged: (unsaved: boolean) => void) {
+interface Saving {
+  unsaved: boolean;
+  /** Missing while something in the form is wrong. */
+  save: (() => Promise<void>) | undefined;
+  /** Save was pressed while something is wrong. */
+  onWrong?(): void;
+  /** After saving, removing and Cancel. `saved` is false when the changes are thrown away. */
+  onClose(saved: boolean): void;
+}
+
+/**
+ * How every form saves, removes and closes. While something isn't saved, leaving the form in any way
+ * asks first. Closing the browser tab does too, with the browser's own question.
+ */
+export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
+  const { add, leave } = useFormsContext();
+  const navigation = useNavigation();
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<string>();
-  useEffect(() => onChanged(unsaved), [unsaved]);
+  const running = useRef(false);
 
-  const run = async (action: () => Promise<void>, failed: string) => {
+  const mine = useRef<UnsavedForm>(undefined);
+
+  // The back button, the back gesture, and links that close this screen.
+  const allow = usePreventRemove(unsaved, ({ repeat }) => leave(repeat, true, mine.current));
+
+  const run = async (action: () => Promise<void>, failed: string): Promise<boolean> => {
+    if (running.current) return false;
+    running.current = true;
     setBusy(true);
     try {
       await action();
+      setProblem(undefined);
+      return true;
     } catch (error) {
       setProblem(`${failed} ${messageOf(error)}`);
+      return false;
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
+
+  const trySave = async (): Promise<boolean> => {
+    setTried(true);
+    if (!save) {
+      onWrong?.();
+      return false;
+    }
+    const saved = await run(save, 'This was not saved.');
+    if (saved) setTried(false);
+    return saved;
+  };
+
+  const close = (saved: boolean) => {
+    if (mine.current) mine.current.release();
+    onClose(saved);
+  };
+
+  // What the provider calls is always from the last render.
+  const last = useRef({ trySave, allow, onClose });
+  last.current = { trySave, allow, onClose };
+  useEffect(() => {
+    if (!unsaved) return;
+    const form: UnsavedForm = {
+      here: () => navigation.isFocused(),
+      save: () => last.current.trySave(),
+      release: () => {
+        remove();
+        last.current.allow();
+      },
+      close: (saved) => last.current.onClose(saved),
+    };
+    const remove = add(form);
+    mine.current = form;
+    return () => {
+      remove();
+      mine.current = undefined;
+    };
+  }, [unsaved]);
+
   return {
     busy,
     /** Save was pressed, so mistakes are shown. */
     tried,
     problem,
-    /** Nothing is saved while `ready` is false. */
-    save: (ready: boolean, action: () => Promise<void>) => {
-      setTried(true);
-      if (ready) void run(action, 'This was not saved.');
+    save: async () => {
+      if (await trySave()) close(true);
     },
-    remove: (action: () => Promise<void>) => void run(action, 'This was not removed.'),
+    remove: async (action: () => Promise<void>) => {
+      if (await run(action, 'This was not removed.')) close(true);
+    },
+    cancel: () => close(false),
+    /** For what is saved at once, without the Save button. */
+    now: (action: () => Promise<void>) => void run(action, 'This was not saved.'),
   };
 }

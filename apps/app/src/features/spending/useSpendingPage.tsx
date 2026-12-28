@@ -15,7 +15,7 @@ export function useSpendingPage(address: string | undefined, param: Param) {
   const { data, year, now, add, change, remove, ...rest } = useSpending();
   const { spending: items, streams, uses, unreadable } = data ?? NOTHING;
   const { wide } = useTheme();
-  const { move, onOpen, guard, create } = useForms<Open>('/spending', param, writeOpen);
+  const { move, onOpen, create, saved, showSaved } = useForms<Open>('/spending', param, writeOpen);
   const open = readOpen(address);
 
   const form = (): { title: string; content: ReactNode } | undefined => {
@@ -23,29 +23,24 @@ export function useSpendingPage(address: string | undefined, param: Param) {
     const item = open.what === 'item' ? items.find(({ id }) => id === open.id) : undefined;
     if (open.what === 'item' && !item) return { title: 'Not here any more', content: <Text color="inkSoft">This was removed, maybe on another device.</Text> };
     const group = open.what === 'new' ? open.group : undefined;
+    // The phone has it over the form already.
+    const title = item?.name ?? (group === undefined ? 'New one-time spending' : `New in ${group}`);
     return {
-      title: item?.name ?? (group === undefined ? 'New one-time spending' : `New in ${group}`),
+      title,
       content: (
         <SpendingForm
           key={writeOpen(open)}
-          {...guard}
           item={item}
           group={group}
           year={year}
           now={now}
-          onCancel={() => move(undefined)}
+          title={wide ? (item ? `Editing ${item.name}` : title) : undefined}
           onSave={async (fields) => {
             if (item) await change(item.id, fields);
-            else await create(open, (id) => add(id, fields));
-            move(undefined);
+            showSaved(item?.id ?? (await create(open, (id) => add(id, fields))));
           }}
-          onRemove={
-            item &&
-            (async () => {
-              await remove(item);
-              move(undefined);
-            })
-          }
+          onRemove={item && (() => remove(item))}
+          onClose={() => move(undefined)}
         />
       ),
     };
@@ -63,6 +58,7 @@ export function useSpendingPage(address: string | undefined, param: Param) {
     spending,
     sections: toSections(items, spending, year),
     open,
+    saved,
     onOpen,
     close: () => onOpen(undefined),
     form: form(),

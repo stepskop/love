@@ -31,14 +31,17 @@ test('light and dark follow the system until one is chosen, and the accent can c
 for (const width of [320, 390, 1280]) {
   test(`at ${width}px everything fits, and everything to tap is at least 44px high`, async ({ tab: page }) => {
     await page.setViewportSize({ width, height: 800 });
-    const problems = await page.evaluate(() => {
-      const all = [...document.querySelectorAll<HTMLElement>('button, input, select, [role=button], [role=checkbox]')];
-      const small = all.filter((element) => element.getBoundingClientRect().height < 44);
-      const outside = [...document.querySelectorAll<HTMLElement>('#root *')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1);
-      return { count: all.length, small: small.map((element) => element.outerHTML), outside: outside.map((element) => element.textContent) };
-    });
-    expect(problems.count).toBeGreaterThan(30);
-    expect(problems).toMatchObject({ small: [], outside: [] });
+    // The layout follows the new width a moment later.
+    await expect(async () => {
+      const problems = await page.evaluate(() => {
+        const all = [...document.querySelectorAll<HTMLElement>('button, input, select, [role=button], [role=checkbox]')];
+        const small = all.filter((element) => element.getBoundingClientRect().height < 44);
+        const outside = [...document.querySelectorAll<HTMLElement>('#root *')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1);
+        return { count: all.length, small: small.map((element) => element.outerHTML), outside: outside.map((element) => element.textContent) };
+      });
+      expect(problems.count).toBeGreaterThan(30);
+      expect(problems).toMatchObject({ small: [], outside: [] });
+    }).toPass({ timeout: 5_000 });
   });
 }
 
@@ -64,6 +67,21 @@ test('everything works from the keyboard, and shows where the focus is', async (
   await expect(box).toBeChecked();
   await page.keyboard.press('Enter');
   await expect(box).not.toBeChecked();
+});
+
+test('a dialog holds the keyboard until it is answered', async ({ tab: page }) => {
+  const open = button(page, 'Open a dialog');
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Save your changes?' });
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('Tab');
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
 });
 
 test('fields say what they are and what is wrong', async ({ tab: page }) => {
