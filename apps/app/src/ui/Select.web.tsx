@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { View } from 'react-native';
 
+import { FADE_MS } from './between';
+import { shades } from './colors';
 import { Icon } from './Icon';
 import { Labelled } from './Labelled';
 import type { SelectProps } from './Select.shared';
@@ -14,6 +16,7 @@ export function Select<T extends string>({ label, hint, error, value, options, o
   const theme = useTheme();
   const styles = useStyles();
   const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const { colors } = theme;
   const { fontFamily, fontSize } = textStyle('bodyStrong', theme);
   const edge = focused ? `2px solid ${colors.accent}` : error === undefined ? 'none' : `1px solid ${colors.loss}`;
@@ -28,6 +31,8 @@ export function Select<T extends string>({ label, hint, error, value, options, o
           disabled={disabled}
           onChange={(event) => onChange(event.target.value as T)}
           onFocus={() => setFocused(true)}
+          onPointerEnter={({ pointerType }) => setHovered(pointerType === 'mouse')}
+          onPointerLeave={() => setHovered(false)}
           onBlur={() => setFocused(false)}
           style={{
             ...(styles.field as object),
@@ -39,6 +44,9 @@ export function Select<T extends string>({ label, hint, error, value, options, o
             fontSize,
             textOverflow: 'ellipsis',
             opacity: 1,
+            cursor: disabled ? 'default' : 'pointer',
+            transition: `box-shadow ${FADE_MS}ms`,
+            boxShadow: hovered && !disabled ? `inset 0 0 0 999px ${shades(colors).quiet}` : 'none',
           }}
         >
           {options.map((option) => (

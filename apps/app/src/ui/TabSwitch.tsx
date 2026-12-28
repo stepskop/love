@@ -1,8 +1,9 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { chosen, type Option } from './choice';
 import { useMoved } from './motion';
+import { Press } from './Press';
 import { Text } from './Text';
 import { makeStyles } from './theme';
 import { radius, size, space } from './tokens';
@@ -31,11 +32,11 @@ export function TabSwitch<T extends string>({ label, value, options, onChange }:
       {options.map((option) => {
         const on = option.value === value;
         return (
-          <Pressable key={option.value} role="button" {...chosen(on)} onPress={() => onChange(option.value)} style={styles.tab}>
+          <Press hover={on ? 'none' : 'shade'} key={option.value} role="button" {...chosen(on)} onPress={() => onChange(option.value)} style={styles.tab}>
             <Text type="bodyStrong" color={on ? 'onInk' : 'ink'} style={styles.label}>
               {option.label}
             </Text>
-          </Pressable>
+          </Press>
         );
       })}
     </View>
@@ -50,7 +51,8 @@ export function FilterPills<T extends string>({ label, value, options, onChange 
       {options.map((option) => {
         const on = option.value === value;
         return (
-          <Pressable
+          <Press
+            hover={on ? 'none' : 'shade'}
             key={option.value}
             role="button"
             {...chosen(on)}
@@ -60,7 +62,7 @@ export function FilterPills<T extends string>({ label, value, options, onChange 
             <Text type="bodyStrong" color={on ? 'onInk' : 'ink'}>
               {option.label}
             </Text>
-          </Pressable>
+          </Press>
         );
       })}
     </View>

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { chosen } from './choice';
 import { Icon, type IconName } from './Icon';
 import { FadeIn, useMoved } from './motion';
+import { Press, PressText } from './Press';
 import { Text } from './Text';
 import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
@@ -24,20 +25,20 @@ interface RowProps {
 /** Name on the left, amount on the right, and a line under it. With `onPress` it can be changed, and says so. */
 export function ListRow({ name, detail, mark, children, saved = false, onPress }: RowProps & { onPress?(): void }) {
   const styles = useStyles();
-  const inside = (
+  const inside = (hovered: boolean) => (
     <>
       {mark}
       <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />
       {saved && <Saved />}
       <Right>{children}</Right>
-      {onPress && <EditMark />}
+      {onPress && <EditMark hovered={hovered} />}
     </>
   );
-  if (!onPress) return <View style={[styles.row, styles.line]}>{inside}</View>;
+  if (!onPress) return <View style={[styles.row, styles.line]}>{inside(false)}</View>;
   return (
-    <Pressable role="button" onPress={onPress} style={[styles.row, styles.line, styles.tall]}>
+    <Press hover="line" role="button" onPress={onPress} style={[styles.row, styles.line, styles.tall]}>
       {inside}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -52,13 +53,17 @@ interface PickRowProps extends RowProps {
 export function PickRow({ name, detail, mark, children, saved = false, picked = false, edit = false, onPress }: PickRowProps) {
   const styles = useStyles();
   return (
-    <Pressable role="button" {...(!edit && chosen(picked))} onPress={onPress} style={[styles.row, styles.pick, (picked || saved) && styles.picked]}>
-      {mark}
-      <Words name={name} detail={detail} color="inkSoft" strong />
-      {saved && <Saved />}
-      <Right>{children}</Right>
-      {edit && <EditMark />}
-    </Pressable>
+    <Press hover={picked || saved ? 'none' : 'shade'} role="button" {...(!edit && chosen(picked))} onPress={onPress} style={[styles.row, styles.pick, (picked || saved) && styles.picked]}>
+      {(hovered) => (
+        <>
+          {mark}
+          <Words name={name} detail={detail} color="inkSoft" strong />
+          {saved && <Saved />}
+          <Right>{children}</Right>
+          {edit && <EditMark hovered={hovered} />}
+        </>
+      )}
+    </Press>
   );
 }
 
@@ -75,7 +80,7 @@ interface ChoiceCardProps {
 export function ChoiceCard({ icon, name, detail, on = false, onPress }: ChoiceCardProps) {
   const styles = useStyles();
   return (
-    <Pressable role="button" {...chosen(on)} onPress={onPress} style={[styles.choice, on && styles.choiceOn]}>
+    <Press hover="edge" role="button" {...chosen(on)} onPress={onPress} style={[styles.choice, on && styles.choiceOn]}>
       {icon && <Icon name={icon} color="accentText" />}
       <View style={styles.words}>
         <Text type="bodyStrong">{name}</Text>
@@ -84,7 +89,7 @@ export function ChoiceCard({ icon, name, detail, on = false, onPress }: ChoiceCa
         </Text>
       </View>
       <Icon name="forward" />
-    </Pressable>
+    </Press>
   );
 }
 
@@ -117,14 +122,14 @@ function Drawn({ children }: { children: ReactNode }) {
 }
 
 /** At the end of a line that can be changed. The phone has no space for the word. */
-function EditMark() {
+function EditMark({ hovered }: { hovered: boolean }) {
   const styles = useStyles();
   const { wide } = useTheme();
   if (!wide) return <Icon name="forward" color="inkMuted" />;
   return (
-    <Text type="bodyStrong" color="accentText" style={styles.edit}>
+    <PressText hovered={hovered} type="bodyStrong" style={styles.edit}>
       Edit
-    </Text>
+    </PressText>
   );
 }
 

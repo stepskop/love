@@ -1,6 +1,4 @@
-import { Pressable } from 'react-native';
-
-import { Text } from './Text';
+import { Press, PressText } from './Press';
 import { makeStyles } from './theme';
 import { radius, size, space } from './tokens';
 
@@ -8,11 +6,13 @@ import { radius, size, space } from './tokens';
 export function FormulaChip({ name, onPress }: { name: string; onPress(): void }) {
   const styles = useStyles();
   return (
-    <Pressable role="button" aria-label={`Insert ${name}`} onPress={onPress} style={styles.chip}>
-      <Text type="formula" color="accentText">
-        {name}
-      </Text>
-    </Pressable>
+    <Press hover="none" role="button" aria-label={`Insert ${name}`} onPress={onPress} style={styles.chip}>
+      {(hovered) => (
+        <PressText hovered={hovered} type="formula">
+          {name}
+        </PressText>
+      )}
+    </Press>
   );
 }
 

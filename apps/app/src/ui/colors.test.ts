@@ -2,22 +2,17 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, test } from 'vitest';
 
 import { themeSource } from '../../../../scripts/theme.mjs';
-import { accentNames, colorsFor, type ColorName, type Mode } from './colors';
+import { accentNames, colorsFor, contrast, shades, type ColorName, type Mode } from './colors';
 
 const modes: Mode[] = ['light', 'dark'];
 const every = modes.flatMap((mode) => accentNames.map((accent) => [mode, accent] as const));
 
-/** Contrast as in WCAG 2. */
-function contrast(a: string, b: string): number {
-  const light = (hex: string) => {
-    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
-      const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const [high = 0, low = 0] = [light(a), light(b)].sort((x, y) => y - x);
-  return (high + 0.05) / (low + 0.05);
+/** A color with some of `shade` over it, which ends with how much. */
+function under(shade: string, color: string): string {
+  const parts = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  const much = Number.parseInt(shade.slice(7), 16) / 255;
+  const over = parts(shade);
+  return `#${parts(color).map((part, i) => Math.round(part + (over[i]! - part) * much).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** Text on what it is used on, from the usage texts in tokens.json and the components. */
@@ -28,7 +23,7 @@ const TEXT_ON: [ColorName, ColorName[]][] = [
   ['onInk', ['ink']],
   ['onAccent', ['accent']],
   ['accentText', ['page', 'card', 'accentTint']],
-  ['accentTextHover', ['page', 'card']],
+  ['accentTextHover', ['page', 'card', 'field', 'accentTint']], // `field` is behind a line under the mouse.
   ['profit', ['page', 'card']],
   ['loss', ['page', 'card']],
   ['onLossTint', ['lossTint']],
@@ -53,6 +48,23 @@ describe('colors', () => {
         .filter((result) => result.contrast < 4.5),
     );
     expect(hard).toEqual([]);
+  });
+
+  test.each(every)('%s %s: all text can be read under the mouse, and the background changes', (mode, accent) => {
+    const colors = colorsFor(mode, accent);
+    const { quiet, accent: strong } = shades(colors);
+    const pairs: [ColorName, ColorName, string][] = [
+      ['ink', 'field', quiet],
+      ['ink', 'buttonQuiet', quiet],
+      ['ink', 'page', quiet],
+      ['inkSoft', 'page', quiet],
+      ['inkSoft', 'card', quiet],
+      ['accentText', 'card', quiet],
+      ['onAccent', 'accent', strong],
+    ];
+    const hard = pairs.map(([text, on, shade]) => ({ pair: `${text} on ${on}`, contrast: contrast(colors[text], under(shade, colors[on])) })).filter((result) => result.contrast < 4.5);
+    expect(hard).toEqual([]);
+    expect(contrast(under(strong, colors.accent), colors.accent)).toBeGreaterThan(1.1);
   });
 
   test.each(every)('%s %s: the accent never changes profit and loss', (mode, accent) => {

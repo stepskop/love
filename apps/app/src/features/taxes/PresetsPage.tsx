@@ -1,8 +1,8 @@
 import { formatMoney, NO_TAXES, taxPresets, TAX_TEMPLATES_YEAR, type TaxPreset, type TaxYear } from '@love/core';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Amount, Badge, makeStyles, radius, space, Text } from '../../ui';
+import { Amount, Badge, makeStyles, Press, radius, space, Text } from '../../ui';
 import { CURRENCY, whole } from '../items/items';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
@@ -63,7 +63,7 @@ interface ChoiceProps {
 function Choice({ id, name, about, inUse, result, problem }: ChoiceProps) {
   const styles = useStyles();
   return (
-    <Pressable role="button" onPress={() => router.push(`/taxes/presets/${id}`)} style={styles.row}>
+    <Press hover="edge" role="button" onPress={() => router.push(`/taxes/presets/${id}`)} style={styles.row}>
       <View style={styles.words}>
         <View style={styles.name}>
           <Text type="subheading" role="none">
@@ -82,7 +82,7 @@ function Choice({ id, name, about, inUse, result, problem }: ChoiceProps) {
         </View>
       )}
       {problem !== undefined && <Text color="loss">{problem}</Text>}
-    </Pressable>
+    </Press>
   );
 }
 

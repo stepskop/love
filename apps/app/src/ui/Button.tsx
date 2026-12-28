@@ -1,7 +1,5 @@
-import { Pressable } from 'react-native';
-
 import type { ColorName } from './colors';
-import { Text } from './Text';
+import { Press, PressText, type Hover } from './Press';
 import { makeStyles } from './theme';
 import { radius, size } from './tokens';
 
@@ -29,14 +27,18 @@ const TEXT_COLOR: Record<Look, ColorName> = {
   remove: 'loss',
 };
 
+const HOVER: Record<Look, Hover> = { main: 'accent', quiet: 'shade', outline: 'shade', text: 'none', remove: 'none' };
+
 export function Button({ label, fullLabel, onPress, look = 'quiet', wide = false, disabled = false }: ButtonProps) {
   const styles = useStyles();
   return (
-    <Pressable role="button" aria-label={fullLabel} onPress={onPress} disabled={disabled} style={[styles.button, styles[look], wide && styles.wide, disabled && styles.disabled]}>
-      <Text type="bodyStrong" color={TEXT_COLOR[look]} style={styles.label}>
-        {label}
-      </Text>
-    </Pressable>
+    <Press hover={HOVER[look]} role="button" aria-label={fullLabel} onPress={onPress} disabled={disabled} style={[styles.button, styles[look], wide && styles.wide, disabled && styles.disabled]}>
+      {(hovered) => (
+        <PressText hovered={hovered && HOVER[look] === 'none'} type="bodyStrong" color={TEXT_COLOR[look]} style={styles.label}>
+          {label}
+        </PressText>
+      )}
+    </Press>
   );
 }
 

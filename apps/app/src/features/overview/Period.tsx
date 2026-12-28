@@ -1,7 +1,7 @@
 import type { PlanPeriod } from '@love/core';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Amount, Button, Card, FoldingList, Icon, LineOrForm, ListRow, makeStyles, Note, radius, size, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, FoldingList, Icon, LineOrForm, ListRow, makeStyles, Note, Press, radius, size, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf } from '../items/items';
 import { isTaxed } from '../taxes/taxes';
 import { SpendingForm } from '../spending/SpendingForm';
@@ -82,7 +82,8 @@ function Where({ overview, period, data, once }: OverviewState & { period: PlanP
 function Arrow({ to, name, year, onPick }: { to: string | undefined; name: 'back' | 'forward'; year: number; onPick(period: string): void }) {
   const styles = useStyles();
   return (
-    <Pressable
+    <Press
+      hover="shade"
       role="button"
       aria-label={to === undefined ? (name === 'back' ? 'Nothing before' : 'Nothing after') : periodName(to, year)}
       disabled={to === undefined}
@@ -90,7 +91,7 @@ function Arrow({ to, name, year, onPick }: { to: string | undefined; name: 'back
       style={[styles.arrow, to === undefined && styles.off]}
     >
       <Icon name={name} />
-    </Pressable>
+    </Press>
   );
 }
 
