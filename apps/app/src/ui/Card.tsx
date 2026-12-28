@@ -1,17 +1,25 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { fontFamily } from './fonts';
 import { Text } from './Text';
 import { makeStyles } from './theme';
 import { radius, space } from './tokens';
 
+interface CardProps {
+  title?: string;
+  /** Its number matters more than its title. */
+  quiet?: boolean;
+  /** As tall as the cards next to it. */
+  tall?: boolean;
+  children: ReactNode;
+}
+
 /** Holds one subject. Never put a card in a card. */
-export function Card({ title, tall = false, children }: { title?: string; /** As tall as the cards next to it. */ tall?: boolean; children: ReactNode }) {
+export function Card({ title, quiet = false, tall = false, children }: CardProps) {
   const styles = useStyles();
   return (
     <View style={[styles.card, tall && styles.tall]}>
-      {title !== undefined && <Text type="heading">{title}</Text>}
+      {title !== undefined && <Text type={quiet ? 'subheading' : 'heading'} aria-level={2}>{title}</Text>}
       {children}
     </View>
   );
@@ -33,7 +41,7 @@ export function Badge({ children, quiet = false }: { children: string; quiet?: b
   const styles = useStyles();
   return (
     <View style={[styles.badge, quiet && styles.quiet]}>
-      <Text type="small" color={quiet ? 'accentText' : 'onAccent'} style={styles.badgeText}>
+      <Text type="small" strong color={quiet ? 'accentText' : 'onAccent'}>
         {children}
       </Text>
     </View>
@@ -46,11 +54,10 @@ const useStyles = makeStyles(({ colors, wide }) => ({
     borderRadius: radius.card,
     paddingVertical: wide ? space[28] : space[20],
     paddingHorizontal: wide ? space[28] : space[16],
-    gap: space[20],
+    gap: wide ? space[20] : space[14],
   },
   tall: { flex: 1 },
   note: { padding: space[14], borderRadius: radius.field, backgroundColor: colors.lossTint },
   badge: { alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 10, borderRadius: radius.field, backgroundColor: colors.accent },
   quiet: { backgroundColor: colors.accentTint },
-  badgeText: { fontFamily: fontFamily[600] },
 }));

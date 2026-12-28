@@ -56,7 +56,7 @@ export function Summary({ spending, sections, year, wide, hasIncome, taxed }: Pi
               <Text type="bodyStrong" style={styles.name}>
                 Free to invest or save
               </Text>
-              <Amount type="amount" money={whole(perMonth.free)} color={perMonth.free < 0 ? 'loss' : 'profit'} />
+              <Amount type="heading" money={whole(perMonth.free)} color={perMonth.free < 0 ? 'loss' : 'profit'} />
             </View>
             <Text type="small" color="inkMuted">
               {taxed ? 'A month on average.' : 'A month on average. No taxes are taken off. You can set them up on the Taxes screen.'}

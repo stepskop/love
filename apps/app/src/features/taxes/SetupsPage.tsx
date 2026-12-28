@@ -45,9 +45,8 @@ export function SetupsPage({ param }: { param: Param }) {
   );
   const noTaxes = page.setup.id === NO_TAXES;
   return (
-    <Page title="Tax setups" above={<BackLink label="Taxes" onPress={() => router.dismissTo('/taxes')} />} beside={wide && loaded && more}>
+    <Page title="Tax setups" intro={income !== undefined && income > 0 ? `The same ${money(income)} of income, taxed in different ways.` : undefined} above={<BackLink label="Taxes" onPress={() => router.dismissTo('/taxes')} />} beside={wide && loaded && more}>
       {!loaded && <Text role="status">{error ?? 'Opening your data…'}</Text>}
-      {income !== undefined && income > 0 && <Text color="inkSoft">The same {money(income)} of income, taxed in different ways.</Text>}
       <Messages {...page} />
       {alone && <View style={styles.alone}>{form?.content}</View>}
       <View style={layout.cards}>

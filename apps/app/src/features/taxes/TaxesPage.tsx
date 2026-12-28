@@ -131,7 +131,7 @@ function Total({ taxes: { last, total, perMonth }, year }: { taxes: YearOfTaxes;
   return (
     <View>
       <Text color="inkMuted">Taxes, {last?.setup.name ?? `none in ${year}`}</Text>
-      <Text type="heading">{formatMoney(whole(perMonth))} a month</Text>
+      <Text type="amount">{formatMoney(whole(perMonth))} a month</Text>
       <Text color="inkMuted">
         {money(total)} for {year}
       </Text>

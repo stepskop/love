@@ -32,19 +32,21 @@ export function textStyle(type: TextType, theme: Theme): TextStyle {
 export interface TextProps extends NativeTextProps {
   type?: TextType;
   color?: ColorName;
+  /** Makes `small` and `caption` stand out. Other sizes have a strong type of their own. */
+  strong?: boolean;
 }
 
 const HEADINGS: Partial<Record<TextType, number>> = { title: 1, heading: 2, subheading: 3 };
 
-/** All text in the app. A title or heading is one for screen readers too. */
-export function Text({ type = 'body', color = 'ink', style, ...props }: TextProps) {
+/** All text in the app. A title or heading is one for screen readers too, unless its role is "none". */
+export function Text({ type = 'body', color = 'ink', strong = false, style, ...props }: TextProps) {
   const theme = useTheme();
   const level = HEADINGS[type];
   return (
     <NativeText
-      {...(level !== undefined && { role: 'heading' as const, 'aria-level': level })}
+      {...(level !== undefined && props.role !== 'none' && { role: 'heading' as const, 'aria-level': level })}
       {...props}
-      style={[textStyle(type, theme), { color: theme.colors[color] }, style]}
+      style={[textStyle(type, theme), { color: theme.colors[color] }, strong && { fontFamily: fontFamily[600] }, style]}
     />
   );
 }

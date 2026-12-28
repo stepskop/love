@@ -26,16 +26,26 @@ export function SetupCard({ name, about, year, result, problem, inUse, picked, s
   const styles = useStyles();
   const { wide } = useTheme();
   const comparing = onPress !== undefined;
+  const marks = (
+    <>
+      {inUse && <Badge>In use</Badge>}
+      {saved && <Saved />}
+    </>
+  );
+  // On the phone, both fit on one line when they are small.
+  const small = !wide && comparing;
   const inside = (
     <>
       <View>
         <View style={styles.row}>
-          <Text type="bodyStrong" style={styles.name}>
-            {name}
-          </Text>
-          {inUse && <Badge>In use</Badge>}
-          {saved && <Saved />}
-          {!wide && comparing && result && <Amount money={whole(result.taxes)} />}
+          <View style={styles.name}>
+            <Text type="subheading" role="none" style={styles.shrink}>
+              {name}
+            </Text>
+            {!wide && marks}
+          </View>
+          {wide && marks}
+          {!wide && comparing && result && <Amount type="heading" money={whole(result.taxes)} />}
         </View>
         <Text type="small" color="inkMuted">
           {about}
@@ -51,8 +61,10 @@ export function SetupCard({ name, about, year, result, problem, inUse, picked, s
           )}
           {comparing && <Progress label={`${name}, share of income`} value={Math.min(1, result.shareOfIncome)} />}
           <View style={!wide && styles.row}>
-            {comparing && <Text color="inkMuted">{result.taxes === 0 ? '0' : (result.shareOfIncome * 100).toFixed(1)}% of income</Text>}
-            <Text type="bodyStrong">You keep {formatMoney(whole(result.keptPerMonth))} a month</Text>
+            {comparing && <Text type={small ? 'small' : 'body'} color="inkSoft">{result.taxes === 0 ? '0' : (result.shareOfIncome * 100).toFixed(1)}% of income</Text>}
+            <Text type={small ? 'small' : 'bodyStrong'} strong={small}>
+              You keep {formatMoney(whole(result.keptPerMonth))} a month
+            </Text>
           </View>
           {result.leftToLimit !== undefined && result.leftToLimit < 0 && (
             <Text type="small" color="loss">
@@ -80,7 +92,7 @@ export function SetUpCard({ onPress }: { onPress(): void }) {
   return (
     <Pressable role="button" onPress={onPress} style={styles.card}>
       <View>
-        <Text type="bodyStrong" color="accentText">
+        <Text type="subheading" role="none" color="accentText">
           Set up taxes
         </Text>
         <Text type="small" color="inkMuted">
@@ -96,8 +108,8 @@ export function SetUpCard({ onPress }: { onPress(): void }) {
 const useStyles = makeStyles(({ colors, wide }) => ({
   card: {
     ...(wide && { flexGrow: 1, flexShrink: 1, flexBasis: 250 }),
-    gap: space[12],
-    padding: wide ? space[20] : space[16],
+    gap: wide ? space[12] : space[8],
+    padding: wide ? space[20] : space[14],
     borderWidth: 2,
     borderColor: colors.card,
     borderRadius: radius.card,
@@ -105,5 +117,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   },
   picked: { borderColor: colors.accent },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space[12] },
-  name: { flex: 1 },
+  name: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[8] },
+  shrink: { flexShrink: 1 },
 }));

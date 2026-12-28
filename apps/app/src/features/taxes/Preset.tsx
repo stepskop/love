@@ -43,7 +43,7 @@ function Explained({ number, name, why, source }: ExplainedNumber) {
   const styles = useStyles();
   return (
     <View style={styles.line}>
-      <Text type="bodyStrong" style={styles.number}>
+      <Text type="heading" role="none" style={styles.number}>
         {whole(number)}
       </Text>
       <View style={styles.words}>

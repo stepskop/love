@@ -80,7 +80,9 @@ function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, 
   const isYear = name.length === 4;
   return (
     <View style={styles.once}>
-      <Text type="subheading">One-time spending</Text>
+      <Text type="bodyStrong" role="heading" aria-level={3}>
+        One-time spending
+      </Text>
       {open ? (
         <SpendingForm
           key={form.id ?? 'new'}
@@ -113,7 +115,7 @@ const withoutMonth = <T extends { month: string }>({ month: _, ...item }: T) => 
 const useStyles = makeStyles(({ colors, wide }) => ({
   line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space[16], paddingVertical: space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
   added: wide ? {} : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space[16] },
-  once: { gap: space[8], ...(wide && { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space[20] }) },
+  once: { gap: space[8], marginTop: wide ? 0 : space[8], ...(wide && { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space[20] }) },
   move: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: size.touch, height: size.touch, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field },
   off: { opacity: 0.4 },
