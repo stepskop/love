@@ -120,7 +120,7 @@ function Once({ name, overview, once, start, now, year, editing, saved, onEdit, 
       month={firstMonthOf(name, overview.shown?.from ?? start.month)}
       year={isYear ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
       now={now}
-      title={item ? `Editing ${item.name}` : 'New one-time spending'}
+      title={item ? `Editing ${item.name}` : 'New one-time expense'}
       onSave={(fields) => saveOnce(item?.id, fields)}
       onRemove={item && (() => removeOnce(item))}
       onClose={close}
@@ -129,7 +129,7 @@ function Once({ name, overview, once, start, now, year, editing, saved, onEdit, 
   return (
     <View style={styles.once}>
       <Text type="bodyStrong" role="heading" aria-level={wide ? 3 : 2}>
-        {wide ? 'One-time spending' : `One-time spending in ${periodName(name, year, overview.shown)}`}
+        {wide ? 'One-time expenses' : `One-time expenses in ${periodName(name, year, overview.shown)}`}
       </Text>
       <View>
         {/* Another month has its own lines. */}
@@ -143,7 +143,7 @@ function Once({ name, overview, once, start, now, year, editing, saved, onEdit, 
           ))}
           {form && form.id === undefined && formOf()}
         </FoldingList>
-        {!(form && form.id === undefined) && <Button label="Add one-time spending" look="text" onPress={() => onEdit({ what: 'once' })} />}
+        {!(form && form.id === undefined) && <Button label="Add one-time expense" look="text" onPress={() => onEdit({ what: 'once' })} />}
       </View>
     </View>
   );

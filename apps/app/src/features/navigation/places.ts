@@ -9,10 +9,10 @@ export interface Place {
 }
 
 export const OVERVIEW: Place = { name: 'Overview', href: '/', icon: 'overview' };
-export const INCOME: Place = { name: 'Income', href: '/income', icon: 'income' };
+export const INCOME: Place = { name: 'Incomes', href: '/income', icon: 'income' };
 export const INVOICES: Place = { name: 'Invoices', href: '/invoices', icon: 'invoices' };
 export const TAXES: Place = { name: 'Taxes', href: '/taxes', icon: 'taxes' };
-export const SPENDING: Place = { name: 'Spending', href: '/spending', icon: 'spending' };
+export const SPENDING: Place = { name: 'Expenses', href: '/expenses', icon: 'spending' };
 export const INVESTMENTS: Place = { name: 'Investments', href: '/investments', icon: 'investments' };
 export const SETTINGS: Place = { name: 'Settings', href: '/settings', icon: 'settings' };
 

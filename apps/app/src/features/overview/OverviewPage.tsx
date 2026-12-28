@@ -33,7 +33,7 @@ function Empty() {
         <Text color="inkMuted">Add what you earn and spend. Love then shows what is left every month.</Text>
         <View style={styles.buttons}>
           <Button label="Add income" look="main" onPress={() => router.navigate('/income')} />
-          <Button label="Add spending" onPress={() => router.navigate('/spending')} />
+          <Button label="Add expenses" onPress={() => router.navigate('/expenses')} />
         </View>
       </Card>
     </Page>

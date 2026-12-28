@@ -12,7 +12,7 @@ import { space, Text, ThemeProvider, useTheme } from '../ui';
 import { useAppFonts } from '../ui/fonts';
 
 /** A screen that isn't here is never shown. */
-const SCREENS = ['index', 'income', 'invoices', 'taxes', 'spending', 'investments', 'settings', 'components', '+not-found'];
+const SCREENS = ['index', 'income', 'invoices', 'taxes', 'expenses', 'investments', 'settings', 'components', '+not-found'];
 
 const appearance = readAppearance();
 

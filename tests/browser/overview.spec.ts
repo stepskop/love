@@ -49,7 +49,7 @@ test('free money, and where a month and a year go', async ({ tab: page, server }
   await expect(page.getByText('Plan', { exact: true })).toBeVisible();
   await expect(page.getByText('Projected', { exact: true })).toBeVisible();
   await column(page, String(year + 2)).click();
-  await expect(page.getByText('After taxes and spending, projected')).toBeVisible();
+  await expect(page.getByText('After taxes and expenses, projected')).toBeVisible();
   await expect(column(page, String(year + 2))).toBeVisible();
 
   await page.getByText('Lowest in this range').hover(); // Away from the chart.
@@ -102,7 +102,7 @@ test('pointing at a month shows it, and a click keeps it', async ({ tab: page, s
   await expect(end('April')).toBeVisible();
 
   // A form is about the chosen month.
-  await click(page, 'Add one-time spending');
+  await click(page, 'Add one-time expense');
   await column(page, 'June').hover();
   await expect(end('April')).toBeVisible();
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-04`);
@@ -120,10 +120,10 @@ test('the cards say what is left to the limit and what comes next', async ({ tab
   await expect(page.getByRole('heading', { name: 'Postpone income' })).toBeVisible();
 });
 
-test('one-time spending is added, changed and removed in its month', async ({ tab: page, server }) => {
+test('one-time expenses are added, changed and removed in its month', async ({ tab: page, server }) => {
   await open(page, server);
   await column(page, 'March').click();
-  await click(page, 'Add one-time spending');
+  await click(page, 'Add one-time expense');
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-03`);
   await fill(page, { Name: 'Car', 'Amount in Kč': '300 000' });
 
@@ -132,7 +132,7 @@ test('one-time spending is added, changed and removed in its month', async ({ ta
   await answer(page, 'Keep editing');
   await click(page, 'Save');
   await expect(page.getByText('Your free money runs out in March.')).toBeVisible();
-  await expect(line(page, 'One-time spending')).toContainText(kc('−300 000'));
+  await expect(line(page, 'One-time expenses')).toContainText(kc('−300 000'));
   await expect(page.getByRole('button', { name: /^Car / })).toContainText(kc('300 000'));
 
   await page.getByRole('button', { name: /^Car / }).click();
@@ -170,7 +170,7 @@ test('without any data it says what to do', async ({ tab: page, server }) => {
   await page.goto(server.url);
   await expect(page.getByRole('heading', { name: 'How much free money will you have?' })).toBeVisible();
   await click(page, 'Add income');
-  await expect(page.getByRole('heading', { name: 'Income streams' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Incomes' })).toBeVisible();
 });
 
 test('on a phone the months are changed with arrows, and everything fits', async ({ tab: page, server }) => {
@@ -184,7 +184,7 @@ test('on a phone the months are changed with arrows, and everything fits', async
   // All twelve months fit without scrolling to the side.
   const box = (await column(page, 'December').boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
-  await expect(page.getByText('One-time spending in February')).toBeVisible();
+  await expect(page.getByText('One-time expenses in February')).toBeVisible();
 
   // The ranges are under the chart in one line. Ten years are only on a computer.
   await expect(page.getByRole('button', { name: 'Next 10 years' })).toHaveCount(0);
@@ -204,6 +204,6 @@ test('on a phone the months are changed with arrows, and everything fits', async
   await page.mouse.up();
   await expect(title('February')).toBeVisible();
 
-  await click(page, 'Add one-time spending');
+  await click(page, 'Add one-time expense');
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-02`);
 });

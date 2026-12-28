@@ -47,9 +47,10 @@ love/
 └─ docs/
 ```
 
+- **Two names in the code are older than the ones on the screen.** An income (a client or a job) is a `stream`, and expenses are `spending`, also in the saved data (`income_stream`, `spending_item`). In the code, `expenses` means tax expenses, as in the setup of paušální výdaje. The owner renamed them on the screen in December 2026.
 - `ui` and `data` stay inside the app until a second app needs them.
 - `npm run build` writes `dist/server.cjs`, one file with the server and all its packages, and the web app next to it. `Dockerfile` puts both in an image.
-- Wide and narrow layouts are expected for Overview, Income, Invoices, Taxes, Spending and Investments. The other screens can adapt with one layout.
+- Wide and narrow layouts are expected for Overview, Incomes, Invoices, Taxes, Expenses and Investments. The other screens can adapt with one layout.
 
 ## Look of the app
 

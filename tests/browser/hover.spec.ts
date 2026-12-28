@@ -14,7 +14,7 @@ test('what can be pressed changes under the mouse, and changes back', async ({ t
   const line = row(page, 'Base pay');
   await expect(line).toBeVisible({ timeout: 15_000 });
 
-  for (const what of [page.getByRole('button', { name: 'New stream' }), page.getByRole('link', { name: 'Taxes' }), page.getByRole('link', { name: 'Settings' })]) {
+  for (const what of [page.getByRole('button', { name: 'New income' }), page.getByRole('link', { name: 'Taxes' }), page.getByRole('link', { name: 'Settings' })]) {
     expect(await shadow(what)).toBe('none');
     await what.hover();
     expect(await shadow(what)).not.toBe('none');
@@ -22,7 +22,7 @@ test('what can be pressed changes under the mouse, and changes back', async ({ t
     expect(await shadow(what)).toBe('none');
   }
   // The current place doesn't open anything.
-  const here = page.getByRole('link', { name: 'Income' });
+  const here = page.getByRole('link', { name: 'Incomes' });
   await here.hover();
   expect(await shadow(here)).toBe('none');
 

@@ -59,7 +59,7 @@ export const taxPresets: TaxPreset[] = [
       {
         number: '1 500 000 Kč',
         name: 'Yearly income limit',
-        why: 'For band 1, if at least 75% of your income has 60% or 80% expenses, like most trades. Otherwise it is 1 000 000 Kč, and 2 000 000 Kč if at least 75% has 80% expenses.',
+        why: 'For band 1, if at least 75% of your income has 60% or 80% tax expenses, like most trades. Otherwise it is 1 000 000 Kč, and 2 000 000 Kč if at least 75% has 80% tax expenses.',
         source: sources.flat,
       },
       { number: '20th', name: 'Day of payment', why: 'Every month. On a weekend or holiday, it is the next working day.', source: sources.flatPayments },
@@ -69,13 +69,13 @@ export const taxPresets: TaxPreset[] = [
   {
     id: 'expenses',
     template: taxTemplates.expenses,
-    short: 'For freelancers. A fixed share of income counts as expenses, and you pay tax from the rest.',
-    who: 'For freelancers who don’t want to keep receipts. A fixed share of your income counts as expenses, and you pay tax and insurance from the rest, your profit.',
+    short: 'For freelancers. A fixed share of income counts as tax expenses, and you pay tax from the rest.',
+    who: 'For freelancers who don’t want to keep receipts. A fixed share of your income counts as tax expenses, whatever you add under Expenses, and you pay tax and insurance from the rest, your profit.',
     numbers: [
       {
         number: '60%',
-        name: 'Expenses, a share of income',
-        why: 'For most trades, up to 1 200 000 Kč of expenses a year. Other work has its own share: 80% for crafts and farming, 40% for other independent work, and 30% for renting out business property.',
+        name: 'Tax expenses, a share of income',
+        why: 'For most trades, up to 1 200 000 Kč of tax expenses a year. Other work has its own share: 80% for crafts and farming, 40% for other independent work, and 30% for renting out business property.',
         source: sources.selfEmployed,
       },
       { number: '15% and 23%', name: 'Income tax', why: '15% of profit, and 23% of the part above 1 859 868 Kč a year, which is 36 average wages.', source: sources.higherRate },

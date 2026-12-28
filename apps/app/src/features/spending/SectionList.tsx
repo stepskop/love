@@ -39,10 +39,10 @@ export function SectionList({ section, year, wide, open, saved, onOpen, form }: 
       {!wide && (
         <View style={styles.share}>
           <View style={styles.bar}>
-            <Progress label={`${group ?? 'One-time'}, share of spending`} value={share} />
+            <Progress label={`${group ?? 'One-time'}, share of expenses`} value={share} />
           </View>
           <Text type="small" color="inkMuted">
-            {percent(share)} of spending
+            {percent(share)} of expenses
           </Text>
         </View>
       )}
@@ -52,7 +52,7 @@ export function SectionList({ section, year, wide, open, saved, onOpen, form }: 
         {adding && form?.content}
       </FoldingList>
       <View style={styles.buttons}>
-        {!adding && <Button label={group === undefined ? 'Add one-time spending' : `Add to ${group}`} look="text" onPress={() => onOpen({ what: 'new', group })} />}
+        {!adding && <Button label={group === undefined ? 'Add one-time expense' : `Add to ${group}`} look="text" onPress={() => onOpen({ what: 'new', group })} />}
         {ended.length > 0 && !showEnded && <Button label={`Show ended before ${year} (${ended.length})`} look="text" onPress={() => setUnfolded(true)} />}
       </View>
     </View>

@@ -17,7 +17,7 @@ export function SpendingPage({ param }: { param: Param }) {
   const page = useSpendingPage(address, param);
   if (!page.loaded) {
     return (
-      <Page title="Spending">
+      <Page title="Expenses">
         <Text role="status">{page.error ?? 'Opening your data…'}</Text>
       </Page>
     );
@@ -31,7 +31,7 @@ function Wide(page: SpendingPageState) {
   const { sections, form, open } = page;
   const lost = open?.what === 'item' && !sections.some(({ items, ended }) => [...items, ...ended].some(({ id }) => id === open.id));
   return (
-    <Page title="Spending">
+    <Page title="Expenses">
       <Messages {...page} />
       {lost && form?.content}
       <View style={styles.columns}>
@@ -57,13 +57,13 @@ function Narrow(page: SpendingPageState) {
   const { sections, form, unreadable, close } = page;
   if (form) {
     return (
-      <Page title={form.title} above={<BackLink label="Spending" onPress={close} />}>
+      <Page title={form.title} above={<BackLink label="Expenses" onPress={close} />}>
         {form.content}
       </Page>
     );
   }
   return (
-    <Page title="Spending">
+    <Page title="Expenses">
       <Messages {...page} />
       <Summary {...page} />
       {sections.map((section) => (

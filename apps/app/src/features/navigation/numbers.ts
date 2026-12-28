@@ -8,7 +8,7 @@ import { isTaxed, nextPayments } from '../taxes/taxes';
 /** What the navigation says about the screens. A number is missing when there is nothing to count yet. */
 export interface Numbers {
   freeMoney?: Money;
-  /** Regular spending in a month. */
+  /** Regular expenses in a month. */
   spending?: Money;
   /** "9 661 Kč due 20 Jan" */
   taxes: string;

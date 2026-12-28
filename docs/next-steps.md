@@ -28,24 +28,24 @@ It is done when all of these work and are covered by tests where possible:
 
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
-3. Income, Spending, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices and Investments.
+3. Incomes, Expenses, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices and Investments.
 4. Real accounts, first start, sign-in, first sync, backup and restore.
 5. Trading 212 and Investments. Fakturoid and Invoices.
 6. Desktop app, then widgets.
 
 ## Not designed yet
 
-Ask before inventing these. Income and Spending needed some of them, so they have a simple version, in *italics*:
+Ask before inventing these. Incomes and Expenses needed some of them, so they have a simple version, in *italics*:
 
 - Pull-up menu on the phone and dialog on desktop
-- Empty screens for a new user. *Income says to add a stream for each client or job.*
+- Empty screens for a new user. *Incomes says to add an income for each client or job.*
 - Offline, syncing and "sync failed" messages. *Settings always shows the state. In the browser, every screen says when nothing can be saved.*
 - How something looks while it is pressed. *Nothing changes yet. Under the mouse it does, see “States” in the design system.*
 - Confirming or undoing a delete. *Removing asks nothing, and shows Undo until the app is closed or something else is removed.*
-- Renaming or removing a stream. *“Edit” beside its name.*
+- Renaming or removing an income. *“Edit” beside its name.*
 - Saving a form. *Save and Cancel, where the phone design has Done. The form closes after both. With unsaved changes, going elsewhere asks first. One exception: when the browser's back button goes to another tab of the app, nothing is asked, because the form stays there with what was typed.*
 - The first and last month of an item, and a later amount such as a raise. *From and To in the form, and “Add a change” under the amount, with past ones folded into “Earlier amounts”. New items start in January of the planned year and don't end.*
-- Editing spending on a wide screen. The design has fields in every row, with no place for from, to and changes. *Rows show text, and pressing one opens the form in its place.* Income and Taxes work the same way, with a summary beside the list. The owner chose this in December 2026, instead of a form beside the list as in the design.
+- Editing expenses on a wide screen. The design has fields in every row, with no place for from, to and changes. *Rows show text, and pressing one opens the form in its place.* Incomes and Taxes work the same way, with a summary beside the list. The owner chose this in December 2026, instead of a form beside the list as in the design.
 - Choosing how to be taxed, and changing it. *No taxes at first. A preset is used from its own page, with the month it starts in. New rates are a copy that starts later.* The owner approved the design in December 2026.
 - The day and month when a tax is paid. *Two fields under “Taken before I’m paid”.*
 - Postponing a whole invoice at once, as in “Northwind invoice”. *Each item of the invoice has its own line.*
@@ -61,16 +61,16 @@ Ask before inventing these. Income and Spending needed some of them, so they hav
 The calculations use the assumption written in *italics* until the owner decides.
 
 1. **Starting balance.** Free money starts at 0 Kč on 1 January in the design. Can people enter what they already have? *Yes, on the Overview, with the month it is from. While it isn’t filled in, free money starts from 0 Kč in January of the planned year, so it starts again when the year changes.*
-2. **Exchange rate.** Where does the Kč per euro rate come from, and how often does it change? The design uses a fixed 24.47. *One rate for each currency, used for every month of the plan. Until this is decided, streams can only be in Kč.*
+2. **Exchange rate.** Where does the Kč per euro rate come from, and how often does it change? The design uses a fixed 24.47. *One rate for each currency, used for every month of the plan. Until this is decided, incomes can only be in Kč.*
 3. **5-year returns.** Which price source? The design uses typed-in example values. *The return is passed in, and an average above 20% counts as 20%, as in the design.*
 4. **Language.** The design is in English with Czech tax names. Will there be a Czech version?
 5. **Years.** The design plans 2027. How does someone move to a new year, and does the old plan stay? *There is one plan without an end. Items have a first and last month, so old years stay as they were. New tax rates are a new setup from January. The app shows the current year, and in December the next one.*
 6. **Actual versus planned.** Does an invoice paid late, or for a different amount, change free money? *No. Free money comes only from the plan.*
 7. **VAT.** Not covered anywhere yet. *All amounts are without VAT.*
 8. **Insurance paid during the year.** With paušální výdaje, the design pays all insurance in the following year. In reality a minimum is paid every month, at least 8 769 Kč in 2027, and only the rest in the following year. *As in the design, so free money looks too high in the first year.*
-9. **Yearly spending.** The design has "a year" without a month. *It is paid in one month, the one in “From”.*
+9. **Yearly expenses.** The design has "a year" without a month. *It is paid in one month, the one in “From”.*
 10. **Limit of paušální daň.** 1 500 000 Kč with the lowest payment is only for people with at least 75% of income from work with 80% or 60% expenses. For others the limit is 1 000 000 Kč, or 1 500 000 Kč with a payment of 16 745 Kč. *The template keeps 1 500 000 Kč and 9 661 Kč, as in the design.*
-11. **A job and freelance work at the same time.** Each has other taxes. *One setup is used for all income. The calculations can already use one for each stream.*
+11. **A job and freelance work at the same time.** Each has other taxes. *One setup is used for all income. The calculations can already use one for each income.*
 
 ## Known differences between the screens and the design system
 

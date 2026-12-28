@@ -71,7 +71,7 @@ function NotTaxed({ data, year }: { data: PlanData; year: number }) {
               <Text type="heading">No taxes</Text>
               <Text color="inkSoft">In use. {describePeriod({ from, setupId: NO_TAXES })}</Text>
             </View>
-            <Text color="inkSoft">You enter your pay after tax, or don’t want taxes in your plan. What you enter under Income is counted as money you keep.</Text>
+            <Text color="inkSoft">You enter your pay after tax, or don’t want taxes in your plan. What you enter under Incomes is counted as money you keep.</Text>
           </Card>
         </View>
         {problem !== undefined && <Text color="loss">{problem}</Text>}

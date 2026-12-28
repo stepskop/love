@@ -34,7 +34,7 @@ test('nothing is taxed until a preset is used, and taxes can end again', async (
   await withIncome(page, server);
   await page.goto(server.url);
   await expect(page.getByText('No taxes are taken off your income.')).toBeVisible();
-  await expect(page.getByText('After spending', { exact: true })).toBeVisible();
+  await expect(page.getByText('After expenses', { exact: true })).toBeVisible();
   await page.goto(`${server.url}/taxes`);
   await expect(page.getByText(`In use. From January ${year}`)).toBeVisible();
   await expect(page.getByText(`You keep ${kc('100 000')} a month`)).toBeVisible();
@@ -71,15 +71,15 @@ test('nothing is taxed until a preset is used, and taxes can end again', async (
   await expect(page.getByText(`March to May ${year}`)).toBeVisible();
   await expect(row(page, 'Monthly payment')).toContainText(kc('9 661'));
   await expect(page.getByText(`${kc('28 983')} for ${year}`, { exact: false })).toBeVisible(); // Three months
-  const none = page.getByText('What you enter under Income is counted as money you keep.');
+  const none = page.getByText('What you enter under Incomes is counted as money you keep.');
   await expect(none).toBeVisible(); // Open, because it was just saved.
   await click(page, `Hide From June ${year}`);
   await expect(none).toHaveCount(0);
   await page.goto(server.url);
-  await expect(page.getByText('After spending', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('After expenses', { exact: true })).toHaveCount(0);
 });
 
-test('the limit, the next payments, and spending after tax', async ({ tab: page, server }) => {
+test('the limit, the next payments, and expenses after tax', async ({ tab: page, server }) => {
   await start(page, server, 'Paušální daň');
   await expect(page.getByText(`${kc('300 000')} below the limit`)).toBeVisible();
   await expect(page.getByRole('img', { name: '80% of the limit' })).toBeVisible();
@@ -88,7 +88,7 @@ test('the limit, the next payments, and spending after tax', async ({ tab: page,
   await expect(limit(page)).toContainText(`${kc('300 000')} left in ${year}`);
   await expect(page.getByText(/^20 \w+( \d+)?$/)).toHaveCount(3);
 
-  await page.goto(`${server.url}/spending`);
+  await page.goto(`${server.url}/expenses`);
   await expect(page.getByText('Average income after tax').locator('..')).toContainText(kc('90 339'));
   await expect(page.getByText('Free to invest or save').locator('..')).toContainText(kc('90 339'));
 

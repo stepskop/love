@@ -10,7 +10,7 @@ const PHONE = { width: 390, height: 844 };
 const kc = (text: string) => `${text.replaceAll(' ', '\u00a0')}\u00a0Kč`;
 
 async function open(page: Page, server: TestServer) {
-  await page.goto(`${server.url}/spending`);
+  await page.goto(`${server.url}/expenses`);
   await page.getByRole('button', { name: 'Add to Home' }).waitFor({ timeout: 15_000 });
 }
 
@@ -20,7 +20,7 @@ async function add(page: Page, group: string, name: string, amount: string) {
 }
 
 async function addOnce(page: Page, name: string, amount: string, month: string) {
-  await click(page, 'Add one-time spending');
+  await click(page, 'Add one-time expense');
   await saveItem(page, { name, amount, month });
 }
 
@@ -41,7 +41,7 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await expect(page.getByText(`${kc('63 000')} in ${year}`)).toBeVisible();
   await expect(page.getByText('Planned every month')).toBeVisible();
   await expect(page.getByText(kc('39 000'), { exact: true })).toHaveCount(2); // In the summary and in the navigation.
-  await expect(page.getByText(`${kc('531 000')} in ${year}, with one-time spending`)).toBeVisible();
+  await expect(page.getByText(`${kc('531 000')} in ${year}, with one-time expenses`)).toBeVisible();
   for (const [name, percent] of [['Home', 51], ['Everyday', 30], ['Extras', 7], ['One-time', 12]]) {
     await expect(page.getByRole('progressbar', { name: `${name}, share of the year` })).toHaveAttribute('aria-valuenow', String(percent));
     await expect(page.getByText(`${percent}%`, { exact: true })).toBeVisible();
@@ -53,14 +53,14 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await addStream(page, 'Northwind');
   await addItem(page, { name: 'Base pay', amount: '100000' });
   await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
-  await page.getByRole('link', { name: 'Spending' }).click();
+  await page.getByRole('link', { name: 'Expenses' }).click();
   await expect(page.getByText('Average income').locator('..')).toContainText(kc('100 000')); // The Income screen is still there, but hidden.
   await expect(page.getByText(kc('−5 250'), { exact: true })).toBeVisible();
   await expect(page.getByText(kc('55 750'), { exact: true })).toBeVisible();
   await expect(page.getByText(/No taxes are taken off/)).toBeVisible();
 });
 
-test('a price can change from a month on, and yearly spending is in its month', async ({ tab: page, server }) => {
+test('a price can change from a month on, and yearly expenses are in their month', async ({ tab: page, server }) => {
   await open(page, server);
   await add(page, 'Home', 'Rent', '20000');
   await row(page, 'Rent').click();
@@ -113,9 +113,9 @@ test('the form opens in the list, and asks about unsaved changes', async ({ tab:
   await expect(row(page, 'New laptop')).toBeVisible();
 });
 
-test('one-time spending of earlier years is folded', async ({ tab: page, server }) => {
+test('one-time expenses of earlier years are folded', async ({ tab: page, server }) => {
   await open(page, server);
-  await click(page, 'Add one-time spending');
+  await click(page, 'Add one-time expense');
   await fill(page, { Name: 'Old bike', 'Amount in Kč': '9000' });
   await page.getByLabel('Month', { exact: true }).selectOption(`${year - 1}-05`);
   await click(page, 'Save');
@@ -128,21 +128,21 @@ test('on a phone the form is its own screen', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server);
   await add(page, 'Everyday', 'Groceries', '7500');
-  await expect(page).toHaveURL(`${server.url}/spending`);
-  await expect(page.getByText('100% of spending')).toBeVisible();
+  await expect(page).toHaveURL(`${server.url}/expenses`);
+  await expect(page.getByText('100% of expenses')).toBeVisible();
 
   await row(page, 'Groceries').click();
   await expect(page.getByRole('heading', { name: 'Groceries' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add to Home' })).toBeHidden();
   await fill(page, { 'Amount in Kč': '8000' });
-  await click(page, 'Back to Spending');
+  await click(page, 'Back to Expenses');
   await answer(page, 'Save');
   await expect(row(page, 'Groceries')).toContainText(kc('8 000'));
 
   await row(page, 'Groceries').click();
   await expect(page.getByRole('heading', { name: 'Groceries' })).toBeVisible();
   await page.reload();
-  await click(page, 'Back to Spending');
+  await click(page, 'Back to Expenses');
   await expect(row(page, 'Groceries')).toBeVisible();
 });
 

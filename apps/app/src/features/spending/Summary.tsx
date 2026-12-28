@@ -23,7 +23,7 @@ export function Summary({ spending, sections, year, wide, hasIncome, taxed }: Pi
         <Amount type="amountLarge" money={whole(perMonth.regular)} />
         <Text color="inkMuted">
           {formatMoney({ minor: total, currency: CURRENCY })} in {year}
-          {oneTime > 0 && ', with one-time spending'}
+          {oneTime > 0 && ', with one-time expenses'}
         </Text>
       </View>
 
@@ -50,7 +50,7 @@ export function Summary({ spending, sections, year, wide, hasIncome, taxed }: Pi
         ) : hasIncome ? (
           <>
             {wide && line(taxed ? 'Average income after tax' : 'Average income', perMonth.income)}
-            {wide && line('Spending', -perMonth.regular)}
+            {wide && line('Expenses', -perMonth.regular)}
             {wide && oneTime > 0 && line('One-time, spread over 12 months', -perMonth.oneTime)}
             <View style={styles.row}>
               <Text type="bodyStrong" style={styles.name}>
