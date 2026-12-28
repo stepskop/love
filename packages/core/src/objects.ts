@@ -1,5 +1,6 @@
 import type { ChangingAmount, Postponement } from './income';
 import type { Month, Schedule } from './months';
+import type { PlanStart } from './plan';
 import type { SetupUse, TaxRules } from './taxes';
 
 /** The kinds of value that a field can have. Each one is saved, synced and replaced as a whole. */
@@ -14,6 +15,7 @@ export interface FieldTypes {
   part: Postponement['part'];
   taxes: TaxRules;
   setupUses: SetupUse[];
+  planStart: PlanStart;
 }
 
 /**
@@ -30,7 +32,7 @@ export const KINDS = {
   /** Its taxes are one value, so that a formula never comes without the name it uses. */
   tax_setup: { name: 'text', currency: 'text', taxes: 'taxes' },
   /** Only one, with SETTINGS_ID. */
-  settings: { taxSetups: 'setupUses' },
+  settings: { taxSetups: 'setupUses', start: 'planStart' },
 } as const satisfies Record<string, Record<string, keyof FieldTypes>>;
 
 /** The same on every device, so that they all edit the same object. */

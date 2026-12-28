@@ -27,7 +27,7 @@ export interface Problems {
 
 const typed = (minor: number) => formatAmount({ minor, currency: CURRENCY });
 
-export function toDraft(item: Planned | undefined, year: number, repeats: Draft['repeats'] = 'monthly'): Draft {
+export function toDraft(item: Planned | undefined, year: number, repeats: Draft['repeats'] = 'monthly', month: Month = `${year}-01`): Draft {
   const schedule = item?.schedule;
   const repeating = schedule?.kind === 'once' ? undefined : schedule;
   const from = repeating?.from ?? `${year}-01`;
@@ -37,7 +37,7 @@ export function toDraft(item: Planned | undefined, year: number, repeats: Draft[
     amounts: [{ text: item ? typed(item.amount.minor) : '', from }, ...changes.map((change) => ({ text: typed(change.minor), from: change.from }))],
     repeats: schedule ? repeatsOf(schedule) : repeats,
     months: schedule?.kind === 'months' ? schedule.months : [],
-    month: schedule?.kind === 'once' ? schedule.month : `${year}-01`,
+    month: schedule?.kind === 'once' ? schedule.month : month,
     to: repeating?.to ?? '',
   };
 }

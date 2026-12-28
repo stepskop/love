@@ -1,7 +1,7 @@
 import { roundHalfAway } from './formula';
 import { amountIn, incomePayments, type ChangingAmount, type IncomePayment, type IncomeStream, type Postponement } from './income';
 import type { Money } from './money';
-import { addMonths, happensIn, monthsBetween, yearOf, type Month, type Schedule } from './months';
+import { addMonths, happensIn, monthsBetween, yearOf, type IsoDate, type Month, type Schedule } from './months';
 import { PlanError } from './problem';
 import { calculateTaxes, type SetupUse, type TaxEntry, type TaxSetup } from './taxes';
 
@@ -44,6 +44,13 @@ export function taxesInUse(uses: readonly SetupUse[], setups: readonly TaxSetup[
     const next = sorted[i + 1];
     return { setup, streams: 'all', from, ...(next && { to: addMonths(next.from, -1) }) };
   });
+}
+
+/** What someone has at the beginning of a month. Free money is counted from it. */
+export interface PlanStart {
+  month: Month;
+  /** Negative for a debt. */
+  minor: number;
 }
 
 /** Everything the calculations need. */
@@ -314,4 +321,35 @@ export function calculateTaxYear(plan: Plan, year: number, use: TaxesInUse): Tax
     keptPerMonth: months > 0 ? roundHalfAway((toBank - taxes) / months) : 0,
     ...(limit === undefined ? {} : { limit, leftToLimit: limit - income }),
   };
+}
+
+/** Money that arrives or a tax to pay. */
+export type ComingUp =
+  /** From one stream in one month. There is no day, because the plan doesn't know it. */
+  | { kind: 'income'; month: Month; /** Missing when it is from several streams. */ streamId?: string; minor: number }
+  | { kind: 'tax'; dueOn: IsoDate; setupId: string; name: string; minor: number };
+
+/** The first `count` things from today on, in the plan's currency. What arrives in a month is before its taxes. */
+export function comingUp(plan: Plan, today: IsoDate, count: number): ComingUp[] {
+  const now = today.slice(0, 7);
+  const last = addMonths(now, 12);
+  const { months, taxes } = calculatePlan({ ...plan, start: now }, last);
+  const payments = paymentsUntil({ ...plan, start: now }, yearOf(last)).filter(({ reachesBank }) => reachesBank);
+  return months
+    .flatMap(({ period: month, withheld, toBank }): ComingUp[] => {
+      const byStream = new Map<string, number>();
+      for (const { streamId, paidIn, amount } of payments) {
+        if (paidIn === month) byStream.set(streamId, (byStream.get(streamId) ?? 0) + convert(plan, amount, plan.currency));
+      }
+      // What an employer takes is known for the whole month, not for each stream.
+      const [only, ...others] = byStream.keys();
+      const income: ComingUp[] =
+        withheld === 0
+          ? [...byStream].map(([streamId, minor]) => ({ kind: 'income', month, streamId, minor }))
+          : [{ kind: 'income', month, ...(others.length === 0 && only !== undefined && { streamId: only }), minor: toBank }];
+      const due = taxes.filter(({ dueOn, collected }) => collected === 'by_you' && dueOn.startsWith(month) && dueOn >= today);
+      return [...income, ...due.map(({ dueOn, setupId, name, amount }): ComingUp => ({ kind: 'tax', dueOn, setupId, name, minor: -convert(plan, amount, plan.currency) }))];
+    })
+    .filter(({ minor }) => minor !== 0)
+    .slice(0, count);
 }

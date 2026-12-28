@@ -23,6 +23,9 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - Months after the planned year are a **projection** that repeats regular income, taxes, spending and investing. It is labelled and drawn paler.
 - Picking a month or year shows where its money goes: invoiced, only on the invoice, reaches the bank, taxes, regular spending, one-time spending, investing, and what is added to free money. One-time spending can be added and edited there.
 - Warnings: free money below zero ("Your free money runs out. Cut spending, or pause investing."), or a month where more goes out than comes in.
+- **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
+- 6 months start now, and years start in January of the planned one. The lowest point is always a month, also in ranges grouped by year.
+- **Not here yet:** total invested, the portfolio and investing in the chart come with Investments. Coming up shows planned income by stream and month, because due dates come with Invoices.
 - Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.
 
 Free money for a month = previous free money + reaches bank − taxes − regular spending − one-time spending − investing.

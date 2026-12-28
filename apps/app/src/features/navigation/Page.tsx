@@ -7,7 +7,8 @@ import { useStatus } from '../../data/StoreProvider';
 import { makeStyles, size, space, Text, useTheme } from '../../ui';
 
 interface PageProps {
-  title: string;
+  /** The Overview has none: its main number is the title. */
+  title?: string;
   /** Over the title, such as a link back. */
   above?: ReactNode;
   /** Right of the title on a wide screen. */
@@ -25,12 +26,14 @@ export function Page({ title, above, beside, children }: PageProps) {
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={styles.fill} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[20] }]} keyboardShouldPersistTaps="handled">
         {above}
-        <View style={styles.top}>
-          <Text type="title" style={styles.title}>
-            {title}
-          </Text>
-          {beside}
-        </View>
+        {title !== undefined && (
+          <View style={styles.top}>
+            <Text type="title" style={styles.title}>
+              {title}
+            </Text>
+            {beside}
+          </View>
+        )}
         {status?.kind === 'offline' && (
           <Text role="alert" color="loss">
             {describeStatus(status)}

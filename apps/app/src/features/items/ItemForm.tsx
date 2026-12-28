@@ -34,6 +34,8 @@ interface ItemFormProps<E extends object> extends FormProps<Planned & E> {
   repeats: Draft['repeats'][];
   /** How a new item repeats. */
   start?: Draft['repeats'];
+  /** The first choice for something new that happens once. */
+  month?: Month;
   /** Allows a minus, and says what it is for. */
   signed?: string;
   /** "Add a change, such as a raise" */
@@ -48,10 +50,10 @@ const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
 /** An amount that repeats and can change. The page puts it in a card. */
 export function ItemForm<E extends object>(props: ItemFormProps<E>) {
-  const { item, year, now, paidAfter = 0, notice, repeats, start, signed, addChange, onChanged, onSave, onCancel, onRemove } = props;
+  const { item, year, now, paidAfter = 0, notice, repeats, start, month, signed, addChange, onChanged, onSave, onCancel, onRemove } = props;
   const styles = useStyles();
   // The values when editing started. Only what the person changed after that is saved.
-  const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year, start), more: props.more }));
+  const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year, start, month), more: props.more }));
   const [draft, setDraft] = useState(before.draft);
   const [more, setMore] = useState(before.more);
   const [folded, setFolded] = useState(() => pastAmounts(draft, now));
@@ -124,15 +126,17 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
     <View style={styles.form}>
       <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!item} />
 
-      <View style={styles.labelled}>
-        <Text color="inkMuted">Repeats</Text>
-        <TabSwitch<Draft['repeats']>
-          label="Repeats"
-          value={draft.repeats}
-          options={repeats.map((value) => ({ value, label: REPEATS[value] }))}
-          onChange={(repeats) => change({ repeats, ...(repeats === 'custom' && { months: startMonths(draft) }) })}
-        />
-      </View>
+      {repeats.length > 1 && (
+        <View style={styles.labelled}>
+          <Text color="inkMuted">Repeats</Text>
+          <TabSwitch<Draft['repeats']>
+            label="Repeats"
+            value={draft.repeats}
+            options={repeats.map((value) => ({ value, label: REPEATS[value] }))}
+            onChange={(repeats) => change({ repeats, ...(repeats === 'custom' && { months: startMonths(draft) }) })}
+          />
+        </View>
+      )}
 
       {draft.repeats === 'custom' && <MonthsOfYear value={draft.months} onChange={(months) => change({ months })} error={shown.months} />}
 
