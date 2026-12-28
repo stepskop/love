@@ -2,7 +2,7 @@ import { formatMoney, NO_TAXES, type TaxRule } from '@love/core';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Button, Card, ListRow, makeStyles, Saved, space, Text, useTheme } from '../../ui';
+import { Button, Card, FoldingList, LineOrForm, ListRow, makeStyles, Saved, space, Text, useTheme } from '../../ui';
 import { CURRENCY, whole } from '../items/items';
 import { FormRow } from '../items/FormRow';
 import { useFormsContext } from '../items/FormsProvider';
@@ -90,7 +90,7 @@ function Period({ page: { open, saved, picked, form, onOpen }, period, main = fa
   if (setup.id === NO_TAXES) {
     return (
       <>
-        {formFor('start') || top}
+        <LineOrForm form={formFor('start')}>{top}</LineOrForm>
         <Text color="inkSoft">What you enter under Income is counted as money you keep.</Text>
         {change}
       </>
@@ -109,29 +109,31 @@ function Period({ page: { open, saved, picked, form, onOpen }, period, main = fa
   const limitDetail = limit === undefined ? 'You can set one' : leftToLimit === undefined ? undefined : `${money(Math.abs(leftToLimit))} ${leftToLimit < 0 ? 'over' : 'left'} in ${numbers?.year}`;
   return (
     <>
-      {formFor('start') || top}
+      <LineOrForm form={formFor('start')}>{top}</LineOrForm>
       {numbers?.problem !== undefined && (
         <Text role="alert" color="loss">
           {numbers.problem}
         </Text>
       )}
       <View>
-        {setup.values.map(({ key, expression }, i) => (
-          <FormRow key={`value ${key}`} name={key} detail={`Shared value, ${expression}`} saved={saved === `${from} value ${key}`} onPress={press({ what: 'value', key })} form={formFor('value', key)}>
-            {result && money(result.values[i]!)}
-          </FormRow>
-        ))}
-        {setup.rules.map((rule) => (
-          <FormRow key={`tax ${rule.key}`} name={rule.name} detail={describeRule(rule)} saved={saved === `${from} tax ${rule.key}`} onPress={press({ what: 'tax', key: rule.key })} form={formFor('tax', rule.key)}>
-            {result && amountOf(rule)}
-          </FormRow>
-        ))}
-        {formFor('tax') || formFor('value')}
-        {!formFor('start') && (
-          <FormRow name="Yearly income limit" detail={limitDetail} onPress={press({ what: 'start' })}>
-            {limit === undefined ? 'None' : money(limit)}
-          </FormRow>
-        )}
+        <FoldingList>
+          {setup.values.map(({ key, expression }, i) => (
+            <FormRow key={`value ${key}`} name={key} detail={`Shared value, ${expression}`} saved={saved === `${from} value ${key}`} onPress={press({ what: 'value', key })} form={formFor('value', key)}>
+              {result && money(result.values[i]!)}
+            </FormRow>
+          ))}
+          {setup.rules.map((rule) => (
+            <FormRow key={`tax ${rule.key}`} name={rule.name} detail={describeRule(rule)} saved={saved === `${from} tax ${rule.key}`} onPress={press({ what: 'tax', key: rule.key })} form={formFor('tax', rule.key)}>
+              {result && amountOf(rule)}
+            </FormRow>
+          ))}
+          {formFor('tax') || formFor('value')}
+          {!formFor('start') && (
+            <FormRow name="Yearly income limit" detail={limitDetail} onPress={press({ what: 'start' })}>
+              {limit === undefined ? 'None' : money(limit)}
+            </FormRow>
+          )}
+        </FoldingList>
       </View>
       {formFor('new')}
       <View style={styles.actions}>

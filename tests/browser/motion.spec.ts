@@ -1,0 +1,241 @@
+import type { Locator, Page } from '@playwright/test';
+
+import type { TestServer } from '../server';
+import { click, expect, fill, row, sampleYear, seed, test } from './fixtures';
+
+const now = new Date();
+const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+const PHONE = { width: 390, height: 844 };
+/** Without motion there are only two frames, before and after. A slow machine doesn't draw many more. */
+const AT_ONCE = 2;
+
+test.use({ motion: true });
+
+interface Seen {
+  x: number;
+  y: number;
+  width: number;
+  text: string;
+  color: string;
+}
+
+async function open(page: Page, server: TestServer, path: string, ready: Locator) {
+  await seed(server, sampleYear(year));
+  await page.goto(server.url + path);
+  await expect(ready).toBeVisible({ timeout: 15_000 });
+}
+
+/** What something looks like in each frame while `act` changes it. Only frames that differ from the one before. */
+async function frames(what: Locator, act: () => Promise<void>): Promise<Seen[]> {
+  const page = what.page();
+  await what.evaluate((node) => {
+    const seen: Seen[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const { x, y, width } = node.getBoundingClientRect();
+      const now = { x, y: y + window.scrollY, width, text: node.textContent ?? '', color: getComputedStyle(node).backgroundColor };
+      if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
+      if ((window as unknown as { seen: Seen[] }).seen === seen) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await act();
+  await page.waitForTimeout(700); // Longer than the longest move.
+  return page.evaluate(() => (window as unknown as { seen: Seen[] }).seen);
+}
+
+/** On its way from the first to the last one, without going back or past it. */
+function expectSteady(all: number[]) {
+  const [first, last] = [all[0]!, all.at(-1)!];
+  const way = Math.sign(last - first);
+  expect(way).not.toBe(0);
+  expect(all.length).toBeGreaterThan(AT_ONCE);
+  all.forEach((one, i) => i > 0 && expect((one - all[i - 1]!) * way).toBeGreaterThanOrEqual(-0.5));
+}
+
+const kc = (text: string) => Number(text.replace('−', '-').replace(/[^\d-]/g, ''));
+const title = (page: Page) => page.getByText('Free money at the end of');
+const main = (page: Page) => title(page).locator('xpath=following-sibling::*[1]');
+const column = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (projected )?free money`) });
+const highlight = (page: Page) => column(page, 'January').locator('xpath=preceding-sibling::*[1]');
+const color = (place: Locator) => place.locator('> div > div').first();
+
+test('free money counts to the picked month, and the highlight slides there', async ({ tab: page, server }) => {
+  await open(page, server, '/', title(page));
+  await column(page, 'January').click();
+  await page.waitForTimeout(700);
+  const amounts = (await frames(main(page), () => column(page, 'October').click())).map(({ text }) => kc(text));
+  expect(amounts[0]).toBe(96_839);
+  expect(amounts.at(-1)).toBe(705_890);
+  expectSteady(amounts);
+  expectSteady((await frames(highlight(page), () => column(page, 'February').click())).map(({ x }) => x));
+
+  // Only a click moves it, not the mouse.
+  expect(await frames(highlight(page), () => column(page, 'June').hover())).toHaveLength(1);
+
+  // The bars move into another range.
+  const bar = column(page, 'January').locator('> div > div').first();
+  expect((await frames(highlight(page), () => click(page, '3 years'))).length).toBeGreaterThan(AT_ONCE);
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByText(`Free money at the end of ${year}`)).toBeVisible();
+});
+
+test('a line grows into its form, and the lines below it move', async ({ tab: page, server }) => {
+  await open(page, server, '/income', row(page, 'Base pay'));
+  const below = row(page, 'Office rental');
+  const tops = async (act: () => Promise<void>) => (await frames(below, act)).map(({ y }) => y);
+  expectSteady(await tops(() => row(page, 'Base pay').click()));
+  await expect(page.getByRole('heading', { name: 'Editing Base pay' })).toBeVisible();
+
+  // The form closes, and the amounts count from what they were.
+  await fill(page, { 'Amount in Kč': '99 000' });
+  const total = page.getByText(`Reaches your bank in ${year}`).locator('xpath=following-sibling::*[1]');
+  expectSteady((await frames(total, () => click(page, 'Save'))).map(({ text }) => kc(text)));
+  await expect(row(page, 'Base pay')).toContainText('99\u00a0000');
+
+  await row(page, 'Base pay').click();
+  await click(page, 'Remove');
+  await expect(row(page, 'Base pay')).toHaveCount(0);
+  await page.waitForTimeout(400);
+  // The message goes away while the line unfolds, so what is below moves by less than a line.
+  const undone = await tops(() => click(page, 'Undo'));
+  expect(Math.max(...undone) - Math.min(...undone)).toBeLessThan((await below.boundingBox())!.height);
+  await expect(row(page, 'Base pay')).toBeVisible();
+});
+
+test('the color of the current place slides to the next one', async ({ tab: page, server }) => {
+  await open(page, server, '/', title(page));
+  const income = page.getByRole('link', { name: /^Income/ });
+  const from = (await color(page.getByRole('link', { name: /^Overview/ })).boundingBox())!;
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const here = [...document.querySelectorAll('[aria-current]')].find((one) => one.textContent!.startsWith('Income') && one.getBoundingClientRect().width > 0);
+      if (here) seen.push(here.querySelector(':scope > div > div')!.getBoundingClientRect().x);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await income.click();
+  await expect(row(page, 'Base pay')).toBeVisible();
+  await page.waitForTimeout(500);
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  expect(seen[0]).toBeCloseTo(from.x, 0); // Not in the new place first.
+  expectSteady(seen);
+  expect(seen.at(-1)).toBeCloseTo((await income.boundingBox())!.x, 0);
+});
+
+test('nothing plays when coming back to a page', async ({ tab: page, server }) => {
+  await open(page, server, '/', title(page));
+  const before = kc(await main(page).innerText());
+  await page.getByRole('link', { name: /^Spending/ }).click();
+  await row(page, 'Rent').click();
+  await fill(page, { 'Amount in Kč': '30 000' });
+  await click(page, 'Save');
+  await page.waitForTimeout(700);
+  const amounts = (await frames(main(page), () => page.getByRole('link', { name: /^Overview/ }).click())).map(({ text }) => kc(text));
+  expect(amounts.at(-1)).not.toBe(before);
+  expect(new Set(amounts).size).toBe(1);
+});
+
+test('the bar towards the limit follows what is postponed, and changes its color at the limit', async ({ tab: page, server }) => {
+  await open(page, server, '/taxes', page.getByRole('heading', { name: 'Postpone income' }));
+  const bar = page.getByRole('img', { name: /of the limit/ }).locator('> div > div').first();
+  const list = await frames(bar, () => page.getByRole('checkbox', { checked: true }).first().click());
+  expectSteady(list.map(({ width }) => width));
+  // Below the limit it has one color and past it another. In between it is still the first one.
+  expect(list.at(-1)!.color).not.toBe(list[0]!.color);
+  expect(list[1]!.color).toBe(list[0]!.color);
+});
+
+test('More slides up, and closes when it is pulled down', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/income', row(page, 'Base pay'));
+  await click(page, 'More');
+  const menu = page.getByRole('menu', { name: 'More' });
+  await page.waitForTimeout(400);
+  const box = (await menu.boundingBox())!;
+  const pull = async (by: number) => {
+    await page.mouse.move(195, box.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(195, box.y + 12 + by, { steps: 3 });
+    await page.waitForTimeout(100); // It was fast, but then it stopped.
+    await page.mouse.up();
+  };
+  await pull(30);
+  await page.waitForTimeout(400);
+  expect((await menu.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  await pull(120);
+  await expect(menu).toHaveCount(0);
+
+  // It can turn around while it closes.
+  await click(page, 'More');
+  await click(page, 'More');
+  await click(page, 'More');
+  await page.waitForTimeout(400);
+  expect((await menu.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});
+
+test('on a phone a form slides in, and its list comes back from the other side', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/income', row(page, 'Base pay'));
+  // The title of the page that is shown, in every frame.
+  const watch = async (act: () => Promise<void>) => {
+    await page.evaluate(() => {
+      const seen: { x: number; text: string }[] = [];
+      Object.assign(window, { seen });
+      const look = () => {
+        const title = [...document.querySelectorAll('h1')].find((one) => one.checkVisibility({ visibilityProperty: true }));
+        if (title) seen.push({ x: title.getBoundingClientRect().x, text: title.textContent! });
+        if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
+      };
+      look();
+    });
+    await act();
+    await page.waitForTimeout(600);
+    return page.evaluate(() => (window as unknown as { seen: { x: number; text: string }[] }).seen);
+  };
+  const xOf = (all: { x: number; text: string }[], text: string) => all.filter((one) => one.text === text).map(({ x }) => x);
+
+  const opened = xOf(await watch(() => row(page, 'Base pay').click()), 'Base pay');
+  expect(opened[0]).toBeGreaterThan(100);
+  expectSteady(opened);
+  const back = xOf(await watch(() => click(page, 'Back to Income')), 'Income').slice(1);
+  expect(Math.min(...back)).toBeLessThan(0);
+  expect(back.at(-1)).toBeCloseTo(opened.at(-1)!, 0);
+
+  // Browsers have their own animation for going back.
+  await row(page, 'Base pay').click();
+  await expect(page.getByRole('button', { name: 'Back to Income' })).toBeVisible();
+  await page.waitForTimeout(400);
+  const swiped = xOf(await watch(async () => void (await page.goBack())), 'Income');
+  expect(new Set(swiped.map(Math.round)).size).toBe(1);
+});
+
+test('the color of a switch slides to the chosen option', async ({ tab: page, server }) => {
+  await open(page, server, '/income', row(page, 'Base pay'));
+  await row(page, 'Base pay').click();
+  await page.waitForTimeout(400);
+  const ink = page.getByRole('group', { name: 'Repeats' }).locator('> div > div > div').first();
+  expectSteady((await frames(ink, () => click(page, 'Once'))).map(({ x }) => x));
+  const [has, wants] = [(await ink.boundingBox())!, (await page.getByRole('button', { name: 'Once', exact: true }).boundingBox())!];
+  for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(has[side] - wants[side])).toBeLessThan(0.6);
+});
+
+test('with less motion everything changes at once', async ({ tab: page, server }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, server, '/', title(page));
+  await column(page, 'January').click();
+  await page.waitForTimeout(100);
+  expect(await frames(main(page), () => column(page, 'October').click())).toHaveLength(AT_ONCE);
+  expect(await frames(highlight(page), () => column(page, 'February').click())).toHaveLength(AT_ONCE);
+  await page.getByRole('link', { name: /^Income/ }).click();
+  await expect(row(page, 'Base pay')).toBeVisible();
+  expect(await frames(row(page, 'Office rental'), () => row(page, 'Base pay').click())).toHaveLength(AT_ONCE);
+  await expect(page.getByRole('heading', { name: 'Editing Base pay' })).toBeVisible();
+  await click(page, 'Cancel');
+  await expect(row(page, 'Base pay')).toBeVisible();
+});

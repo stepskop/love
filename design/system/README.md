@@ -59,7 +59,7 @@ The same on every screen:
 
 - Focus from the keyboard: a 3px `ink` outline, 2px away. A field being edited: a 2px `accent` outline.
 - Switched off: fields at 60%, buttons at 50%.
-- Motion: none is defined yet.
+- Motion: things move smoothly to their new place in about 0.3 seconds. See `Motion.md` for the times and the four places that move.
 
 ## Logo
 

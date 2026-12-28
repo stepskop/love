@@ -7,3 +7,4 @@ Money in above the line, money out below it, one column per month.
 - Money that is only on the invoice is striped and postponed income is dashed, so neither depends on color alone.
 - With the yellow accent, one-time spending uses `accent-yellow-once` instead of `chart-once`, because amber is too close.
 - Reaches the bank is the accent, investing its paler shade. Taxes and spending always sit between them, so the two shades never touch.
+- Motion: the picked month’s highlight slides, bars grow or shrink into a new range, and amounts count. See Motion.

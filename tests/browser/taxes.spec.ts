@@ -132,9 +132,11 @@ test('new rates start as a copy, and leave the months before alone', async ({ ta
   await row(page, 'Monthly payment').first().click();
   await expect(page.getByLabel('Amount in Kč')).toHaveValue(/^9.661$/);
   await click(page, 'Cancel');
+  await expect(row(page, 'Monthly payment').first()).toBeVisible();
 
   // Two can't start in the same month.
   await click(page, `Show From January ${year + 1}`);
+  await expect(page.getByRole('button', { name: 'Edit Paušální daň' })).toHaveCount(2);
   await page.getByRole('button', { name: 'Edit Paušální daň' }).last().click();
   await page.getByLabel('From', { exact: true }).selectOption(`${year}-01`);
   await click(page, 'Save');
