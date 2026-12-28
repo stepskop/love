@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
-    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "web": { "bundler": "metro", "output": "single" },
     "scheme": "love",
     "plugins": [["expo-router", { "asyncRoutes": false, "sitemap": false }], "expo-sqlite", "expo-font", "expo-system-ui"]
   }
