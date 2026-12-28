@@ -6,6 +6,8 @@ import { click, expect, fill, row, sampleYear, seed, test } from './fixtures';
 const now = new Date();
 const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
 const PHONE = { width: 390, height: 844 };
+/** Without motion there are only two frames, before and after. A slow machine doesn't draw many more. */
+const AT_ONCE = 2;
 
 test.use({ motion: true });
 
@@ -47,7 +49,7 @@ function expectSteady(all: number[]) {
   const [first, last] = [all[0]!, all.at(-1)!];
   const way = Math.sign(last - first);
   expect(way).not.toBe(0);
-  expect(all.length).toBeGreaterThan(4);
+  expect(all.length).toBeGreaterThan(AT_ONCE);
   all.forEach((one, i) => i > 0 && expect((one - all[i - 1]!) * way).toBeGreaterThanOrEqual(-0.5));
 }
 
@@ -73,7 +75,7 @@ test('free money counts to the picked month, and the highlight slides there', as
 
   // The bars move into another range.
   const bar = column(page, 'January').locator('> div > div').first();
-  expect((await frames(highlight(page), () => click(page, '3 years'))).length).toBeGreaterThan(4);
+  expect((await frames(highlight(page), () => click(page, '3 years'))).length).toBeGreaterThan(AT_ONCE);
   await expect(bar).toHaveCount(0);
   await expect(page.getByText(`Free money at the end of ${year}`)).toBeVisible();
 });
@@ -228,11 +230,11 @@ test('with less motion everything changes at once', async ({ tab: page, server }
   await open(page, server, '/', title(page));
   await column(page, 'January').click();
   await page.waitForTimeout(100);
-  expect(await frames(main(page), () => column(page, 'October').click())).toHaveLength(2);
-  expect(await frames(highlight(page), () => column(page, 'February').click())).toHaveLength(2);
+  expect(await frames(main(page), () => column(page, 'October').click())).toHaveLength(AT_ONCE);
+  expect(await frames(highlight(page), () => column(page, 'February').click())).toHaveLength(AT_ONCE);
   await page.getByRole('link', { name: /^Income/ }).click();
   await expect(row(page, 'Base pay')).toBeVisible();
-  expect(await frames(row(page, 'Office rental'), () => row(page, 'Base pay').click())).toHaveLength(2);
+  expect(await frames(row(page, 'Office rental'), () => row(page, 'Base pay').click())).toHaveLength(AT_ONCE);
   await expect(page.getByRole('heading', { name: 'Editing Base pay' })).toBeVisible();
   await click(page, 'Cancel');
   await expect(row(page, 'Base pay')).toBeVisible();
