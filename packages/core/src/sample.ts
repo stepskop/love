@@ -22,7 +22,10 @@ const spend = (name: string, group: string, whole: number, schedule: Schedule = 
   schedule,
 });
 
-export const setup = (name: keyof typeof taxTemplates): TaxSetup => ({ id: name, ...structuredClone(taxTemplates[name]) });
+export const setup = (name: keyof typeof taxTemplates): TaxSetup => {
+  const template = taxTemplates[name];
+  return { id: name, ...template, rules: [...template.rules] };
+};
 
 export const sample = (): Plan => ({
   currency: 'CZK',
