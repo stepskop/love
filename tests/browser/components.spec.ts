@@ -14,11 +14,11 @@ test.beforeEach(async ({ tab: page, server }) => {
 test('light and dark follow the system until one is chosen, and the accent can change', async ({ tab: page }) => {
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(background).toBe('rgb(17, 17, 18)');
+  await expect.poll(background).toBe('rgb(0, 0, 0)');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect.poll(background).toBe('rgb(244, 244, 245)');
   await button(page, 'Dark').click();
-  await expect.poll(background).toBe('rgb(17, 17, 18)');
+  await expect.poll(background).toBe('rgb(0, 0, 0)');
   await expect(button(page, 'Dark')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'System')).toHaveAttribute('aria-pressed', 'false');
 
