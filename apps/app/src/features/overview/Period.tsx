@@ -1,58 +1,81 @@
-import { formatMoney } from '@love/core';
+import type { PlanPeriod } from '@love/core';
 import { Pressable, View } from 'react-native';
 
-import { Amount, Button, Card, Icon, ListRow, makeStyles, radius, size, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, Icon, ListRow, makeStyles, Note, radius, size, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf } from '../items/items';
+import { isTaxed } from '../taxes/taxes';
 import { SpendingForm } from '../spending/SpendingForm';
+import { Swatch } from './Chart';
 import { firstMonthOf, type OverviewState } from './useOverview';
-import { periodName } from './overview';
+import { linesOf, periodName } from './overview';
 
-/** Where the money of the chosen month or year goes. */
+/** Beside the chart on a wide screen. */
 export function Period(page: OverviewState) {
+  const { period, year } = page;
+  if (!period) return null;
+  return (
+    <Card tall title={`Where ${periodName(period.period, year)} goes`}>
+      <Where {...page} period={period} />
+      <Once {...page} name={period.period} />
+    </Card>
+  );
+}
+
+/** Under the chart on the phone, in the same card. */
+export function PeriodUnderChart(page: OverviewState) {
   const styles = useStyles();
-  const { wide } = useTheme();
   const { overview, period, year, onPick } = page;
   if (!period) return null;
   const { periods } = overview;
-  const name = periodName(period.period, year);
   const at = periods.indexOf(period);
-  const { invoiced, invoiceOnly, withheld, toBank, taxes, regularSpending, oneTimeSpending, investing, added } = period;
-  const line = (label: string, minor: number, strong = false) => (
-    <View style={styles.line}>
-      <Text type={strong ? 'bodyStrong' : 'body'}>{label}</Text>
-      <Text type={strong ? 'bodyStrong' : 'body'}>{formatMoney({ minor, currency: CURRENCY })}</Text>
-    </View>
-  );
   return (
-    <Card tall={wide} title={wide ? `Where ${name} goes` : undefined}>
-      {!wide && (
-        <View style={styles.move}>
-          <Arrow to={periods[at - 1]?.period} name="back" year={year} onPick={onPick} />
-          <Text type="heading">{name}</Text>
-          <Arrow to={periods[at + 1]?.period} name="forward" year={year} onPick={onPick} />
-        </View>
-      )}
-      <View>
-        {line('Invoiced', invoiced)}
-        {invoiceOnly !== 0 && line('On the invoice only', -invoiceOnly)}
-        {withheld !== 0 && line('Taxes your employer takes', -withheld)}
-        {line('Reaches your bank', toBank, true)}
-        {line('Taxes', -taxes)}
-        {line('Regular spending', -regularSpending)}
-        {line('One-time spending', -oneTimeSpending)}
-        {investing !== 0 && line('Investing', -investing)}
+    <>
+      <View style={styles.move}>
+        <Arrow to={periods[at - 1]?.period} name="back" year={year} onPick={onPick} />
+        <Text type="heading">{periodName(period.period, year)}</Text>
+        <Arrow to={periods[at + 1]?.period} name="forward" year={year} onPick={onPick} />
       </View>
+      <Where {...page} period={period} />
+    </>
+  );
+}
+
+/** Where the money of the chosen month or year goes. It also explains the colors of the chart. */
+function Where({ overview, period, data, once }: OverviewState & { period: PlanPeriod }) {
+  const styles = useStyles();
+  const { added, freeMoney } = period;
+  const taxed = overview.problem === undefined && isTaxed(data.uses);
+  return (
+    <View>
+      {linesOf(overview, period, taxed, once.map(({ name }) => name)).map(({ bar, name, detail, minor, aside }) => (
+        <View key={bar} style={styles.line}>
+          <View style={styles.color}>
+            <Swatch bar={bar} />
+          </View>
+          <View style={styles.words}>
+            <View style={styles.nameAndAmount}>
+              <Text type="bodyStrong" style={styles.name}>
+                {name}
+              </Text>
+              <Amount money={{ minor, currency: CURRENCY }} sign={bar === 'chartIncome'} color={aside ? 'inkMuted' : 'ink'} style={styles.minor} />
+            </View>
+            <Text type="small" color="inkMuted">
+              {detail}
+            </Text>
+          </View>
+        </View>
+      ))}
       <View style={styles.added}>
         <Text type="bodyStrong">{added < 0 ? 'Taken from free money' : 'Added to free money'}</Text>
         <Amount type="amount" money={{ minor: added, currency: CURRENCY }} color={added < 0 ? 'loss' : 'profit'} />
-        {added < 0 && (
-          <Text type="small" color="inkSoft">
-            More goes out than comes in.
-          </Text>
-        )}
       </View>
-      <Once {...page} name={period.period} />
-    </Card>
+      {/* Below zero, the warning over the chart says more. */}
+      {added < 0 && freeMoney >= 0 && (
+        <View style={styles.short}>
+          <Note>More goes out than comes in, so your free money covers the difference.</Note>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -71,8 +94,21 @@ function Arrow({ to, name, year, onPick }: { to: string | undefined; name: 'back
   );
 }
 
+/** On the phone in its own card. */
+export function OnceCard(page: OverviewState) {
+  const { period } = page;
+  return (
+    period && (
+      <Card>
+        <Once {...page} name={period.period} />
+      </Card>
+    )
+  );
+}
+
 function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
   const styles = useStyles();
+  const { wide } = useTheme();
   const form = editing?.what === 'once' ? editing : undefined;
   const isYear = name.length === 4;
   const formOf = (item?: OverviewState['once'][number]) => (
@@ -91,8 +127,8 @@ function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, 
   );
   return (
     <View style={styles.once}>
-      <Text type="bodyStrong" role="heading" aria-level={3}>
-        One-time spending
+      <Text type="bodyStrong" role="heading" aria-level={wide ? 3 : 2}>
+        {wide ? 'One-time spending' : `One-time spending in ${periodName(name, year)}`}
       </Text>
       <View>
         {once.map((one) =>
@@ -113,9 +149,15 @@ function Once({ name, once, start, now, year, editing, saved, onEdit, saveOnce, 
 const withoutMonth = <T extends { month: string }>({ month: _, ...item }: T) => item;
 
 const useStyles = makeStyles(({ colors, wide }) => ({
-  line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space[16], paddingVertical: space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
-  added: wide ? {} : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space[16] },
-  once: { gap: space[8], marginTop: wide ? 0 : space[8], ...(wide && { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space[20] }) },
+  line: { flexDirection: 'row', gap: space[12], paddingVertical: wide ? space[8] : space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
+  color: { paddingTop: space[4] },
+  words: { flex: 1 },
+  name: { flexShrink: 1 },
+  minor: { flexShrink: 0 },
+  nameAndAmount: { flexDirection: 'row', justifyContent: 'space-between', columnGap: space[12] },
+  added: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space[16], paddingTop: space[16] },
+  short: { marginTop: space[12] },
+  once: { gap: space[8], ...(wide && { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space[20] }) },
   move: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: size.touch, height: size.touch, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field },
   off: { opacity: 0.4 },

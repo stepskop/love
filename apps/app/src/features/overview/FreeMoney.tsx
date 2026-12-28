@@ -1,11 +1,12 @@
-import { addMonths, formatMoney, monthsBetween, type Month } from '@love/core';
+import { addMonths, formatMoney, monthsBetween, yearOf, type Month } from '@love/core';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, FilterPills, makeStyles, Note, Saved, Select, space, Text, useTheme, type Option } from '../../ui';
 import { CURRENCY, monthName } from '../items/items';
-import { Chart, hasProjection, Legend } from './Chart';
+import { Chart, hasProjection } from './Chart';
 import { isTaxed } from '../taxes/taxes';
 import { periodName, type RangeName } from './overview';
+import { PeriodUnderChart } from './Period';
 import { StartForm } from './StartForm';
 import type { OverviewState } from './useOverview';
 
@@ -17,7 +18,7 @@ export function FreeMoney(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
   const { overview, period, year, range, onRange, onPick, data } = page;
-  const { periods, lowest, runsOut, byYear, postponedTo } = overview;
+  const { periods, lowest, runsOut, byYear } = overview;
   const ranges: Option<RangeName>[] = [
     { value: '6', label: '6 months' },
     { value: 'year', label: String(year) },
@@ -35,10 +36,13 @@ export function FreeMoney(page: OverviewState) {
               Free money at the end of {periodName(period.period, year)}
             </Text>
             <Amount type="amountHero" money={{ minor: period.freeMoney, currency: CURRENCY }} color={period.freeMoney < 0 ? 'loss' : 'profit'} />
-            <Text color="inkMuted">{overview.problem !== undefined ? 'After spending, before taxes' : isTaxed(data.uses) ? 'After taxes and spending' : 'After spending'}</Text>
+            <Text color="inkMuted">
+              {overview.problem !== undefined ? 'After spending, before taxes' : isTaxed(data.uses) ? 'After taxes and spending' : 'After spending'}
+              {yearOf(period.period) > year && ', projected'}
+            </Text>
           </View>
           <View>
-            <Text color="inkMuted">Lowest in this range</Text>
+            <Text color="inkMuted">{wide ? 'Lowest in this range' : 'Lowest'}</Text>
             <Text type="heading" color={lowest.freeMoney < 0 ? 'loss' : 'ink'} role="none">
               {formatMoney({ minor: lowest.freeMoney, currency: CURRENCY })}
             </Text>
@@ -53,9 +57,18 @@ export function FreeMoney(page: OverviewState) {
       {range === 'custom' && <Custom {...page} />}
       {period ? (
         <>
-          {wide && <Legend title={byYear ? 'In and out each year' : 'In and out each month'} periods={periods} postponedTo={postponedTo} />}
+          {wide && (
+            <View style={styles.about}>
+              <Text type="small" strong role="heading" aria-level={2}>
+                {byYear ? 'In and out each year' : 'In and out each month'}
+              </Text>
+              <Text type="small" color="inkSoft">
+                Click a {byYear ? 'year' : 'month'} to see where it goes. The list explains the colors.
+              </Text>
+            </View>
+          )}
           <Chart periods={periods} year={year} picked={period.period} onPick={onPick} />
-          {!wide && <Legend title="" periods={periods} postponedTo={postponedTo} />}
+          {!wide && <PeriodUnderChart {...page} />}
         </>
       ) : (
         <Text color="inkSoft">Your plan starts after these months. Choose later ones.</Text>
@@ -90,12 +103,13 @@ function Custom({ custom, onCustom, start, year }: OverviewState) {
 
 function Explanation({ overview: { periods, byYear }, start, year, editing, saved, saveStart, close, onEdit }: OverviewState) {
   const styles = useStyles();
-  const starts = `It starts from ${formatMoney({ minor: start.minor, currency: CURRENCY })} on 1 ${monthName(start.month)}.`;
+  const { wide } = useTheme();
+  const starts = `starts from ${formatMoney({ minor: start.minor, currency: CURRENCY })} on 1 ${monthName(start.month)}.`;
   return (
     <View style={styles.explanation}>
       <Text type="small" color="inkMuted" style={styles.note}>
-        The number under each {byYear ? 'year' : 'month'} is your free money at its end, in thousands of Kč. {starts}
-        {hasProjection(periods, year) && ` What is after ${year} is paler. It is a projection that repeats your regular income, taxes and spending.`}
+        {wide ? `The number under each ${byYear ? 'year' : 'month'} is your free money at its end, in thousands of Kč. It ${starts}` : `Free money ${starts}`}
+        {hasProjection(periods, year) && ` After ${year}, this is a projection that repeats your regular income, taxes and spending.`}
       </Text>
       {editing?.what === 'start' ? (
         <StartFormSpace>
@@ -118,6 +132,7 @@ function StartFormSpace({ children }: { children: React.ReactNode }) {
 
 const useStyles = makeStyles(({ wide }) => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[20] },
+  about: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20], rowGap: space[4] },
   custom: { flexDirection: 'row', gap: space[12], maxWidth: wide ? 400 : undefined },
   month: { flex: 1 },
   explanation: { flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', alignItems: wide ? 'center' : 'stretch', columnGap: space[12] },
