@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculatePlan, calculateSpending, calculateTaxYear, comingUp, groupByYear, lowestPoint, taxesInUse, useSetupFrom, warningsFor, type Plan } from './index';
+import { calculatePlan, calculateSpending, calculateTaxYear, comingUp, groupByYear, lowestPoint, NO_TAXES, taxesInUse, useSetupFrom, warningsFor, type Plan } from './index';
 import { sample, setup } from './sample';
 
 const whole = (minor: number) => minor / 100;
@@ -215,6 +215,13 @@ describe('free money', () => {
     expect(useSetupFrom(uses, '2027-07', 'flat')).toEqual([{ from: '2027-01', setupId: 'flat' }]);
     expect(useSetupFrom(uses, '2027-01', 'employee')).toEqual([{ from: '2027-01', setupId: 'employee' }]);
     expect(() => taxesInUse(uses, [flat])).toThrow('The tax setup in use is missing');
+  });
+
+  test('taxes can end, and start again', () => {
+    const flat = setup('flat');
+    const uses = useSetupFrom(useSetupFrom(useSetupFrom([], '2027-01', 'flat'), '2027-03', NO_TAXES), '2027-06', 'flat');
+    const plan = bare({ streams: pay(50_000_00), taxes: taxesInUse(uses, [flat]) });
+    expect(calculatePlan(plan, '2027-07').months.map(({ taxes }) => taxes)).toEqual([9_661_00, 9_661_00, 0, 0, 0, 9_661_00, 9_661_00]);
   });
 
   test('a year of spending is the one in the design', () => {

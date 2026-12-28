@@ -1,14 +1,18 @@
-import { formatMoney } from '@love/core';
+import { formatMoney, NO_TAXES } from '@love/core';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Amount, Badge, Button, Card, ListRow, makeStyles, Progress, radius, Saved, space, Text, useTheme } from '../../ui';
-import { CURRENCY, whole } from '../items/items';
+import { Button, Card, ListRow, makeStyles, space, Text, useTheme } from '../../ui';
+import { CURRENCY } from '../items/items';
+import { useFormsContext } from '../items/FormsProvider';
 import { FormRow } from '../items/FormRow';
 import { Messages } from '../items/Messages';
 import type { Param } from '../items/useForms';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
+import { useLayout } from './layout';
+import { NoTaxes } from './NoTaxes';
+import { SetupCard } from './SetupCard';
 import { SetupSummary } from './SetupSummary';
 import { describeRule, describeUse, entriesOf, sumOf } from './taxes';
 import { useSetupsPage, type SetupsPageState } from './useSetupsPage';
@@ -18,10 +22,13 @@ const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 /** `param` is the part of the address that says which form is open. */
 export function SetupsPage({ param }: { param: Param }) {
   const styles = useStyles();
+  const layout = useLayout();
   const { setup, ...address } = useLocalSearchParams<{ setup?: string; open?: string; item?: string }>();
   const { wide } = useTheme();
+  const { leave } = useFormsContext();
   const page = useSetupsPage(setup, address[param], param);
-  const { form, alone, loaded, error, setups, unreadable, onOpen, close } = page;
+  const { form, alone, loaded, error, setups, unreadable, year, onOpen, close } = page;
+  const chosen = setups.find((one) => one.setup.id === page.setup.id);
   if (!wide && form) {
     return (
       <Page title={form.title} above={<BackLink label="Tax setups" onPress={close} />}>
@@ -29,18 +36,23 @@ export function SetupsPage({ param }: { param: Param }) {
       </Page>
     );
   }
-  const result = setups.find((one) => one.setup.id === page.setup?.id)?.result;
   const income = setups.find(({ result }) => result)?.result?.income;
-  const newSetup = <Button label="New setup" look="outline" wide={!wide} onPress={() => onOpen({ what: 'new' })} />;
+  const more = (
+    <View style={styles.more}>
+      <Button label="Browse presets" look="outline" wide={!wide} onPress={() => leave(() => router.push('/taxes/presets'))} />
+      <Button label="New setup" look="outline" wide={!wide} onPress={() => onOpen({ what: 'new' })} />
+    </View>
+  );
+  const noTaxes = page.setup.id === NO_TAXES;
   return (
-    <Page title="Tax setups" above={<BackLink label="Taxes" onPress={() => router.dismissTo('/taxes')} />} beside={wide && loaded && newSetup}>
+    <Page title="Tax setups" above={<BackLink label="Taxes" onPress={() => router.dismissTo('/taxes')} />} beside={wide && loaded && more}>
       {!loaded && <Text role="status">{error ?? 'Opening your data…'}</Text>}
       {income !== undefined && income > 0 && <Text color="inkSoft">The same {money(income)} of income, taxed in different ways.</Text>}
       <Messages {...page} />
       {alone && <View style={styles.alone}>{form?.content}</View>}
-      <View style={styles.cards}>
-        {setups.map((one) => (
-          <SetupCard key={one.setup.id} {...one} page={page} />
+      <View style={layout.cards}>
+        {setups.map(({ setup: { id, name }, ...one }) => (
+          <SetupCard key={id} {...one} name={name} about={id === NO_TAXES ? 'The default' : 'Your setup'} year={year} picked={page.setup.id === id} saved={page.saved === id} onPress={() => page.choose(id)} />
         ))}
       </View>
       {unreadable.length > 0 && (
@@ -50,69 +62,38 @@ export function SetupsPage({ param }: { param: Param }) {
           ))}
         </Card>
       )}
-      <View style={wide && styles.columns}>
-        {page.setup && (
-          <View style={wide && styles.setup}>
-            <Setup {...page} setup={page.setup} />
-          </View>
-        )}
-        {wide && page.setup && result && (
-          <View style={styles.summary}>
-            <SetupSummary setup={page.setup} result={result} year={page.year} />
-          </View>
-        )}
-      </View>
-      {!wide && loaded && newSetup}
+      {chosen && (
+        <View style={layout.columns}>
+          <View style={layout.main}>{noTaxes ? <ChosenNoTaxes {...page} /> : <Setup {...page} chosen={chosen} />}</View>
+          {wide && chosen.result && (
+            <View style={layout.summary}>
+              <SetupSummary setup={chosen.setup} result={chosen.result} year={year} />
+            </View>
+          )}
+        </View>
+      )}
+      {!wide && loaded && more}
     </Page>
   );
 }
 
-/** One of the setups to compare. */
-function SetupCard({ setup, inUse, result, problem, page }: SetupsPageState['setups'][number] & { page: SetupsPageState }) {
+type Chosen = SetupsPageState['setups'][number];
+
+function ChosenNoTaxes({ uses, taxed, open, form, onOpen }: SetupsPageState) {
   const styles = useStyles();
-  const { wide } = useTheme();
-  const picked = page.setup?.id === setup.id;
+  const using = open?.what === 'use' && form;
   return (
-    <Pressable role="button" aria-pressed={picked} onPress={() => page.choose(setup.id)} style={[styles.card, picked && styles.picked]}>
-      <View style={styles.row}>
-        <Text type="bodyStrong" style={styles.name}>
-          {setup.name}
-        </Text>
-        {inUse && <Badge>In use</Badge>}
-        {page.saved === setup.id && <Saved />}
-        {!wide && result && <Amount money={whole(result.taxes)} />}
-      </View>
-      {result ? (
-        <>
-          {wide && (
-            <View>
-              <Text color="inkMuted">Taxes for {page.year}</Text>
-              <Amount type="amount" money={whole(result.taxes)} />
-            </View>
-          )}
-          <Progress label={`${setup.name}, share of income`} value={Math.min(1, result.shareOfIncome)} />
-          <View style={styles.row}>
-            <Text color="inkMuted">{(result.shareOfIncome * 100).toFixed(1)}% of income</Text>
-            <Text type="bodyStrong">You keep {formatMoney(whole(result.keptPerMonth))} a month</Text>
-          </View>
-          {result.leftToLimit !== undefined && result.leftToLimit < 0 && (
-            <Text type="small" color="loss">
-              Your income is {money(-result.leftToLimit)} over its limit.
-            </Text>
-          )}
-        </>
-      ) : (
-        <Text color="loss">{problem}</Text>
-      )}
-    </Pressable>
+    <>
+      {using && <View style={styles.alone}>{form.content}</View>}
+      <NoTaxes used={describeUse(uses, NO_TAXES)} onUse={taxed && !using ? () => onOpen({ what: 'use' }) : undefined} />
+    </>
   );
 }
 
 /** What the chosen setup is made of. On a wide screen, a form opens in the place of what it changes. */
-function Setup({ setup, setups, uses, year, open, saved, onOpen, form }: SetupsPageState & { setup: NonNullable<SetupsPageState['setup']> }) {
+function Setup({ chosen: { setup, result }, uses, year, open, saved, onOpen, form }: SetupsPageState & { chosen: Chosen }) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const result = setups.find((one) => one.setup.id === setup.id)?.result;
   const used = describeUse(uses, setup.id);
   const editing = wide && (open?.what === 'setup' || open?.what === 'use');
   const adding = (what: 'tax' | 'value') => wide && open?.what === what && open.key === undefined;
@@ -162,24 +143,9 @@ function Setup({ setup, setups, uses, year, open, saved, onOpen, form }: SetupsP
   );
 }
 
-const useStyles = makeStyles(({ colors, wide }) => ({
-  cards: { flexDirection: wide ? 'row' : 'column', flexWrap: wide ? 'wrap' : 'nowrap', gap: wide ? space[16] : space[12] },
-  card: {
-    ...(wide && { flexGrow: 1, flexBasis: '30%' as const }),
-    gap: space[12],
-    padding: wide ? space[20] : space[16],
-    borderWidth: 2,
-    borderColor: colors.card,
-    borderRadius: radius.card,
-    backgroundColor: colors.card,
-  },
-  picked: { borderColor: colors.accent },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space[12] },
-  name: { flex: 1 },
+const useStyles = makeStyles(({ wide }) => ({
+  more: { flexDirection: wide ? 'row' : 'column', gap: wide ? space[12] : space[16] },
   // The form has space around it for a list. The page has its own.
   alone: { marginVertical: -space[8] },
-  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space[20] },
-  setup: { flex: 1 },
-  summary: { width: 360 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20], marginTop: -space[12] },
 }));

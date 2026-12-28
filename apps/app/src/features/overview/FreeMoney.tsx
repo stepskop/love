@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Amount, Button, Card, FilterPills, makeStyles, Note, Saved, Select, space, Text, useTheme, type Option } from '../../ui';
 import { CURRENCY, monthName } from '../items/items';
 import { Chart, hasProjection, Legend } from './Chart';
+import { isTaxed } from '../taxes/taxes';
 import { periodName, type RangeName } from './overview';
 import { StartForm } from './StartForm';
 import type { OverviewState } from './useOverview';
@@ -34,7 +35,7 @@ export function FreeMoney(page: OverviewState) {
               Free money at the end of {periodName(period.period, year)}
             </Text>
             <Amount type="amountHero" money={{ minor: period.freeMoney, currency: CURRENCY }} color={period.freeMoney < 0 ? 'loss' : 'profit'} />
-            <Text color="inkMuted">{data.uses.length > 0 && overview.problem === undefined ? 'After taxes and spending' : 'After spending, before taxes'}</Text>
+            <Text color="inkMuted">{overview.problem !== undefined ? 'After spending, before taxes' : isTaxed(data.uses) ? 'After taxes and spending' : 'After spending'}</Text>
           </View>
           <View>
             <Text type="small" color="inkMuted">

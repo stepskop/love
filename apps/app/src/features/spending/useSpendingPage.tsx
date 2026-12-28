@@ -4,6 +4,7 @@ import { Text, useTheme } from '../../ui';
 import { FormCard } from '../items/FormCard';
 import { useForms, type Param } from '../items/useForms';
 import { yearOfSpending, type PlanData } from '../plan/plan';
+import { isTaxed } from '../taxes/taxes';
 import { readOpen, writeOpen, type Open } from './open';
 import { toSections } from './spending';
 import { SpendingForm } from './SpendingForm';
@@ -56,7 +57,7 @@ export function useSpendingPage(address: string | undefined, param: Param) {
     year,
     loaded: data !== undefined,
     unreadable: unreadable.spending,
-    taxed: uses.length > 0,
+    taxed: isTaxed(uses),
     hasIncome: streams.some((stream) => stream.items.length > 0),
     spending,
     sections: toSections(items, spending, year),

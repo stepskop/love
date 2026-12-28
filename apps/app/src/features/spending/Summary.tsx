@@ -49,7 +49,7 @@ export function Summary({ spending, sections, year, wide, hasIncome, taxed }: Pi
           </Text>
         ) : hasIncome ? (
           <>
-            {wide && line(taxed ? 'Average income after tax' : 'Average income before tax', perMonth.income)}
+            {wide && line(taxed ? 'Average income after tax' : 'Average income', perMonth.income)}
             {wide && line('Spending', -perMonth.regular)}
             {wide && oneTime > 0 && line('One-time, spread over 12 months', -perMonth.oneTime)}
             <View style={styles.row}>
@@ -59,7 +59,7 @@ export function Summary({ spending, sections, year, wide, hasIncome, taxed }: Pi
               <Amount type="amount" money={whole(perMonth.free)} color={perMonth.free < 0 ? 'loss' : 'profit'} />
             </View>
             <Text type="small" color="inkMuted">
-              {taxed ? 'A month on average.' : 'A month on average, before tax. Choose how you are taxed on the Taxes screen.'}
+              {taxed ? 'A month on average.' : 'A month on average. No taxes are taken off. You can set them up on the Taxes screen.'}
             </Text>
           </>
         ) : (

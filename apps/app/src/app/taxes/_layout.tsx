@@ -10,6 +10,8 @@ export default function Layout() {
     <TaxesProvider>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="presets/index" />
+        <Stack.Screen name="presets/[preset]" />
         <Stack.Screen name="setups/index" />
         <Stack.Screen name="setups/[item]" />
       </Stack>

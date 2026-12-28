@@ -32,9 +32,13 @@ export interface TaxSetup extends TaxRules {
   currency: string;
 }
 
+/** In the place of a setup's id: from that month on, nothing is taxed. */
+export const NO_TAXES = 'none';
+
 /** The setup that is used from a month on, until the next one. Months before the first one aren't taxed. */
 export interface SetupUse {
   from: Month;
+  /** Or NO_TAXES. */
   setupId: string;
 }
 

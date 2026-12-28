@@ -1,6 +1,6 @@
 import {
-  addMonths, calculatePlan, calculateTaxYear, incomePayments, parseMoney, roundHalfAway, taxTemplates,
-  type IsoDate, type Month, type NamedValue, type Postponement, type SetupUse, type TaxEntry, type TaxRule, type TaxRules, type TaxSetup, type TaxYear,
+  addMonths, calculatePlan, calculateTaxYear, incomePayments, NO_TAXES, parseMoney, roundHalfAway,
+  type IsoDate, type Month, type NamedValue, type Postponement, type SetupUse, type TaxEntry, type TaxPreset, type TaxRule, type TaxRules, type TaxSetup, type TaxYear,
 } from '@love/core';
 
 import { CURRENCY, monthName, nameOf } from '../items/items';
@@ -8,12 +8,27 @@ import { attempt, toPlan, type PlanData, type SavedPostponement } from '../plan/
 
 type Data = Omit<PlanData, 'unreadable'>;
 
-/** To choose from at the beginning, and to copy later. */
-export const TEMPLATES = [
-  { template: taxTemplates.flat, detail: 'One payment every month, for freelancers with income up to a limit.' },
-  { template: taxTemplates.expenses, detail: 'For freelancers. A share of income counts as expenses, and taxes are paid the next year.' },
-  { template: taxTemplates.employee, detail: 'Your employer takes the taxes before you are paid.' },
-];
+/** What is in use when nothing was chosen. It isn't saved, because it has nothing to change. */
+export const NO_SETUP: TaxSetup = { id: NO_TAXES, name: 'No taxes', currency: CURRENCY, values: [], rules: [] };
+
+export const setupOf = ({ id, template }: TaxPreset): TaxSetup => ({ id, ...template });
+
+/** A name that no other setup has: "Paušální daň 2". The list could have the same preset for two years. */
+export function freeName(name: string, own: readonly TaxSetup[]): string {
+  const taken = (one: string) => own.some((other) => other.name === one);
+  let number = 1;
+  while (taken(number === 1 ? name : `${name} ${number}`)) number++;
+  return number === 1 ? name : `${name} ${number}`;
+}
+
+/** Without a setup, or before the first one, there are no taxes. */
+export function usesFrom(uses: readonly SetupUse[], year: number): SetupUse[] {
+  const start = `${year}-01`;
+  return uses.some(({ from }) => from <= start) ? [...uses] : [{ from: start, setupId: NO_TAXES }, ...uses];
+}
+
+/** Some months have a setup. */
+export const isTaxed = (uses: readonly SetupUse[]) => uses.some(({ setupId }) => setupId !== NO_TAXES);
 
 export const rulesOf = ({ values, rules, yearlyIncomeLimit }: TaxRules): TaxRules => ({ values, rules, ...(yearlyIncomeLimit !== undefined && { yearlyIncomeLimit }) });
 

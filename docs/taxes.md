@@ -2,6 +2,8 @@
 
 The templates in `packages/core/src/tax-templates.ts` use the numbers for **2027**, checked on 28 December 2026. They change every January. Love is a planning tool, not tax advice.
 
+The same numbers are explained in the app, with the most important sources, from `packages/core/src/tax-presets.ts`. Change both files together. A test checks that the explanations match the templates.
+
 ## Where the numbers come from
 
 | Number | Value | Source |
