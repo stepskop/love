@@ -23,6 +23,7 @@ export const colorTokens = {
     "lossFill": "#C2491D",
     "lossTint": "#FBEDE6",
     "onLossTint": "#7A2C10",
+    "scrim": "#14201B",
     "chartIncome": "{accent}",
     "chartSpending": "#8A968F",
     "chartOnce": "#A86A00",
@@ -52,6 +53,7 @@ export const colorTokens = {
     "lossFill": "#E06A3E",
     "lossTint": "#3A2118",
     "onLossTint": "#F5B79E",
+    "scrim": "#000000",
     "chartIncome": "{accent}",
     "chartSpending": "#7E7E83",
     "chartOnce": "#E0A23A",
@@ -342,6 +344,12 @@ export const icons = {
     "height": 16,
     "lineWidth": 2.2,
     "path": "M8 2 L2 8 L8 14"
+  },
+  "check": {
+    "width": 14,
+    "height": 11,
+    "lineWidth": 2.2,
+    "path": "M1.5 5.5 L5 9 L12.5 1.5"
   },
   "device": {
     "width": 24,

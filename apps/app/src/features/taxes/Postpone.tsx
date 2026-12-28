@@ -2,10 +2,11 @@ import { addMonths, formatAmount, formatMoney, type Month } from '@love/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { messageOf } from '../../data/StoreProvider';
-import { Button, Card, Checkbox, Field, makeStyles, Select, space, Text } from '../../ui';
+import { Button, Card, Checkbox, Field, makeStyles, Saved, Select, space, Text } from '../../ui';
 import { CURRENCY, monthName, monthsOf, nameOf } from '../items/items';
+import { useFormsContext } from '../items/FormsProvider';
 import { useDraft } from '../items/useDraft';
+import { useSaving } from '../items/useSaving';
 import type { PlanData } from '../plan/plan';
 import { partFor, toPostpone, type Payment } from './taxes';
 import { useTaxes } from './TaxesProvider';
@@ -39,24 +40,20 @@ function Row({ payment, year }: { payment: Payment; year: number }) {
   const styles = useStyles();
   const { postpone, bringBack } = useTaxes();
   const { itemId, month, plannedFor, name, minor, moved } = payment;
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
   const whole = moved === undefined || moved.part === 'all' || moved.part >= minor ? minor : moved.part;
-  const { draft, unsaved, change, settle } = useDraft({ text: formatAmount({ minor: whole, currency: CURRENCY }) });
+  const { draft, unsaved, change, settle, reset } = useDraft({ text: formatAmount({ minor: whole, currency: CURRENCY }) });
   const part = partFor(draft.text, minor);
-
-  const run = async (action: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await action();
-      setProblem(undefined);
-    } catch (error) {
-      setProblem(`This was not saved. ${messageOf(error)}`);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { saved, showSaved } = useFormsContext();
+  const key = `${itemId} ${month}`;
+  const { busy, problem, save, cancel, now } = useSaving({
+    unsaved: moved !== undefined && unsaved,
+    save: moved && part !== undefined ? () => postpone(moved.id, { part }) : undefined,
+    onClose: (kept) => {
+      if (!kept) return reset();
+      settle();
+      showSaved(key);
+    },
+  });
   const later = [...monthsOf(year), ...monthsOf(year + 1)].filter((one) => one > plannedFor);
   const months = moved && !later.includes(moved.to) ? [...later, moved.to].sort() : later;
   const next: Month = plannedFor < `${year}-12` ? `${year + 1}-01` : addMonths(plannedFor, 1);
@@ -69,7 +66,7 @@ function Row({ payment, year }: { payment: Payment; year: number }) {
           detail={`${formatMoney({ minor, currency: CURRENCY })}, planned for ${nameOf(plannedFor)}`}
           checked={moved !== undefined}
           disabled={busy}
-          onChange={(on) => void run(() => (on ? postpone(undefined, { itemId, month, part: 'all', to: next }) : bringBack(moved!.id)))}
+          onChange={(on) => now(() => (on ? postpone(undefined, { itemId, month, part: 'all', to: next }) : bringBack(moved!.id)))}
         />
       </View>
       {moved && (
@@ -82,24 +79,21 @@ function Row({ payment, year }: { payment: Payment; year: number }) {
               label="To"
               value={moved.to}
               options={months.map((one) => ({ value: one, label: monthName(one) }))}
-              onChange={(to) => void run(() => postpone(moved.id, { to }))}
+              onChange={(to) => now(() => postpone(moved.id, { to }))}
             />
           </View>
         </View>
       )}
-      {moved && unsaved && (
+      {moved && (unsaved || saved === key) && (
         <View style={styles.save}>
-          <Button
-            label="Save amount"
-            look="main"
-            disabled={busy || part === undefined}
-            onPress={() =>
-              void run(async () => {
-                await postpone(moved.id, { part });
-                settle();
-              })
-            }
-          />
+          {unsaved ? (
+            <>
+              <Button label="Save amount" look="main" disabled={busy || part === undefined} onPress={save} />
+              <Button label="Cancel" disabled={busy} onPress={cancel} />
+            </>
+          ) : (
+            <Saved />
+          )}
         </View>
       )}
       {problem !== undefined && (
@@ -126,5 +120,5 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   payment: wide ? { flex: 1 } : {},
   fields: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
   field: wide ? { width: 180 } : { flex: 1 },
-  save: { width: '100%', flexDirection: 'row', justifyContent: wide ? 'flex-end' : 'flex-start' },
+  save: { width: '100%', flexDirection: 'row', gap: space[12], justifyContent: wide ? 'flex-end' : 'flex-start' },
 }));

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { addItem, addStream, click, expect, fill, open as openIncome, row, saveItem, test } from './fixtures';
+import { addItem, addStream, answer, click, expect, fill, open as openIncome, row, saveItem, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -51,7 +51,7 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   // With income, also what is left.
   await openIncome(page, server);
   await addStream(page, 'Northwind');
-  await saveItem(page, { name: 'Base pay', amount: '100000' });
+  await addItem(page, { name: 'Base pay', amount: '100000' });
   await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
   await page.getByRole('link', { name: 'Spending' }).click();
   await expect(page.getByText('Average income before tax').locator('..')).toContainText(kc('100 000')); // The Income screen is still there, but hidden.
@@ -92,21 +92,19 @@ test('a price can change from a month on, and yearly spending is in its month', 
   await expect(page.getByLabel('Amount in Kč')).toHaveValue('6\u00a0000');
 });
 
-test('the form opens in the list, and unsaved changes stay', async ({ tab: page, server }) => {
+test('the form opens in the list, and asks about unsaved changes', async ({ tab: page, server }) => {
   await open(page, server);
   await add(page, 'Home', 'Rent', '20000');
   await addOnce(page, 'New laptop', '28000', `${year}-04`);
   await row(page, 'Rent').click();
   await fill(page, { 'Amount in Kč': '21000' });
   await row(page, 'New laptop').click();
-  await expect(page.getByRole('alert')).toHaveText('Save or cancel your changes first.');
-  await click(page, 'Cancel');
-  await expect(page.getByLabel('Amount in Kč')).toBeHidden();
+  await answer(page, 'Discard changes');
+  await expect(page.getByRole('heading', { name: 'Editing New laptop' })).toBeVisible();
   await expect(row(page, 'Rent')).toContainText(kc('20 000'));
 
-  await row(page, 'New laptop').click();
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-04`);
-  await row(page, 'New laptop').click(); // Closes it again.
+  await click(page, 'Cancel');
   await expect(page.getByLabel('Month', { exact: true })).toBeHidden();
   await row(page, 'New laptop').click();
   await click(page, 'Remove');
@@ -138,8 +136,7 @@ test('on a phone the form is its own screen', async ({ tab: page, server }) => {
   await expect(page.getByRole('button', { name: 'Add to Home' })).toBeHidden();
   await fill(page, { 'Amount in Kč': '8000' });
   await click(page, 'Back to Spending');
-  await expect(page.getByRole('alert')).toHaveText('Save or cancel your changes first.');
-  await click(page, 'Save');
+  await answer(page, 'Save');
   await expect(row(page, 'Groceries')).toContainText(kc('8 000'));
 
   await row(page, 'Groceries').click();

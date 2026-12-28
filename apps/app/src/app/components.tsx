@@ -10,6 +10,7 @@ import {
   Checkbox,
   ChoiceCard,
   ColorPicker,
+  Dialog,
   Field,
   FilterPills,
   FormulaChip,
@@ -49,6 +50,7 @@ export default function Components() {
   const [reaches, setReaches] = useState(true);
   const [listed, setListed] = useState(false);
   const [picked, setPicked] = useState('bonus');
+  const [asking, setAsking] = useState(false);
   const [presses, setPresses] = useState(0);
   const press = () => setPresses(presses + 1);
 
@@ -85,6 +87,7 @@ export default function Components() {
               <Button label="Add income" look="text" onPress={press} />
               <Button label="Remove" look="remove" onPress={press} />
               <Button label="New setup" look="outline" onPress={press} />
+              <Button label="Open a dialog" onPress={() => setAsking(true)} />
             </View>
             <Button label="New stream" look="main" wide onPress={press} />
             <Text type="small" color="inkMuted">
@@ -175,6 +178,9 @@ export default function Components() {
               <PickRow name="Base pay" detail="Every month" picked={picked === 'base'} onPress={() => setPicked('base')}>
                 <Amount money={czk(95_000)} />
               </PickRow>
+              <PickRow name="Conference" detail="Once, in June" saved onPress={press}>
+                <Amount money={czk(15_000)} />
+              </PickRow>
               <PickRow name="Quarterly bonus" detail="Jan, Apr, Jul, Oct, formula" picked={picked === 'bonus'} onPress={() => setPicked('bonus')}>
                 <Amount money={czk(28_500)} />
               </PickRow>
@@ -232,6 +238,10 @@ export default function Components() {
           <ChoiceCard icon="server" name="On this device and a server" detail="Syncs your computer and phone. Still works offline." onPress={press} />
         </View>
       </View>
+      <Dialog open={asking} title="Save your changes?" text="You changed something here, and it isn’t saved yet." onClose={() => setAsking(false)}>
+        <Button label="Save changes" look="main" onPress={() => setAsking(false)} />
+        <Button label="Keep editing" look="text" onPress={() => setAsking(false)} />
+      </Dialog>
     </ScrollView>
   );
 }

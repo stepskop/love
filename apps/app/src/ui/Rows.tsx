@@ -15,15 +15,18 @@ interface RowProps {
   mark?: ReactNode;
   /** On the right: an Amount, a word or a button. */
   children?: ReactNode;
+  /** Just saved. Shown for a moment after its form closed. */
+  saved?: boolean;
 }
 
 /** Name on the left, amount on the right, and a line under it. With `onPress` it opens something. */
-export function ListRow({ name, detail, mark, children, onPress }: RowProps & { onPress?(): void }) {
+export function ListRow({ name, detail, mark, children, saved = false, onPress }: RowProps & { onPress?(): void }) {
   const styles = useStyles();
   const inside = (
     <>
       {mark}
       <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />
+      {saved && <Saved />}
       <Right>{children}</Right>
     </>
   );
@@ -36,12 +39,13 @@ export function ListRow({ name, detail, mark, children, onPress }: RowProps & { 
 }
 
 /** A row that can be picked, such as an item whose form is beside the list. */
-export function PickRow({ name, detail, mark, children, picked, onPress }: RowProps & { picked: boolean; onPress(): void }) {
+export function PickRow({ name, detail, mark, children, saved = false, picked = false, onPress }: RowProps & { picked?: boolean; onPress(): void }) {
   const styles = useStyles();
   return (
-    <Pressable role="button" {...chosen(picked)} onPress={onPress} style={[styles.row, styles.pick, picked && styles.picked]}>
+    <Pressable role="button" {...chosen(picked)} onPress={onPress} style={[styles.row, styles.pick, (picked || saved) && styles.picked]}>
       {mark}
       <Words name={name} detail={detail} color="inkSoft" strong />
+      {saved && <Saved />}
       <Right>{children}</Right>
     </Pressable>
   );
@@ -73,6 +77,19 @@ export function ChoiceCard({ icon, name, detail, on = false, onPress }: ChoiceCa
   );
 }
 
+/** Says for a moment that something was saved. */
+export function Saved() {
+  const styles = useStyles();
+  return (
+    <View role="status" style={styles.saved}>
+      <Icon name="check" color="accentText" />
+      <Text type="small" color="accentText">
+        Saved
+      </Text>
+    </View>
+  );
+}
+
 function Right({ children }: { children: ReactNode }) {
   const styles = useStyles();
   return <View style={styles.right}>{typeof children === 'string' ? <Text type="bodyStrong">{children}</Text> : children}</View>;
@@ -99,6 +116,7 @@ const useStyles = makeStyles(({ colors }) => ({
   pick: { minHeight: size.touch, paddingHorizontal: space[12], borderRadius: radius.row },
   picked: { backgroundColor: colors.accentTint },
   words: { flex: 1 }, // Long names wrap, amounts don't.
+  saved: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   right: { flexShrink: 0, maxWidth: '70%' },
   choice: {
     flexDirection: 'row',

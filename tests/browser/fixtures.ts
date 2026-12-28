@@ -84,9 +84,16 @@ export async function saveItem(page: Page, { name, amount, repeats, month, invoi
 }
 
 export async function addItem(page: Page, item: Item) {
-  await click(page, 'Add income or deduction');
+  await page.getByRole('button', { name: 'Add income or deduction' }).last().click(); // Of the newest stream.
   await saveItem(page, item);
 }
+
+/** The question about unsaved changes. */
+export const dialog = (page: Page) => page.getByRole('dialog', { name: 'Save your changes?' });
+export const answer = async (page: Page, choice: 'Save' | 'Discard changes' | 'Keep editing') => {
+  await dialog(page).getByRole('button', { name: choice }).click();
+  await expect(dialog(page)).toBeHidden();
+};
 
 /** Saves straight to the server, for tests that need a lot of data and are about something else. */
 export async function seed(server: TestServer, edits: Edit[]) {

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { addStream, click, expect, fill, open as openIncome, row, saveItem, test } from './fixtures';
+import { addItem, addStream, answer, click, expect, fill, open as openIncome, row, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -12,13 +12,8 @@ const kc = (text: string) => `${text.replaceAll(' ', '\u00a0')}\u00a0Kč`;
 /** Income of 1 200 000 Kč a year, and the first choice of a setup. */
 async function start(page: Page, server: TestServer, setup: string) {
   await openIncome(page, server);
-  if (page.viewportSize()!.width < 900) {
-    await click(page, 'New stream');
-    await fill(page, { Name: 'Northwind' });
-    await click(page, 'Save');
-    await click(page, 'Add income or deduction');
-  } else await addStream(page, 'Northwind');
-  await saveItem(page, { name: 'Base pay', amount: '100000' });
+  await addStream(page, 'Northwind');
+  await addItem(page, { name: 'Base pay', amount: '100000' });
   await page.goto(`${server.url}/taxes`);
   await page.getByRole('button', { name: new RegExp(`^${setup}`) }).click();
   await expect(page.getByText(`${year} income`)).toBeVisible();
@@ -70,11 +65,14 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await expect(page.getByText('Health insurance')).toBeVisible(); // Named, because several are paid.
   await click(page, 'Compare tax setups');
   const formula = page.getByLabel('Formula', { exact: true });
+  await expect(page.getByText('Pick a tax or a shared value to change it.')).toBeVisible();
+  await row(page, 'Income tax').click();
   await formula.fill('profits * 15%');
   await expect(page.getByText('Income tax: Unknown name: profits.')).toBeVisible();
   await click(page, 'Save');
   await card(page, 'Employee').click();
-  await expect(page.getByText('Save or cancel your changes first.')).toBeVisible();
+  await answer(page, 'Save');
+  await expect(page.getByRole('heading', { name: 'Editing Income tax' })).toBeVisible(); // It can't be saved.
   await formula.fill('');
   await click(page, 'Insert profit');
   await formula.press('End');
@@ -83,14 +81,12 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await click(page, 'Save');
   await expect(row(page, 'Income tax')).toContainText(`${kc('48 000')} for ${year}`);
 
-  // The saved form is not unsaved any more, so another one opens, and typing the old text counts as a change.
+  await expect(row(page, 'Income tax')).toContainText('Saved');
+  await expect(formula).toHaveCount(0);
+  await row(page, 'Income tax').click();
   await formula.fill('profit * 15%');
   await row(page, 'profit').click();
-  await expect(page.getByText('Save or cancel your changes first.')).toBeVisible();
-  await click(page, 'Cancel');
-  await expect(formula).toHaveValue('profit * 10%');
-
-  await row(page, 'profit').click();
+  await answer(page, 'Discard changes');
   await click(page, 'Remove this value');
   await expect(page.getByText('A formula uses this value. Income tax: Unknown name: profit.')).toBeVisible();
   await fill(page, { 'Name in formulas': 'base' });
@@ -110,6 +106,7 @@ test('a tax and a setup can be added and removed', async ({ tab: page, server })
   await click(page, 'Add setup');
   await expect(page.getByRole('heading', { name: 'DPP' })).toBeVisible();
 
+  await click(page, 'Add tax');
   await fill(page, { Name: 'Srážková daň' });
   await click(page, 'Formula');
   await page.getByLabel('Formula', { exact: true }).fill('income * 15%');
@@ -169,6 +166,11 @@ test('a payment is postponed, in part and back', async ({ tab: page, server }) =
   await fill(page, { 'Move, Kč': '0' });
   await expect(page.getByText('Enter a number above 0')).toBeVisible();
   await fill(page, { 'Move, Kč': '30 000' });
+  await click(page, 'Cancel');
+  await expect(page.getByLabel('Move, Kč')).toHaveValue('100\u00a0000');
+  await fill(page, { 'Move, Kč': '30 000' });
+  await click(page, 'Compare tax setups');
+  await answer(page, 'Keep editing');
   await click(page, 'Save amount');
   await expect(page.getByText(`${kc('330 000')} below the limit`)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save amount' })).toBeHidden();

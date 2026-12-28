@@ -27,7 +27,7 @@ export function IncomePage({ param }: { param: Param }) {
 
 function Wide(page: IncomePageState) {
   const styles = useStyles();
-  const { streams, form, year, open, onOpen, totals } = page;
+  const { streams, form, year, open, saved, onOpen, totals } = page;
   return (
     <Page title="Income streams" beside={streams.length > 0 && <Totals totals={totals} />}>
       <Messages {...page} />
@@ -35,18 +35,18 @@ function Wide(page: IncomePageState) {
         <View style={styles.list}>
           {streams.length === 0 && <Empty />}
           {streams.map((stream) => (
-            <StreamCard key={stream.id} stream={stream} year={year} open={open} onOpen={onOpen} />
+            <StreamCard key={stream.id} stream={stream} year={year} open={open} saved={saved} onOpen={onOpen} />
           ))}
           <Button label="New stream" look="main" wide onPress={() => onOpen({ what: 'stream' })} />
         </View>
-        <View style={styles.form}>{form?.content}</View>
+        <View style={styles.form}>{form?.content ?? (streams.length > 0 && <Text color="inkSoft">Pick an income or a deduction to change it.</Text>)}</View>
       </View>
     </Page>
   );
 }
 
 function Narrow(page: IncomePageState) {
-  const { streams, form, year, onOpen, totals, close } = page;
+  const { streams, form, year, saved, onOpen, totals, close } = page;
   if (form) {
     return (
       <Page title={form.title} above={<BackLink label="Income" onPress={close} />}>
@@ -65,7 +65,7 @@ function Narrow(page: IncomePageState) {
         </Card>
       )}
       {streams.map((stream) => (
-        <StreamCard key={stream.id} stream={stream} year={year} onOpen={onOpen} />
+        <StreamCard key={stream.id} stream={stream} year={year} saved={saved} onOpen={onOpen} />
       ))}
       <Button label="New stream" look="main" wide onPress={() => onOpen({ what: 'stream' })} />
     </Page>
