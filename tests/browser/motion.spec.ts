@@ -66,6 +66,9 @@ test('free money counts to the picked month, and the highlight slides there', as
   expectSteady(amounts);
   expectSteady((await frames(highlight(page), () => column(page, 'February').click())).map(({ x }) => x));
 
+  // Only a click moves it, not the mouse.
+  expect(await frames(highlight(page), () => column(page, 'June').hover())).toHaveLength(1);
+
   // The bars move into another range.
   const bar = column(page, 'January').locator('> div > div').first();
   expect((await frames(highlight(page), () => click(page, '3 years'))).length).toBeGreaterThan(4);

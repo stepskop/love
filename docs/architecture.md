@@ -66,7 +66,7 @@ love/
 
 - The times, the places and the rules are in `design/system/Motion.md`. Moves use Reanimated, and all of them come from `ui/motion.tsx`, except how a page and the More menu appear, which are in `features/navigation/`.
 - `Amount` counts by itself. A list whose lines come and go is in a `FoldingList`, and a line that opens a form in its place is in a `LineOrForm`.
-- Pointing at a month moves the highlight and the amounts the same way as picking it.
+- Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month.
 - With less motion set on the device, nothing is animated. `useReducedMotion` says so.
 - In a browser, a new view is drawn once before its first move starts. Without `holdOnWeb` it would flash in its final place.
 - On a wide screen, closing a form only changes the address (`setParams`). Opening the list again would replace the whole screen, and nothing could move.

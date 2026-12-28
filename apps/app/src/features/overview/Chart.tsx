@@ -50,11 +50,11 @@ export function Chart({ periods, year, shown, picked, onPick, onPoint }: ChartPr
   const severalYears = yearOf(periods[0]!.period) !== yearOf(periods.at(-1)!.period);
   const every = Math.ceil(periods.length / MOST_NAMES);
 
-  // The highlight slides to the shown column. In another range the bars move into the new ones, and new bars grow.
+  // The highlight slides to the picked column, and doesn't follow the mouse. In another range the bars move into the new ones, and new bars grow.
   const drawn = useRef(false);
   useEffect(() => void (drawn.current = true), []);
   const width = useMoved(100 / periods.length);
-  const left = useMoved((periods.findIndex(({ period }) => period === shown) * 100) / periods.length);
+  const left = useMoved((periods.findIndex(({ period }) => period === picked) * 100) / periods.length);
   const highlight = useAnimatedStyle(() => ({ left: `${left.value}%`, width: `${width.value}%` }));
   const [above, below] = [useMoved(up * scale + 3 * GAP), useMoved(down * scale + 3 * GAP)];
   const upHeight = useAnimatedStyle(() => ({ height: above.value }));
@@ -85,7 +85,7 @@ export function Chart({ periods, year, shown, picked, onPick, onPoint }: ChartPr
             onPress={() => onPick(name)}
             onHoverIn={wide ? () => onPoint(name, true) : undefined}
             onHoverOut={wide ? () => onPoint(name, false) : undefined}
-            style={[styles.column, { minWidth }, name === picked && !on && styles.picked]}
+            style={[styles.column, { minWidth }]}
           >
             <Animated.View style={[styles.up, pale && styles.pale, upHeight]}>{bars(IN)}</Animated.View>
             <View style={styles.line} />
@@ -215,8 +215,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   column: { flex: 1, alignItems: 'center', paddingTop: space[8], paddingBottom: space[12], borderRadius: radius.row },
   projected: { position: 'absolute', top: 0, bottom: 0, right: 0, borderRadius: radius.row, backgroundColor: colors.page },
   highlight: { position: 'absolute', top: 0, bottom: 0, borderRadius: radius.row, backgroundColor: colors.accentTint },
-  // Stays while pointing at another one.
-  picked: { backgroundColor: colors.accentTint },
   up: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', justifyContent: 'flex-end', gap: GAP, paddingBottom: GAP },
   down: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', gap: GAP, paddingTop: GAP },
   pale: { opacity: 0.55 },
