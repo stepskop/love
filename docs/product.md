@@ -131,7 +131,7 @@ Two separate parts:
 - **Connect to a server:** "Hosted for you" or "My own server" with an address. Require `https://`, except for addresses on the home network, which only work at home. Sign in or create an account with a password of at least 12 characters.
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first.
 - **Data:** sync status, sync now, disconnect. Save a backup to one file, and restore it. A browser shows only whether it is connected.
-- **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default.
+- **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.
 

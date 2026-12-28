@@ -1,3 +1,4 @@
+export { type Appearance } from './appearance';
 export * from './Amount';
 export * from './Button';
 export * from './Card';
@@ -16,5 +17,5 @@ export * from './Rows';
 export { Select } from './Select';
 export * from './TabSwitch';
 export { Text, type TextProps, type TextType } from './Text';
-export { makeStyles, ThemeProvider, useAppearance, useTheme, WIDE_FROM, type Appearance, type Theme } from './theme';
+export { makeStyles, ThemeProvider, useAppearance, useTheme, WIDE_FROM, type Theme } from './theme';
 export { radius, size, space } from './tokens';
