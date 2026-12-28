@@ -77,7 +77,7 @@ export default function Components() {
               <Button label="New client" look="outline" onPress={press} />
               <Button label="Open a dialog" onPress={() => setAsking(true)} />
             </View>
-            <Button label="New stream" look="main" wide onPress={press} />
+            <Button label="New income" look="main" wide onPress={press} />
             <Text type="small" color="inkMuted">
               Pressed {presses} times
             </Text>
@@ -216,7 +216,7 @@ export default function Components() {
                 { name: 'Third fund 15%', share: 15, color: 'chartThird' },
               ]}
             />
-            <Note>Your free money runs out. Cut spending, or pause investing.</Note>
+            <Note>Your free money runs out. Cut expenses, or pause investing.</Note>
             <Badge>In use</Badge>
           </Card>
 

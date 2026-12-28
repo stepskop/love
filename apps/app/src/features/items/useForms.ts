@@ -14,7 +14,7 @@ export type Param = 'open' | 'item';
  * `Open` says what is open, and `write` turns it into text for the address. `params` is what else is
  * in the address.
  */
-export function useForms<Open>(page: '/income' | '/spending' | '/taxes', param: Param, write: (open: Open) => string, params: Record<string, string> = {}) {
+export function useForms<Open>(page: '/income' | '/expenses' | '/taxes', param: Param, write: (open: Open) => string, params: Record<string, string> = {}) {
   const { wide } = useTheme();
   const { leave, saved, showSaved } = useFormsContext();
   // Made when the form opens. If a save fails and is tried again, it is still one item.

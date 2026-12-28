@@ -4,7 +4,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Main ideas
 
-- **Free money** is what is left after taxes, spending and investing. It adds up month by month and is the main number of the app.
+- **Free money** is what is left after taxes, expenses and investing. It adds up month by month and is the main number of the app.
 - **A month is the smallest unit** for plans and charts. Exact days exist only for due dates.
 - **Two amounts for income.** What is *on the invoice* and what *reaches the bank* can differ. Office rental, for example, is invoiced but never arrives.
 - **Reading first, editing second.** Screens show values as text, and a form with Save and Cancel appears after pressing Edit.
@@ -15,9 +15,9 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Navigation
 
-- Desktop: a tile for each of Overview, Income, Invoices, Taxes, Spending and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it.
-- Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular spending in a month, overdue invoices, and what the portfolio is worth. The last two come with their screens. A tile has no number until there is something to count.
-- Phone: bottom tabs Overview, Income, Spending, Investments, More. Only the open one has its name. More opens a menu over the screen with Invoices, Taxes and Settings. In one of those, the tab has its name.
+- Desktop: a tile for each of Overview, Incomes, Invoices, Taxes, Expenses and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it.
+- Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, overdue invoices, and what the portfolio is worth. The last two come with their screens. A tile has no number until there is something to count.
+- Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Invoices, Taxes and Settings. In one of those, the tab has its name.
 
 ## Overview
 
@@ -25,33 +25,33 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - On the phone, the chosen month or year is the title of the page, and the main number says "at the end of the month". It starts with the current month, or the first one of the plan.
 - Range: a small line under the chart, from the past to the future: −1Y (the last 12 months), the planned year, +6M, +1Y, +5Y, +10Y, and a calendar button for custom from and to. **+10Y is only on a computer**, because it is too much for the phone. The owner chose this in December 2026. Ranges of 19 months or more are grouped by year.
 - The current month has a dot under it.
-- Chart of money in above the line (reaches your bank, on the invoice only, postponed) and out below it (taxes and regular spending, one-time spending, investing). On a wide screen, free money is written under each column. On the phone, all columns fit without scrolling, and a finger can slide over them to change the month.
-- Months after the planned year are a **projection** that repeats regular income, taxes, spending and investing. It is labelled “Projected” and drawn paler, on a grey background.
-- Picking a month or year shows where its money goes: postponed, only on the invoice, reaches the bank, taxes and regular spending, one-time spending, investing, and what is added to free money. Each line has its color from the chart and an explanation, so **the list is also the legend**. It is beside the chart on a wide screen, and under it in the same card on the phone. The owner chose this in December 2026.
+- Chart of money in above the line (reaches your bank, on the invoice only, postponed) and out below it (taxes and regular expenses, one-time expenses, investing). On a wide screen, free money is written under each column. On the phone, all columns fit without scrolling, and a finger can slide over them to change the month.
+- Months after the planned year are a **projection** that repeats regular income, taxes, expenses and investing. It is labelled “Projected” and drawn paler, on a grey background.
+- Picking a month or year shows where its money goes: postponed, only on the invoice, reaches the bank, taxes and regular expenses, one-time expenses, investing, and what is added to free money. Each line has its color from the chart and an explanation, so **the list is also the legend**. It is beside the chart on a wide screen, and under it in the same card on the phone. The owner chose this in December 2026.
 - On a wide screen, **pointing at a month or year shows it until the mouse leaves**, and a click keeps it. The blue background stays on the clicked one. While a form is open, pointing does nothing.
-- One-time spending can be added and edited there.
-- Warnings: free money below zero ("Your free money runs out. Cut spending, or pause investing."), or a month where more goes out than comes in.
+- One-time expenses can be added and edited there.
+- Warnings: free money below zero ("Your free money runs out. Cut expenses, or pause investing."), or a month where more goes out than comes in.
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
 - Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January, and there is nothing in the past yet. The chart then keeps its place, with the months and a message when the plan starts, but without bars. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
-- **Not here yet:** total invested, the portfolio and investing in the chart come with Investments. Coming up shows planned income by stream and month, because due dates come with Invoices.
-- Without taxes, the main number says "After spending", and the card of the limit says that no taxes are taken off, with a link to set them up.
+- **Not here yet:** total invested, the portfolio and investing in the chart come with Investments. Coming up shows planned money by income and month, because due dates come with Invoices.
+- Without taxes, the main number says "After expenses", and the card of the limit says that no taxes are taken off, with a link to set them up.
 - Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.
 
-Free money for a month = previous free money + reaches bank − taxes − regular spending − one-time spending − investing.
+Free money for a month = previous free money + reaches bank − taxes − regular expenses − one-time expenses − investing.
 
 Taxes that an employer takes are already missing from what reaches the bank, so the line of the bank says how much they are, and they aren't under taxes.
 
-## Income
+## Incomes
 
-- Several **streams** (clients or jobs), each with any number of items.
+- Several **incomes** (clients or jobs), each with any number of items.
 - An item has a name, an amount, how often it repeats (monthly, quarterly, in chosen months of every year, once), the months **from** and **to**, and "Reaches my bank account".
 - **An amount can change from a month on**, such as after a raise: 95 000 Kč from January and 105 000 Kč from July. Each amount is valid until the next one starts, so the months before a raise stay as they were. A lower bonus in one quarter is entered the same way.
-- The months of an item are those of its **invoice**. Each stream says when the **money arrives**: the same month, the next one, or two months later. Free money, taxes and the yearly limit use the month the money arrives, so an invoice from December that is paid in January belongs to the new year. What is invoiced in a year counts by the invoice.
+- The months of an item are those of its **invoice**. Each income says when the **money arrives**: the same month, the next one, or two months later. Free money, taxes and the yearly limit use the month the money arrives, so an invoice from December that is paid in January belongs to the new year. What is invoiced in a year counts by the invoice.
 - **All amounts are kept**, because earlier years are calculated from them. The form shows the current and later ones, and folds the rest.
 - Deductions are items with a negative amount, such as an unpaid week.
 - Quarterly means January, April, July and October in the design. The data model allows any first month.
 - **Income has no formulas**, although the design shows them. The owner chose plain amounts with a from and to instead (December 2026).
-- On a wide screen the year is beside the list: what reaches the bank and in which months, what is invoiced, what stays on the invoice, and each stream's share. All of it is before postponing. Money that is invoiced in one year and paid in another has its own line, so that the numbers add up.
+- On a wide screen the year is beside the list: what reaches the bank and in which months, what is invoiced, what stays on the invoice, and each income's share. All of it is before postponing. Money that is invoiced in one year and paid in another has its own line, so that the numbers add up.
 - A 12-month preview shows when the item is invoiced and how much, and a second one when it reaches the bank, if that is a later month.
 
 ## Invoices
@@ -64,7 +64,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 ## Taxes
 
-- **At first there are no taxes.** It is for people who enter their pay after tax, or don't want taxes in the plan. What is under Income then counts as money they keep. "Set up taxes" leads to the presets.
+- **At first there are no taxes.** It is for people who enter their pay after tax, or don't want taxes in the plan. What is under Incomes then counts as money they keep. "Set up taxes" leads to the presets.
 - Income counts towards a tax year by the date it is **paid**, not issued.
 - **Yearly income limit** with a bar: counted, postponed, and the limit. Says how much is left or by how much it is over.
 - **Postpone income:** move all or part of a payment to a later month. Only amounts paid in the next year leave this year's total. The original income item is not changed, so this can be undone. Every item is its own line, because an invoice can have parts that never reach the bank. The last three months are shown, and the rest is folded. All of a payment stays all of it when its amount changes later.
@@ -97,13 +97,13 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `round`, `if(test, then, else)`. Only taxes use it. Errors are plain sentences, such as "Unknown name: salary". See `reference/formula.ts`.
 
-## Spending
+## Expenses
 
 - Items in groups (Home, Everyday, Extras) with an amount: monthly, yearly, or in chosen months of every year. One-time items have a month instead of a group, and are listed by month.
-- **From, to and changes work as in Income**, such as rent that goes up in July. There are no formulas here either. A yearly item is paid in the month of its "from".
-- Shows planned spending per month, each group's share of the year, and what is free to invest or save.
-- "A month" is the year divided by 12, without one-time spending. When months differ, because of a yearly payment or a new price, it says that it is an average.
-- Free to invest or save = average income after tax − average spending − one-time spending spread over 12 months. Investing isn't taken off, because this is the money for it. Tax means all taxes for the year, also those paid in the next one, so the money for them isn't spent. Without taxes, all of the income counts, and the screen says so.
+- **From, to and changes work as in Incomes**, such as rent that goes up in July. There are no formulas here either. A yearly item is paid in the month of its "from".
+- Shows planned expenses per month, each group's share of the year, and what is free to invest or save.
+- "A month" is the year divided by 12, without one-time expenses. When months differ, because of a yearly payment or a new price, it says that it is an average.
+- Free to invest or save = average income after tax − average expenses − one-time expenses spread over 12 months. Investing isn't taken off, because this is the money for it. Tax means all taxes for the year, also those paid in the next one, so the money for them isn't spent. Without taxes, all of the income counts, and the screen says so.
 - Items that ended before the planned year are folded, but kept.
 
 ## Investments

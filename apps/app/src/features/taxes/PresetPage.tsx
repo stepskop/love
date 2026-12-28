@@ -144,7 +144,7 @@ function WithoutTaxes({ year }: { year: number }) {
         <UseFrom
           year={year}
           label="Stop counting taxes"
-          note="What you enter under Income is then counted as money you keep. Months before keep the taxes they had."
+          note="What you enter under Incomes is then counted as money you keep. Months before keep the taxes they had."
           onUse={(from) => start(undefined, from)}
           onClose={toTaxes}
         />

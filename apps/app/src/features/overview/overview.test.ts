@@ -100,8 +100,8 @@ test('the list of a month has every color of the chart, and adds up', () => {
     ['Postponed to 2028', 28_500_00],
     ['On the invoice only', 8_000_00],
     ['Reaches your bank', 117_000_00],
-    ['Taxes and regular spending', -48_661_00],
-    ['One-time spending', 0], // Other months have some.
+    ['Taxes and regular expenses', -48_661_00],
+    ['One-time expenses', 0], // Other months have some.
   ]);
   for (const period of year.periods) {
     const own = linesOf(year, period, true, []).filter(({ aside }) => !aside);
@@ -110,7 +110,7 @@ test('the list of a month has every color of the chart, and adds up', () => {
   expect(lines('2027-10')[3]!.detail).toBe('Taxes 9\u00a0661\u00a0Kč, regular 39\u00a0000\u00a0Kč');
   expect(lines('2027-10')[0]!.detail).toBe('Moved to next year');
   expect(lines('2027-04', true, ['New laptop', 'Car']).at(-1)!.detail).toBe('New laptop, Car');
-  expect(lines('2027-04', false)[3]!.name).toBe('Regular spending');
+  expect(lines('2027-04', false)[3]!.name).toBe('Regular expenses');
 });
 
 test('what an employer takes is missing from what reaches the bank', () => {

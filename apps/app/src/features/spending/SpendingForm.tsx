@@ -11,7 +11,7 @@ export type SpendingFields = Omit<SpendingItem, 'id' | 'currency'>;
 /** `group` is for a new item. Without it, the new item is one-time spending. `onlyOnce` is for one-time spending in a month. */
 export function SpendingForm({ group, onlyOnce = false, ...props }: FormProps<SpendingFields> & { group?: string; onlyOnce?: boolean; month?: Month }) {
   const { item, year } = props;
-  // One-time spending has a group too, which is used if it is made to repeat.
+  // One-time expenses have a group too, which is used if it is made to repeat.
   const first = item?.group ?? group ?? 'Extras';
   return (
     <ItemForm

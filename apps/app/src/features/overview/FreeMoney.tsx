@@ -49,7 +49,7 @@ export function FreeMoney(page: OverviewState) {
             </Text>
             <Amount type="amountHero" money={{ minor: period.freeMoney, currency: CURRENCY }} color={period.freeMoney < 0 ? 'loss' : 'profit'} />
             <Text color="inkMuted">
-              {overview.problem !== undefined ? 'After spending, before taxes' : isTaxed(data.uses) ? 'After taxes and spending' : 'After spending'}
+              {overview.problem !== undefined ? 'After expenses, before taxes' : isTaxed(data.uses) ? 'After taxes and expenses' : 'After expenses'}
               {yearOf(period.period) > year && ', projected'}
             </Text>
           </View>
@@ -64,7 +64,7 @@ export function FreeMoney(page: OverviewState) {
           </View>
         </View>
       )}
-      {runsOut !== undefined && <Note>{`Your free money runs out in ${periodName(runsOut, year)}. Cut spending, or move some of it to a later month.`}</Note>}
+      {runsOut !== undefined && <Note>{`Your free money runs out in ${periodName(runsOut, year)}. Cut expenses, or move some of them to a later month.`}</Note>}
       {period ? (
         <>
           {wide && (
@@ -149,7 +149,7 @@ function Explanation({ overview: { periods, byYear }, start, year, editing, save
     <View style={styles.explanation}>
       <Text type="small" color="inkMuted" style={styles.note}>
         {wide && periods.length > 0 ? `The number under each ${byYear ? 'year' : 'month'} is your free money at its end, in thousands of Kč. It ${starts}` : `Free money ${starts}`}
-        {hasProjection(periods, year) && ` After ${year}, this is a projection that repeats your regular income, taxes and spending.`}
+        {hasProjection(periods, year) && ` After ${year}, this is a projection that repeats your regular income, taxes and expenses.`}
       </Text>
       {editing?.what === 'start' ? (
         <StartFormSpace>

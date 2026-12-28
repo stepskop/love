@@ -28,7 +28,7 @@ export function useIncomePage(address: string | undefined, param: Param) {
       const stream = streams.find((one) => one.id === open.id);
       if (open.id !== undefined && !stream) return gone;
       return {
-        title: stream?.name ?? 'New stream',
+        title: stream?.name ?? 'New income',
         content: (
           <StreamForm
             key={key}
@@ -49,7 +49,7 @@ export function useIncomePage(address: string | undefined, param: Param) {
     if (!stream) return gone;
     const item = found?.item;
     return {
-      title: item?.name ?? 'New income or deduction',
+      title: item?.name ?? 'New pay or deduction',
       content: (
         <IncomeForm
           key={key}
@@ -58,7 +58,7 @@ export function useIncomePage(address: string | undefined, param: Param) {
           now={now}
           paidAfter={stream.paidAfter}
           // The phone has the name over the form already.
-          title={wide ? (item ? `Editing ${item.name}` : 'New income or deduction') : undefined}
+          title={wide ? (item ? `Editing ${item.name}` : 'New pay or deduction') : undefined}
           onSave={async (fields) => {
             if (item) await saveItem(item.id, fields);
             showSaved(item?.id ?? (await create(open, (id) => saveItem(id, { ...fields, streamId: stream.id }))));

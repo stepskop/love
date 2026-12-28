@@ -23,9 +23,9 @@ test('light and dark follow the system until one is chosen, and the accent can c
   await expect(button(page, 'System')).toHaveAttribute('aria-pressed', 'false');
 
   await button(page, 'Light').click();
-  expect(await color(page, 'New stream', 'background-color')).toBe('rgb(31, 95, 208)');
+  expect(await color(page, 'New income', 'background-color')).toBe('rgb(31, 95, 208)');
   await button(page, 'Yellow').click();
-  await expect.poll(() => color(page, 'New stream', 'background-color')).toBe('rgb(242, 188, 12)');
+  await expect.poll(() => color(page, 'New income', 'background-color')).toBe('rgb(242, 188, 12)');
 });
 
 const screens = [

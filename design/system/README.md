@@ -42,7 +42,7 @@ The same on every screen:
 - A line people can change ends with a blue “Edit” after its amount. Pressing anywhere on the line works too. On the phone it ends with a small grey arrow, because there is no room for the word.
 - A card people can rename or change has “Edit” next to its name. It never sits at the bottom of the card.
 - A line without “Edit” or an arrow is only a result, such as “Reaches your bank”.
-- Adding is blue text under the list: “Add tax”, “Add one-time spending”.
+- Adding is blue text under the list: “Add tax”, “Add one-time expense”.
 - On desktop the form takes the place of what it changes. On the phone it is a screen of its own.
 
 ## Space, corners and layout

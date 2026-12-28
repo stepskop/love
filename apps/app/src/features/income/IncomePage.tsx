@@ -18,7 +18,7 @@ export function IncomePage({ param }: { param: Param }) {
   const page = useIncomePage(address, param);
   if (!page.loaded) {
     return (
-      <Page title="Income">
+      <Page title="Incomes">
         <Text role="status">{page.error ?? 'Opening your data…'}</Text>
       </Page>
     );
@@ -31,7 +31,7 @@ function Wide(page: IncomePageState) {
   const styles = useStyles();
   const { streams, form, alone, onOpen } = page;
   return (
-    <Page title="Income streams" beside={<Button label="New stream" look="main" onPress={() => onOpen({ what: 'stream' })} />}>
+    <Page title="Incomes" beside={<Button label="New income" look="main" onPress={() => onOpen({ what: 'stream' })} />}>
       <Messages {...page} />
       <View style={styles.columns}>
         <View style={styles.list}>
@@ -55,13 +55,13 @@ function Narrow(page: IncomePageState) {
   const { streams, form, onOpen, totals, close } = page;
   if (form) {
     return (
-      <Page title={form.title} above={<BackLink label="Income" onPress={close} />}>
+      <Page title={form.title} above={<BackLink label="Incomes" onPress={close} />}>
         {form.content}
       </Page>
     );
   }
   return (
-    <Page title="Income">
+    <Page title="Incomes">
       <Messages {...page} />
       {streams.length === 0 ? (
         <Empty />
@@ -73,7 +73,7 @@ function Narrow(page: IncomePageState) {
       {streams.map((stream) => (
         <StreamCard key={stream.id} stream={stream} {...page} />
       ))}
-      <Button label="New stream" look="main" wide onPress={() => onOpen({ what: 'stream' })} />
+      <Button label="New income" look="main" wide onPress={() => onOpen({ what: 'stream' })} />
     </Page>
   );
 }
@@ -100,7 +100,7 @@ function Totals({ totals }: { totals: IncomePageState['totals'] }) {
 function Empty() {
   return (
     <Card title="Who pays you?">
-      <Text color="inkSoft">Add a stream for each client or job. Then add what they pay you, such as monthly pay, a bonus or a deduction.</Text>
+      <Text color="inkSoft">Add an income for each client or job. Then add what they pay you, such as monthly pay, a bonus or a deduction.</Text>
     </Card>
   );
 }

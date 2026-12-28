@@ -24,7 +24,7 @@ export function StreamForm({ stream, onSave, onRemove, onClose }: StreamFormProp
   const { busy, tried, problem, save, remove, cancel } = useSaving({ unsaved, save: name.trim() === '' ? undefined : () => onSave(fields), onClose });
 
   return (
-    <FormCard title={stream ? 'Edit stream' : 'New stream'}>
+    <FormCard title={stream ? 'Edit income' : 'New income'}>
       <Field
         label="Name"
         value={name}

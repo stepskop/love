@@ -1,6 +1,6 @@
 # Love
 
-A personal finance app. "Love" is Czech slang for money (lo-ve). It plans income, invoices, taxes, spending and investing, and answers one question first: **how much free money will I have?**
+A personal finance app. "Love" is Czech slang for money (lo-ve). It plans income, invoices, taxes, expenses and investing, and answers one question first: **how much free money will I have?**
 
 One user per account. The phone and desktop apps work fully offline, and can optionally sync through a server that is either self-hosted or hosted for the user. In a browser, Love works online through that server.
 

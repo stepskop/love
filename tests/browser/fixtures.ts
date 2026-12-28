@@ -50,7 +50,7 @@ export { expect };
 /** Opens the Income screen and waits until it shows the data. */
 export async function open(page: Page, server: TestServer) {
   await page.goto(`${server.url}/income`);
-  await page.getByRole('button', { name: 'New stream' }).waitFor({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'New income' }).waitFor({ timeout: 15_000 });
 }
 
 export const status = (page: Page) => page.getByTestId('status');
@@ -63,7 +63,7 @@ export async function fill(page: Page, fields: Record<string, string>) {
 }
 
 export async function addStream(page: Page, name: string) {
-  await click(page, 'New stream');
+  await click(page, 'New income');
   await fill(page, { Name: name });
   await click(page, 'Save');
   await expect(page.getByRole('heading', { name })).toBeVisible();
@@ -88,7 +88,7 @@ export async function saveItem(page: Page, { name, amount, repeats, month, invoi
 }
 
 export async function addItem(page: Page, item: Item) {
-  await page.getByRole('button', { name: 'Add income or deduction' }).last().click(); // Of the newest stream.
+  await page.getByRole('button', { name: 'Add pay or deduction' }).last().click(); // Of the newest stream.
   await saveItem(page, item);
 }
 

@@ -129,7 +129,7 @@ test('the color of the current place slides to the next one', async ({ tab: page
 test('nothing plays when coming back to a page', async ({ tab: page, server }) => {
   await open(page, server, '/', title(page));
   const before = kc(await main(page).innerText());
-  await page.getByRole('link', { name: /^Spending/ }).click();
+  await page.getByRole('link', { name: /^Expenses/ }).click();
   await row(page, 'Rent').click();
   await page.waitForTimeout(700); // Save moves while the form unfolds, and a click would miss.
   await fill(page, { 'Amount in Kč': '30 000' });
@@ -205,15 +205,15 @@ test('on a phone a form slides in, and its list comes back from the other side',
   const opened = xOf(await watch(() => row(page, 'Base pay').click()), 'Base pay');
   expect(opened[0]).toBeGreaterThan(100);
   expectSteady(opened);
-  const back = xOf(await watch(() => click(page, 'Back to Income')), 'Income').slice(1);
+  const back = xOf(await watch(() => click(page, 'Back to Incomes')), 'Incomes').slice(1);
   expect(Math.min(...back)).toBeLessThan(0);
   expect(back.at(-1)).toBeCloseTo(opened.at(-1)!, 0);
 
   // Browsers have their own animation for going back.
   await row(page, 'Base pay').click();
-  await expect(page.getByRole('button', { name: 'Back to Income' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Back to Incomes' })).toBeVisible();
   await page.waitForTimeout(400);
-  const swiped = xOf(await watch(async () => void (await page.goBack())), 'Income');
+  const swiped = xOf(await watch(async () => void (await page.goBack())), 'Incomes');
   expect(new Set(swiped.map(Math.round)).size).toBe(1);
 });
 

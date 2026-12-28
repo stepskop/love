@@ -168,15 +168,15 @@ export function linesOf({ periods, postponedTo }: Pick<Overview, 'periods' | 'po
       minor: toBank,
     },
     chartSpending: taxed
-      ? { name: 'Taxes and regular spending', detail: `Taxes ${plain(taxes)}, regular ${plain(regularSpending)}`, minor: 0 - taxes - regularSpending }
-      : { name: 'Regular spending', detail: 'Repeats, such as rent', minor: 0 - regularSpending },
-    chartOnce: { name: 'One-time spending', detail: once.join(', ') || 'Things you pay for once', minor: 0 - oneTimeSpending },
+      ? { name: 'Taxes and regular expenses', detail: `Taxes ${plain(taxes)}, regular ${plain(regularSpending)}`, minor: 0 - taxes - regularSpending }
+      : { name: 'Regular expenses', detail: 'Repeat, such as rent', minor: 0 - regularSpending },
+    chartOnce: { name: 'One-time expenses', detail: once.join(', ') || 'Things you pay for once', minor: 0 - oneTimeSpending },
     chartInvesting: { name: 'Investing', detail: 'Sent to your investments', minor: 0 - investing },
   };
   return [...IN, ...OUT].filter(([bar, size]) => bar === 'chartIncome' || periods.some((one) => size(one) !== 0)).map(([bar]) => ({ bar, ...lines[bar] }));
 }
 
-/** One-time spending of a month or a year, the earliest first, only in the months that are shown. */
+/** One-time expenses of a month or a year, the earliest first, only in the months that are shown. */
 export function onceIn(spending: readonly SpendingItem[], period: string, { from, to }: Span): (SpendingItem & { month: Month })[] {
   return spending
     .flatMap((item) => (item.schedule.kind === 'once' && item.schedule.month.startsWith(period) && item.schedule.month >= from && item.schedule.month <= to ? { ...item, month: item.schedule.month } : []))

@@ -91,7 +91,7 @@ function Period({ page: { open, saved, picked, form, onOpen }, period, main = fa
     return (
       <>
         <LineOrForm form={formFor('start')}>{top}</LineOrForm>
-        <Text color="inkSoft">What you enter under Income is counted as money you keep.</Text>
+        <Text color="inkSoft">What you enter under Incomes is counted as money you keep.</Text>
         {change}
       </>
     );

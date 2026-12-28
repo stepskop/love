@@ -62,7 +62,7 @@ export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
         </View>
       )}
 
-      {!adding && <Button label="Add income or deduction" look="text" onPress={() => onOpen({ what: 'new-item', streamId: stream.id })} />}
+      {!adding && <Button label="Add pay or deduction" look="text" onPress={() => onOpen({ what: 'new-item', streamId: stream.id })} />}
     </Card>
   );
 }

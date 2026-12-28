@@ -1,4 +1,4 @@
-Phone navigation at the bottom: Overview, Income, Spending, Investments and More.
+Phone navigation at the bottom: Overview, Incomes, Expenses, Investments and More.
 
 - The current item is an `ink` pill with its icon and word. The others are icons only, in `ink-soft`.
 - Every icon without a word needs an `aria-label`, so a screen reader still says its name.
