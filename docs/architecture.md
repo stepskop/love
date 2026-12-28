@@ -169,14 +169,14 @@ Check the current official documentation before building either one.
 - The plans considered allow 1 500 requests a month. Make the limit a setting, and count every request in the app.
 - Create an invoice only after confirmation. If the answer is lost, look for the invoice before offering to try again.
 
-## Code in `reference/`
+## Calculations in `packages/core`
 
-Starting point for `packages/core`. Read it, then port it with real tests.
+- `calculatePlan(plan, to)` returns every month from the start of the plan, with free money, and the taxes by due date. `groupByYear` adds the months up for long ranges.
+- `calculateTaxYear(plan, year, setup)` is for the yearly limit and for comparing setups.
+- `investments.ts` has the projection, the monthly amount needed and the status of the goal.
+- **Formulas work in whole units and in decimals, everything else in integers of the smallest unit.** `toMinor` in `formula.ts` turns one into the other, once.
+- A schedule has months and no days. Only taxes and AutoInvest have a day.
+- **If something can't be calculated, the calculation stops** with an error that says which item to fix. It never leaves the item out, because the total would be wrong without anyone noticing.
+- Nothing of this is saved or synced yet. `KINDS` gets the real objects together with the screens.
 
-- `formula.ts`: the formula language.
-- `taxes.ts`: running a tax setup over a year, and the three templates.
-- `returns.ts`: projected value, monthly amount needed, and optionally the yearly return of real purchases.
-- `model.ts`: a data model sketch. It has no sync fields yet.
-- `*.check.ts`: checks with expected results. Run with `npx tsx reference/taxes.check.ts`.
-
-These calculate in decimals and round to whole haléře at the end. Keep money as integers everywhere else.
+`reference/` is the code this started from. It is no longer up to date.

@@ -1,0 +1,180 @@
+import { describe, expect, test } from 'vitest';
+
+import { calculatePlan, calculateTaxYear, groupByYear, lowestPoint, warningsFor, type Plan } from './index';
+import { sample, setup } from './sample';
+
+const whole = (minor: number) => minor / 100;
+const month = (plan: Plan, name: string) => calculatePlan(plan, name).months.at(-1)!;
+/** Nothing but the given parts, to see one thing at a time. */
+const bare = (parts: Partial<Plan>): Plan => ({ ...sample(), postponements: [], streams: [], taxes: [], spending: [], investing: [], ...parts });
+const pay = (minor: number, currency = 'CZK', from = '2027-01'): Plan['streams'] => [
+  {
+    id: 'job',
+    name: 'Job',
+    currency,
+    items: [{ id: 'pay', name: 'Pay', amount: { kind: 'fixed', minor }, schedule: { kind: 'repeat', every: 1, from }, reachesBank: true }],
+  },
+];
+
+describe('the sample year in the design', () => {
+  const { months, taxes } = calculatePlan(sample(), '2028-01');
+
+  test('where January goes', () =>
+    expect(months[0]).toEqual({
+      period: '2027-01',
+      invoiced: 153_500_00,
+      invoiceOnly: 8_000_00,
+      withheld: 0,
+      toBank: 145_500_00,
+      taxes: 9_661_00,
+      regularSpending: 39_000_00,
+      oneTimeSpending: 0,
+      investing: 24_470_00,
+      added: 72_369_00,
+      freeMoney: 72_369_00,
+      postponed: 0,
+    }));
+
+  test('free money under every month of the chart', () => {
+    const thousands = months.slice(0, 12).map(({ freeMoney }) => Math.round(freeMoney / 100_000));
+    expect(thousands).toEqual([72, 116, 145, 189, 233, 292, 330, 373, 417, 461, 505, 454]);
+    // 1 394 500 to the bank − 115 932 taxes − 531 000 spending − 293 640 investing
+    expect(months[11]!.freeMoney).toBe(453_928_00);
+  });
+
+  test('postponed money leaves its month and arrives in January', () => {
+    expect(months[9]!.postponed).toBe(28_500_00);
+    expect(months[11]!.postponed).toBe(103_000_00);
+    expect(months[12]!.invoiced).toBe(153_500_00 + 131_500_00);
+  });
+
+  test('warnings and the lowest point', () => {
+    expect(months.map(warningsFor).map((warnings) => warnings.length)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
+    expect(warningsFor(months[11]!)).toEqual(['more_out_than_in']);
+    expect(lowestPoint(months)!.period).toBe('2027-01');
+    expect(lowestPoint([])).toBeUndefined();
+  });
+
+  test('next taxes by due date', () => expect(taxes.slice(0, 3).map((tax) => tax.dueOn)).toEqual(['2027-01-20', '2027-02-20', '2027-03-20']));
+
+  test('the yearly limit', () =>
+    expect(calculateTaxYear(sample(), 2027, sample().taxes[0]!)).toMatchObject({
+      income: 1_482_500_00,
+      postponed: 131_500_00,
+      limit: 1_500_000_00,
+      leftToLimit: 17_500_00,
+    }));
+
+  test('without postponing, income is over the limit', () =>
+    expect(calculateTaxYear({ ...sample(), postponements: [] }, 2027, sample().taxes[0]!)).toMatchObject({ leftToLimit: -114_000_00, postponed: 0 }));
+
+  test.each([
+    ['flat', 115_932, 7.8, 106_547],
+    ['expenses', 195_202, 13.2, 99_942],
+    ['employee', 363_505, 24.5, 85_916],
+  ] as const)('compares %s', (name, tax, share, kept) => {
+    const result = calculateTaxYear(sample(), 2027, { setup: setup(name), streams: 'all', from: '2027-01' });
+    expect(Math.round(whole(result.taxes))).toBe(tax);
+    expect(Math.round(result.shareOfIncome * 1000) / 10).toBe(share);
+    expect(Math.round(whole(result.keptPerMonth))).toBe(kept);
+  });
+});
+
+describe('longer ranges', () => {
+  test('later years repeat what is regular', () => {
+    const { months } = calculatePlan(sample(), '2036-12');
+    expect(months).toHaveLength(120);
+    // A normal year: 1 518 000 to the bank − 115 932 − 468 000 − 293 640. One-time items don't repeat.
+    const years = groupByYear(months);
+    expect(years.map((year) => year.period)).toEqual(['2027', '2028', '2029', '2030', '2031', '2032', '2033', '2034', '2035', '2036']);
+    expect(years[5]!.added).toBe(((95_000 + 22_000) * 12 + 28_500 * 4 - 115_932 - 468_000 - 293_640) * 100);
+    expect(years[5]!.oneTimeSpending).toBe(0);
+    expect(years[0]).toMatchObject({ invoiced: 1_482_500_00, postponed: 131_500_00, freeMoney: 453_928_00 });
+    expect(years.at(-1)!.freeMoney).toBe(years.reduce((sum, year) => sum + year.added, 0));
+  });
+
+  test('a shorter range gives the same months', () =>
+    expect(calculatePlan(sample(), '2027-07').months).toEqual(calculatePlan(sample(), '2030-12').months.slice(0, 7)));
+});
+
+describe('free money', () => {
+  test('starts with what is already there', () => {
+    expect(month(bare({ startingBalance: 5_000_00, streams: pay(100_00) }), '2027-02').freeMoney).toBe(5_200_00);
+    expect(warningsFor(month(bare({ startingBalance: -1 }), '2027-01'))).toEqual(['below_zero']);
+  });
+
+  test('yearly taxes are paid in the next year', () => {
+    const plan = bare({ streams: pay(100_000_00), taxes: [{ setup: setup('expenses'), streams: 'all', from: '2027-01' }] });
+    const { months } = calculatePlan(plan, '2028-12');
+    expect(months.filter((one) => one.taxes !== 0).map((one) => one.period)).toEqual(['2028-04', '2028-05']);
+    // Profit 480 000: 72 000 − 30 840, then 77 088 and 41 856.
+    expect(months[15]!.taxes).toBe(41_160_00);
+    expect(months[16]!.taxes).toBe(118_944_00);
+  });
+
+  test('the first year pays the taxes of the year before, when that income is in the plan', () => {
+    const taxes: Plan['taxes'] = [{ setup: setup('expenses'), streams: 'all', from: '2026-01' }];
+    expect(month(bare({ streams: pay(100_000_00, 'CZK', '2026-01'), taxes }), '2027-04').taxes).toBe(41_160_00);
+  });
+
+  test('a plan that starts in the middle of a year still counts the whole year for taxes', () => {
+    const plan = bare({ start: '2027-07', streams: pay(100_000_00), taxes: [{ setup: setup('expenses'), streams: 'all', from: '2027-01' }] });
+    const { months } = calculatePlan(plan, '2028-04');
+    expect(months[0]).toMatchObject({ period: '2027-07', freeMoney: 100_000_00 });
+    expect(months.at(-1)!.taxes).toBe(41_160_00);
+  });
+
+  test('an employer takes the taxes before the money arrives', () => {
+    const plan = bare({ streams: pay(95_000_00), taxes: [{ setup: setup('employee'), streams: 'all', from: '2027-01' }] });
+    expect(month(plan, '2027-01')).toMatchObject({ invoiced: 95_000_00, withheld: 22_700_00, toBank: 72_300_00, taxes: 0, freeMoney: 72_300_00 });
+  });
+
+  test('a job and a business side by side, each with its own taxes', () => {
+    const plan = sample();
+    plan.streams = [...pay(95_000_00), ...plan.streams];
+    plan.taxes = [
+      { setup: setup('employee'), streams: ['job'], from: '2027-01' },
+      { setup: setup('flat'), streams: ['northwind', 'lumen'], from: '2027-01' },
+    ];
+    expect(month(plan, '2027-01').freeMoney).toBe(72_369_00 + 72_300_00);
+    expect(calculateTaxYear(plan, 2027, plan.taxes[1]!).income).toBe(1_482_500_00);
+  });
+
+  test('new rates from January don’t change the old year', () => {
+    const plan = sample();
+    const next = setup('flat');
+    next.rules[0] = { ...next.rules[0]!, amount: { kind: 'fixed', minor: 10_000_00 } };
+    plan.taxes = [
+      { ...plan.taxes[0]!, to: '2027-12' },
+      { setup: next, streams: 'all', from: '2028-01' },
+    ];
+    const { months } = calculatePlan(plan, '2028-01');
+    expect(months.slice(-2).map((one) => one.taxes)).toEqual([9_661_00, 10_000_00]);
+  });
+
+  test('other currencies use the rate in the plan', () => {
+    const rates = { EUR: 25 };
+    const investing: Plan['investing'] = [
+      { id: 'auto', name: 'AutoInvest', amount: { minor: 100_00, currency: 'EUR' }, schedule: { kind: 'repeat', every: 1, from: '2027-01' } },
+    ];
+    expect(month(bare({ rates, streams: pay(1_000_00, 'EUR'), investing }), '2027-01')).toMatchObject({
+      invoiced: 25_000_00,
+      investing: 2_500_00,
+      freeMoney: 22_500_00,
+    });
+    expect(() => calculatePlan(bare({ streams: pay(1, 'EUR') }), '2027-01')).toThrow('Add an exchange rate for EUR');
+    // A koruna setup in a euro plan.
+    const euro = bare({ currency: 'EUR', rates: { CZK: 0.04 }, streams: pay(4_000_00, 'EUR'), taxes: [{ setup: setup('employee'), streams: 'all', from: '2027-01' }] });
+    expect(month(euro, '2027-01').withheld).toBe(961_20);
+  });
+
+  test('spending can be a formula, and yearly items are paid in their month', () => {
+    const plan = bare({
+      spending: [
+        { id: 'a', name: 'Phone', group: 'Home', currency: 'CZK', amount: { kind: 'formula', expression: '3 * 250' }, schedule: { kind: 'repeat', every: 1, from: '2027-01' } },
+        { id: 'b', name: 'Insurance', group: 'Home', currency: 'CZK', amount: { kind: 'fixed', minor: 1_200_00 }, schedule: { kind: 'repeat', every: 12, from: '2027-02' } },
+      ],
+    });
+    expect(calculatePlan(plan, '2027-03').months.map((one) => one.regularSpending)).toEqual([750_00, 1_950_00, 750_00]);
+  });
+});
