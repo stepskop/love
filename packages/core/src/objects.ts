@@ -1,5 +1,6 @@
 import type { ChangingAmount } from './income';
 import type { Schedule } from './months';
+import type { SetupUse, TaxRules } from './taxes';
 
 /** The kinds of value that a field can have. Each one is saved, synced and replaced as a whole. */
 export interface FieldTypes {
@@ -9,6 +10,8 @@ export interface FieldTypes {
   months: number;
   amount: ChangingAmount;
   schedule: Schedule;
+  taxes: TaxRules;
+  setupUses: SetupUse[];
 }
 
 /**
@@ -20,7 +23,14 @@ export const KINDS = {
   income_stream: { name: 'text', currency: 'text', paidAfter: 'months' },
   income_item: { streamId: 'text', name: 'text', amount: 'amount', schedule: 'schedule', reachesBank: 'boolean' },
   spending_item: { name: 'text', group: 'text', currency: 'text', amount: 'amount', schedule: 'schedule' },
+  /** Its taxes are one value, so that a formula never comes without the name it uses. */
+  tax_setup: { name: 'text', currency: 'text', taxes: 'taxes' },
+  /** Only one, with SETTINGS_ID. */
+  settings: { taxSetups: 'setupUses' },
 } as const satisfies Record<string, Record<string, keyof FieldTypes>>;
+
+/** The same on every device, so that they all edit the same object. */
+export const SETTINGS_ID = '00000000-0000-7000-8000-000000000002';
 
 export type Kind = keyof typeof KINDS;
 

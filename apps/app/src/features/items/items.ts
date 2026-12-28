@@ -1,4 +1,4 @@
-import { addMonths, amountIn, formatMoney, happensIn, monthsBetween, yearOf, type ChangingAmount, type Month, type Schedule } from '@love/core';
+import { addMonths, amountIn, formatMoney, happensIn, monthsBetween, roundHalfAway, yearOf, type ChangingAmount, type Month, type Schedule } from '@love/core';
 
 /** The only currency until there are exchange rates. See the open questions in docs/next-steps.md. */
 export const CURRENCY = 'CZK';
@@ -7,6 +7,7 @@ const NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', '
 export const nameOf = (month: Month) => NAMES[Number(month.slice(5)) - 1]!;
 export const shortName = (month: Month) => nameOf(month).slice(0, 3);
 export const monthName = (month: Month) => `${nameOf(month)} ${yearOf(month)}`;
+export const longNames: readonly string[] = NAMES;
 export const shortNames = NAMES.map((name) => name.slice(0, 3));
 export const monthsOf = (year: number) => monthsBetween(`${year}-01`, `${year}-12`);
 
@@ -57,3 +58,6 @@ export function inThousands(minor: number): string {
   const text = String(Math.abs(Math.round(minor / 10_000) / 10));
   return (minor < 0 && text !== '0' ? '−' : '') + text;
 }
+
+/** Whole units, for averages and comparisons, where decimals say nothing. */
+export const whole = (minor: number) => ({ minor: roundHalfAway(minor / 100) * 100, currency: CURRENCY });

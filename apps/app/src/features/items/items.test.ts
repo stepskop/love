@@ -2,7 +2,7 @@ import { planYear } from '@love/core';
 import { expect, test } from 'vitest';
 
 import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft } from './draft';
-import { describeItem, firstAmount, inThousands, yearOfItem, type Planned } from './items';
+import { describeItem, firstAmount, inThousands, whole, yearOfItem, type Planned } from './items';
 
 const YEAR = 2027;
 const monthly = { kind: 'repeat', every: 1, from: '2027-01' } as const;
@@ -116,4 +116,8 @@ test('describes when an item is paid', () => {
 
 test('thousands have one decimal at most', () => {
   expect([28_500_00, -15_000_00, 95_000_00, 12_00].map(inThousands)).toEqual(['28.5', '−15', '95', '0']);
+});
+
+test('averages are shown in whole units', () => {
+  expect([106_547_33, -891_67].map((minor) => whole(minor).minor)).toEqual([106_547_00, -892_00]);
 });

@@ -11,8 +11,9 @@ export type Param = 'open' | 'item';
 /**
  * Opens forms by changing the address, so that the back button and a reload work, and keeps one with
  * unsaved changes open. `Open` says what is open, and `write` turns it into text for the address.
+ * `params` is what else is in the address.
  */
-export function useForms<Open>(page: '/income' | '/spending', param: Param, write: (open: Open) => string) {
+export function useForms<Open>(page: '/income' | '/spending' | '/taxes/setups', param: Param, write: (open: Open) => string, params: Record<string, string> = {}) {
   const { wide } = useTheme();
   const unsaved = useRef(false);
   const [notice, setNotice] = useState<string>();
@@ -20,21 +21,22 @@ export function useForms<Open>(page: '/income' | '/spending', param: Param, writ
   const ids = useRef(new Map<string, string>());
 
   /** For the form itself, which moves without asking. */
-  const move = (next: Open | undefined) => {
+  const move = (next: Open | undefined, others = params) => {
     unsaved.current = false;
     setNotice(undefined);
-    if (next === undefined) return wide ? router.replace(page) : router.dismissTo(page);
+    const list = { pathname: page, params: others };
+    if (next === undefined) return wide ? router.replace(list) : router.dismissTo(list);
     // On a wide screen only the address changes. On the phone, the form slides in as a new screen.
-    if (wide) return router.setParams({ [param]: write(next) });
-    return router.push(`${page}/${encodeURIComponent(write(next))}`);
+    if (wide) return router.setParams({ ...others, [param]: write(next) });
+    return router.push({ pathname: `${page}/[item]`, params: { ...others, item: write(next) } });
   };
 
   return {
     move,
     /** For everything outside the form. */
-    onOpen: (next: Open | undefined) => {
+    onOpen: (next: Open | undefined, others = params) => {
       if (unsaved.current) return setNotice('Save or cancel your changes first.');
-      move(next);
+      move(next, others);
     },
     /** For the form. */
     guard: {

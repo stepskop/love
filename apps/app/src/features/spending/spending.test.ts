@@ -1,12 +1,14 @@
-import type { IncomeStream, Schedule, SpendingItem, Stored } from '@love/core';
+import type { IncomeStream, Schedule, SpendingItem } from '@love/core';
 import { expect, test } from 'vitest';
 
-import { average, describeSpending, percent, toSections, toSpending, yearOfSpending } from './spending';
+import { yearOfSpending as calculate } from '../plan/plan';
+import { describeSpending, percent, toSections } from './spending';
 
 const YEAR = 2027;
 const monthly: Schedule = { kind: 'repeat', every: 1, from: '2027-01' };
 const once = (month: string): Schedule => ({ kind: 'once', month });
 const item = (name: string, group: string, whole: number, schedule: Schedule = monthly): SpendingItem => ({ id: name, name, group, currency: 'CZK', amount: { minor: whole * 100 }, schedule });
+const yearOfSpending = (spending: SpendingItem[], streams: IncomeStream[], year: number) => calculate({ streams, spending, setups: [], uses: [] }, year);
 const sections = (items: SpendingItem[]) => toSections(items, yearOfSpending(items, [], YEAR), YEAR);
 
 test('items are in their groups, and one-time ones at the end by month', () => {
@@ -51,14 +53,4 @@ test('the list says when, unless it is simply every month', () => {
   expect(when(monthly, { changes: [{ from: '2027-07', minor: 21_000_00 }] })).toBe('Every month, 21\u00a0000\u00a0Kč from Jul');
   expect(when({ ...monthly, every: 12, from: '2026-03' })).toBe('Every March');
   expect([when(once('2027-04')), when(once('2028-04'))]).toEqual(['April', 'April 2028']);
-});
-
-test('an item from a newer version is named, not dropped in silence', () => {
-  const rent = item('Rent', 'Home', 19_500);
-  const stored = [rent, { ...rent, id: 'newer', group: undefined }, { ...rent, id: 'euro', currency: 'EUR' }] as Stored<'spending_item'>[];
-  expect(toSpending(stored)).toEqual({ items: [rent], unreadable: [{ id: 'newer', name: 'Rent' }, { id: 'euro', name: 'Rent' }] });
-});
-
-test('averages are whole', () => {
-  expect([106_547_33, -891_67].map((minor) => average(minor).minor)).toEqual([106_547_00, -892_00]);
 });

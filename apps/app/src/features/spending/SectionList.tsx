@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Amount, Button, ListRow, makeStyles, PickRow, Progress, space, Text } from '../../ui';
-import { CURRENCY, firstAmount } from '../items/items';
-import { average, describeSpending, percent, type Section } from './spending';
+import { CURRENCY, firstAmount, whole } from '../items/items';
+import { describeSpending, percent, type Section } from './spending';
 import type { SpendingPageState } from './useSpendingPage';
 
 type Props = { section: Section } & Pick<SpendingPageState, 'year' | 'wide' | 'open' | 'onOpen' | 'close' | 'form'>;
@@ -40,7 +40,7 @@ export function SectionList({ section, year, wide, open, onOpen, close, form }: 
     <View>
       <View style={[styles.top, wide && styles.line]}>
         <Text type="heading">{group ?? 'One-time'}</Text>
-        <Text type="bodyStrong">{group === undefined ? `${formatMoney({ minor: total, currency: CURRENCY })} in ${year}` : `${formatMoney(average(perMonth))} a month`}</Text>
+        <Text type="bodyStrong">{group === undefined ? `${formatMoney({ minor: total, currency: CURRENCY })} in ${year}` : `${formatMoney(whole(perMonth))} a month`}</Text>
       </View>
       {!wide && (
         <View style={styles.share}>

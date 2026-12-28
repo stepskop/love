@@ -17,15 +17,32 @@ export interface TaxRule {
   dueMonth?: number;
 }
 
-export interface TaxSetup {
-  id: string;
-  name: string;
-  currency: string;
+/** What a setup calculates with. */
+export interface TaxRules {
   /** Worked out before the taxes, in order. */
   values: NamedValue[];
   rules: TaxRule[];
   /** In the smallest unit. */
   yearlyIncomeLimit?: number;
+}
+
+export interface TaxSetup extends TaxRules {
+  id: string;
+  name: string;
+  currency: string;
+}
+
+/** The setup that is used from a month on, until the next one. Months before the first one aren't taxed. */
+export interface SetupUse {
+  from: Month;
+  setupId: string;
+}
+
+/** Uses another setup from a month on. Months before it, and later changes, stay. */
+export function useSetupFrom(uses: readonly SetupUse[], from: Month, setupId: string): SetupUse[] {
+  return [...uses.filter((use) => use.from !== from), { from, setupId }]
+    .sort((a, b) => (a.from < b.from ? -1 : 1))
+    .filter((use, i, all) => use.setupId !== all[i - 1]?.setupId);
 }
 
 export interface TaxEntry {
