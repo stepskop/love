@@ -39,7 +39,7 @@ One user per account. The phone and desktop apps work fully offline, and can opt
 - Take colors, sizes and spacing from the design tokens. Don't type them by hand.
 - **Share files by default.** Write one file for all platforms. If the web version is bad, try a small `Platform.OS === 'web'` check. Only if that gets messy add a `.web.tsx` file, and only in `ui/` or `data/`, never for a whole screen.
 - **Split layouts by width, not platform.** Screens that differ have `XWide.tsx` and `XNarrow.tsx`, sharing one hook for data and actions.
-- Everything that can be tapped is at least 44px high. Text contrast is at least 4.5:1. Meaning never depends on color alone.
+- Everything that can be tapped is at least 44px high, before the 80% on a computer. Text contrast is at least 4.5:1. Meaning never depends on color alone.
 - Wording: plain English, sentence case. Buttons say what happens ("Issue in Fakturoid"). Errors say how to fix the problem.
 - Test `core` and the sync rules thoroughly. They are where mistakes cost money.
 - **Every query on the server filters by the user.** All users share the same tables. All SQL is in `server/src/store.ts`.
