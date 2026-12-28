@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 
 import { Button, Dialog, useTheme } from '../../ui';
 
@@ -84,7 +85,9 @@ export function FormsProvider({ children }: { children: ReactNode }) {
       <Dialog open={leaving !== undefined} title="Save your changes?" text="You changed something here, and it isn’t saved yet." onClose={() => setLeaving(undefined)}>
         <Button label="Save" look="main" wide={!wide} disabled={busy} onPress={() => void go(true)} />
         <Button label="Discard changes" wide={!wide} disabled={busy} onPress={() => void go(false)} />
-        <Button label="Keep editing" look="text" wide={!wide} disabled={busy} onPress={() => setLeaving(undefined)} />
+        <View>
+          <Button label="Keep editing" look="text" wide={!wide} disabled={busy} onPress={() => setLeaving(undefined)} />
+        </View>
       </Dialog>
     </Context.Provider>
   );

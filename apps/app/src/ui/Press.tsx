@@ -65,6 +65,7 @@ const BEHIND: ViewStyle = { position: 'absolute', top: 0, bottom: 0, left: -spac
 /** Text that is pressed, such as a link. It gets another color under the mouse, or a line where the accent has no second color. */
 export function PressText({ hovered, color = 'accentText', style, ...props }: TextProps & { hovered: boolean }) {
   const { colors } = useTheme();
-  const second: ColorName | undefined = color === 'accentText' && colors.accentTextHover !== colors.accentText ? 'accentTextHover' : undefined;
+  const other: ColorName | undefined = color === 'loss' ? 'onLossTint' : color === 'accentText' ? 'accentTextHover' : undefined;
+  const second = other && colors[other] !== colors[color] ? other : undefined;
   return <Text {...props} color={(hovered && second) || color} style={[style, hovered && !second && { textDecorationLine: 'underline' }]} />;
 }

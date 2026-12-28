@@ -10,7 +10,7 @@ import { textStyle } from './Text';
 import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
 
-/** For five or more options, or a list that can grow. This is the browser's own list. */
+/** For five or more options, or a list that can grow. The list itself is styled in `theme.tsx`. */
 export function Select<T extends string>({ label, hint, error, value, options, onChange, disabled = false }: SelectProps<T>) {
   const id = useId();
   const theme = useTheme();
@@ -36,7 +36,6 @@ export function Select<T extends string>({ label, hint, error, value, options, o
           onBlur={() => setFocused(false)}
           style={{
             ...(styles.field as object),
-            appearance: 'none',
             border: 0,
             outline: edge,
             outlineOffset: -1,

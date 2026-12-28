@@ -59,7 +59,7 @@ love/
 - **The wide layout is drawn at 80% of the design's size**, and the phone layout at its full size, set by `SCALE` in `ui/theme.tsx`. Write the sizes from the design: `makeStyles`, `Text`, `Icon` and `Logo` make them smaller. A size that is calculated in a component, such as the height of a bar, needs the `scale` of `useTheme`. On touch screens a height or width of 44 px or more never gets under 44 px. With a mouse it can, down to about 35 px.
 - Every weight of a font is its own family, because Android can't pick a weight from one. So use the `type` of `Text`, and never `fontWeight`.
 - `/components` shows every component on one page, to look at and to test. On a phone, open `love://components`. No link in the app leads there.
-- `Select` is the only component with a web file, because each platform has its own list.
+- `Select` is the only component with a web file, because each platform has its own list. In Chrome and Edge on a computer the list is drawn in the page (`appearance: base-select`, in `ui/theme.tsx`), because their usual one flashes white in dark mode.
 - Not there yet: the table and the charts. They come with the first screen that uses them.
 
 ## Motion

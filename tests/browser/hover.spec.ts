@@ -78,3 +78,46 @@ test('a time range changes under the mouse, and the chosen one stays', async ({ 
   expect(await background(on)).toBe(chosen);
   expect(await background(off)).toBe(other);
 });
+
+test('Remove gets another color under the mouse, and is level with the other buttons', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/income`);
+  await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
+  await row(page, 'Base pay').click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Base');
+  const remove = page.getByRole('button', { name: 'Remove', exact: true });
+  const middle = async (what: Locator) => {
+    const box = (await what.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const level = await middle(page.getByRole('button', { name: 'Save', exact: true }));
+  for (const what of [remove, page.getByText('Unsaved changes')]) expect(Math.abs((await middle(what)) - level)).toBeLessThan(0.6);
+
+  const text = remove.getByText('Remove');
+  const red = await color(text);
+  await remove.hover();
+  expect(await color(text)).not.toBe(red);
+  expect(await text.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe('none');
+});
+
+test('a dropdown opens in the page, where the browser can do that', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/income`);
+  await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
+  await row(page, 'Base pay').click();
+  const from = page.getByLabel('From', { exact: true }).first();
+  test.skip(!(await page.evaluate(() => CSS.supports('appearance', 'base-select'))), 'This browser has only its own list');
+  const field = (await from.boundingBox())!;
+  await from.click();
+  const option = from.getByRole('option', { name: `March ${year}` });
+  await expect(option).toBeVisible();
+  expect(await from.boundingBox()).toEqual(field);
+  await option.click();
+  await expect(option).toBeHidden();
+  await expect(from).toHaveValue(`${year}-03`);
+  // With the keyboard too.
+  await from.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(from).toHaveValue(`${year}-04`);
+});
