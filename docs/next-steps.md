@@ -45,7 +45,7 @@ Ask before inventing these. Income and Spending needed some of them, so they hav
 - Renaming or removing a stream. *“Edit stream” under its items.*
 - Saving a form. *Save and Cancel, where the phone design has Done. The form closes after both. With unsaved changes, going elsewhere asks first. One exception: when the browser's back button goes to another tab of the app, nothing is asked, because the form stays there with what was typed.*
 - The first and last month of an item, and a later amount such as a raise. *From and To in the form, and “Add a change” under the amount, with past ones folded into “Earlier amounts”. New items start in January of the planned year and don't end.*
-- Editing spending on a wide screen. The design has fields in every row, with no place for from, to and changes. *Rows show text, and pressing one opens the form in its place.*
+- Editing spending on a wide screen. The design has fields in every row, with no place for from, to and changes. *Rows show text, and pressing one opens the form in its place.* Income and Tax setups work the same way, with a summary beside the list. The owner chose this in December 2026, instead of a form beside the list as in the design.
 - Choosing a tax setup, and switching to another one. *Three choices the first time, then “Use this setup” with the month it starts in.*
 - The day and month when a tax is paid. *Two fields under “Taken before I’m paid”.*
 - Postponing a whole invoice at once, as in “Northwind invoice”. *Each item of the invoice has its own line.*

@@ -44,6 +44,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - Deductions are items with a negative amount, such as an unpaid week.
 - Quarterly means January, April, July and October in the design. The data model allows any first month.
 - **Income has no formulas**, although the design shows them. The owner chose plain amounts with a from and to instead (December 2026).
+- On a wide screen the year is beside the list: what reaches the bank and in which months, what is invoiced, what stays on the invoice, and each stream's share. All of it is before postponing. Money that is invoiced in one year and paid in another has its own line, so that the numbers add up.
 - A 12-month preview shows when the item is invoiced and how much, and a second one when it reaches the bank, if that is a later month.
 
 ## Invoices
@@ -65,6 +66,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 ### Tax setups
 
 - A setup is a name, an optional yearly income limit, shared values and a list of taxes. Several can exist to compare: tax for the year, share of income, and money kept per month.
+- On a wide screen the chosen setup has a summary beside it: what is kept in the year, where the income goes, and when the taxes are paid.
 - **One is in use at a time, from a month on**, until the next one starts. Switching, or new rates in January, never changes the months before.
 - A tax has a name, a fixed amount or a formula, a period (every month or once a year), and "Taken before I'm paid" for jobs where the employer pays it.
 - `income` means that month's income in a monthly tax and the whole year's in a yearly one. `income_year` is always the whole year.

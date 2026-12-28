@@ -2,8 +2,9 @@ import type { TaxRule, TaxSetup } from '@love/core';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Amount, Card, Checkbox, Field, makeStyles, Select, space, TabSwitch, Text } from '../../ui';
+import { Amount, Checkbox, Field, makeStyles, Select, space, TabSwitch, Text } from '../../ui';
 import { FormButtons } from '../items/FormButtons';
+import { FormCard } from '../items/FormCard';
 import { CURRENCY, longNames, nameOf } from '../items/items';
 import { Preview } from '../items/Preview';
 import { useDraft } from '../items/useDraft';
@@ -40,7 +41,7 @@ export function TaxForm({ setup, rule, data, year, title, onSave, onClose }: Set
   const [stuck, setStuck] = useState<string>();
   const monthly = draft.per === 'month';
   return (
-    <Card title={title}>
+    <FormCard title={title}>
       <View style={styles.top}>
         <View style={styles.name}>
           <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!rule} />
@@ -138,7 +139,7 @@ export function TaxForm({ setup, rule, data, year, title, onSave, onClose }: Set
           })
         }
       />
-    </Card>
+    </FormCard>
   );
 }
 

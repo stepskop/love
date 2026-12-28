@@ -73,8 +73,13 @@ export function useSetupsPage(chosen: string | undefined, address: string | unde
     return { title: rule?.name ?? 'New tax', content: <TaxForm key={key} {...shared} rule={rule} title={heading(rule?.name, 'New tax')} /> };
   };
 
+  // On a wide screen a form opens where its line is. This one has no line, because it is new or it was removed.
+  const lineOf = open?.what === 'tax' ? setup?.rules : open?.what === 'value' ? setup?.values : undefined;
+  const alone = wide && (open?.what === 'new' || (open !== undefined && 'key' in open && open.key !== undefined && !lineOf?.some(({ key }) => key === open.key)));
+
   return {
     ...rest,
+    alone,
     year,
     loaded: data !== undefined,
     unreadable: data?.unreadable.setups ?? [],

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
-import { Card, Field, Select } from '../../ui';
+import { Field, Select } from '../../ui';
 import { FormButtons } from '../items/FormButtons';
+import { FormCard } from '../items/FormCard';
 import { useSaving } from '../items/useSaving';
 import type { StreamFields } from './IncomeProvider';
 import { delayName, DELAYS, type Stream } from './income';
@@ -23,7 +24,7 @@ export function StreamForm({ stream, onSave, onRemove, onClose }: StreamFormProp
   const { busy, tried, problem, save, remove, cancel } = useSaving({ unsaved, save: name.trim() === '' ? undefined : () => onSave(fields), onClose });
 
   return (
-    <Card title={stream ? 'Edit stream' : 'New stream'}>
+    <FormCard title={stream ? 'Edit stream' : 'New stream'}>
       <Field
         label="Name"
         value={name}
@@ -41,6 +42,6 @@ export function StreamForm({ stream, onSave, onRemove, onClose }: StreamFormProp
         hint="Counted from the month of the invoice. Free money and taxes use the month the money arrives."
       />
       <FormButtons problem={problem} unsaved={unsaved} busy={busy} onSave={save} onCancel={cancel} remove="Remove with its items" onRemove={onRemove && (() => remove(onRemove))} />
-    </Card>
+    </FormCard>
   );
 }
