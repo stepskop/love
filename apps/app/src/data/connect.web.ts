@@ -1,6 +1,6 @@
 import type { Listener } from './connect';
 import { openStore } from './open';
-import type { Store, StoreApi } from './store';
+import type { OwnStore, Store } from './store';
 
 /**
  * Only one tab can have the database open: the browser gives its files to one tab at a time, and
@@ -8,7 +8,7 @@ import type { Store, StoreApi } from './store';
  * browser hands to the next tab when the owner closes. The other tabs send it their requests.
  */
 
-type Method = keyof StoreApi;
+type Method = keyof Store;
 type Message =
   | { type: 'request'; id: string; method: Method; args: unknown[] }
   | { type: 'answer'; id: string; result?: unknown; error?: string }
@@ -26,7 +26,7 @@ const NAME = 'love-store';
 const ANSWER_WITHIN_MS = 5_000;
 const OPEN_ATTEMPTS = 20;
 
-export async function connect(listener: Listener): Promise<StoreApi> {
+export async function connect(listener: Listener): Promise<Store> {
   if (!window.isSecureContext) {
     throw new Error('This address can’t store data in the browser. Open Love with https:// or on localhost.');
   }
@@ -40,10 +40,11 @@ export async function connect(listener: Listener): Promise<StoreApi> {
   const post = (message: Message) => channel.postMessage(message);
   /** Requests that have no answer yet. The next owner gets them again if this one closes. */
   const open = new Map<string, Request>();
-  let store: Store | undefined;
+  let store: OwnStore | undefined;
 
-  const run = (method: Method, args: unknown[]): Promise<unknown> =>
-    (store![method] as (...args: unknown[]) => Promise<unknown>)(...args);
+  // A request may be sent twice, to two owners. Its id also names the save, so it is saved once.
+  const run = (id: string, method: Method, args: unknown[]): Promise<unknown> =>
+    (store![method] as (...args: unknown[]) => Promise<unknown>)(...args, ...(method === 'save' ? [id] : []));
 
   const settle = (id: string, message: { result?: unknown; error?: string }) => {
     const request = open.get(id);
@@ -54,16 +55,16 @@ export async function connect(listener: Listener): Promise<StoreApi> {
     else request.reject(new Error(message.error));
   };
 
-  const answer = async (method: Method, args: unknown[]) => {
+  const answer = async (id: string, method: Method, args: unknown[]) => {
     try {
-      return { result: await run(method, args) };
+      return { result: await run(id, method, args) };
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) };
     }
   };
 
   const ask = (id: string, { method, args }: Request) => {
-    if (store) void answer(method, args).then((message) => settle(id, message));
+    if (store) void answer(id, method, args).then((message) => settle(id, message));
     else post({ type: 'request', id, method, args });
   };
 
@@ -72,7 +73,7 @@ export async function connect(listener: Listener): Promise<StoreApi> {
     if (data.type === 'answer') settle(data.id, data);
     if (data.type === 'owner-ready') for (const [id, request] of open) ask(id, request);
     if (data.type === 'request' && store) {
-      post({ type: 'answer', id: data.id, ...(await answer(data.method, data.args)) });
+      post({ type: 'answer', id: data.id, ...(await answer(data.id, data.method, data.args)) });
     }
   };
 
@@ -116,14 +117,16 @@ export async function connect(listener: Listener): Promise<StoreApi> {
     });
 
   return {
-    load: () => call('load'),
-    save: (edit) => call('save', edit),
+    list: (kind, options) => call('list', kind, options),
+    history: (kind, id) => call('history', kind, id),
+    save: (edits) => call('save', edits),
     sync: () => call('sync'),
+    status: () => call('status'),
   };
 }
 
 /** After a tab closes, the browser can take a moment to free its files. */
-async function openWhenFree(): Promise<Store> {
+async function openWhenFree(): Promise<OwnStore> {
   for (let attempt = 1; ; attempt++) {
     try {
       // The web app and its server share one address.

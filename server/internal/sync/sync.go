@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	maxBody    = 4 << 20 // 4 MB
-	maxChanges = 500     // In one request. The same number is in api/openapi.yaml.
+	maxBody    = 10 << 20 // 10 MB, enough for maxChanges of the largest size.
+	maxChanges = 500      // In one request. The same number is in api/openapi.yaml.
 	maxValue   = 16 << 10
 	maxName    = 64
 )
@@ -91,6 +91,8 @@ func check(c api.Change) error {
 		return errors.New("id must be a lowercase UUIDv7")
 	case !uuidV7.MatchString(c.EntityId):
 		return errors.New("entityId must be a lowercase UUIDv7")
+	case c.EditId == "" || len(c.EditId) > maxName:
+		return fmt.Errorf("editId must have 1 to %d characters", maxName)
 	case c.Entity == "" || len(c.Entity) > maxName:
 		return fmt.Errorf("entity must have 1 to %d characters", maxName)
 	case c.Field == "" || len(c.Field) > maxName:
