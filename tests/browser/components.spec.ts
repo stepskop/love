@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from './fixtures';
+import { expect, test, withFinger } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const color = (page: Page, name: string, property: string) =>
@@ -28,17 +28,24 @@ test('light and dark follow the system until one is chosen, and the accent can c
   await expect.poll(() => color(page, 'New stream', 'background-color')).toBe('rgb(242, 188, 12)');
 });
 
-for (const width of [320, 390, 1280]) {
-  test(`at ${width}px everything fits, and everything to tap is at least 44px high, before the desktop scale`, async ({ tab: page }) => {
+const screens = [
+  { width: 320, finger: true, least: 44 },
+  { width: 390, finger: true, least: 44 },
+  { width: 1280, finger: true, least: 44 },
+  { width: 1280, finger: false, least: 35 },
+];
+for (const { width, finger, least } of screens) {
+  test(`at ${width}px with a ${finger ? 'finger' : 'mouse'} everything fits, and everything to tap is at least ${least}px high`, async ({ tab: page }) => {
     await page.setViewportSize({ width, height: 800 });
+    if (finger) await withFinger(page);
     // The layout follows the new width a moment later.
     await expect(async () => {
-      const problems = await page.evaluate(() => {
+      const problems = await page.evaluate((least) => {
         const all = [...document.querySelectorAll<HTMLElement>('button, input, select, [role=button], [role=checkbox]')];
-        const small = all.filter((element) => element.getBoundingClientRect().height < 44 * Number(document.body.style.zoom) - 0.1);
+        const small = all.filter((element) => element.getBoundingClientRect().height < least);
         const outside = [...document.querySelectorAll<HTMLElement>('#root *')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1);
         return { count: all.length, small: small.map((element) => element.outerHTML), outside: outside.map((element) => element.textContent) };
-      });
+      }, least);
       expect(problems.count).toBeGreaterThan(30);
       expect(problems).toMatchObject({ small: [], outside: [] });
     }).toPass({ timeout: 5_000 });
@@ -55,8 +62,7 @@ test('everything works from the keyboard, and shows where the focus is', async (
   if (browserName === 'chromium') {
     await page.keyboard.press('Tab');
     await expect(button(page, 'Cancel')).toBeFocused();
-    // 3px, before the desktop scale.
-    expect(await color(page, 'Cancel', 'outline')).toMatch(/solid 2(\.\d+)?px|2(\.\d+)?px solid/);
+    expect(await color(page, 'Cancel', 'outline')).toContain('3px');
     await page.keyboard.press('Tab');
     // The switched off button is skipped.
     await expect(button(page, 'Add income')).toBeFocused();
@@ -111,7 +117,7 @@ test('a field being edited has an accent outline, and only that', async ({ tab: 
   await page.getByLabel('Name', { exact: true }).click();
   await expect.poll(() => edges('Name')).toEqual({ border: 'rgb(31, 95, 208)', outline: 'none' });
   await page.getByLabel('To', { exact: true }).focus();
-  await expect.poll(async () => (await edges('To')).outline).toMatch(/^[12](\.\d+)?px solid rgb\(31, 95, 208\)$/);
+  await expect.poll(async () => (await edges('To')).outline).toBe('2px solid rgb(31, 95, 208)');
   expect((await edges('Name')).border).toBe('rgb(239, 239, 241)');
 });
 

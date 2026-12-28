@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Text } from './Text';
+import { makeStyles } from './theme';
 
 export interface LabelledProps {
   label: string;
@@ -13,17 +14,23 @@ export interface LabelledProps {
 
 /** The label above a field, and the hint or mistake under it. */
 export function Labelled({ id, label, hint, error, children }: LabelledProps & { id: string; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View>
-      <Text id={`${id}-label`} color="inkMuted" style={{ marginBottom: 6 }}>
+      <Text id={`${id}-label`} color="inkMuted" style={styles.label}>
         {label}
       </Text>
       {children}
       {(error ?? hint) !== undefined && (
-        <Text id={`${id}-hint`} type="small" color={error === undefined ? 'inkMuted' : 'loss'} role={error === undefined ? undefined : 'alert'} style={{ marginTop: 6 }}>
+        <Text id={`${id}-hint`} type="small" color={error === undefined ? 'inkMuted' : 'loss'} role={error === undefined ? undefined : 'alert'} style={styles.hint}>
           {error ?? hint}
         </Text>
       )}
     </View>
   );
 }
+
+const useStyles = makeStyles(() => ({
+  label: { marginBottom: 6 },
+  hint: { marginTop: 6 },
+}));

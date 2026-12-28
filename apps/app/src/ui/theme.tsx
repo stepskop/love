@@ -3,16 +3,16 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Platform, StyleSheet, useColorScheme, useWindowDimensions, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
 import { colorsFor, DEFAULT_ACCENT, type Accent, type Colors, type Mode } from './colors';
+import { size } from './tokens';
 
 /** From this width there is room for a list and its form side by side. Narrower screens get the phone layout. */
 export const WIDE_FROM = 900;
 
 /**
- * How big everything is on a computer: 1 is the size in the design. Text, controls and spaces change
- * together, the same as with the zoom of the browser. Touch screens always have 1, so that what is
- * tapped stays big enough.
+ * How big everything is, on phones and computers: 1 is the size in the design. Text, controls and
+ * spaces change together. For a finger, nothing gets smaller than `size.touch`.
  */
-export const DESKTOP_SCALE = 0.8;
+export const SCALE = 0.8;
 
 const hasMouse = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 
@@ -21,7 +21,7 @@ export interface Theme {
   colors: Colors;
   /** The desktop layout, with its text sizes and spacing. */
   wide: boolean;
-  /** The size of everything, already applied. Only what is compared with the width of the window needs it. */
+  /** `makeStyles`, `Text` and `Icon` apply it. Needed only for sizes that are calculated somewhere else. */
   scale: number;
 }
 
@@ -46,9 +46,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const mode = appearance.mode === 'system' ? system : appearance.mode;
   const wide = useWindowDimensions().width >= WIDE_FROM;
 
-  const scale = wide && hasMouse ? DESKTOP_SCALE : 1;
-
-  const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide, scale }), [mode, appearance.accent, wide, scale]);
+  const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide, scale: SCALE }), [mode, appearance.accent, wide]);
   useEffect(() => paintOutside(theme), [theme]);
 
   const value = useMemo(() => ({ theme, appearance, setAppearance }), [theme, appearance]);
@@ -70,6 +68,20 @@ export function useAppearance() {
 
 type Styles<T> = { [K in keyof T]: ViewStyle | TextStyle | ImageStyle };
 
+const SIZES = /^(width|height|(min|max)(Width|Height)|flexBasis|top|bottom|left|right|gap|rowGap|columnGap|(margin|padding)\w*|border\w*Radius|fontSize|lineHeight|letterSpacing)$/;
+const TAPPED = /^(width|height|minWidth|minHeight)$/;
+
+/** Lines of 1px and borders stay as they are, because thinner ones are hard to see. */
+function scaled<T extends Styles<T>>(styles: T, scale: number): T {
+  const change = (key: string, value: unknown) => {
+    if (typeof value !== 'number' || !SIZES.test(key) || (key !== 'letterSpacing' && Math.abs(value) <= 1)) return value;
+    const smaller = Math.round(value * scale * 100) / 100;
+    return !hasMouse && TAPPED.test(key) && value >= size.touch ? Math.max(size.touch, smaller) : smaller;
+  };
+  const each = (style: object) => Object.fromEntries(Object.entries(style).map(([key, value]) => [key, change(key, value)]));
+  return Object.fromEntries(Object.entries(styles).map(([name, style]) => [name, each(style as object)])) as T;
+}
+
 /**
  * Styles that depend on the theme. Call it once in a file, and use the hook it returns in the
  * components. The styles are made once for each theme, not once for each component.
@@ -80,23 +92,26 @@ export function makeStyles<T extends Styles<T>>(create: (theme: Theme) => T): ()
     const theme = useTheme();
     let styles = made.get(theme);
     if (!styles) {
-      styles = StyleSheet.create(create(theme) as never) as T;
+      styles = StyleSheet.create(scaled(create(theme), theme.scale) as never) as T;
       made.set(theme, styles);
     }
     return styles;
   };
 }
 
-/** Colors what React doesn't draw: the space behind the app, scrollbars, and the browser's own controls. Also sets the scale. */
-function paintOutside({ mode, colors, scale }: Theme) {
+/** Colors what React doesn't draw: the space behind the app, scrollbars, and the browser's own controls. */
+function paintOutside({ mode, colors }: Theme) {
   if (Platform.OS !== 'web') {
     setBackgroundColorAsync(colors.page).catch((error) => console.warn('The background color could not be set', error));
     return;
   }
   document.documentElement.style.colorScheme = mode;
   document.body.style.backgroundColor = colors.page;
-  // Not on the document, because that would change the width that `wide` comes from. Dialogs are in the body too.
-  document.body.style.zoom = String(scale);
+  // Safari on the iPhone zooms in on a field with text under 16px, and stays there. This stops that, and people can still zoom.
+  // On Android it would stop them, so it isn't in index.html.
+  if (/iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no');
+  }
   let sheet = document.getElementById('love-focus');
   if (!sheet) {
     sheet = document.head.appendChild(document.createElement('style'));

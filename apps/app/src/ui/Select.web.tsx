@@ -1,17 +1,18 @@
 import { useId, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon } from './Icon';
 import { Labelled } from './Labelled';
 import type { SelectProps } from './Select.shared';
 import { textStyle } from './Text';
-import { useTheme } from './theme';
+import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
 
 /** For five or more options, or a list that can grow. This is the browser's own list. */
 export function Select<T extends string>({ label, hint, error, value, options, onChange, disabled = false }: SelectProps<T>) {
   const id = useId();
   const theme = useTheme();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const { colors } = theme;
   const { fontFamily, fontSize } = textStyle('bodyStrong', theme);
@@ -29,17 +30,11 @@ export function Select<T extends string>({ label, hint, error, value, options, o
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           style={{
+            ...(styles.field as object),
             appearance: 'none',
-            width: '100%',
-            height: size.control,
-            // Room for the arrow on the right.
-            padding: `0 34px 0 ${space[14]}px`,
             border: 0,
-            borderRadius: radius.field,
             outline: edge,
             outlineOffset: -1,
-            backgroundColor: colors.field,
-            color: colors.ink,
             fontFamily,
             fontSize,
             textOverflow: 'ellipsis',
@@ -60,6 +55,19 @@ export function Select<T extends string>({ label, hint, error, value, options, o
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
+  // For a `select`, so nothing that only React Native knows, such as paddingHorizontal.
+  field: {
+    width: '100%',
+    height: size.control,
+    paddingTop: 0,
+    paddingBottom: 0,
+    paddingLeft: space[14],
+    // Room for the arrow.
+    paddingRight: 34,
+    borderRadius: radius.field,
+    backgroundColor: colors.field,
+    color: colors.ink,
+  },
   arrow: { position: 'absolute', right: space[14], top: 0, bottom: 0, justifyContent: 'center', pointerEvents: 'none' },
-});
+}));

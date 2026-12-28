@@ -1,7 +1,7 @@
 import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Card, makeStyles, Progress, radius, space, Text } from '../../ui';
+import { Amount, Card, makeStyles, Progress, radius, space, Text, useTheme } from '../../ui';
 import { CURRENCY, shortNames, whole } from '../items/items';
 import { bestMonths } from './income';
 import type { IncomePageState } from './useIncomePage';
@@ -62,12 +62,13 @@ export function Summary({ streams, totals, year }: Pick<IncomePageState, 'stream
 
 function Months({ months }: { months: number[] }) {
   const styles = useStyles();
+  const { scale } = useTheme();
   const most = Math.max(...months);
   return (
     <View role="img" aria-label={months.map((minor, i) => `${shortNames[i]} ${money(minor)}`).join(', ')} style={styles.months}>
       {months.map((minor, i) => (
         <View key={i} style={styles.month}>
-          <View style={[styles.bar, { height: Math.max(2, (CHART * minor) / most) }]} />
+          <View style={[styles.bar, { height: Math.max(2, (CHART * scale * minor) / most) }]} />
           <Text type="caption" color="inkSoft">
             {shortNames[i]![0]}
           </Text>

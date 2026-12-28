@@ -33,16 +33,16 @@ interface ChartProps {
  */
 export function Chart({ periods, year, shown, picked, onPick, onPoint }: ChartProps) {
   const styles = useStyles();
-  const { wide } = useTheme();
+  const { wide, scale: themeScale } = useTheme();
   const slide = useSlide(periods, onPick);
-  const height = wide ? HEIGHT.wide : HEIGHT.narrow;
+  const height = (wide ? HEIGHT.wide : HEIGHT.narrow) * themeScale;
   // Deductions can be more than the income of a month. There is nothing to draw then.
   const barsOf = (all: typeof IN, period: PlanPeriod) => all.map(([bar, size]) => [bar, Math.max(0, size(period))] as const).filter(([, minor]) => minor > 0);
   const most = (all: typeof IN) => Math.max(0, ...periods.map((period) => barsOf(all, period).reduce((sum, [, minor]) => sum + minor, 0)));
   const [up, down] = [most(IN), most(OUT)];
   const scale = height / Math.max(up + down, 1);
   const letters = Math.max(...periods.map(({ freeMoney }) => inWholeThousands(freeMoney).length));
-  const minWidth = wide ? Math.max(26, letters * LETTER + space[4]) : 0;
+  const minWidth = wide ? Math.max(26, letters * LETTER + space[4]) * themeScale : 0;
   const isProjected = ({ period }: PlanPeriod) => yearOf(period) > year;
   const planned = periods.filter((period) => !isProjected(period)).length;
   const projected = periods.length - planned;

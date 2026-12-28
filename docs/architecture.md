@@ -56,7 +56,7 @@ love/
 - `npm run generate` turns `design/system/tokens.json` and the icons into `apps/app/src/ui/tokens.ts`. Run it after changing the design system. A test fails when it was forgotten.
 - Screens take components from `ui/` and styles from `makeStyles`, which passes the theme: colors for light or dark with the chosen accent, and `wide`.
 - **`wide` is from 900 px**, where a list fits beside a summary. Narrower windows get the phone layout. The design has no number for this.
-- **On a computer everything is drawn at 80% of the design's size**, set by `DESKTOP_SCALE` in `ui/theme.tsx`. Text, controls and spaces change together. It needs the wide layout and a mouse: phones, tablets and narrow windows keep the full size, so there everything to tap stays at least 44 px. With a mouse, 44 px in the code is about 35 px on the screen. The size isn't final, and the design still shows the full one.
+- **Everything is drawn at 80% of the design's size**, on phones and computers, set by `SCALE` in `ui/theme.tsx`. Write the sizes from the design: `makeStyles`, `Text`, `Icon` and `Logo` make them smaller. A size that is calculated in a component, such as the height of a bar, needs the `scale` of `useTheme`. On touch screens a height or width of 44 px or more never gets under 44 px. With a mouse it can, down to about 35 px. The size isn't final, and the design still shows the full one.
 - Every weight of a font is its own family, because Android can't pick a weight from one. So use the `type` of `Text`, and never `fontWeight`.
 - `/components` shows every component on one page, to look at and to test. On a phone, open `love://components`. No link in the app leads there.
 - `Select` is the only component with a web file, because each platform has its own list.

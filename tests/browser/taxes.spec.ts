@@ -51,9 +51,7 @@ test('nothing is taxed until a preset is used, and taxes can end again', async (
   const source = page.getByRole('link', { name: 'Finanční správa, paušální daň' });
   await expect(source).toHaveAttribute('href', /^https:\/\/financnisprava\.gov\.cz\//);
   await expect(source).toHaveAttribute('target', '_blank');
-  // With a mouse, everything is smaller than for a finger.
-  const scale = await page.evaluate(() => Number(document.body.style.zoom));
-  expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(44 * scale - 0.1);
+  expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(35);
   await page.getByLabel('Use it from').selectOption(`${year}-03`);
   await click(page, 'Use this preset');
   await expect(page.getByText(`From March ${year}`)).toBeVisible();
