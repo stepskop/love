@@ -68,16 +68,37 @@ select.f-field{appearance:none;-webkit-appearance:none;padding-right:34px;backgr
 .f-key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--ink-soft)}
 .f-key span{display:flex;align-items:center;gap:8px}
 .f-key i{width:14px;height:14px;border-radius:3px;flex:none}
-.c-income{background:var(--chart-income)}.c-spending{background:var(--chart-spending)}.c-once{background:var(--chart-once)}.c-investing{background:var(--chart-investing)}.c-band{background:var(--chart-band)}.c-second{background:var(--chart-second)}
+.c-income{background:var(--chart-income)}.c-spending{background:var(--chart-spending)}.c-once{background:var(--chart-once)}.c-investing{background:var(--chart-investing)}.c-band{background:var(--chart-band)}.c-second{background:var(--chart-second)}.c-third{background:var(--chart-third)}
 .c-invoice{background:repeating-linear-gradient(135deg,var(--chart-stripe) 0 2px,var(--button-quiet) 2px 5px)}
 .c-postponed{background:transparent;border:2px dashed var(--chart-once)}
-.f-topnav{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line)}
-.f-topnav nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
-.f-topnav a{padding:11px 16px;border-radius:var(--radius-pill);text-decoration:none;font-weight:600;color:var(--ink-soft)}
-.f-topnav a[aria-current=page]{background:var(--ink);color:var(--on-ink)}
-.f-tabbar{display:flex;padding:4px 4px 8px;background:var(--card);border-top:1px solid var(--line)}
-.f-tabbar a{flex:1 1 0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;text-decoration:none;color:var(--ink-soft)}
-.f-tabbar a[aria-current=page]{color:var(--accent-text)}
+.f-topnav{display:flex;flex-direction:column;gap:var(--space-14)}
+.f-topnav .top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-16)}
+.f-topnav .top>span{display:flex;align-items:center;gap:var(--space-8)}
+.f-topnav strong{font-size:20px;font-weight:700}
+/* The logo keeps its own blue, whatever the accent. */
+.f-mark .heart{fill:#1F5FD0}.f-mark .euro{fill:#1C1C1E}
+[data-theme=dark] .f-mark .heart{fill:#6EA3FF}[data-theme=dark] .f-mark .euro{fill:#FFFFFF}
+.f-topnav .settings{width:var(--size-touch);height:var(--size-touch);border-radius:var(--radius-pill);background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.f-topnav nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space-12)}
+.f-topnav nav a{min-width:0;min-height:74px;border-radius:var(--radius-nav);padding:12px 16px;display:flex;align-items:center;gap:var(--space-12);text-decoration:none;font-weight:600;background:var(--card);color:var(--ink)}
+.f-topnav nav a>span{display:flex;flex-direction:column;min-width:0}
+.f-topnav nav a:has(b) .name{color:var(--ink-soft)}
+.f-topnav nav b{font-size:17px;font-weight:700;white-space:nowrap}
+.f-topnav .late{color:var(--loss)}
+.f-topnav a[aria-current]{background:var(--ink);color:var(--on-ink)}
+.f-topnav nav a[aria-current] .name{color:var(--on-ink)}
+/* On the selected rectangle use `loss` of the opposite theme. */
+.f-topnav a[aria-current] .late{color:#F08F6A}[data-theme=dark] .f-topnav a[aria-current] .late{color:#A33A14}
+.f-tabbar{display:flex;padding:8px 10px 11px;background:var(--card);border-top:1px solid var(--line)}
+.f-tabbar :is(a,button){flex:1 1 0;min-width:0;min-height:var(--size-control);border:0;padding:0;background:transparent;border-radius:var(--radius-pill);display:flex;align-items:center;justify-content:center;gap:var(--space-8);font-size:15px;font-weight:600;white-space:nowrap;text-decoration:none;color:var(--ink-soft)}
+.f-tabbar .on{flex:0 1 auto;padding:0 18px 0 14px;background:var(--ink);color:var(--on-ink)}
+.f-sheet{background:var(--card);border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;padding:10px 20px 8px}
+.f-sheet::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--control-edge);opacity:.5;margin:0 auto 6px}
+.f-sheet a{display:flex;align-items:center;gap:var(--space-14);min-height:64px;text-decoration:none;color:var(--ink);font-size:17px;font-weight:600}
+.f-sheet a+a{border-top:1px solid var(--line)}
+.f-sheet a>span{flex:1 1 auto}
+.f-sheet small{display:block;font-size:15px;font-weight:400;color:var(--ink-muted)}
+.f-sheet .late{color:var(--loss)}
 .f-colors{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 4px}
 .phone .f-colors{grid-template-columns:repeat(4,minmax(0,1fr))}
 .f-colors button{border:0;background:transparent;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px}

@@ -5,4 +5,5 @@ Money in above the line, money out below it, one column per month.
 - The picked month has an `accent-tint` background and its name in an `ink` pill. Free money at the end of the month is written under it.
 - A month is the smallest unit. No smooth curves between months.
 - Money that is only on the invoice is striped and postponed income is dashed, so neither depends on color alone.
-- With the yellow accent, one-time spending uses `chart-investing` instead of `chart-once`, because amber is too close.
+- With the yellow accent, one-time spending uses `accent-yellow-once` instead of `chart-once`, because amber is too close.
+- Reaches the bank is the accent, investing its paler shade. Taxes and spending always sit between them, so the two shades never touch.

@@ -14,10 +14,9 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Navigation
 
-- Desktop: a tile for each of Overview, Income, Invoices, Taxes, Spending and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it, beside the planned year.
+- Desktop: a tile for each of Overview, Income, Invoices, Taxes, Spending and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it.
 - Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular spending in a month, overdue invoices, and what the portfolio is worth. The last two come with their screens. A tile has no number until there is something to count.
 - Phone: bottom tabs Overview, Income, Spending, Investments, More. Only the open one has its name. More opens a menu over the screen with Invoices, Taxes and Settings. In one of those, the tab has its name.
-- *Choosing another year from the planned year isn’t designed yet, so it is only text.*
 
 ## Overview
 

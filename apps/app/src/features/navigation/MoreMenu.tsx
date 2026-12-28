@@ -77,7 +77,7 @@ const useStyles = makeStyles(({ colors }) => {
   return {
     over: { position: 'absolute', top: 0, left: 0, right: 0, justifyContent: 'flex-end' },
     scrim: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.scrim, opacity: 0.55 },
-    menu: { paddingTop: space[12], paddingBottom: space[8], paddingHorizontal: space[20], borderTopLeftRadius: radius.pill, borderTopRightRadius: radius.pill, backgroundColor: colors.card },
+    menu: { paddingTop: space[12], paddingBottom: space[8], paddingHorizontal: space[20], borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.card },
     handle: { alignSelf: 'center', width: 40, height: 5, marginBottom: space[4], borderRadius: radius.bar, backgroundColor: colors.controlEdge },
     last,
     row: { ...last, borderBottomWidth: 1, borderBottomColor: colors.line },

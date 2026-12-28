@@ -9,13 +9,13 @@ export type Colors = Record<ColorName, string>;
 export const DEFAULT_ACCENT: Accent = 'blue';
 
 /** In the order the color picker shows them. */
-export const accentNames = [DEFAULT_ACCENT, ...(Object.keys(accentTokens) as Accent[]).filter((name) => name !== DEFAULT_ACCENT)];
+export const accentNames = Object.keys(accentTokens) as Accent[];
 
 /** Every color for one mode and accent, such as dark with blue. */
 export function colorsFor(mode: Mode, accent: Accent): Colors {
   const colors: Colors = { ...colorTokens[mode], ...accentTokens[accent][mode] };
-  // The design has a hover color for green links only.
-  if (accent !== 'green') colors.accentTextHover = colors.accentText;
+  // The design has a hover color for blue links only.
+  if (accent !== DEFAULT_ACCENT) colors.accentTextHover = colors.accentText;
   for (const name of Object.keys(colors) as ColorName[]) {
     const reference = /^\{(\w+)\}$/.exec(colors[name])?.[1];
     if (reference) colors[name] = colors[reference as ColorName];

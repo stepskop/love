@@ -1,8 +1,7 @@
-import { formatMoney, planYear, type Money } from '@love/core';
+import { formatMoney, type Money } from '@love/core';
 import { Link, usePathname } from 'expo-router';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
-import { today } from '../../data/today';
 import { Icon, Logo, makeStyles, radius, size, space, Text } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES, type Place } from './places';
@@ -25,7 +24,6 @@ export function TopNav() {
             Love
           </Text>
         </View>
-        <Text type="bodyStrong">{planYear(today())} plan</Text>
         <Link href={SETTINGS.href} onPress={pressed(SETTINGS, path, jump)} asChild>
           <Pressable role="link" aria-label={SETTINGS.name} aria-current={atSettings ? 'page' : undefined} style={atSettings ? styles.settingsHere : styles.settings}>
             <Icon name={SETTINGS.icon} color={atSettings ? 'onInk' : 'ink'} />
@@ -53,7 +51,7 @@ function Tile({ place, number }: { place: Place; number?: Money }) {
   return (
     <View style={oneRow ? styles.sixth : styles.third}>
       <Link href={place.href} onPress={pressed(place, path, jump)} asChild>
-        <Pressable role="link" aria-current={here ? 'page' : undefined} style={here ? styles.here : styles.tile}>
+        <Pressable role="link" aria-current={here ? (path === place.href ? 'page' : 'true') : undefined} style={here ? styles.here : styles.tile}>
           <Icon name={place.icon} color={here ? 'onInk' : 'ink'} />
           <View style={styles.words}>
             <Text type="bodyStrong" color={here ? 'onInk' : number ? 'inkSoft' : 'ink'}>
@@ -80,7 +78,7 @@ const useStyles = makeStyles(({ colors }) => {
     minHeight: 74,
     paddingVertical: space[12],
     paddingHorizontal: space[16],
-    borderRadius: radius.row,
+    borderRadius: radius.nav,
     backgroundColor: colors.card,
   } as const;
   const settings = { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.card } as const;

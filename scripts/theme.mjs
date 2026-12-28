@@ -8,24 +8,25 @@ const system = join(root, 'design/system');
 const target = join(root, 'apps/app/src/ui/tokens.ts');
 
 const camel = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+const colorValue = (value) => value.replace(/^\{(.+)\}$/, (_, name) => `{${camel(name)}}`);
 const pixels = (value) => Number(/^([\d.]+)px$/.exec(value)[1]);
 const byName = (tokens, prefix = '') => Object.fromEntries(tokens.map(({ name, value }) => [camel(name.replace(prefix, '')), pixels(value)]));
 
 /** What each accent token replaces, from the usage texts in tokens.json. */
-const REPLACES = { '': ['accent', 'accentText'], band: ['chartBand'], tint: ['accentTint'], on: ['onAccent'], text: ['accentText'] };
+const REPLACES = { '': ['accent', 'accentText'], band: ['chartBand'], tint: ['accentTint'], on: ['onAccent'], text: ['accentText'], once: ['chartOnce'] };
 
 export async function themeSource() {
   const { color, type, spacing, radius, size } = JSON.parse(await readFile(join(system, 'tokens.json'), 'utf8'));
 
   const base = { light: {}, dark: {} };
-  const accents = { green: { light: {}, dark: {} } };
+  const accents = { blue: { light: {}, dark: {} } };
   for (const { name, value } of color.tokens) {
     const [, accent, part = ''] = /^accent-(?!text|tint)([a-z]+)(?:-(\w+))?$/.exec(name) ?? [];
     for (const mode of ['light', 'dark']) {
       if (accent) {
         accents[accent] ??= { light: {}, dark: {} };
-        for (const replaced of REPLACES[part]) accents[accent][mode][replaced] = value[mode];
-      } else base[mode][camel(name)] = value[mode];
+        for (const replaced of REPLACES[part]) accents[accent][mode][replaced] = colorValue(value[mode]);
+      } else base[mode][camel(name)] = colorValue(value[mode]);
     }
   }
 
@@ -64,7 +65,7 @@ export async function themeSource() {
     '// Generated from design/system by npm run generate. Do not edit.\n',
     '/** "{accent}" means the same color as `accent`. */',
     write('colorTokens', base),
-    '/** The colors that each accent replaces. Green is the default and replaces nothing. */',
+    '/** The colors that each accent replaces. Blue is the default and replaces nothing. */',
     write('accentTokens', accents),
     write('textTokens', text),
     write('space', byName(spacing.tokens, 'space-')),

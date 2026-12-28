@@ -3,34 +3,37 @@
 /** "{accent}" means the same color as `accent`. */
 export const colorTokens = {
   "light": {
-    "page": "#F3F5F3",
+    "page": "#F4F4F5",
     "card": "#FFFFFF",
-    "field": "#EEF2EF",
-    "buttonQuiet": "#DDE4DF",
-    "line": "#E8ECE9",
-    "controlEdge": "#8A968F",
-    "ink": "#14201B",
-    "inkSoft": "#4C5A53",
-    "inkMuted": "#56635C",
+    "field": "#EFEFF1",
+    "buttonQuiet": "#DFDFE3",
+    "line": "#E9E9EC",
+    "controlEdge": "#8C8C93",
+    "ink": "#18181B",
+    "inkSoft": "#515158",
+    "inkMuted": "#5C5C63",
     "onInk": "{card}",
-    "accent": "#0A7A55",
+    "accent": "#1F5FD0",
     "onAccent": "#FFFFFF",
-    "accentText": "#0A6B4B",
-    "accentTextHover": "#074D36",
-    "accentTint": "#E4EFE9",
+    "accentText": "#1F5FD0",
+    "accentTextHover": "#17479C",
+    "accentTint": "#E3ECFC",
     "profit": "#0A6B4B",
     "loss": "#A33A14",
     "lossFill": "#C2491D",
     "lossTint": "#FBEDE6",
     "onLossTint": "#7A2C10",
-    "scrim": "#14201B",
+    "scrim": "#18181B",
     "chartIncome": "{accent}",
-    "chartSpending": "#8A968F",
+    "chartSpending": "#8C8C93",
     "chartOnce": "#A86A00",
-    "chartInvesting": "#B0307E",
-    "chartStripe": "#6F7F76",
-    "chartBand": "#5FAE90",
-    "chartSecond": "#8CC4AD"
+    "chartInvesting": "{chartBand}",
+    "chartPlan": "{accentText}",
+    "chartPaid": "#8C8C93",
+    "chartStripe": "#77777E",
+    "chartBand": "#9DBDF2",
+    "chartSecond": "{chartBand}",
+    "chartThird": "#6B6B72"
   },
   "dark": {
     "page": "#111112",
@@ -43,11 +46,11 @@ export const colorTokens = {
     "inkSoft": "#B8B8BC",
     "inkMuted": "#A3A3A8",
     "onInk": "{card}",
-    "accent": "#3FB98E",
+    "accent": "#6EA3FF",
     "onAccent": "#1C1C1E",
-    "accentText": "#5CC9A0",
-    "accentTextHover": "#8ADDBD",
-    "accentTint": "#323235",
+    "accentText": "#6EA3FF",
+    "accentTextHover": "#A3C4FF",
+    "accentTint": "#25324A",
     "profit": "#5CC9A0",
     "loss": "#F08F6A",
     "lossFill": "#E06A3E",
@@ -57,18 +60,35 @@ export const colorTokens = {
     "chartIncome": "{accent}",
     "chartSpending": "#7E7E83",
     "chartOnce": "#E0A23A",
-    "chartInvesting": "#E87BB5",
+    "chartInvesting": "{chartBand}",
+    "chartPlan": "{accentText}",
+    "chartPaid": "#A3A3A8",
     "chartStripe": "#919196",
-    "chartBand": "#2A7A5F",
-    "chartSecond": "#6E6E73"
+    "chartBand": "#34568F",
+    "chartSecond": "{chartBand}",
+    "chartThird": "#9A9AA0"
   }
 } as const;
 
-/** The colors that each accent replaces. Green is the default and replaces nothing. */
+/** The colors that each accent replaces. Blue is the default and replaces nothing. */
 export const accentTokens = {
-  "green": {
+  "blue": {
     "light": {},
     "dark": {}
+  },
+  "green": {
+    "light": {
+      "accent": "#0A7A55",
+      "accentText": "#0A6B4B",
+      "chartBand": "#5FAE90",
+      "accentTint": "#E4EFE9"
+    },
+    "dark": {
+      "accent": "#3FB98E",
+      "accentText": "#5CC9A0",
+      "chartBand": "#2A7A5F",
+      "accentTint": "#323235"
+    }
   },
   "ink": {
     "light": {
@@ -82,20 +102,6 @@ export const accentTokens = {
       "accentText": "#F2F2F3",
       "chartBand": "#6A6A71",
       "accentTint": "#323235"
-    }
-  },
-  "blue": {
-    "light": {
-      "accent": "#1F5FD0",
-      "accentText": "#1F5FD0",
-      "chartBand": "#9DBDF2",
-      "accentTint": "#E3ECFC"
-    },
-    "dark": {
-      "accent": "#6EA3FF",
-      "accentText": "#6EA3FF",
-      "chartBand": "#34568F",
-      "accentTint": "#25324A"
     }
   },
   "violet": {
@@ -202,14 +208,16 @@ export const accentTokens = {
       "accentText": "#18181B",
       "chartBand": "#957312",
       "accentTint": "#FDF5D9",
-      "onAccent": "#18181B"
+      "onAccent": "#18181B",
+      "chartOnce": "#2B6CB0"
     },
     "dark": {
       "accent": "#FFD233",
       "accentText": "#FFD233",
       "chartBand": "#84701F",
       "accentTint": "#3C3620",
-      "onAccent": "#1C1C1E"
+      "onAccent": "#1C1C1E",
+      "chartOnce": "#5E9FE0"
     }
   }
 } as const;
@@ -325,6 +333,8 @@ export const radius = {
   "chip": 10,
   "field": 12,
   "row": 14,
+  "nav": 16,
+  "sheet": 28,
   "card": 20,
   "pill": 26
 } as const;

@@ -208,7 +208,7 @@ export default function Components() {
               parts={[
                 { name: 'First fund 60%', share: 60, color: 'chartIncome' },
                 { name: 'Second fund 25%', share: 25, color: 'chartSecond' },
-                { name: 'Third fund 15%', share: 15, color: 'chartInvesting' },
+                { name: 'Third fund 15%', share: 15, color: 'chartThird' },
               ]}
             />
             <Note>Your free money runs out. Cut spending, or pause investing.</Note>
