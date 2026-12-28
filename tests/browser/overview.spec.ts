@@ -52,6 +52,7 @@ test('free money, and where a month and a year go', async ({ tab: page, server }
   await expect(page.getByText('After taxes and spending, projected')).toBeVisible();
   await expect(column(page, String(year + 2))).toBeVisible();
 
+  await page.getByText('Lowest in this range').hover(); // Away from the chart.
   await page.getByLabel('From').selectOption(`${year + 1}-02`);
   await page.getByLabel('To', { exact: true }).selectOption(`${year + 1}-04`);
   await expect(page.getByText(`Free money at the end of February ${year + 1}`)).toBeVisible();
