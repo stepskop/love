@@ -214,7 +214,7 @@ describe('free money', () => {
     // Back to the first one: nothing is left of the change.
     expect(useSetupFrom(uses, '2027-07', 'flat')).toEqual([{ from: '2027-01', setupId: 'flat' }]);
     expect(useSetupFrom(uses, '2027-01', 'employee')).toEqual([{ from: '2027-01', setupId: 'employee' }]);
-    expect(() => taxesInUse(uses, [flat])).toThrow('The tax setup in use is missing');
+    expect(() => taxesInUse(uses, [flat])).toThrow('What you use now is missing');
   });
 
   test('taxes can end, and start again', () => {

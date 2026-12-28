@@ -92,8 +92,8 @@ function Explanation({ overview: { periods, byYear }, start, year, editing, save
   const styles = useStyles();
   const starts = `It starts from ${formatMoney({ minor: start.minor, currency: CURRENCY })} on 1 ${monthName(start.month)}.`;
   return (
-    <View>
-      <Text type="small" color="inkMuted">
+    <View style={styles.explanation}>
+      <Text type="small" color="inkMuted" style={styles.note}>
         The number under each {byYear ? 'year' : 'month'} is your free money at its end, in thousands of Kč. {starts}
         {hasProjection(periods, year) && ` What is after ${year} is paler. It is a projection that repeats your regular income, taxes and spending.`}
       </Text>
@@ -103,7 +103,7 @@ function Explanation({ overview: { periods, byYear }, start, year, editing, save
         </StartFormSpace>
       ) : (
         <View style={styles.change}>
-          <Button label="Change what you start with" look="text" onPress={() => onEdit({ what: 'start' })} />
+          <Button label="Edit" fullLabel="Edit what you start with" look="text" onPress={() => onEdit({ what: 'start' })} />
           {saved === 'start' && <Saved />}
         </View>
       )}
@@ -120,6 +120,8 @@ const useStyles = makeStyles(({ wide }) => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[20] },
   custom: { flexDirection: 'row', gap: space[12], maxWidth: wide ? 400 : undefined },
   month: { flex: 1 },
-  form: { marginTop: space[20] },
+  explanation: { flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', alignItems: wide ? 'center' : 'stretch', columnGap: space[12] },
+  note: { flexShrink: 1 },
+  form: { width: '100%', marginTop: space[20] },
   change: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16] },
 }));

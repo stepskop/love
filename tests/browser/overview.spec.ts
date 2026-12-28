@@ -92,7 +92,7 @@ test('one-time spending is added, changed and removed in its month', async ({ ta
 test('free money starts from what you have', async ({ tab: page, server }) => {
   await open(page, server);
   await column(page, 'January').click();
-  await click(page, 'Change what you start with');
+  await click(page, 'Edit what you start with');
   await fill(page, { 'What you have in Kč': 'a lot' });
   await click(page, 'Save');
   await expect(page.getByText('Enter a number, such as')).toBeVisible();

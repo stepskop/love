@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { ListRow, makeStyles, PickRow, space, useTheme } from '../../ui';
 
 /** A line that opens a form. On a wide screen, `form` takes its place while it is open. */
-export function FormRow({ form, ...row }: Omit<ComponentProps<typeof PickRow>, 'picked'> & { form?: ReactNode }) {
+export function FormRow({ form, ...row }: Omit<ComponentProps<typeof PickRow>, 'picked' | 'edit'> & { form?: ReactNode }) {
   const styles = useStyles();
   const { wide } = useTheme();
   if (!wide) return <ListRow {...row} />;
@@ -12,7 +12,7 @@ export function FormRow({ form, ...row }: Omit<ComponentProps<typeof PickRow>, '
   return (
     <View style={styles.line}>
       <View style={styles.pick}>
-        <PickRow {...row} />
+        <PickRow {...row} edit />
       </View>
     </View>
   );

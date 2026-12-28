@@ -57,7 +57,7 @@ test('an item can be changed, removed and brought back', async ({ tab: page, ser
   await click(page, 'Undo');
   await expect(row(page, 'Base pay')).toContainText(kc('96 500,50'));
 
-  await click(page, 'Edit stream');
+  await click(page, 'Edit Northwind');
   await click(page, 'Remove with its items');
   await expect(row(page, 'Base pay')).toHaveCount(0);
   await click(page, 'Undo');
@@ -122,7 +122,7 @@ test('a client that pays the next month, with a bonus on the invoices of chosen 
   await expect(page.getByText(kc('1 314 000'), { exact: true })).toBeVisible();
   await expect(page.getByText(kc('1 285 500'), { exact: true })).toBeVisible();
 
-  await click(page, 'Edit stream');
+  await click(page, 'Edit Northwind');
   await expect(page.getByLabel('Money arrives')).toHaveValue('1');
   await page.getByLabel('Money arrives').selectOption('0');
   await click(page, 'Save');
@@ -226,7 +226,7 @@ test('on a wide screen a form takes the place of its line, beside the year', asy
   const lumen = page.getByRole('heading', { name: 'Lumen Studio' });
   expect(await top(page.getByRole('heading', { name: 'New income or deduction' }))).toBeLessThan(await top(lumen));
   await click(page, 'Cancel');
-  await page.getByRole('button', { name: 'Edit stream' }).last().click();
+  await click(page, 'Edit Lumen Studio');
   await expect(lumen).toHaveCount(0);
   expect(await top(page.getByRole('heading', { name: 'Edit stream' }))).toBeLessThan(await top(row(page, 'Retainer')));
 
@@ -392,7 +392,7 @@ test('on a phone the form is its own screen', async ({ tab: page, server }) => {
   await page.goto(address);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByRole('heading', { name: 'Income streams' })).toBeVisible();
-  await click(page, 'Edit stream');
+  await click(page, 'Edit Northwind');
   await expect(page.getByRole('heading', { name: 'Edit stream' })).toBeVisible();
   await page.setViewportSize(PHONE);
   await click(page, 'Back to Income');

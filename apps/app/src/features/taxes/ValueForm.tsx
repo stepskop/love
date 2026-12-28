@@ -9,7 +9,7 @@ import { useDraft } from '../items/useDraft';
 import { useSaving } from '../items/useSaving';
 import { FormulaField } from './FormulaField';
 import type { SetupFormProps } from './TaxForm';
-import { entriesOf, namesFor, problemIn, withValue, yearWith } from './taxes';
+import { entriesOf, namesFor, problemIn, ruleFor, withValue, yearWith } from './taxes';
 
 /** A number that several formulas use, such as profit. Without `value`, a new one. */
 export function ValueForm({ setup, value, data, year, title, onSave, onClose }: SetupFormProps & { value?: NamedValue }) {
@@ -23,8 +23,7 @@ export function ValueForm({ setup, value, data, year, title, onSave, onClose }: 
   const wrong = complete ? problemIn(next, data, year) : undefined;
   const { busy, tried, problem, save, remove, cancel } = useSaving({ unsaved, save: complete && !wrong ? () => onSave(next) : undefined, onClose });
 
-  // Works it out as if it were a yearly tax.
-  const shown = { key: 'value_shown', name: '', amount: { kind: 'formula', expression: typed.key }, per: 'year', collected: 'by_you', dueDay: 1 } as const;
+  const shown = ruleFor(typed.key);
   const result = complete && !wrong ? entriesOf(yearWith({ ...next, rules: [shown] }, data, year).result, shown.key)[0]?.amount.minor : undefined;
 
   return (

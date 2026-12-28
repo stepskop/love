@@ -1,9 +1,8 @@
-import { formatMoney, TAX_TEMPLATES_CHECKED, TAX_TEMPLATES_YEAR, type ExplainedNumber, type Month, type TaxPreset } from '@love/core';
+import { TAX_TEMPLATES_CHECKED, TAX_TEMPLATES_YEAR, type ExplainedNumber, type Month, type TaxPreset } from '@love/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
-import { CURRENCY } from '../items/items';
 import { MonthSelect } from '../items/MonthSelect';
 import { useSaving } from '../items/useSaving';
 import { SourceLink } from './SourceLink';
@@ -55,36 +54,33 @@ function Explained({ number, name, why, source }: ExplainedNumber) {
   );
 }
 
-interface PresetUseProps {
+interface UseFromProps {
   year: number;
-  /** Until its limit. Missing when it has none. */
-  leftToLimit?: number;
-  onUse(from: Month): Promise<void>;
+  /** Of the button: "Use this preset" */
+  label: string;
+  note: string;
+  onUse: ((from: Month) => Promise<void>) | undefined;
+  onWrong?(): void;
   onClose(): void;
 }
 
-/** From when to use it. It is under the summary, because it is the next step after reading it. */
-export function PresetUse({ year, leftToLimit, onUse, onClose }: PresetUseProps) {
+/** The month, and the button that uses it. Missing `onUse` means that something is still wrong. */
+export function UseFrom({ year, label, note, onUse, onWrong, onClose }: UseFromProps) {
   const { wide } = useTheme();
   const [from, setFrom] = useState<Month>(`${year}-01`);
   // The month alone isn't worth a question when leaving.
-  const { busy, problem, save } = useSaving({ unsaved: false, save: () => onUse(from), onClose });
+  const { busy, problem, save } = useSaving({ unsaved: false, save: onUse && (() => onUse(from)), onWrong, onClose });
   return (
     <>
-      {leftToLimit !== undefined && (
-        <Text type="bodyStrong" color={leftToLimit < 0 ? 'loss' : 'profit'}>
-          {formatMoney({ minor: Math.abs(leftToLimit), currency: CURRENCY })} {leftToLimit < 0 ? 'over' : 'below'} the limit
-        </Text>
-      )}
       <MonthSelect label="Use it from" value={from} year={year} onChange={setFrom} />
       {problem !== undefined && (
         <Text role="alert" color="loss">
           {problem}
         </Text>
       )}
-      <Button label="Use this preset" look="main" wide={!wide} disabled={busy} onPress={save} />
+      <Button label={label} look="main" wide={!wide} disabled={busy} onPress={save} />
       <Text type="small" color="inkMuted">
-        It becomes your own setup. You can change every number in it, and go back to no taxes at any time.
+        {note}
       </Text>
     </>
   );
