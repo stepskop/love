@@ -217,15 +217,31 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
   const top = opened.at(-1)!;
   expect(top).toBeCloseTo(28, 0);
 
+  const head = page.getByRole('heading', { name: 'Base pay' });
   const pull = async (by: number) => {
+    const before = (await head.boundingBox())!.y;
     await page.mouse.move(195, top + 12);
     await page.mouse.down();
     await page.mouse.move(195, top + 12 + by, { steps: 12 });
     await page.waitForTimeout(100); // It was fast, but then it stopped.
+    expect((await head.boundingBox())!.y - before).toBeGreaterThan(by - 50); // It follows, after the first step.
     await page.mouse.up();
   };
   // Not far enough, so it comes back up.
   expect((await form(page, () => pull(100))).at(-1)!.y).toBeCloseTo(top, 0);
+  // Also when the browser selects text meanwhile, as Safari does while a field has the keyboard.
+  await page.evaluate(() => {
+    const select = ({ clientY }: MouseEvent) => {
+      if (clientY < 80) return;
+      document.removeEventListener('mousemove', select);
+      const text = document.evaluate('//*[@role="dialog"]//text()[.="Repeats"]', document, null, XPathResult.FIRST_ORDERED_NODE_TYPE).singleNodeValue!;
+      getSelection()!.setBaseAndExtent(text, 0, text, 7);
+    };
+    document.addEventListener('mousemove', select);
+  });
+  await pull(100);
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+  await page.waitForTimeout(400);
   // It asks before changes would be lost, and stays up for that.
   await fill(page, { Name: 'Salary' });
   expect((await form(page, () => pull(400))).at(-1)!.y).toBeCloseTo(top, 0);

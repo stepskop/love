@@ -66,6 +66,8 @@ export function useSheet(open: boolean, close: () => void) {
         if (dy / height.current > FAR || speed > FAST) latest.current.close();
         else latest.current.settle(0);
       },
+      // Safari selects text while a finger or the mouse moves, and that would let go of it.
+      onPanResponderTerminationRequest: () => false,
       onPanResponderTerminate: () => latest.current.settle(0),
     }),
   );
