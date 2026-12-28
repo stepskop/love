@@ -19,6 +19,7 @@ export const KINDS = {
   /** A client or a job. */
   income_stream: { name: 'text', currency: 'text', paidAfter: 'months' },
   income_item: { streamId: 'text', name: 'text', amount: 'amount', schedule: 'schedule', reachesBank: 'boolean' },
+  spending_item: { name: 'text', group: 'text', currency: 'text', amount: 'amount', schedule: 'schedule' },
 } as const satisfies Record<string, Record<string, keyof FieldTypes>>;
 
 export type Kind = keyof typeof KINDS;

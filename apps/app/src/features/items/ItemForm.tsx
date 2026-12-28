@@ -1,42 +1,62 @@
-import { addMonths, type IncomeItem, type Month } from '@love/core';
-import { useEffect, useRef, useState } from 'react';
+import { addMonths, type Month } from '@love/core';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { messageOf } from '../../data/StoreProvider';
-import { Button, Card, Checkbox, Field, makeStyles, Select, space, TabSwitch, Text } from '../../ui';
-import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft, type ItemFields, type Problems } from './draft';
-import { monthName, monthsOf, yearOfItem } from './income';
+import { Button, Field, makeStyles, Select, space, TabSwitch, Text } from '../../ui';
+import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft, type Problems } from './draft';
+import { monthName, monthsOf, nameOf, type Planned } from './items';
 import { MonthsOfYear } from './MonthsOfYear';
-import { Preview } from './Preview';
 
-interface ItemFormProps {
+/** What the page gives to every form. */
+export interface FormProps<T> {
   /** Missing for a new one. */
-  item?: IncomeItem;
+  item?: T;
   year: number;
   /** The current month. */
   now: Month;
-  /** Of the stream. */
-  paidAfter: number;
   /** A sentence about why another item can't be opened yet. */
   notice?: string;
   onChanged(unsaved: boolean): void;
-  onSave(fields: Partial<ItemFields>): Promise<void>;
+  /** Gets only what was changed, and everything for a new item. */
+  onSave(fields: Partial<T>): Promise<void>;
   onCancel(): void;
   onRemove?(): Promise<void>;
 }
 
-const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+interface ItemFormProps<E extends object> extends FormProps<Planned & E> {
+  /** The saved values of what only this kind of item has, or the first ones for a new item. */
+  more: E;
+  /** The fields for them. `fields` is missing while something in the form is wrong. */
+  children(more: E, change: (part: Partial<E>) => void, form: { fields?: Planned; repeats: Draft['repeats'] }): ReactNode;
+  repeats: Draft['repeats'][];
+  /** How a new item repeats. */
+  start?: Draft['repeats'];
+  /** Allows a minus, and says what it is for. */
+  signed?: string;
+  /** "Add a change, such as a raise" */
+  addChange: string;
+  /** How many months later the bank has it. */
+  paidAfter?: number;
+}
 
-export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave, onCancel, onRemove }: ItemFormProps) {
+const REPEATS: Record<Draft['repeats'], string> = { monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly', custom: 'Custom', once: 'Once', other: 'Other' };
+
+const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
+
+/** An amount that repeats and can change. The page puts it in a card. */
+export function ItemForm<E extends object>(props: ItemFormProps<E>) {
+  const { item, year, now, paidAfter = 0, notice, repeats, start, signed, addChange, onChanged, onSave, onCancel, onRemove } = props;
   const styles = useStyles();
   // The values when editing started. Only what the person changed after that is saved.
-  const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year) }));
+  const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year, start), more: props.more }));
   const [draft, setDraft] = useState(before.draft);
+  const [more, setMore] = useState(before.more);
   const [folded, setFolded] = useState(() => pastAmounts(draft, now));
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const unsaved = !same(draft, before.draft);
+  const unsaved = !same(draft, before.draft) || !same(more, before.more);
   useEffect(() => onChanged(unsaved), [unsaved]);
 
   // An edit from another device shows up here, unless this person is in the middle of their own.
@@ -45,8 +65,9 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
     if (unsaved || !item || busy || seen.current === item) return;
     seen.current = item;
     const draft = toDraft(item, year);
-    setBefore({ item, draft });
+    setBefore({ item, draft, more: props.more });
     setDraft(draft);
+    setMore(props.more);
     setFolded(pastAmounts(draft, now));
   }, [item, unsaved, busy, year, now]);
 
@@ -58,7 +79,7 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
   const changeAmount = (index: number, part: Partial<Draft['amounts'][number]>) =>
     change({ amounts: draft.amounts.map((one, i) => (i === index ? { ...one, ...part } : one)) });
 
-  const { fields, problems } = readDraft(draft, before.item);
+  const { fields, problems } = readDraft(draft, { item: before.item, signed: signed !== undefined });
 
   const run = async (action: () => Promise<void>, failed: string) => {
     setBusy(true);
@@ -80,9 +101,10 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
       return;
     }
     void run(async () => {
-      const changes = changedOnly(fields, before.item);
+      const all: Planned & E = { ...fields, ...more };
+      const changes = changedOnly(all, before.item);
       if (Object.keys(changes).length > 0) await onSave(changes);
-      setBefore({ item: { id: item?.id ?? 'new', ...fields }, draft });
+      setBefore({ item: all, draft, more });
       setTried(false);
     }, 'This was not saved.');
   };
@@ -94,8 +116,10 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
   const first = firstMonth(draft);
   const arrives = paidAfter > 0 && first ? `First in the bank in ${monthName(addMonths(first, paidAfter))}.` : undefined;
 
+  const yearly = draft.repeats === 'yearly' ? `Every ${nameOf(draft.amounts[0]!.from)}.` : undefined;
+
   return (
-    <Card>
+    <View style={styles.form}>
       <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!item} />
 
       <View style={styles.labelled}>
@@ -103,12 +127,7 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
         <TabSwitch<Draft['repeats']>
           label="Repeats"
           value={draft.repeats}
-          options={[
-            { value: 'monthly', label: 'Monthly' },
-            { value: 'quarterly', label: 'Quarterly' },
-            { value: 'custom', label: 'Custom' },
-            { value: 'once', label: 'Once' },
-          ]}
+          options={repeats.map((value) => ({ value, label: REPEATS[value] }))}
           onChange={(repeats) => change({ repeats, ...(repeats === 'custom' && { months: startMonths(draft) }) })}
         />
       </View>
@@ -125,10 +144,10 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
           <View style={styles.cell}>
             <Field
               label={i === 0 ? 'Amount in Kč' : 'New amount in Kč'}
-              kind="signed"
+              kind={signed === undefined ? 'amount' : 'signed'}
               value={text}
               onChangeText={(text) => changeAmount(i, { text })}
-              hint={i === 0 ? 'Start with a minus for a deduction.' : undefined}
+              hint={i === 0 ? signed : undefined}
               error={shown.amounts[i]?.text}
             />
           </View>
@@ -136,7 +155,7 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
             {once ? (
               <MonthSelect label="Month" value={draft.month} year={year} onChange={(month) => change({ month })} hint={arrives?.replace('First in', 'In')} />
             ) : (
-              <MonthSelect label="From" value={from} year={year} onChange={(from) => changeAmount(i, { from })} hint={i === 0 ? arrives : undefined} error={shown.amounts[i]?.from} />
+              <MonthSelect label="From" value={from} year={year} onChange={(from) => changeAmount(i, { from })} hint={i === 0 ? (arrives ?? yearly) : undefined} error={shown.amounts[i]?.from} />
             )}
           </View>
           {i > 0 && (
@@ -149,21 +168,16 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
       {!once && (
         <>
           <View style={styles.add}>
-            <Button label="Add a change, such as a raise" look="text" onPress={() => change({ amounts: addAmount(draft) })} />
+            <Button label={addChange} look="text" onPress={() => change({ amounts: addAmount(draft) })} />
           </View>
           <MonthSelect label="To" none="No end" value={draft.to} year={year} onChange={(to) => change({ to })} error={shown.to} />
         </>
       )}
 
-      <Checkbox
-        label="Reaches my bank account"
-        explanation="Turn off for items that are only on the invoice, like office rental."
-        checked={draft.reachesBank}
-        onChange={(reachesBank) => change({ reachesBank })}
-      />
-
-      {fields && <Preview title={paidAfter > 0 ? `Invoiced in ${year}` : `${year} preview`} year={year} amounts={yearOfItem(fields, year)} />}
-      {fields && paidAfter > 0 && fields.reachesBank && <Preview title={`In the bank in ${year}`} year={year} amounts={yearOfItem(fields, year, paidAfter)} />}
+      {props.children(more, (part) => {
+        setMore({ ...more, ...part });
+        setProblem(undefined);
+      }, { fields, repeats: draft.repeats })}
 
       {(problem ?? notice) !== undefined && (
         <Text role="alert" color="loss">
@@ -177,6 +191,7 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
           disabled={busy}
           onPress={() => {
             setDraft(before.draft);
+            setMore(before.more);
             setTried(false);
             setProblem(undefined);
             onCancel();
@@ -184,7 +199,7 @@ export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave
         />
         {onRemove && <Button label="Remove" look="remove" disabled={busy} onPress={() => void run(onRemove, 'This was not removed.')} />}
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -207,6 +222,7 @@ function MonthSelect<T extends Month | ''>({ label, value, year, none, hint, err
 }
 
 const useStyles = makeStyles(({ wide }) => ({
+  form: { gap: space[20] },
   labelled: { gap: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[12] },
   cell: { flexGrow: 1, flexBasis: wide ? '40%' : '45%' },

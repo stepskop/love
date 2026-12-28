@@ -4,7 +4,6 @@ import { taxTemplates } from './index';
 /** The example year from the design: `design/screens/desktop-*.png`. Only for tests. */
 const monthly: Schedule = { kind: 'repeat', every: 1, from: '2027-01' };
 const once = (month: string): Schedule => ({ kind: 'once', month });
-const fixed = (whole: number) => ({ kind: 'fixed', minor: whole * 100 }) as const;
 
 const item = (id: string, name: string, whole: number, schedule: Schedule = monthly, reachesBank = true): IncomeItem => ({
   id,
@@ -18,7 +17,7 @@ const spend = (name: string, group: string, whole: number, schedule: Schedule = 
   name,
   group,
   currency: 'CZK',
-  amount: fixed(whole),
+  amount: { minor: whole * 100 },
   schedule,
 });
 

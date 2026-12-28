@@ -68,12 +68,16 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 ### Formula language
 
-Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `round`, `if(test, then, else)`. Taxes and spending should both use this one language. Errors are plain sentences, such as "Unknown name: salary". See `reference/formula.ts`.
+Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `round`, `if(test, then, else)`. Only taxes use it. Errors are plain sentences, such as "Unknown name: salary". See `reference/formula.ts`.
 
 ## Spending
 
-- Items in groups (Home, Everyday, Extras) with an amount, monthly or yearly. One-time items have a month.
+- Items in groups (Home, Everyday, Extras) with an amount: monthly, yearly, or in chosen months of every year. One-time items have a month instead of a group, and are listed by month.
+- **From, to and changes work as in Income**, such as rent that goes up in July. There are no formulas here either. A yearly item is paid in the month of its "from".
 - Shows planned spending per month, each group's share of the year, and what is free to invest or save.
+- "A month" is the year divided by 12, without one-time spending. When months differ, because of a yearly payment or a new price, it says that it is an average.
+- Free to invest or save = average income after tax − average spending − one-time spending spread over 12 months. Investing isn't taken off, because this is the money for it. Until the Taxes screen exists, income is before tax, and the screen says so.
+- Items that ended before the planned year are folded, but kept.
 
 ## Investments
 

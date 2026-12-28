@@ -2,7 +2,8 @@ import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, IncomeMark, ListRow, makeStyles, PickRow, space, Text, useTheme } from '../../ui';
-import { CURRENCY, delayName, describeItem, firstAmount, yearTotals, type Stream } from './income';
+import { CURRENCY, firstAmount } from '../items/items';
+import { delayName, describeIncome, yearTotals, type Stream } from './income';
 import type { Open } from './open';
 
 /** A stream with its items. */
@@ -29,7 +30,7 @@ export function StreamCard({ stream, year, open, onOpen }: { stream: Stream; yea
           {stream.items.map((item) => {
             const row = {
               name: item.name,
-              detail: describeItem(item, year),
+              detail: describeIncome(item, year),
               mark: <IncomeMark reachesBank={item.reachesBank} />,
               onPress: () => onOpen({ what: 'item', id: item.id }),
               children: <Amount money={{ minor: firstAmount(item, year), currency: CURRENCY }} />,

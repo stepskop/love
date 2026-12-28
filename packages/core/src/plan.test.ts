@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculatePlan, calculateTaxYear, groupByYear, lowestPoint, warningsFor, type Plan } from './index';
+import { calculatePlan, calculateSpending, calculateTaxYear, groupByYear, lowestPoint, warningsFor, type Plan } from './index';
 import { sample, setup } from './sample';
 
 const whole = (minor: number) => minor / 100;
@@ -181,13 +181,30 @@ describe('free money', () => {
     expect(month(euro, '2027-01').withheld).toBe(961_20);
   });
 
-  test('spending can be a formula, and yearly items are paid in their month', () => {
+  test('spending can change from a month on, and yearly items are paid in their month', () => {
     const plan = bare({
       spending: [
-        { id: 'a', name: 'Phone', group: 'Home', currency: 'CZK', amount: { kind: 'formula', expression: '3 * 250' }, schedule: { kind: 'repeat', every: 1, from: '2027-01' } },
-        { id: 'b', name: 'Insurance', group: 'Home', currency: 'CZK', amount: { kind: 'fixed', minor: 1_200_00 }, schedule: { kind: 'repeat', every: 12, from: '2027-02' } },
+        { id: 'a', name: 'Rent', group: 'Home', currency: 'CZK', amount: { minor: 750_00, changes: [{ from: '2027-03', minor: 800_00 }] }, schedule: { kind: 'repeat', every: 1, from: '2027-01' } },
+        { id: 'b', name: 'Insurance', group: 'Home', currency: 'CZK', amount: { minor: 1_200_00 }, schedule: { kind: 'repeat', every: 12, from: '2027-02' } },
       ],
     });
-    expect(calculatePlan(plan, '2027-03').months.map((one) => one.regularSpending)).toEqual([750_00, 1_950_00, 750_00]);
+    expect(calculatePlan(plan, '2027-03').months.map((one) => one.regularSpending)).toEqual([750_00, 1_950_00, 800_00]);
+    // 2 × 750 + 10 × 800 + 1 200
+    expect(calculateSpending(plan, 2027)).toMatchObject({ total: 10_700_00, groups: [{ name: 'Home', total: 10_700_00, perMonth: 891_67 }], even: false });
+    expect(calculateSpending(plan, 2028).total).toBe(10_800_00);
+  });
+
+  test('a year of spending is the one in the design', () => {
+    expect(calculateSpending(sample(), 2027)).toEqual({
+      total: 531_000_00,
+      oneTime: 63_000_00,
+      groups: [
+        { name: 'Home', total: 272_400_00, perMonth: 22_700_00 },
+        { name: 'Everyday', total: 160_800_00, perMonth: 13_400_00 },
+        { name: 'Extras', total: 34_800_00, perMonth: 2_900_00 },
+      ],
+      perMonth: { income: 106_547_33, regular: 39_000_00, oneTime: 5_250_00, free: 62_297_33 },
+      even: true,
+    });
   });
 });
