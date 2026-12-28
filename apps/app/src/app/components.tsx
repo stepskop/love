@@ -19,6 +19,7 @@ import {
   Note,
   PickRow,
   Progress,
+  RangePills,
   Select,
   size,
   space,
@@ -39,6 +40,7 @@ export default function Components() {
   const styles = useStyles();
   const [repeats, setRepeats] = useState('quarterly');
   const [range, setRange] = useState('year');
+  const [shown, setShown] = useState('all');
   const [month, setMonth] = useState('2028-01');
   const [name, setName] = useState('Quarterly bonus');
   const [goal, setGoal] = useState('100 000');
@@ -110,17 +112,26 @@ export default function Components() {
               ]}
               onChange={setRepeats}
             />
-            <FilterPills
+            <RangePills
               label="Range"
               value={range}
               options={[
-                { value: 'half', label: '6 months' },
-                { value: 'year', label: '2027' },
-                { value: 'three', label: '3 years' },
-                { value: 'five', label: '5 years' },
-                { value: 'ten', label: '10 years' },
+                { value: 'back', label: '−1Y', fullLabel: 'Last 12 months' },
+                { value: 'year', label: '2027', fullLabel: 'All of 2027' },
+                { value: 'half', label: '+6M', fullLabel: 'Next 6 months' },
+                { value: 'custom', icon: 'calendar', fullLabel: 'Choose months' },
               ]}
               onChange={setRange}
+            />
+            <FilterPills
+              label="Show"
+              value={shown}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'unpaid', label: 'Unpaid' },
+                { value: 'paid', label: 'Paid' },
+              ]}
+              onChange={setShown}
             />
             <Checkbox
               label="Reaches my bank account"

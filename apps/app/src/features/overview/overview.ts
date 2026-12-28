@@ -3,13 +3,14 @@ import {
   type ComingUp, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
 } from '@love/core';
 
-import { CURRENCY, inThousands, monthName, nameOf } from '../items/items';
+import { CURRENCY, inThousands, monthName, nameOf, shortName } from '../items/items';
 import { attempt, toPlan, type PlanData } from '../plan/plan';
 import { yearOfTaxes, type YearOfTaxes } from '../taxes/taxes';
 
 type Data = Omit<PlanData, 'unreadable'>;
 
-export type RangeName = '6' | 'year' | '3' | '5' | '10' | 'custom';
+/** "back" and the ones with months count from now, one back and the others ahead. */
+export type RangeName = 'back' | 'year' | '+6' | '+12' | '+60' | '+120' | 'custom';
 /** Both included. */
 export interface Span {
   from: Month;
@@ -22,20 +23,21 @@ const MOST_MONTHS = 18;
 /** Without anything filled in, free money starts from nothing in January. */
 export const startOf = ({ start }: Pick<Data, 'start'>, year: number): PlanStart => start ?? { month: `${year}-01`, minor: 0 };
 
-/** Years start in January of the planned one, and 6 months start now. */
+/** The current month is in every range. In December, what is ahead starts with the planned year. */
 export function spanOf(range: Exclude<RangeName, 'custom'>, year: number, now: Month): Span {
   const first = `${year}-01`;
-  if (range === '6') {
-    const from = now > first ? now : first;
-    return { from, to: addMonths(from, 5) };
-  }
-  return { from: first, to: `${year + (range === 'year' ? 1 : Number(range)) - 1}-12` };
+  if (range === 'back') return { from: addMonths(now, -11), to: now };
+  if (range === 'year') return { from: first, to: `${year}-12` };
+  const from = now > first ? now : first;
+  return { from, to: addMonths(from, Number(range) - 1) };
 }
 
 export interface Overview {
   /** Months, or years in a long range. */
   periods: PlanPeriod[];
   byYear: boolean;
+  /** The first and the last month that are shown. */
+  shown: Span | undefined;
   /** Always a month, because a year can have a lower point than its end. */
   lowest: PlanPeriod | undefined;
   /** The first month that ends below zero. */
@@ -61,6 +63,7 @@ export function overviewOf(data: Data, { from, to }: Span, year: number, today: 
     return {
       periods: byYear ? groupByYear(months) : months,
       byYear,
+      shown: months.length > 0 ? { from: months[0]!.period, to: months.at(-1)!.period } : undefined,
       lowest: lowestPoint(months),
       runsOut: months.find(({ freeMoney }) => freeMoney < 0)?.period,
       postponedTo: moved.size === 1 && [...moved][0]! > yearOf(from) ? [...moved][0] : undefined,
@@ -79,10 +82,26 @@ export function chosenPeriod(periods: readonly PlanPeriod[], picked: string | un
 
 const isYear = (period: string) => period.length === 4;
 
-/** "January", "January 2028" outside the planned year, or "2028" */
-export function periodName(period: string, year: number): string {
+/** The months of a year that are in the range, or undefined for all of them. */
+function partOfYear(period: string, shown: Span | undefined): Span | undefined {
+  if (!shown || !isYear(period)) return undefined;
+  const [first, last] = [`${period}-01`, `${period}-12`];
+  const part = { from: shown.from > first ? shown.from : first, to: shown.to < last ? shown.to : last };
+  return part.from === first && part.to === last ? undefined : part;
+}
+
+/** "January", "January 2028" outside the planned year, "2028", or "Sep to Dec 2027" when the range has only a part of it. */
+export function periodName(period: string, year: number, shown?: Span): string {
+  const part = partOfYear(period, shown);
+  if (part) return part.from === part.to ? monthName(part.from) : `${shortName(part.from)} to ${shortName(part.to)} ${period}`;
   if (isYear(period)) return period;
   return yearOf(period) === year ? nameOf(period) : monthName(period);
+}
+
+/** When a period ends: "2028", or "August 2032" when the range has no more of that year. */
+export function endName(period: string, year: number, shown?: Span): string {
+  const part = partOfYear(period, shown);
+  return part && !part.to.endsWith('-12') ? monthName(part.to) : periodName(period, year);
 }
 
 /** Under a column of the chart: "72", "−3" or "1 394" */
@@ -144,9 +163,9 @@ export function linesOf({ periods, postponedTo }: Pick<Overview, 'periods' | 'po
   return [...IN, ...OUT].filter(([bar, size]) => bar === 'chartIncome' || periods.some((one) => size(one) !== 0)).map(([bar]) => ({ bar, ...lines[bar] }));
 }
 
-/** One-time spending of a month or a year, the earliest first. */
-export function onceIn(spending: readonly SpendingItem[], period: string, first: Month): (SpendingItem & { month: Month })[] {
+/** One-time spending of a month or a year, the earliest first, only in the months that are shown. */
+export function onceIn(spending: readonly SpendingItem[], period: string, { from, to }: Span): (SpendingItem & { month: Month })[] {
   return spending
-    .flatMap((item) => (item.schedule.kind === 'once' && item.schedule.month.startsWith(period) && item.schedule.month >= first ? { ...item, month: item.schedule.month } : []))
+    .flatMap((item) => (item.schedule.kind === 'once' && item.schedule.month.startsWith(period) && item.schedule.month >= from && item.schedule.month <= to ? { ...item, month: item.schedule.month } : []))
     .sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
 }

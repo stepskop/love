@@ -5,7 +5,7 @@ import { PanResponder, Platform, Pressable, ScrollView, View } from 'react-nativ
 import { chosen } from '../../ui/choice';
 import { makeStyles, radius, space, Stripes, Text, useTheme } from '../../ui';
 import { CURRENCY, shortName } from '../items/items';
-import { IN, inWholeThousands, OUT, periodName, type Bar } from './overview';
+import { IN, inWholeThousands, OUT, periodName, type Bar, type Span } from './overview';
 
 const HEIGHT = { wide: 260, narrow: 190 };
 /** Bars don't get wider than this when there are only a few. */
@@ -20,6 +20,9 @@ interface ChartProps {
   periods: PlanPeriod[];
   /** Months after it are a projection. */
   year: number;
+  /** The current month. */
+  now: string;
+  months: Span | undefined;
   /** What the page is about. It can be only pointed at. */
   shown: string;
   picked: string | undefined;
@@ -31,7 +34,7 @@ interface ChartProps {
  * Money in above the line and out below it, on one scale. On a wide screen, free money is written
  * under each column. On the phone all columns fit, and a finger can slide over them.
  */
-export function Chart({ periods, year, shown, picked, onPick, onPoint }: ChartProps) {
+export function Chart({ periods, year, now, months, shown, picked, onPick, onPoint }: ChartProps) {
   const styles = useStyles();
   const { wide, scale: themeScale } = useTheme();
   const slide = useSlide(periods, onPick);
@@ -67,8 +70,9 @@ export function Chart({ periods, year, shown, picked, onPick, onPoint }: ChartPr
           <Pressable
             key={name}
             role="button"
-            aria-label={`${periodName(name, year)}, ${pale ? 'projected ' : ''}free money ${formatMoney({ minor: period.freeMoney, currency: CURRENCY })}`}
+            aria-label={`${periodName(name, year, months)}, ${pale ? 'projected ' : ''}free money ${formatMoney({ minor: period.freeMoney, currency: CURRENCY })}`}
             {...chosen(name === picked)}
+            aria-current={now.startsWith(name) ? 'date' : undefined}
             onPress={() => onPick(name)}
             onHoverIn={wide ? () => onPoint(name, true) : undefined}
             onHoverOut={wide ? () => onPoint(name, false) : undefined}
@@ -87,6 +91,7 @@ export function Chart({ periods, year, shown, picked, onPick, onPoint }: ChartPr
                 {inWholeThousands(period.freeMoney)}
               </Text>
             )}
+            {now.startsWith(name) && <View style={styles.now} />}
           </Pressable>
         );
       })}
@@ -210,6 +215,8 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   striped: { backgroundColor: colors.buttonQuiet },
   dashed: { borderWidth: 2, borderStyle: 'dashed', borderColor: colors.chartOnce },
   name: { marginTop: space[8], marginBottom: space[4], paddingVertical: 2, paddingHorizontal: wide ? space[8] : space[4], minWidth: wide ? undefined : 24, borderRadius: radius.chip },
+  // Below the column, so that all names stay in one line.
+  now: { position: 'absolute', bottom: space[4], width: space[4], height: space[4], borderRadius: radius.pill, backgroundColor: colors.accent },
   nameOn: { backgroundColor: colors.ink },
   key: { width: space[14], height: space[14], borderRadius: radius.bar, overflow: 'hidden' },
 }));

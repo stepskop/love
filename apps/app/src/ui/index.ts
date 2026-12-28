@@ -13,6 +13,7 @@ export * from './Icon';
 export * from './Logo';
 export * from './Mark';
 export * from './Progress';
+export * from './RangePills';
 export * from './Rows';
 export { Select } from './Select';
 export * from './TabSwitch';
