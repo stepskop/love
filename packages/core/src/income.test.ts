@@ -72,7 +72,7 @@ describe('income', () => {
 
   test('says which item has a wrong formula', () => {
     const { streams: broken } = sample();
-    broken[0]!.items[1]!.values = [];
+    broken[0]!.items[1]!.amount = { kind: 'formula', expression: 'base * target' };
     let error: unknown;
     try {
       incomePayments(broken, [], '2027-01', '2027-01');

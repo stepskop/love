@@ -24,19 +24,46 @@ const TYPES: {
     columns: [['', 'TEXT', '$']],
     read: (row, field) => (row[field] as string | null) ?? undefined,
   },
-  money: {
-    valid: `json_type(value, '$.minor') = 'integer' AND json_type(value, '$.currency') = 'text'
-      AND json_extract(value, '$.minor') BETWEEN -${LARGEST} AND ${LARGEST}`,
-    columns: [
-      ['_minor', 'INTEGER', '$.minor'],
-      ['_currency', 'TEXT', '$.currency'],
-    ],
-    read: (row, field) => {
-      const minor = row[`${field}_minor`] as number | null;
-      return minor === null ? undefined : { minor, currency: row[`${field}_currency`] as string };
-    },
+  boolean: {
+    valid: `json_type(value) IN ('true', 'false')`,
+    columns: [['', 'INTEGER', '$']],
+    read: (row, field) => (row[field] === null ? undefined : row[field] === 1),
+  },
+  // The next two have several forms, so they are kept as JSON.
+  amount: {
+    valid: `CASE json_type(value) WHEN 'object' THEN CASE value ->> '$.kind'
+      WHEN 'fixed' THEN json_type(value, '$.minor') IS 'integer' AND value ->> '$.minor' BETWEEN -${LARGEST} AND ${LARGEST}
+      WHEN 'formula' THEN json_type(value, '$.expression') IS 'text' AND (
+        json_type(value, '$.values') IS NULL
+        OR json_type(value, '$.values') = 'array' AND NOT EXISTS (
+          SELECT 1 FROM json_each(changes.value, '$.values') AS one
+          WHERE CASE one.type WHEN 'object'
+            THEN json_type(one.value, '$.key') IS NOT 'text' OR json_type(one.value, '$.expression') IS NOT 'text'
+            ELSE true END))
+      ELSE false END ELSE false END`,
+    columns: [['', 'TEXT', '$']],
+    read: readJson,
+  },
+  schedule: {
+    valid: `CASE json_type(value) WHEN 'object' THEN CASE value ->> '$.kind'
+      WHEN 'once' THEN ${isMonth('$.month')}
+      WHEN 'repeat' THEN json_type(value, '$.every') IS 'integer' AND value ->> '$.every' BETWEEN 1 AND ${LARGEST}
+        AND ${isMonth('$.from')} AND (json_type(value, '$.to') IS NULL OR ${isMonth('$.to')})
+      ELSE false END ELSE false END`,
+    columns: [['', 'TEXT', '$']],
+    read: readJson,
   },
 };
+
+function isMonth(path: string): string {
+  return `(json_type(value, '${path}') IS 'text' AND value ->> '${path}' GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'
+    AND substr(value ->> '${path}', 6) BETWEEN '01' AND '12')`;
+}
+
+function readJson(row: Record<string, unknown>, field: string) {
+  const text = row[field] as string | null;
+  return text === null ? undefined : JSON.parse(text);
+}
 
 const fieldsOf = (kind: Kind) => Object.entries(KINDS[kind]) as [string, keyof FieldTypes][];
 

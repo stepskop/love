@@ -1,5 +1,5 @@
-import { evaluate, roundHalfAway, toMinor } from './formula';
-import { incomePayments, type Amount, type IncomePayment, type IncomeStream, type Postponement } from './income';
+import { roundHalfAway } from './formula';
+import { evaluateAmount, incomePayments, type Amount, type IncomePayment, type IncomeStream, type Postponement } from './income';
 import type { Money } from './money';
 import { happensIn, monthsBetween, yearOf, type Month, type Schedule } from './months';
 import { inside } from './problem';
@@ -113,8 +113,7 @@ function paymentsUntil(plan: Plan, year: number): IncomePayment[] {
 }
 
 function spendingAmount(item: SpendingItem): number {
-  const { amount } = item;
-  return amount.kind === 'fixed' ? amount.minor : inside(item, () => toMinor(evaluate(amount.expression, {})));
+  return inside(item, () => evaluateAmount(item.amount));
 }
 
 /** Works out every month from the start of the plan to `to`. */

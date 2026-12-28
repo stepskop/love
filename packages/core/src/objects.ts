@@ -1,9 +1,12 @@
-import type { Money } from './money';
+import type { Amount } from './income';
+import type { Schedule } from './months';
 
 /** The kinds of value that a field can have. Each one is saved, synced and replaced as a whole. */
 export interface FieldTypes {
   text: string;
-  money: Money;
+  boolean: boolean;
+  amount: Amount;
+  schedule: Schedule;
 }
 
 /**
@@ -11,8 +14,9 @@ export interface FieldTypes {
  * below, the tables on the device and the checks on synced values all follow from it.
  */
 export const KINDS = {
-  /** One item of income. Only what the sync test needs for now. */
-  income_rule: { name: 'text', amount: 'money' },
+  /** A client or a job. */
+  income_stream: { name: 'text', currency: 'text' },
+  income_item: { streamId: 'text', name: 'text', amount: 'amount', schedule: 'schedule', reachesBank: 'boolean' },
 } as const satisfies Record<string, Record<string, keyof FieldTypes>>;
 
 export type Kind = keyof typeof KINDS;

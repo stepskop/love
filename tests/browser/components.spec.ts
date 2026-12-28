@@ -7,7 +7,7 @@ const color = (page: Page, name: string, property: string) =>
   button(page, name).evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), property);
 
 test.beforeEach(async ({ tab: page, server }) => {
-  await page.goto(`${server.url}/#components`);
+  await page.goto(`${server.url}/components`);
   await page.getByRole('heading', { name: 'Components' }).waitFor({ timeout: 15_000 });
 });
 

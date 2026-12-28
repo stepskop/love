@@ -8,6 +8,7 @@ export * from './ColorPicker';
 export * from './Field';
 export * from './FormulaChip';
 export * from './Icon';
+export * from './Mark';
 export * from './Progress';
 export * from './Rows';
 export { Select } from './Select';

@@ -11,28 +11,38 @@ interface RowProps {
   name: string;
   /** Says when or what, not more numbers: "Due 18 Jan". */
   detail?: string;
+  /** Before the name, such as the color of the item in the chart. */
+  mark?: ReactNode;
   /** On the right: an Amount, a word or a button. */
   children?: ReactNode;
 }
 
-/** Name on the left, amount on the right, and a line under it. */
-export function ListRow({ name, detail, children }: RowProps) {
+/** Name on the left, amount on the right, and a line under it. With `onPress` it opens something. */
+export function ListRow({ name, detail, mark, children, onPress }: RowProps & { onPress?(): void }) {
   const styles = useStyles();
+  const inside = (
+    <>
+      {mark}
+      <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />
+      <Right>{children}</Right>
+    </>
+  );
+  if (!onPress) return <View style={[styles.row, styles.line]}>{inside}</View>;
   return (
-    <View style={[styles.row, styles.line]}>
-      <Words name={name} detail={detail} color="inkMuted" />
-      <View style={styles.right}>{typeof children === 'string' ? <Text type="bodyStrong">{children}</Text> : children}</View>
-    </View>
+    <Pressable role="button" onPress={onPress} style={[styles.row, styles.line, styles.tall]}>
+      {inside}
+    </Pressable>
   );
 }
 
 /** A row that can be picked, such as an item whose form is beside the list. */
-export function PickRow({ name, detail, children, picked, onPress }: RowProps & { picked: boolean; onPress(): void }) {
+export function PickRow({ name, detail, mark, children, picked, onPress }: RowProps & { picked: boolean; onPress(): void }) {
   const styles = useStyles();
   return (
     <Pressable role="button" {...chosen(picked)} onPress={onPress} style={[styles.row, styles.pick, picked && styles.picked]}>
+      {mark}
       <Words name={name} detail={detail} color="inkSoft" strong />
-      <View style={styles.right}>{typeof children === 'string' ? <Text type="bodyStrong">{children}</Text> : children}</View>
+      <Right>{children}</Right>
     </Pressable>
   );
 }
@@ -63,6 +73,11 @@ export function ChoiceCard({ icon, name, detail, on = false, onPress }: ChoiceCa
   );
 }
 
+function Right({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <View style={styles.right}>{typeof children === 'string' ? <Text type="bodyStrong">{children}</Text> : children}</View>;
+}
+
 function Words({ name, detail, color, strong }: { name: string; detail?: string; color: 'inkMuted' | 'inkSoft'; strong?: boolean }) {
   const styles = useStyles();
   return (
@@ -80,6 +95,7 @@ function Words({ name, detail, color, strong }: { name: string; detail?: string;
 const useStyles = makeStyles(({ colors }) => ({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[16], paddingVertical: space[12] },
   line: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  tall: { minHeight: size.touch },
   pick: { minHeight: size.touch, paddingHorizontal: space[12], borderRadius: radius.row },
   picked: { backgroundColor: colors.accentTint },
   words: { flex: 1 }, // Long names wrap, amounts don't.

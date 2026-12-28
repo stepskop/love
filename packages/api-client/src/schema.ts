@@ -106,7 +106,7 @@ export interface components {
             id: string;
             /** @description The same for all changes that were saved together. Send them in one request, one after the other. */
             editId: string;
-            /** @example income_rule */
+            /** @example income_item */
             entity: string;
             /** @description UUIDv7, lowercase */
             entityId: string;

@@ -19,6 +19,7 @@
       }
     },
     "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
-    "plugins": ["expo-sqlite", "expo-font", "expo-system-ui"]
+    "scheme": "love",
+    "plugins": [["expo-router", { "asyncRoutes": false, "sitemap": false }], "expo-sqlite", "expo-font", "expo-system-ui"]
   }
 }

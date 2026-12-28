@@ -6,20 +6,21 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi } from '@love/api-client';
-import { uuidv7, type Edit, type Objects } from '@love/core';
+import { isValid, uuidv7, type Edit, type Objects } from '@love/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { LocalStore } from '../apps/app/src/data/local';
 import { MIGRATIONS } from '../apps/app/src/data/migrations';
 import type { Sql } from '../apps/app/src/data/sql';
 import { RemoteStore } from '../apps/app/src/data/remote';
+import { validChange } from '../apps/app/src/data/tables';
 import { SyncedStore } from '../apps/app/src/data/synced';
 import { Store as ServerStore } from '../server/src/store';
 import { TestServer } from './server';
 
 const TEST_USER = '00000000-0000-7000-8000-000000000001';
 const YEAR = 365 * 24 * 60 * 60 * 1000;
-const crowns = (whole: number) => ({ minor: whole * 100, currency: 'CZK' });
+const crowns = (whole: number) => ({ kind: 'fixed' as const, minor: whole * 100 });
 
 /** What the network does to one request. */
 type Network = (request: Request, send: () => Promise<Response>) => Promise<Response>;
@@ -76,8 +77,8 @@ class Device {
     return id;
   }
 
-  async edit(id: string, { deleted, ...fields }: Partial<Objects['income_rule']> & { deleted?: boolean }) {
-    await this.store.save([{ kind: 'income_rule', id, fields, deleted }]);
+  async edit(id: string, { deleted, ...fields }: Partial<Objects['income_item']> & { deleted?: boolean }) {
+    await this.store.save([{ kind: 'income_item', id, fields, deleted }]);
     await pause(); // So that edits made one after the other have different times.
   }
 
@@ -91,9 +92,9 @@ class Device {
   /** The item with its older values, whether it is deleted or not. */
   async item(id: string) {
     for (const deleted of [false, true]) {
-      const found = (await this.store.list('income_rule', { deleted })).find((item) => item.id === id);
+      const found = (await this.store.list('income_item', { deleted })).find((item) => item.id === id);
       if (!found) continue;
-      const older = await this.store.history('income_rule', id);
+      const older = await this.store.history('income_item', id);
       return {
         ...found,
         deleted,
@@ -145,10 +146,10 @@ async function expectSame(a: Device, b: Device, id: string) {
 async function expectServerAgrees(device: Device) {
   const browser = openBrowser();
   for (const deleted of [false, true]) {
-    const items = await device.store.list('income_rule', { deleted });
-    expect(await browser.list('income_rule', { deleted })).toEqual(items);
+    const items = await device.store.list('income_item', { deleted });
+    expect(await browser.list('income_item', { deleted })).toEqual(items);
     for (const { id } of items) {
-      expect(await browser.history('income_rule', id)).toEqual(await device.store.history('income_rule', id));
+      expect(await browser.history('income_item', id)).toEqual(await device.store.history('income_item', id));
     }
   }
 }
@@ -276,7 +277,7 @@ describe('lost connections', () => {
     const a = await Device.start();
     const id = await a.add('Many edits', 0);
     // More than two batches to send, and more than two pages to fetch.
-    for (let i = 0; i < 1100; i++) await a.store.save([{ kind: 'income_rule', id, fields: { amount: crowns(i) } }]);
+    for (let i = 0; i < 1100; i++) await a.store.save([{ kind: 'income_item', id, fields: { amount: crowns(i) } }]);
 
     const b = await Device.start();
     for (const device of [a, b]) {
@@ -330,15 +331,15 @@ describe('saving on the device', () => {
     const sql = toSql(db);
     let broken = false;
     const run = async (source: string, values: (string | number | null)[]) => {
-      if (broken && source.includes('INSERT OR REPLACE INTO income_rule')) throw new Error('disk full');
+      if (broken && source.includes('INSERT OR REPLACE INTO income_item')) throw new Error('disk full');
       return sql.run(source, values);
     };
     const store = await LocalStore.open({ ...sql, run }, { now: Date.now, randomBytes: (n) => new Uint8Array(randomBytes(n)) });
     const id = uuidv7(Date.now(), new Uint8Array(10));
-    await store.save([{ kind: 'income_rule', id, fields: { name: 'Before' } }]);
+    await store.save([{ kind: 'income_item', id, fields: { name: 'Before' } }]);
     broken = true;
-    await expect(store.save([{ kind: 'income_rule', id, fields: { name: 'After' } }])).rejects.toThrow('disk full');
-    expect(await store.list('income_rule')).toMatchObject([{ name: 'Before' }]);
+    await expect(store.save([{ kind: 'income_item', id, fields: { name: 'After' } }])).rejects.toThrow('disk full');
+    expect(await store.list('income_item')).toMatchObject([{ name: 'Before' }]);
     expect(await store.countWaiting()).toBe(1);
   });
 
@@ -356,9 +357,9 @@ describe('saving on the device', () => {
     const id = '';
     const wrong: Edit[] = [
       // @ts-expect-error The name is misspelled.
-      { kind: 'income_rule', id, fields: { amuont: crowns(1) } },
-      // @ts-expect-error An amount needs a currency.
-      { kind: 'income_rule', id, fields: { amount: 1 } },
+      { kind: 'income_item', id, fields: { amuont: crowns(1) } },
+      // @ts-expect-error An amount says what kind it is.
+      { kind: 'income_item', id, fields: { amount: 1 } },
       // @ts-expect-error There is no such kind.
       { kind: 'incme', id, fields: {} },
     ];
@@ -368,7 +369,7 @@ describe('saving on the device', () => {
 
 describe('edits to several objects', () => {
   const newIds = (count: number) => Array.from({ length: count }, () => uuidv7(Date.now(), new Uint8Array(randomBytes(10))));
-  const rename = (ids: string[], name: string): Edit[] => ids.map((id) => ({ kind: 'income_rule', id, fields: { name } }));
+  const rename = (ids: string[], name: string): Edit[] => ids.map((id) => ({ kind: 'income_item', id, fields: { name } }));
 
   test('another device never has a part of one, whatever the size and wherever the connection drops', async () => {
     const [a, b] = [await Device.start(), await Device.start()];
@@ -380,7 +381,7 @@ describe('edits to several objects', () => {
 
     let steps = 0;
     const check = async () => {
-      const names = new Map((await b.store.list('income_rule')).map((item) => [item.id, item.name]));
+      const names = new Map((await b.store.list('income_item')).map((item) => [item.id, item.name]));
       for (const ids of [small, large]) expect(new Set(ids.map((id) => names.get(id))).size).toBe(1);
     };
     while ((await a.status()).kind !== 'synced' || (await b.status()).kind !== 'synced') {
@@ -395,7 +396,7 @@ describe('edits to several objects', () => {
       }
     }
     expect(steps).toBeGreaterThan(3);
-    expect((await b.store.list('income_rule')).map((item) => item.name).sort()).toEqual(
+    expect((await b.store.list('income_item')).map((item) => item.name).sort()).toEqual(
       [...small.map(() => 'Small 79'), ...large.map(() => 'Large 4')].sort(),
     );
   });
@@ -409,15 +410,15 @@ describe('edits to several objects', () => {
     await store.save(rename([id], 'Mine'));
     const [mine] = await store.waiting();
     await store.receive([{ ...mine!, id: uuidv7(4000, new Uint8Array(10)), value: 'Theirs', editedAt: 4000, seq: 1 }]);
-    expect(await store.list('income_rule')).toMatchObject([{ name: 'Mine' }]);
+    expect(await store.list('income_item')).toMatchObject([{ name: 'Mine' }]);
     await store.markSent([mine!], [{ id: mine!.id, seq: 2, editedAt: 3000 }]);
-    expect(await store.list('income_rule')).toMatchObject([{ name: 'Theirs' }]);
+    expect(await store.list('income_item')).toMatchObject([{ name: 'Theirs' }]);
   });
 
   test('more than fits in one request is refused', async () => {
     const a = await Device.start();
     await expect(a.store.save(rename(newIds(501), 'x'))).rejects.toThrow('at most 500');
-    expect(await a.store.list('income_rule')).toEqual([]);
+    expect(await a.store.list('income_item')).toEqual([]);
   });
 });
 
@@ -428,12 +429,12 @@ describe('updating the app', () => {
     old.exec(MIGRATIONS[0]!);
     const [item, change] = [uuidv7(1000, new Uint8Array(10)), (n: number) => uuidv7(n, new Uint8Array(randomBytes(10)))];
     const insert = old.prepare('INSERT INTO changes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    insert.run(change(1), 'one:name', 'income_rule', item, 'name', '"Bonus"', 1, 'd', null);
-    insert.run(change(1), 'one:amount', 'income_rule', item, 'amount', '{"minor":100,"currency":"CZK"}', 1, 'd', null);
-    insert.run(change(2), null, 'income_rule', item, 'name', '"From elsewhere"', 2, 'e', 7);
+    insert.run(change(1), 'one:name', 'income_item', item, 'name', '"Bonus"', 1, 'd', null);
+    insert.run(change(1), 'one:amount', 'income_item', item, 'amount', '{"kind":"fixed","minor":100}', 1, 'd', null);
+    insert.run(change(2), null, 'income_item', item, 'name', '"From elsewhere"', 2, 'e', 7);
 
     const store = await LocalStore.open(toSql(old), { now: Date.now, randomBytes: (n) => new Uint8Array(randomBytes(n)) });
-    expect(await store.list('income_rule')).toEqual([{ id: item, name: 'From elsewhere', amount: { minor: 100, currency: 'CZK' } }]);
+    expect(await store.list('income_item')).toEqual([{ id: item, name: 'From elsewhere', amount: { kind: 'fixed', minor: 100 } }]);
     const waiting = await store.waiting();
     expect(waiting.map((c) => [c.editId, c.field])).toEqual([['one', 'name'], ['one', 'amount']]);
     await new SyncedStore(store, createApi(server.url)).sync();
@@ -447,8 +448,8 @@ describe('updating the app', () => {
     await a.edit(id, { name: 'Yearly bonus' });
     const before = await a.item(id);
     const db = new DatabaseSync(a.file);
-    db.exec('DROP TABLE income_rule; CREATE TABLE income_rule (old TEXT); CREATE TABLE gone (old TEXT)');
-    db.exec(`UPDATE meta SET value = '[["income_rule"],["gone"]]' WHERE name = 'tables'`);
+    db.exec('DROP TABLE income_stream; DROP TABLE income_item; CREATE TABLE income_item (old TEXT); CREATE TABLE gone (old TEXT)');
+    db.exec(`UPDATE meta SET value = '[["income_item"],["gone"]]' WHERE name = 'tables'`);
     db.close();
     await a.restart();
     expect(await a.item(id)).toEqual(before);
@@ -461,8 +462,8 @@ describe('updating the app', () => {
       editedAt: Date.now() - 1, deviceId: 'newer',
     });
     const changes = [
-      other('not_known_yet', 'name', 'x', 1), other('income_rule', 'color', 'red', 2),
-      other('income_rule', 'amount', { minor: 1.5, currency: 'CZK' }, 3), other('income_rule', 'name', null, 4),
+      other('not_known_yet', 'name', 'x', 1), other('income_item', 'color', 'red', 2),
+      other('income_item', 'amount', { kind: 'fixed', minor: 1.5 }, 3), other('income_item', 'name', null, 4),
     ];
     const response = await fetch(`${server.url}/api/v1/changes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) });
     expect(response.status).toBe(200);
@@ -486,11 +487,11 @@ describe('the browser', () => {
     const [a, browser] = [await Device.start(), openBrowser()];
     const id = await a.add('Office rental', 8000);
     await a.sync();
-    expect(await browser.list('income_rule')).toEqual([{ id, name: 'Office rental', amount: crowns(8000) }]);
+    expect(await browser.list('income_item')).toEqual([{ id, name: 'Office rental', amount: crowns(8000) }]);
 
-    await browser.save([{ kind: 'income_rule', id, fields: { amount: crowns(9000) } }]);
-    await browser.save([{ kind: 'income_rule', id, deleted: true }]);
-    expect(await browser.list('income_rule')).toEqual([]);
+    await browser.save([{ kind: 'income_item', id, fields: { amount: crowns(9000) } }]);
+    await browser.save([{ kind: 'income_item', id, deleted: true }]);
+    expect(await browser.list('income_item')).toEqual([]);
     await a.sync();
     expect(await a.item(id)).toMatchObject({ deleted: true, amount: crowns(9000), olderAmounts: [crowns(8000)] });
     await expectServerAgrees(a);
@@ -501,7 +502,7 @@ describe('the browser', () => {
     const id = await a.add('Office rental', 8000);
     await a.sync();
     await a.edit(id, { name: 'From the phone', amount: crowns(1) });
-    await browser.save([{ kind: 'income_rule', id, fields: { amount: crowns(2) } }]);
+    await browser.save([{ kind: 'income_item', id, fields: { amount: crowns(2) } }]);
     await a.sync();
     expect(await a.item(id)).toMatchObject({ name: 'From the phone', amount: crowns(2) });
     await expectServerAgrees(a);
@@ -511,19 +512,19 @@ describe('the browser', () => {
     const browser = openBrowser();
     const [one, two] = [newId(), newId()];
     const fields = { name: 'Good', amount: crowns(1) };
-    const broken = { kind: 'income_rule', id: two, fields: { amount: 1.5 } } as unknown as Edit;
-    await expect(browser.save([{ kind: 'income_rule', id: one, fields }, broken])).rejects.toThrow('Reload');
-    expect(await browser.list('income_rule')).toEqual([]);
+    const broken = { kind: 'income_item', id: two, fields: { amount: 1.5 } } as unknown as Edit;
+    await expect(browser.save([{ kind: 'income_item', id: one, fields }, broken])).rejects.toThrow('Reload');
+    expect(await browser.list('income_item')).toEqual([]);
     expect(await onServer()).toEqual([]);
 
-    await browser.save([one, two].map((id) => ({ kind: 'income_rule', id, fields })));
-    expect(await browser.list('income_rule')).toHaveLength(2);
+    await browser.save([one, two].map((id) => ({ kind: 'income_item', id, fields })));
+    expect(await browser.list('income_item')).toHaveLength(2);
   });
 
   test('a save whose answer is lost is sent again, and saved once', async () => {
     let requests = 0;
     const browser = openBrowser((request, send) => (requests++ === 0 ? answerLost(request, send) : send()));
-    await browser.save([{ kind: 'income_rule', id: newId(), fields: { name: 'Bonus' } }]);
+    await browser.save([{ kind: 'income_item', id: newId(), fields: { name: 'Bonus' } }]);
     expect(requests).toBe(2);
     expect(await onServer()).toHaveLength(1);
   });
@@ -533,7 +534,7 @@ describe('the browser', () => {
     const browser = openBrowser((request, send) => network(request, send));
     let changes = 0;
     browser.subscribe(() => changes++);
-    await expect(browser.save([{ kind: 'income_rule', id: newId(), fields: { name: 'Lost' } }])).rejects.toThrow('no connection');
+    await expect(browser.save([{ kind: 'income_item', id: newId(), fields: { name: 'Lost' } }])).rejects.toThrow('no connection');
     expect(await browser.status()).toMatchObject({ kind: 'offline' });
     network = online;
     const before = changes;
@@ -546,11 +547,11 @@ describe('the browser', () => {
 
   test('a text that is too long or can’t be stored is refused with a reason', async () => {
     const browser = openBrowser();
-    const save = (name: string) => browser.save([{ kind: 'income_rule', id: newId(), fields: { name } }]);
+    const save = (name: string) => browser.save([{ kind: 'income_item', id: newId(), fields: { name } }]);
     await expect(save('x'.repeat(20_000))).rejects.toThrow('too long');
     await expect(save('a\u0000b')).rejects.toThrow('can’t be saved');
     await save('Příjem 💰 \\u0000 "quoted"');
-    expect((await browser.list('income_rule'))[0]!.name).toBe('Příjem 💰 \\u0000 "quoted"');
+    expect((await browser.list('income_item'))[0]!.name).toBe('Příjem 💰 \\u0000 "quoted"');
   });
 });
 
@@ -561,7 +562,7 @@ describe('the server', () => {
     const ids = Array.from({ length: 5 }, newId);
     const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)]!;
     const edit = (): Edit => ({
-      kind: 'income_rule',
+      kind: 'income_item',
       id: pick(ids),
       ...pick([{ fields: { name: `Name ${Math.random()}` } }, { fields: { amount: crowns(Math.floor(Math.random() * 100)) } }, { deleted: true }, { deleted: false }]),
     });
@@ -589,7 +590,7 @@ describe('the server', () => {
     })();
     await Promise.all(
       devices.map(async (device, d) => {
-        for (let i = 0; i < 15; i++) await device.store.save([{ kind: 'income_rule', id, fields: { name: `${d}-${i}` } }]);
+        for (let i = 0; i < 15; i++) await device.store.save([{ kind: 'income_item', id, fields: { name: `${d}-${i}` } }]);
         await device.sync();
       }),
     );
@@ -644,24 +645,24 @@ describe('the server', () => {
       await store.addUser(other);
       const [a, id] = [await Device.start(), newId()];
       // The same object and change ids for both, to be sure that the user is a part of every key.
-      await a.store.save([{ kind: 'income_rule', id, fields: { name: 'Mine' } }]);
+      await a.store.save([{ kind: 'income_item', id, fields: { name: 'Mine' } }]);
       await a.sync();
       const mine = (await store.after(TEST_USER, 0, 10)).changes;
       await store.append(other, mine.map((change) => ({ ...change, value: 'Theirs' })));
-      expect(await store.list(other, 'income_rule', false)).toEqual([{ id, fields: { name: 'Theirs' } }]);
-      expect(await store.list(TEST_USER, 'income_rule', false)).toEqual([{ id, fields: { name: 'Mine' } }]);
-      await store.save(other, newId(), [{ kind: 'income_rule', id, deleted: true }]);
+      expect(await store.list(other, 'income_item', false)).toEqual([{ id, fields: { name: 'Theirs' } }]);
+      expect(await store.list(TEST_USER, 'income_item', false)).toEqual([{ id, fields: { name: 'Mine' } }]);
+      await store.save(other, newId(), [{ kind: 'income_item', id, deleted: true }]);
       expect(await store.lastSeq(TEST_USER)).toBe(1);
-      expect(await store.history(TEST_USER, 'income_rule', id)).toEqual([]);
+      expect(await store.history(TEST_USER, 'income_item', id)).toEqual([]);
       expect((await store.after(TEST_USER, 0, 10)).changes).toEqual(mine);
-      await expect(store.save(randomUUID(), newId(), [{ kind: 'income_rule', id, deleted: true }])).rejects.toThrow('no such user');
+      await expect(store.save(randomUUID(), newId(), [{ kind: 'income_item', id, deleted: true }])).rejects.toThrow('no such user');
     } finally {
       await store.close();
     }
   });
 
   const valid = () => ({
-    id: newId(), editId: 'e', entity: 'income_rule', entityId: newId(), field: 'name', value: 'x', editedAt: 1, deviceId: 'd',
+    id: newId(), editId: 'e', entity: 'income_item', entityId: newId(), field: 'name', value: 'x', editedAt: 1, deviceId: 'd',
   });
   test.each<[string, object]>([
     ['id in capitals', { id: newId().toUpperCase() }],
@@ -701,4 +702,37 @@ describe('the server', () => {
     expect((await get(script)).headers.get('cache-control')).toContain('immutable');
     for (const missing of ['/missing.js', '/api/v1/missing', '/api/missing', '/../server.cjs']) expect((await get(missing)).status).toBe(404);
   });
+});
+
+test('the app and the server accept the same values', () => {
+  const formula = (values: unknown) => ({ kind: 'formula', expression: 'a', values });
+  const repeat = (more: object) => ({ kind: 'repeat', every: 1, from: '2027-01', ...more });
+  const right = {
+    amount: [{ kind: 'fixed', minor: -1 }, { kind: 'fixed', minor: 2 ** 53 - 1 }, { kind: 'formula', expression: '' }, formula([]), formula([{ key: 'a', expression: '1' }])],
+    schedule: [repeat({}), repeat({ every: 3, to: '2028-12' }), { kind: 'once', month: '2027-10' }],
+    reachesBank: [true, false],
+    name: ['', 'x'],
+  };
+  const wrong = [
+    null, 1, 1.5, [], {}, [1], 'fixed', { kind: 'other' }, { kind: null }, { kind: 'fixed' }, { kind: 'fixed', minor: '1' }, { kind: 'fixed', minor: 1.5 },
+    { kind: 'fixed', minor: 2 ** 53 }, { kind: 'formula' }, { kind: 'formula', expression: 1 }, formula(null), formula({}), formula('x'), formula([1]), formula([null]),
+    formula([[]]), formula([{ key: 'a' }]), formula([{ key: 1, expression: '1' }]), formula([{ key: 'a', expression: '1' }, 'x']),
+    repeat({ every: 0 }), repeat({ every: 1.5 }), repeat({ every: '1' }), repeat({ from: '2027-13' }), repeat({ from: '2027-00' }), repeat({ from: '2027-1' }),
+    repeat({ from: undefined }), repeat({ to: null }), repeat({ to: '2027-01-01' }), { kind: 'once' }, { kind: 'once', month: 202701 }, { kind: 'once', month: '2027-19' },
+  ];
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE changes (field TEXT, value TEXT)');
+  const inSql = (field: string, value: unknown) => {
+    db.exec('DELETE FROM changes');
+    db.prepare('INSERT INTO changes VALUES (?, ?)').run(field, JSON.stringify(value));
+    return db.prepare(`SELECT 1 FROM changes WHERE ${validChange('income_item')}`).all().length === 1;
+  };
+  for (const [field, values] of Object.entries(right)) {
+    for (const value of values) {
+      expect([field, value, isValid('income_item', field, value), inSql(field, value)]).toEqual([field, value, true, true]);
+    }
+    for (const value of wrong.filter((value) => field !== 'name' || typeof value !== 'string')) {
+      expect([field, value, isValid('income_item', field, value), inSql(field, value)]).toEqual([field, value, false, false]);
+    }
+  }
 });

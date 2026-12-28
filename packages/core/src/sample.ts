@@ -41,11 +41,14 @@ export const sample = (): Plan => ({
         item('base', 'Base pay', 95_000),
         {
           ...item('bonus', 'Quarterly bonus', 0, { kind: 'repeat', every: 3, from: '2027-01' }),
-          amount: { kind: 'formula', expression: 'base * 3 * target * performance' },
-          values: [
-            { key: 'target', expression: '10%' },
-            { key: 'performance', expression: '100%' },
-          ],
+          amount: {
+            kind: 'formula',
+            expression: 'base * 3 * target * performance',
+            values: [
+              { key: 'target', expression: '10%' },
+              { key: 'performance', expression: '100%' },
+            ],
+          },
         },
         item('rental', 'Office rental', 8_000, monthly, false),
         item('unpaid', 'Unpaid week', -15_000, once('2027-03')),

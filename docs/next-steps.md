@@ -27,21 +27,25 @@ It is done when all of these work and are covered by tests where possible:
 ## 2. After that
 
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
-2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for navigation, the table and charts.
-3. Income, Spending, Taxes and Overview, since they need no outside service.
+2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
+3. Income, Spending, Taxes and Overview, since they need no outside service. **Navigation and Income are built.**
 4. Real accounts, first start, sign-in, first sync, backup and restore.
 5. Trading 212 and Investments. Fakturoid and Invoices.
 6. Desktop app, then widgets.
 
 ## Not designed yet
 
-Ask before inventing these:
+Ask before inventing these. The Income screen needed some of them, so it has a simple version, in *italics*:
 
 - Pull-up menu on the phone and dialog on desktop
-- Empty screens for a new user
-- Offline, syncing and "sync failed" messages
+- Empty screens for a new user. *Income says to add a stream for each client or job.*
+- Offline, syncing and "sync failed" messages. *Settings always shows the state. In the browser, every screen says when nothing can be saved.*
 - Hover and pressed looks
-- Confirming or undoing a delete
+- Confirming or undoing a delete. *Removing asks nothing, and shows Undo until the app is closed or something else is removed.*
+- Renaming or removing a stream. *“Edit stream” under its items.*
+- Saving a form. *Save and Cancel, where the phone design has Done. With unsaved changes, nothing else opens until one is pressed. On a phone, the back gesture and the tab at the bottom still leave the form without saving.*
+- The first and last month of an item that repeats. *Not in the form. New items start in January of the planned year and don't end.*
+- Earlier values of a field. *They are kept, but no screen shows them.*
 - Creating an account in detail, and a forgotten password
 - Widgets
 - Animations
@@ -51,10 +55,10 @@ Ask before inventing these:
 The calculations use the assumption written in *italics* until the owner decides.
 
 1. **Starting balance.** Free money starts at 0 Kč on 1 January in the design. Can people enter what they already have? *Yes. The plan has a starting balance, and it is 0 unless it is filled in.*
-2. **Exchange rate.** Where does the Kč per euro rate come from, and how often does it change? The design uses a fixed 24.47. *One rate for each currency, used for every month of the plan.*
+2. **Exchange rate.** Where does the Kč per euro rate come from, and how often does it change? The design uses a fixed 24.47. *One rate for each currency, used for every month of the plan. Until this is decided, streams can only be in Kč.*
 3. **5-year returns.** Which price source? The design uses typed-in example values. *The return is passed in, and an average above 20% counts as 20%, as in the design.*
 4. **Language.** The design is in English with Czech tax names. Will there be a Czech version?
-5. **Years.** The design plans 2027. How does someone move to a new year, and does the old plan stay? *There is one plan without an end. Items have a first and last month, so old years stay as they were. New tax rates are a new setup from January.*
+5. **Years.** The design plans 2027. How does someone move to a new year, and does the old plan stay? *There is one plan without an end. Items have a first and last month, so old years stay as they were. New tax rates are a new setup from January. The app shows the current year, and in December the next one.*
 6. **Actual versus planned.** Does an invoice paid late, or for a different amount, change free money? *No. Free money comes only from the plan.*
 7. **VAT.** Not covered anywhere yet. *All amounts are without VAT.*
 8. **Insurance paid during the year.** With paušální výdaje, the design pays all insurance in the following year. In reality a minimum is paid every month, at least 8 769 Kč in 2027, and only the rest in the following year. *As in the design, so free money looks too high in the first year.*

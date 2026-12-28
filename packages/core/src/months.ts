@@ -3,6 +3,8 @@ export type Month = string;
 /** A day, such as "2027-01-20". */
 export type IsoDate = string;
 
+export const isMonth = (value: unknown): value is Month => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+
 const two = (value: number) => String(value).padStart(2, '0');
 
 /** Months since year 0, to count with. */
@@ -48,4 +50,9 @@ export function happensIn(schedule: Schedule, month: Month): boolean {
   if (!Number.isInteger(schedule.every) || schedule.every < 1) throw new Error(`Not a number of months: ${schedule.every}`);
   const since = monthNumber(month) - monthNumber(schedule.from);
   return since >= 0 && since % schedule.every === 0 && (schedule.to === undefined || month <= schedule.to);
+}
+
+/** The year to plan. In December that is the next one, because there is little left to plan in this one. */
+export function planYear(today: IsoDate): number {
+  return yearOf(addMonths(today.slice(0, 7), 1));
 }

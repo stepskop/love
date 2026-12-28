@@ -28,15 +28,15 @@ import {
   useAppearance,
   type Appearance,
   type IconName,
-} from './index';
+} from '../ui';
 
 const czk = (whole: number): Money => ({ minor: whole * 100, currency: 'CZK' });
 const eur = (whole: number): Money => ({ minor: whole * 100, currency: 'EUR' });
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June'].map((name, i) => ({ value: `2028-0${i + 1}`, label: `${name} 2028` }));
 const ICONS: IconName[] = ['overview', 'income', 'spending', 'investments', 'more', 'device', 'server'];
 
-/** Every component on one page. Not a part of the app that people see. All names and amounts are made up. */
-export function Components() {
+/** Every component on one page. No link leads here: open /components. All names and amounts are made up. */
+export default function Components() {
   const styles = useStyles();
   const { appearance, setAppearance } = useAppearance();
   const [repeats, setRepeats] = useState('quarterly');

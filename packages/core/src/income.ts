@@ -3,8 +3,11 @@ import type { Money } from './money';
 import { happensIn, monthsBetween, type Month, type Schedule } from './months';
 import { inside } from './problem';
 
-/** A fixed amount in the smallest unit, or a formula in whole units. */
-export type Amount = { kind: 'fixed'; minor: number } | { kind: 'formula'; expression: string };
+/**
+ * A fixed amount in the smallest unit, or a formula in whole units. A formula has its own values with
+ * it, such as target = 10%. They are saved as one, so a formula can't lose a value that it needs.
+ */
+export type Amount = { kind: 'fixed'; minor: number } | { kind: 'formula'; expression: string; values?: NamedValue[] };
 
 /** A client or a job. */
 export interface IncomeStream {
@@ -17,10 +20,8 @@ export interface IncomeStream {
 export interface IncomeItem {
   id: string;
   name: string;
-  /** Negative for a deduction. A formula can use `base` and the item's own values. */
+  /** Negative for a deduction. A formula can also use `base`. */
   amount: Amount;
-  /** What the formula needs, such as target = 10%. */
-  values?: NamedValue[];
   /** The months in which it is paid. */
   schedule: Schedule;
   /** False for what is only on the invoice, such as office rental. It still counts as income for taxes. */
@@ -57,16 +58,18 @@ export function basePay(stream: IncomeStream, month: Month): number {
   return base;
 }
 
+/** The amount in the smallest unit. `names` are what the formula can use besides its own values. */
+export function evaluateAmount(amount: Amount, names: Readonly<Record<string, number>> = {}): number {
+  if (amount.kind === 'fixed') return amount.minor;
+  const known = { ...names };
+  for (const value of amount.values ?? []) define(known, value.key, evaluate(value.expression, known));
+  return toMinor(evaluate(amount.expression, known));
+}
+
 /** What one item pays in a month when it is due, before postponing, in the smallest unit. */
 export function itemAmount(stream: IncomeStream, item: IncomeItem, month: Month): number {
   const { amount } = item;
-  if (amount.kind === 'fixed') return amount.minor;
-  return inside(item, () => {
-    const names: Record<string, number> = {};
-    define(names, 'base', basePay(stream, month) / 100);
-    for (const value of item.values ?? []) define(names, value.key, evaluate(value.expression, names));
-    return toMinor(evaluate(amount.expression, names));
-  });
+  return inside(item, () => evaluateAmount(amount, { base: basePay(stream, month) / 100 }));
 }
 
 /** Every payment planned from `from` to `to`, with postponed ones in their new month, which can be after `to`. */

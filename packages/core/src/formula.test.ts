@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { define, evaluate, roundHalfAway, toMinor } from './index';
+import { define, evaluate, namesIn, roundHalfAway, toMinor } from './index';
 
 const names = { income: 1000, zero: 0 };
 
@@ -43,6 +43,11 @@ describe('formulas', () => {
     ['if(1, 2)', 'Use if with three values, such as if(income > 100, 10, 0)'],
     ['('.repeat(5000), 'The formula is too long. Use at most 1000 characters'],
   ])('explains %j', (source, message) => expect(() => evaluate(source, names)).toThrow(message));
+
+  test('lists the names a formula uses', () => {
+    expect(namesIn('base * 3 * target + if(base > 100, max(bonus, 2), target)')).toEqual(['base', 'target', 'bonus']);
+    expect(namesIn('1200 * 15%')).toEqual([]);
+  });
 
   test('rounds halves away from zero, without the noise of decimals', () => {
     expect(1.005 * 100).toBeLessThan(100.5);
