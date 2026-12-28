@@ -32,8 +32,9 @@ export function FreeMoney(page: OverviewState) {
       {period && lowest && (
         <View style={styles.top}>
           <View>
-            <Text color="inkMuted" role="heading" aria-level={1}>
-              Free money at the end of {periodName(period.period, year)}
+            {/* On the phone the month or year is the title of the page. */}
+            <Text color="inkMuted" {...(wide && { role: 'heading', 'aria-level': 1 })}>
+              Free money at the end of {wide ? periodName(period.period, year) : byYear ? 'the year' : 'the month'}
             </Text>
             <Amount type="amountHero" money={{ minor: period.freeMoney, currency: CURRENCY }} color={period.freeMoney < 0 ? 'loss' : 'profit'} />
             <Text color="inkMuted">

@@ -9,7 +9,7 @@ import { makeStyles, size, space, Text, useTheme } from '../../ui';
 import { TopNav } from './TopNav';
 
 interface PageProps {
-  /** The Overview has none: its main number is the title. */
+  /** The Overview has none on a wide screen: its main number is the title. */
   title?: string;
   /** Over the title, such as a link back. */
   above?: ReactNode;

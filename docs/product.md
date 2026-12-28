@@ -22,6 +22,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 ## Overview
 
 - Free money at the end of the chosen month, the lowest point in the range, and total invested with its growth.
+- On the phone, the chosen month or year is the title of the page, and the main number says "at the end of the month". It starts with the current month, or the first one of the plan.
 - Range: 6 months, this year, 3, 5 or 10 years, or custom from and to. Ranges of 19 months or more are grouped by year.
 - Chart of money in above the line (reaches your bank, on the invoice only, postponed) and out below it (taxes and regular spending, one-time spending, investing). On a wide screen, free money is written under each column. On the phone, all columns fit without scrolling, and a finger can slide over them to change the month.
 - Months after the planned year are a **projection** that repeats regular income, taxes, spending and investing. It is labelled “Projected” and drawn paler, on a grey background.

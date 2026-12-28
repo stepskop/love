@@ -9,6 +9,7 @@ import { useSpending } from '../spending/SpendingProvider';
 import { ComingUpCard, LimitCard } from './Cards';
 import { FreeMoney } from './FreeMoney';
 import { OnceCard, Period } from './Period';
+import { periodName } from './overview';
 import { useOverview } from './useOverview';
 
 export function OverviewPage() {
@@ -45,7 +46,7 @@ function Filled({ data }: { data: PlanData }) {
   const page = useOverview(data);
   if (!wide) {
     return (
-      <Page>
+      <Page title={page.period && periodName(page.period.period, page.year)}>
         <Messages {...page} />
         <FreeMoney {...page} />
         <OnceCard {...page} />
