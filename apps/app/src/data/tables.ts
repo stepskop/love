@@ -38,6 +38,16 @@ const TYPES: {
     columns: [['', 'INTEGER', '$']],
     read: (row, field) => (row[field] as number | null) ?? undefined,
   },
+  month: {
+    valid: isMonth('$'),
+    columns: [['', 'TEXT', '$']],
+    read: (row, field) => (row[field] as string | null) ?? undefined,
+  },
+  part: {
+    valid: `CASE json_type(value) WHEN 'text' THEN value ->> '$' = 'all' WHEN 'integer' THEN value ->> '$' BETWEEN 1 AND ${LARGEST} ELSE false END`,
+    columns: [['', 'BLOB', '$']], // Keeps a number a number.
+    read: (row, field) => (row[field] as 'all' | number | null) ?? undefined,
+  },
   // The rest have parts that can be missing, so they are kept as JSON.
   amount: {
     valid: `CASE json_type(value) WHEN 'object' THEN ${isWhole('$.minor')} AND (

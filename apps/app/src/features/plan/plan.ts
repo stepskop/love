@@ -1,6 +1,6 @@
 import {
   calculateSpending, PlanError, SETTINGS_ID, taxesInUse,
-  type IncomeStream, type Plan, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
+  type IncomeStream, type Plan, type Postponement, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
 } from '@love/core';
 
 import type { Store } from '../../data/store';
@@ -12,33 +12,44 @@ export interface Unreadable {
   name: string;
 }
 
+export type SavedPostponement = Postponement & { id: string };
+
 /** Everything that is saved and that the plan is calculated from. */
 export interface PlanData {
   streams: IncomeStream[];
   spending: SpendingItem[];
   setups: TaxSetup[];
   uses: SetupUse[];
+  postponements: SavedPostponement[];
   /** From a newer version of the app, so this one can't count it. */
   unreadable: { spending: Unreadable[]; setups: Unreadable[] };
 }
 
 export async function readPlan(store: Store): Promise<PlanData> {
-  const [streams, items, spending, setups, settings] = await Promise.all([
+  const [streams, items, spending, setups, settings, postponements] = await Promise.all([
     store.list('income_stream'),
     store.list('income_item'),
     store.list('spending_item'),
     store.list('tax_setup'),
     store.list('settings'),
+    store.list('postponement'),
   ]);
-  return toPlanData(toStreams(streams, items), spending, setups, settings);
+  return toPlanData(toStreams(streams, items), spending, setups, settings, postponements);
 }
 
-export function toPlanData(streams: IncomeStream[], spending: Stored<'spending_item'>[], setups: Stored<'tax_setup'>[], settings: Stored<'settings'>[]): PlanData {
+export function toPlanData(
+  streams: IncomeStream[],
+  spending: Stored<'spending_item'>[],
+  setups: Stored<'tax_setup'>[],
+  settings: Stored<'settings'>[],
+  postponements: Stored<'postponement'>[],
+): PlanData {
   return {
     streams,
     spending: spending.flatMap((one) => wholeSpending(one) ?? []),
     setups: setups.flatMap((one) => wholeSetup(one) ?? []),
     uses: settings.find(({ id }) => id === SETTINGS_ID)?.taxSetups ?? [],
+    postponements: onePerMonth(postponements.flatMap((one) => wholePostponement(one) ?? [])),
     unreadable: { spending: named(spending.filter((one) => !wholeSpending(one))), setups: named(setups.filter((one) => !wholeSetup(one))) },
   };
 }
@@ -56,15 +67,23 @@ function wholeSetup({ id, name, currency, taxes }: Stored<'tax_setup'>): TaxSetu
   return { id, name, currency, ...taxes };
 }
 
+function wholePostponement({ id, itemId, month, part, to }: Stored<'postponement'>): SavedPostponement | undefined {
+  if (itemId === undefined || month === undefined || part === undefined || to === undefined || to <= month) return undefined;
+  return { id, itemId, month, part, to };
+}
+
+/** Two devices can postpone the same payment while they are offline. Only the later one counts, or parts would be moved twice. */
+const onePerMonth = (all: SavedPostponement[]) => [...new Map(all.map((one) => [`${one.itemId} ${one.month}`, one])).values()];
+
 /** Throws a PlanError when the setup in use is missing. */
-export function toPlan({ streams, spending, setups, uses }: Omit<PlanData, 'unreadable'>, year: number): Plan {
+export function toPlan({ streams, spending, setups, uses, postponements }: Omit<PlanData, 'unreadable'>, year: number): Plan {
   return {
     currency: CURRENCY,
     rates: {},
     start: `${year}-01`,
     startingBalance: 0,
     streams,
-    postponements: [],
+    postponements,
     taxes: taxesInUse(uses, setups),
     spending,
     investing: [],

@@ -11,6 +11,7 @@ import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { attempt, type PlanData } from '../plan/plan';
 import { LimitBar } from './LimitBar';
+import { Postpone } from './Postpone';
 import { nextPayments, TEMPLATES, yearOfTaxes, type YearOfTaxes } from './taxes';
 import { useTaxes } from './TaxesProvider';
 
@@ -82,6 +83,7 @@ function Used({ data, year }: { data: PlanData; year: number }) {
   return (
     <>
       <Limit taxes={taxes} year={year} />
+      <Postpone data={data} year={year} />
       <Card title={wide ? 'Next tax payments' : undefined}>
         {!wide && <Total taxes={taxes} year={year} />}
         <Payments payments={payments} year={year} />
@@ -94,7 +96,7 @@ function Used({ data, year }: { data: PlanData; year: number }) {
 function Limit({ taxes, year }: { taxes: YearOfTaxes; year: number }) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { income = 0, limit, leftToLimit = 0 } = taxes.last ?? {};
+  const { income = 0, postponed = 0, limit, leftToLimit = 0 } = taxes.last ?? {};
   return (
     <Card>
       <View style={styles.top}>
@@ -118,7 +120,12 @@ function Limit({ taxes, year }: { taxes: YearOfTaxes; year: number }) {
           </View>
         )}
       </View>
-      {limit !== undefined && <LimitBar income={income} limit={limit} />}
+      {limit !== undefined && <LimitBar income={income} postponed={postponed} limit={limit} />}
+      {postponed > 0 && (
+        <Text type="small" color="inkSoft">
+          {money(postponed)} postponed to a later year
+        </Text>
+      )}
     </Card>
   );
 }

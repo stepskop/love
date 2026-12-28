@@ -1,4 +1,4 @@
-import type { ChangingAmount } from './income';
+import type { ChangingAmount, Postponement } from './income';
 import { isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
 import type { SetupUse, TaxRules } from './taxes';
@@ -33,8 +33,10 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
   text: (value) => typeof value === 'string',
   boolean: (value) => typeof value === 'boolean',
   months: isMonthCount,
+  month: isMonth,
   amount: isAmount,
   schedule: isSchedule,
+  part: (value): value is Postponement['part'] => value === 'all' || isBetween(value, 1, Number.MAX_SAFE_INTEGER),
   taxes: isTaxes,
   setupUses: isSetupUses,
 };
