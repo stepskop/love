@@ -60,6 +60,7 @@ test('two browsers edit offline: different fields, the same field, and a delete'
   await sync();
   for (const page of [a!, b!]) {
     await expect(item(page)).toContainText('2\u00a0Kč');
+    await click(page, 'Show earlier values');
     await expect(item(page)).toContainText('Earlier amounts: 1\u00a0Kč');
   }
 

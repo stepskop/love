@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -22,7 +23,7 @@ func open(t *testing.T) *Store {
 }
 
 func change(id string, editedAt int64, value string) api.Change {
-	return api.Change{Id: id, Entity: "income_rule", EntityId: "item", Field: "amount", Value: json.RawMessage(value), EditedAt: editedAt, DeviceId: "device"}
+	return api.Change{Id: id, EditId: id, Entity: "income_rule", EntityId: "item", Field: "amount", Value: json.RawMessage(value), EditedAt: editedAt, DeviceId: "device"}
 }
 
 func TestAppendTwiceSavesOnce(t *testing.T) {
@@ -88,6 +89,66 @@ func TestAfterReturnsPages(t *testing.T) {
 	}
 	if ids != "01234" {
 		t.Errorf("got order %s", ids)
+	}
+}
+
+func TestAfterNeverSplitsAnEdit(t *testing.T) {
+	s := open(t)
+	var changes []api.Change
+	for i, edit := range []string{"a", "b", "b", "b", "c"} {
+		c := change(fmt.Sprint(i), 1, `1`)
+		c.EditId = edit
+		changes = append(changes, c)
+	}
+	if _, err := s.Append(context.Background(), changes, 100); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		after int64
+		limit int
+		want  int
+		more  bool
+	}{
+		{0, 3, 1, true},  // b would be cut, so only a.
+		{1, 3, 3, true},  // All of b.
+		{1, 4, 4, false}, // b and c.
+		{1, 2, 2, true},  // b can't fit, but the reader must still get further.
+	} {
+		page, more, err := s.After(context.Background(), test.after, test.limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page) != test.want || more != test.more {
+			t.Errorf("after %d, limit %d: got %d changes and more=%v, want %d and %v", test.after, test.limit, len(page), more, test.want, test.more)
+		}
+	}
+}
+
+func TestOpenUpdatesAnOlderFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(migrations[0] + `INSERT INTO changes VALUES (7, 'a', 'income_rule', 'item', 'amount', '1', 1, 'd', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // The second time there is nothing left to do.
+		s, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _, err := s.After(context.Background(), 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].Seq != 7 || got[0].EditId != "a" {
+			t.Errorf("got %+v", got)
+		}
+		s.Close()
 	}
 }
 

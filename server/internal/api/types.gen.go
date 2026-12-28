@@ -24,6 +24,9 @@ type AcceptedChanges struct {
 type Change struct {
 	DeviceId string `json:"deviceId"`
 
+	// EditId The same for all changes that were saved together. Send them in one request, one after the other.
+	EditId string `json:"editId"`
+
 	// EditedAt Milliseconds since 1970
 	EditedAt int64 `json:"editedAt"`
 
@@ -62,6 +65,9 @@ type SentChanges struct {
 // StoredChange defines model for StoredChange.
 type StoredChange struct {
 	DeviceId string `json:"deviceId"`
+
+	// EditId The same for all changes that were saved together. Send them in one request, one after the other.
+	EditId string `json:"editId"`
 
 	// EditedAt Milliseconds since 1970
 	EditedAt int64 `json:"editedAt"`

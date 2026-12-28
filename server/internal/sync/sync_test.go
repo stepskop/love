@@ -12,7 +12,7 @@ import (
 	"love/server/internal/store"
 )
 
-const valid = `{"id":"01890a5d-ac96-774b-bcce-b302099a8057","entity":"income_rule","entityId":"01890a5d-ac96-774b-bcce-b302099a8058","field":"amount","value":{"minor":9007199254740991,"currency":"CZK"},"editedAt":1,"deviceId":"d"}`
+const valid = `{"id":"01890a5d-ac96-774b-bcce-b302099a8057","editId":"e","entity":"income_rule","entityId":"01890a5d-ac96-774b-bcce-b302099a8058","field":"amount","value":{"minor":9007199254740991,"currency":"CZK"},"editedAt":1,"deviceId":"d"}`
 
 func start(t *testing.T) *httptest.Server {
 	t.Helper()
@@ -71,6 +71,7 @@ func TestSendRefuses(t *testing.T) {
 		"not JSON":         `{`,
 		"id not a UUIDv7":  `{"changes":[` + strings.Replace(valid, "774b", "474b", 1) + `]}`,
 		"no value":         `{"changes":[` + strings.Replace(valid, `"value"`, `"other"`, 1) + `]}`,
+		"no editId":        `{"changes":[` + strings.Replace(valid, `"editId":"e",`, ``, 1) + `]}`,
 		"no field":         `{"changes":[` + strings.Replace(valid, `"field":"amount"`, `"field":""`, 1) + `]}`,
 		"value too large":  `{"changes":[` + strings.Replace(valid, `{"minor":9007199254740991,"currency":"CZK"}`, long, 1) + `]}`,
 		"too many changes": `{"changes":[` + strings.Repeat(valid+",", maxChanges) + valid + `]}`,

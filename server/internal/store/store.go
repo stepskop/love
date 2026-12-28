@@ -14,21 +14,29 @@ import (
 	"love/server/internal/api"
 )
 
-// The changes are the only copy of the data: the current values are worked out from them.
+// migrations bring an older file up to date, in order. Each one runs once.
+// Never change one that people may already have run. Add a new one.
 //
+// The changes are the only copy of the data: devices work out the current values from them.
 // STRICT makes SQLite enforce the column types, which it doesn't do by default.
-const schema = `
-CREATE TABLE IF NOT EXISTS changes (
-	seq         INTEGER PRIMARY KEY AUTOINCREMENT,
-	id          TEXT    NOT NULL UNIQUE,
-	entity      TEXT    NOT NULL,
-	entity_id   TEXT    NOT NULL,
-	field       TEXT    NOT NULL,
-	value       TEXT    NOT NULL,
-	edited_at   INTEGER NOT NULL,
-	device_id   TEXT    NOT NULL,
-	received_at INTEGER NOT NULL
-) STRICT;`
+var migrations = []string{
+	// 1. The sync test.
+	`CREATE TABLE IF NOT EXISTS changes (
+		seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+		id          TEXT    NOT NULL UNIQUE,
+		entity      TEXT    NOT NULL,
+		entity_id   TEXT    NOT NULL,
+		field       TEXT    NOT NULL,
+		value       TEXT    NOT NULL,
+		edited_at   INTEGER NOT NULL,
+		device_id   TEXT    NOT NULL,
+		received_at INTEGER NOT NULL
+	) STRICT;`,
+
+	// 2. Changes that were saved together have the same edit_id. Older ones count as saved alone.
+	`ALTER TABLE changes ADD COLUMN edit_id TEXT NOT NULL DEFAULT '';
+	UPDATE changes SET edit_id = id;`,
+}
 
 // Store is safe to use from several goroutines.
 type Store struct {
@@ -50,7 +58,7 @@ func Open(path string) (*Store, error) {
 	// pool of one makes requests wait their turn here instead of failing with "database is locked".
 	// It also means that a change can never become visible after one with a higher seq.
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if err := migrate(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("prepare %s: %w", path, err)
 	}
@@ -58,6 +66,32 @@ func Open(path string) (*Store, error) {
 }
 
 func (s *Store) Close() error { return s.db.Close() }
+
+func migrate(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // Does nothing once Commit has succeeded.
+
+	var done int // SQLite keeps this number in the file for programs to use. It starts at 0.
+	if err := tx.QueryRow(`PRAGMA user_version`).Scan(&done); err != nil {
+		return err
+	}
+	if done > len(migrations) {
+		return fmt.Errorf("the file is from a newer version of the server (%d, this one knows %d)", done, len(migrations))
+	}
+	for i, step := range migrations[done:] {
+		if _, err := tx.Exec(step); err != nil {
+			return fmt.Errorf("migration %d: %w", done+i+1, err)
+		}
+	}
+	// PRAGMA doesn't accept ? values. This is safe because the number is our own.
+	if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, len(migrations))); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
 // Append saves all the changes, or none. A change id that is already saved is left as it is, and
 // is answered like the first time, so sending is safe to repeat.
@@ -74,10 +108,10 @@ func (s *Store) Append(ctx context.Context, changes []api.Change, receivedAt int
 	accepted := make([]api.AcceptedChange, 0, len(changes))
 	for _, c := range changes {
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO changes (id, entity, entity_id, field, value, edited_at, device_id, received_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			INSERT INTO changes (id, edit_id, entity, entity_id, field, value, edited_at, device_id, received_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (id) DO NOTHING`,
-			c.Id, c.Entity, c.EntityId, c.Field, string(c.Value), min(c.EditedAt, receivedAt), c.DeviceId, receivedAt)
+			c.Id, c.EditId, c.Entity, c.EntityId, c.Field, string(c.Value), min(c.EditedAt, receivedAt), c.DeviceId, receivedAt)
 		if err != nil {
 			return nil, fmt.Errorf("save change %s: %w", c.Id, err)
 		}
@@ -95,10 +129,11 @@ func (s *Store) Append(ctx context.Context, changes []api.Change, receivedAt int
 }
 
 // After returns up to limit changes with a seq above the given one, in order, and whether there are more.
+// It leaves out the start of an edit that doesn't fit, so that no device ever has a part of one.
 func (s *Store) After(ctx context.Context, seq int64, limit int) ([]api.StoredChange, bool, error) {
 	// Asking for one extra row shows whether there are more.
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT seq, id, entity, entity_id, field, value, edited_at, device_id
+		SELECT seq, id, edit_id, entity, entity_id, field, value, edited_at, device_id
 		FROM changes WHERE seq > ? ORDER BY seq LIMIT ?`, seq, limit+1)
 	if err != nil {
 		return nil, false, err
@@ -109,7 +144,7 @@ func (s *Store) After(ctx context.Context, seq int64, limit int) ([]api.StoredCh
 	for rows.Next() {
 		var c api.StoredChange
 		var value string
-		if err := rows.Scan(&c.Seq, &c.Id, &c.Entity, &c.EntityId, &c.Field, &value, &c.EditedAt, &c.DeviceId); err != nil {
+		if err := rows.Scan(&c.Seq, &c.Id, &c.EditId, &c.Entity, &c.EntityId, &c.Field, &value, &c.EditedAt, &c.DeviceId); err != nil {
 			return nil, false, err
 		}
 		c.Value = []byte(value)
@@ -118,8 +153,17 @@ func (s *Store) After(ctx context.Context, seq int64, limit int) ([]api.StoredCh
 	if err := rows.Err(); err != nil {
 		return nil, false, err
 	}
-	if len(changes) > limit {
-		return changes[:limit], true, nil
+	if len(changes) <= limit {
+		return changes, false, nil
 	}
-	return changes, false, nil
+	end := limit
+	for end > 0 && changes[end-1].EditId == changes[limit].EditId {
+		end--
+	}
+	if end == 0 {
+		// One edit fills more than a page. The app never makes one, but stopping here would mean
+		// that the device could never fetch what comes after it.
+		end = limit
+	}
+	return changes[:end], true, nil
 }

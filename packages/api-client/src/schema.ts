@@ -33,6 +33,8 @@ export interface components {
         Change: {
             /** @description UUIDv7, lowercase */
             id: string;
+            /** @description The same for all changes that were saved together. Send them in one request, one after the other. */
+            editId: string;
             /** @example income_rule */
             entity: string;
             /** @description UUIDv7, lowercase */
@@ -109,7 +111,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The next changes, in order. Fetch again while `hasMore` is true. */
+            /** @description The next changes, in order. Changes that were saved together are never split over two answers. Fetch again while `hasMore` is true. */
             200: {
                 headers: {
                     [name: string]: unknown;

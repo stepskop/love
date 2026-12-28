@@ -10,11 +10,12 @@
 - The server may read the data. No end-to-end encryption.
 - Outside services are called on request and counted.
 - Shared files by default, with as few platform-specific files as possible.
+- How data is saved and synced: a typed `Store` with a table for each kind of object, and a synced list of changes underneath. SQLite on both the device and the server.
 - The name Love, the final screens and the design system.
 
 **Proposed and not objected to.** Follow these, and raise it if you find a good reason not to:
 
-- Expo, Tauri for desktop, SQLite on both the device and the server.
+- Expo, Tauri for desktop.
 - Our own small sync instead of a ready-made tool, because each account has one user and little data.
 - The sync and conflict rules below.
 - `love` for the repository and `loved` for the server program. The LÖVE game engine already uses `love` as its command.
@@ -31,7 +32,7 @@ love/
 │  │     ├─ app/           pages and navigation
 │  │     ├─ features/      income/, invoices/, taxes/ ...
 │  │     ├─ ui/            Button, Field, TabSwitch, Sheet, DataTable
-│  │     └─ data/          SQLite, change queue, sync
+│  │     └─ data/          the Store, SQLite, sync
 │  └─ desktop/             Tauri, wraps the web build
 ├─ packages/
 │  ├─ core/                formulas, taxes, projections, free money
@@ -52,6 +53,24 @@ love/
 
 ## Data on the device
 
+Screens read and save through one interface, `Store`, and don't know what is behind it:
+
+```ts
+await store.list('income_rule');                    // typed objects
+await store.save([
+  { kind: 'income_rule', id, fields: { amount } },  // several objects, all or none
+  { kind: 'income_rule', id: other, deleted: true },
+]);
+```
+
+- `LocalStore` keeps everything on the device. It is the only code that writes to the database.
+- `SyncedStore` is a `LocalStore` that also syncs. It doesn't write to both sides at once: a save goes to the device and waits there to be sent. There is no store that saves straight to the server, because the screen would then depend on the network.
+- **`KINDS` in `packages/core/src/objects.ts` lists every kind of object and its fields.** The TypeScript types, the tables and the checks on synced values all follow from it. To add a field, add it there.
+- **There are two layers in the database.** `changes` holds every edit, and is what syncs. Each kind also has a table with its current values as normal columns, for reading. Both are written in the same transaction.
+- **The object tables can always be made again from the changes.** So a new field needs no migration: when `KINDS` differs from what the tables were built with, they are rebuilt when the app opens.
+- `changes` itself does need migrations, on the device and on the server. Both keep a list of numbered steps and never edit an old one. Both refuse to open a file from a newer version.
+- A value from a newer app version that this one doesn't know, or that has the wrong shape, is kept in `changes` and synced, but not shown.
+
 - SQLite on phones and in the browser.
 - **The browser is the riskiest part.** Expo's SQLite works there as of version 58. It needs WebAssembly. It needs special response headers only for its synchronous calls, which we don't use, so the server doesn't send them.
 - **One browser tab has the database open.** The browser gives the files to one tab at a time, and Expo keeps them until that tab closes. The tabs agree on an owner with a browser lock, the others send it their requests, and the next tab takes over when the owner closes. See `data/connect.web.ts`.
@@ -64,7 +83,7 @@ love/
 
 One way to save, always:
 
-1. Write the change to SQLite and to the queue in the same transaction. The screen updates.
+1. Write the changes and the object tables in the same transaction. A change without a `seq` is in the queue. The screen updates.
 2. If a server is configured and reachable, send the queue. Otherwise it waits.
 3. Then fetch every change after the last number this device has seen.
 
@@ -72,6 +91,7 @@ A change is one field of one item:
 
 ```
 id          UUIDv7, created on the device
+editId      the same for all changes that were saved together
 entity      "income_rule"
 entityId    UUIDv7
 field       "amount"
@@ -81,8 +101,11 @@ deviceId
 seq         given by the server, always increasing for the account
 ```
 
+- **What was saved together arrives together.** Changes with the same `editId` are never split over two requests or two pages, and a device saves each page in one transaction. So another device never shows a part of an edit. An edit can have at most 500 changes, which is also the most in one request.
+- That covers arriving, not conflicts. If two devices change the same objects offline, each field is still decided on its own, as below.
 - **Sending is safe to repeat.** The server ignores a change id it already has.
 - **Fetching** is "everything after `seq` N". A change must not become visible after a higher number has already been handed out, so give out numbers inside the write transaction.
+- A value can have at most 16 KB. The device refuses larger ones when saving, because the server would refuse them and the queue would be stuck.
 - **The server stores changes without knowing every field**, so a new field in the app usually needs no server change. It still checks the size, shape and owner of what it receives.
 
 ### Conflicts

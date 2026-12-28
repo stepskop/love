@@ -15,7 +15,9 @@ paths:
           schema: { type: integer, format: int64, minimum: 0, default: 0 }
       responses:
         '200':
-          description: The next changes, in order. Fetch again while `hasMore` is true.
+          description: >
+            The next changes, in order. Changes that were saved together are never split over two
+            answers. Fetch again while `hasMore` is true.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FetchedChanges' }
@@ -49,9 +51,12 @@ components:
     Change:
       type: object
       description: One field of one item
-      required: [id, entity, entityId, field, value, editedAt, deviceId]
+      required: [id, editId, entity, entityId, field, value, editedAt, deviceId]
       properties:
         id: { type: string, description: 'UUIDv7, lowercase' }
+        editId:
+          type: string
+          description: The same for all changes that were saved together. Send them in one request, one after the other.
         entity: { type: string, example: income_rule }
         entityId: { type: string, description: 'UUIDv7, lowercase' }
         field: { type: string, example: amount }

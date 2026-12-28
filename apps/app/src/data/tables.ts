@@ -1,0 +1,111 @@
+import { KINDS, type FieldTypes, type Kind } from '@love/core';
+
+/**
+ * One table for each kind of object, with the current values as normal columns.
+ *
+ * The tables hold nothing of their own. They are worked out from the changes, so when a kind gets
+ * a new field, they are thrown away and filled again, and need no migration.
+ */
+
+/** Saved as a change like any field, so that deleting syncs, and can be undone. */
+export const DELETED = 'deleted';
+
+const LARGEST = Number.MAX_SAFE_INTEGER;
+
+/** How each type of field is checked and stored. `value` is a column with JSON text. */
+const TYPES: {
+  [T in keyof FieldTypes]: {
+    /** Values come from other devices, possibly on another app version, so wrong shapes are ignored. */
+    valid: string;
+    /** Column name after the field's name, its type, and where its value is in the JSON. */
+    columns: [suffix: string, type: string, path: string][];
+    read(row: Record<string, unknown>, field: string): FieldTypes[T] | undefined;
+  };
+} = {
+  text: {
+    valid: `json_type(value) = 'text'`,
+    columns: [['', 'TEXT', '$']],
+    read: (row, field) => (row[field] as string | null) ?? undefined,
+  },
+  money: {
+    valid: `json_type(value, '$.minor') = 'integer' AND json_type(value, '$.currency') = 'text'
+      AND json_extract(value, '$.minor') BETWEEN -${LARGEST} AND ${LARGEST}`,
+    columns: [
+      ['_minor', 'INTEGER', '$.minor'],
+      ['_currency', 'TEXT', '$.currency'],
+    ],
+    read: (row, field) => {
+      const minor = row[`${field}_minor`] as number | null;
+      return minor === null ? undefined : { minor, currency: row[`${field}_currency`] as string };
+    },
+  },
+};
+
+export const kinds = Object.keys(KINDS) as Kind[];
+const fieldsOf = (kind: Kind) => Object.entries(KINDS[kind]) as [string, keyof FieldTypes][];
+
+/** The one conflict rule: the newer edit wins, and the change id breaks a tie. */
+export const NEWEST_FIRST = 'edited_at DESC, id DESC';
+
+/** Which JSON values are right for each field of a kind. */
+const validFields = (kind: Kind): [field: string, valid: string][] => [
+  [DELETED, `json_type(value) IN ('true', 'false')`],
+  ...fieldsOf(kind).map(([field, type]): [string, string] => [field, TYPES[type].valid]),
+];
+
+/** True for changes to a known field with a value of the right shape. */
+export const validChange = (kind: Kind) =>
+  validFields(kind)
+    .map(([field, valid]) => `(field = '${field}' AND ${valid})`)
+    .join(' OR ');
+
+const createTable = (kind: Kind) => {
+  const columns = fieldsOf(kind).flatMap(([field, type]) =>
+    TYPES[type].columns.map(([suffix, sqlType]) => `${field}${suffix} ${sqlType}`),
+  );
+  return `CREATE TABLE ${kind} (id TEXT PRIMARY KEY NOT NULL, deleted INTEGER NOT NULL, ${columns.join(', ')})`;
+};
+
+/**
+ * Fills the table from the changes: for every object, or only for the ids in a JSON list.
+ *
+ * It looks up the newest value of each field in the changes_field index, which is in this order.
+ * So the time it takes depends on the number of objects, not on how often they were edited.
+ */
+export function refresh(kind: Kind, which: 'all' | 'listed'): string {
+  const columns = fieldsOf(kind).flatMap(([field, type]) =>
+    TYPES[type].columns.map(([suffix, , path]) => ({ name: field + suffix, value: `json_extract(${field}, '${path}')` })),
+  );
+  const newest = validFields(kind).map(
+    ([field, valid]) => `(
+      SELECT value FROM changes
+      WHERE entity = '${kind}' AND entity_id = ids.id AND field = '${field}' AND ${valid}
+      ORDER BY ${NEWEST_FIRST} LIMIT 1
+    ) AS ${field}`,
+  );
+  const ids =
+    which === 'all'
+      ? `SELECT DISTINCT entity_id AS id FROM changes WHERE entity = '${kind}'`
+      : `SELECT value AS id FROM json_each(?)`;
+  return `
+    INSERT OR REPLACE INTO ${kind} (id, deleted, ${columns.map((column) => column.name).join(', ')})
+    SELECT id, coalesce(json_extract(deleted, '$'), 0), ${columns.map((column) => column.value).join(', ')}
+    FROM (SELECT id, ${newest.join(', ')} FROM (${ids}) AS ids)
+    WHERE coalesce(${validFields(kind).map(([field]) => field).join(', ')}) IS NOT NULL`;
+}
+
+/** Everything that decides what the tables look like. When it changes, they are built again. */
+export const TABLES = JSON.stringify(kinds.map((kind) => [kind, createTable(kind), refresh(kind, 'all')]));
+
+/** The statements that replace the tables, given the TABLES they were built with before. */
+export function rebuild(before: string | undefined): string[] {
+  const old = before ? (JSON.parse(before) as [kind: string][]) : [];
+  return [
+    ...old.map(([kind]) => `DROP TABLE IF EXISTS ${kind}`),
+    ...kinds.flatMap((kind) => [createTable(kind), refresh(kind, 'all')]),
+  ];
+}
+
+export function readFields(kind: Kind, row: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(fieldsOf(kind).map(([field, type]) => [field, TYPES[type].read(row, field)]));
+}

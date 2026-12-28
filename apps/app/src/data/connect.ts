@@ -1,5 +1,5 @@
 import { openStore } from './open';
-import type { StoreApi } from './store';
+import type { Store } from './store';
 
 export interface Listener {
   onChange(): void;
@@ -8,7 +8,7 @@ export interface Listener {
 }
 
 /** Phones have one copy of the app running, so it opens the database directly. */
-export async function connect(listener: Listener): Promise<StoreApi> {
+export async function connect(listener: Listener): Promise<Store> {
   const store = await openStore(process.env.EXPO_PUBLIC_SERVER_URL);
   store.subscribe(listener.onChange);
   return store;
