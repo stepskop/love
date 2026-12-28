@@ -27,8 +27,15 @@ const RISE = space[14];
 /** How much of the screen a list comes back from, because it was under the form. */
 const BEHIND = 0.3;
 
-/** Keeps the room of the scroll bar on short pages too, so the page doesn't move sideways when it gets longer. */
-const ROOM_FOR_BAR = Platform.OS === 'web' && ({ scrollbarGutter: 'stable' } as ViewStyle);
+/**
+ * Keeps the room of the scroll bar on short pages too, so the page doesn't move sideways when it gets longer.
+ * Safari ignores `scrollbarGutter` for the bars that `theme.tsx` styles. Those are unseen on a short page, so
+ * they can always be there. Firefox could show an empty one.
+ */
+const ROOM_FOR_BAR =
+  Platform.OS === 'web' &&
+  typeof CSS !== 'undefined' &&
+  (CSS.supports('selector(::-webkit-scrollbar)') ? ({ overflowY: 'scroll' } as ViewStyle) : ({ scrollbarGutter: 'stable' } as ViewStyle));
 
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
 export function Page({ title, intro, above, beside, children }: PageProps) {
