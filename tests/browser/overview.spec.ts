@@ -147,10 +147,11 @@ test('without any data it says what to do', async ({ tab: page, server }) => {
 test('on a phone the months are changed with arrows, and everything fits', async ({ tab: page, server }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, server);
+  const title = (name: string) => page.getByRole('heading', { name, exact: true, level: 1 });
   await column(page, 'January').click();
   await expect(page.getByRole('button', { name: 'Nothing before' })).toBeDisabled();
   await page.getByRole('button', { name: 'February', exact: true }).click();
-  await expect(page.getByText('Free money at the end of February')).toBeVisible();
+  await expect(title('February')).toBeVisible();
   // All twelve months fit without scrolling to the side.
   const box = (await column(page, 'December').boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
@@ -161,10 +162,10 @@ test('on a phone the months are changed with arrows, and everything fits', async
   await page.mouse.move(from.x + 5, from.y + 40);
   await page.mouse.down();
   await page.mouse.move(box.x + 5, box.y + 40, { steps: 8 });
-  await expect(page.getByText('Free money at the end of December')).toBeVisible();
+  await expect(title('December')).toBeVisible();
   await page.mouse.move(from.x + 5, from.y + 40, { steps: 8 });
   await page.mouse.up();
-  await expect(page.getByText('Free money at the end of February')).toBeVisible();
+  await expect(title('February')).toBeVisible();
 
   await click(page, 'Add one-time spending');
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-02`);
