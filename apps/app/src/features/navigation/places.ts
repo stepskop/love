@@ -16,6 +16,8 @@ export const SPENDING: Place = { name: 'Expenses', href: '/expenses', icon: 'spe
 export const INVESTMENTS: Place = { name: 'Investments', href: '/investments', icon: 'investments' };
 export const SETTINGS: Place = { name: 'Settings', href: '/settings', icon: 'settings' };
 
+export const PLACES = [OVERVIEW, INCOME, INVOICES, TAXES, SPENDING, INVESTMENTS, SETTINGS];
+
 export const isAt = (path: string, { href }: Place) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 
 /** Opens another screen as it was left, with what was typed there. The address alone would start it again. */

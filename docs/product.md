@@ -7,9 +7,10 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - **Free money** is what is left after taxes, expenses and investing. It adds up month by month and is the main number of the app.
 - **A month is the smallest unit** for plans and charts. Exact days exist only for due dates.
 - **Two amounts for income.** What is *on the invoice* and what *reaches the bank* can differ. Office rental, for example, is invoiced but never arrives.
-- **Reading first, editing second.** Screens show values as text, and a form with Save and Cancel appears after pressing Edit.
+- **Reading first, editing second.** Screens show values as text, and a form appears after pressing Edit.
 - **What can be changed looks the same everywhere.** On a wide screen its line ends with “Edit”, on the phone with an arrow, and the whole line can be pressed. A card with a name has “Edit” beside it. A line without either is only a result.
-- **A form opens only when something is pressed, and closes after Save or Cancel.** The line that was saved says “Saved” for a few seconds. Nothing opens by itself.
+- **A form opens over the page, never inside a list.** On the phone it is pulled up from the bottom, as wide as the screen and over the bottom bar: a short form is as high as its fields, a longer one nearly fills the screen. On anything wider it is a window in the middle. The cross or the way back is always on the left, the name in the middle, the trash on the right, and Save at the bottom. The owner chose this in December 2026.
+- **A form opens only when something is pressed, and closes after saving.** The cross, the way back, Escape, pressing outside and pulling it down close it too, and ask first when something isn't saved. The line that was saved says “Saved” for a few seconds. Nothing opens by itself.
 - **Unsaved changes are never lost by accident.** Going anywhere else opens a dialog: Save, Discard changes, or Keep editing. What can't be saved stays open and says why. Closing the browser tab shows the browser's own question.
 - **Plans are never overwritten by real data.** A difference is shown to the user and never applied without asking.
 
@@ -28,7 +29,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - Chart of money in above the line (reaches your bank, on the invoice only, postponed) and out below it (taxes and regular expenses, one-time expenses, investing). On a wide screen, free money is written under each column. On the phone, all columns fit without scrolling, and a finger can slide over them to change the month.
 - Months after the planned year are a **projection** that repeats regular income, taxes, expenses and investing. It is labelled “Projected” and drawn paler, on a grey background.
 - Picking a month or year shows where its money goes: postponed, only on the invoice, reaches the bank, taxes and regular expenses, one-time expenses, investing, and what is added to free money. Each line has its color from the chart and an explanation, so **the list is also the legend**. It is beside the chart on a wide screen, and under it in the same card on the phone. The owner chose this in December 2026.
-- On a wide screen, **pointing at a month or year shows it until the mouse leaves**, and a click keeps it. The blue background stays on the clicked one. While a form is open, pointing does nothing.
+- On a wide screen, **pointing at a month or year shows it until the mouse leaves**, and a click keeps it. The blue background stays on the clicked one.
 - One-time expenses can be added and edited there.
 - Warnings: free money below zero ("Your free money runs out. Cut expenses, or pause investing."), or a month where more goes out than comes in.
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
@@ -74,7 +75,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 - The Taxes page has **one card with the taxes that are used now**: their name, what they cost a month and in the year, every shared value, every tax, and the yearly income limit. Everything in it can be changed there. There is no list of setups to keep and compare. The owner chose this in December 2026.
 - **Taxes are used from a month on**, until other ones start. “New rates from a month” makes a copy that starts later, for the new numbers every January. “Change how you're taxed” opens the presets. Neither changes the months before, which are folded under **Other months** and can still be corrected.
-- Name, limit and start are one form. Removing the taxes gives their months back to the ones before them.
+- Name, limit and start are one form, "Edit taxes". Removing the taxes gives their months back to the ones before them.
 - Taxes that no month uses any more are removed. Undo brings them back.
 - On a wide screen, what is kept in the year, where the income goes, and the next payments are beside the card.
 - A tax has a name, a fixed amount or a formula, a period (every month or once a year), and "Taken before I'm paid" for jobs where the employer pays it.

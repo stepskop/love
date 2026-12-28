@@ -1,6 +1,6 @@
-import { SpendingPage } from '../../features/spending/SpendingPage';
+import { SpendingFormPage } from '../../features/spending/SpendingFormPage';
 
-/** On the phone, the form on its own screen. The name differs from `open`, see income/[item].tsx. */
+/** The form, over the list. */
 export default function SpendingItem() {
-  return <SpendingPage param="item" />;
+  return <SpendingFormPage />;
 }

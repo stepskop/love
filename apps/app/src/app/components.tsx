@@ -26,6 +26,7 @@ import {
   SplitBar,
   TabSwitch,
   Text,
+  Window,
   type IconName,
 } from '../ui';
 import { AppearanceCard } from '../features/settings/AppearanceCard';
@@ -33,7 +34,7 @@ import { AppearanceCard } from '../features/settings/AppearanceCard';
 const czk = (whole: number): Money => ({ minor: whole * 100, currency: 'CZK' });
 const eur = (whole: number): Money => ({ minor: whole * 100, currency: 'EUR' });
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June'].map((name, i) => ({ value: `2028-0${i + 1}`, label: `${name} 2028` }));
-const ICONS: IconName[] = ['overview', 'income', 'spending', 'investments', 'invoices', 'taxes', 'settings', 'more', 'device', 'server'];
+const ICONS: IconName[] = ['overview', 'income', 'spending', 'investments', 'invoices', 'taxes', 'settings', 'more', 'device', 'server', 'close', 'trash'];
 
 /** Every component on one page. No link leads here: open /components. All names and amounts are made up. */
 export default function Components() {
@@ -50,6 +51,7 @@ export default function Components() {
   const [listed, setListed] = useState(false);
   const [picked, setPicked] = useState('bonus');
   const [asking, setAsking] = useState(false);
+  const [editing, setEditing] = useState<'small' | 'big'>();
   const [presses, setPresses] = useState(0);
   const press = () => setPresses(presses + 1);
 
@@ -76,6 +78,8 @@ export default function Components() {
               </View>
               <Button label="New client" look="outline" onPress={press} />
               <Button label="Open a dialog" onPress={() => setAsking(true)} />
+              <Button label="Open a form" onPress={() => setEditing('big')} />
+              <Button label="Open a short form" onPress={() => setEditing('small')} />
             </View>
             <Button label="New income" look="main" wide onPress={press} />
             <Text type="small" color="inkMuted">
@@ -243,6 +247,19 @@ export default function Components() {
           <ChoiceCard icon="server" name="On this device and a server" detail="Syncs your computer and phone. Still works offline." onPress={press} />
         </View>
       </View>
+      {editing && (
+        <Window
+          title="Quarterly bonus"
+          back="Components"
+          small={editing === 'small'}
+          onClose={() => setEditing(undefined)}
+          onRemove={() => setEditing(undefined)}
+          removeLabel="Remove Quarterly bonus"
+          footer={<Button label="Save" look="main" wide onPress={() => setEditing(undefined)} />}
+        >
+          <Field label="Name in the list" value={name} onChangeText={setName} />
+        </Window>
+      )}
       <Dialog open={asking} title="Save your changes?" text="You changed something here, and it isn’t saved yet." onClose={() => setAsking(false)}>
         <Button label="Save changes" look="main" onPress={() => setAsking(false)} />
         <View>

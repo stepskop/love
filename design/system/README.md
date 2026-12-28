@@ -4,8 +4,8 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 
 1. **One answer first.** Each screen opens with the number people came for. Details follow in rows.
 2. **Color has a job.** `profit` is always green and `loss` is always red-orange. The accent is for actions, and people can change it, so it never means good or bad.
-3. **Reading first, editing second.** Show values as text. Turn them into fields after Edit, with Save and Cancel. Close the form after saving, and mark the line “Saved” for a few seconds. Ask in a dialog before unsaved changes are lost.
-4. **Say it in words.** Every color, stripe and icon has a word next to it. One exception: in the phone’s bottom bar, only the current item shows its word.
+3. **Reading first, editing second.** Show values as text. Fields appear after Edit, in a window over the page with one Save button. Close it after saving, and mark the line “Saved” for a few seconds. Ask in a dialog before unsaved changes are lost.
+4. **Say it in words.** Every color, stripe and icon has a word next to it. Exceptions: in the phone’s bottom bar, only the current item shows its word, and a form’s cross and trash are icons only.
 5. **Works offline**, except in a browser. Never block the screen while something syncs.
 
 ## Writing
@@ -43,7 +43,7 @@ The same on every screen:
 - A card people can rename or change has “Edit” next to its name. It never sits at the bottom of the card.
 - A line without “Edit” or an arrow is only a result, such as “Reaches your bank”.
 - Adding is blue text under the list: “Add tax”, “Add one-time expense”.
-- On desktop the form takes the place of what it changes. On the phone it is a screen of its own.
+- The form opens over the page, never inside the list: a pull-up from the bottom on the phone, as wide as the screen and over the bottom bar, and a narrow window on anything wider. See Form.
 
 ## Space, corners and layout
 
@@ -52,7 +52,7 @@ The same on every screen:
 - Phone: cards `space-16` apart, `space-16` at the sides.
 - The bigger the thing, the rounder: `radius-field`, `radius-row`, `radius-card`. Anything you press to act or choose is a full pill.
 - No shadows and no borders around cards. Lines only between rows.
-- Desktop shows a list with a summary beside it, and a form opens in the place of its line. The phone shows the list, then the form on its own screen.
+- Desktop shows a list with a summary beside it. The phone shows one column. Forms open over both, and the page behind stays where it was.
 - Everything you can tap is at least `size-touch` high, before the 80% on desktop.
 
 ## States
@@ -66,7 +66,7 @@ The same on every screen:
   - Time ranges: a `field` background.
   - Links and text buttons: `accent-text-hover`, or an underline when the accent isn't blue. Removing goes from `loss` to `on-loss-tint`.
   - Checkboxes and colors: a darker edge.
-- An open dropdown on desktop: a `field` background, `radius-field`, a 1px `button-quiet` edge and a tick at the chosen option. It opens at once. Phones show their own list.
+- An open dropdown on desktop: a `field` background, `radius-field`, a 1px `button-quiet` edge and a tick at the chosen option. It opens at once. Phones, Firefox and Safari show their own list.
 - Scroll bars on desktop: 6px wide, round, `control-edge`, and `ink-muted` under the mouse. No track and no arrows. Phones keep their own.
 - Motion: things move smoothly to their new place in about 0.3 seconds. See `Motion.md` for the times and the four places that move.
 
@@ -85,7 +85,7 @@ A blue heart and a €, leaning away from each other: love and money. The files 
 
 ## Icons
 
-Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar, the round Settings button and `calendar` in RangePills. Those need an `aria-label`. No emoji.
+Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar, the round Settings button, `calendar` in RangePills, and `close` and `trash` at the top of a form. Those need an `aria-label`. No emoji.
 
 ## Building with it
 

@@ -92,22 +92,22 @@ test('a price can change from a month on, and yearly expenses are in their month
   await expect(page.getByLabel('Amount in Kč')).toHaveValue('6\u00a0000');
 });
 
-test('the form opens in the list, and asks about unsaved changes', async ({ tab: page, server }) => {
+test('a form asks about unsaved changes', async ({ tab: page, server }) => {
   await open(page, server);
   await add(page, 'Home', 'Rent', '20000');
   await addOnce(page, 'New laptop', '28000', `${year}-04`);
   await row(page, 'Rent').click();
   await fill(page, { 'Amount in Kč': '21000' });
-  await row(page, 'New laptop').click();
+  await click(page, 'Close');
   await answer(page, 'Discard changes');
-  await expect(page.getByRole('heading', { name: 'Editing New laptop' })).toBeVisible();
   await expect(row(page, 'Rent')).toContainText(kc('20 000'));
+  await row(page, 'New laptop').click();
 
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-04`);
-  await click(page, 'Cancel');
+  await click(page, 'Close');
   await expect(page.getByLabel('Month', { exact: true })).toBeHidden();
   await row(page, 'New laptop').click();
-  await click(page, 'Remove');
+  await click(page, 'Remove New laptop');
   await expect(row(page, 'New laptop')).toHaveCount(0);
   await click(page, 'Undo');
   await expect(row(page, 'New laptop')).toBeVisible();
@@ -124,7 +124,7 @@ test('one-time expenses of earlier years are folded', async ({ tab: page, server
   await expect(page.getByText(`${kc('0')} in ${year}`).first()).toBeVisible();
 });
 
-test('on a phone the form is its own screen', async ({ tab: page, server }) => {
+test('on a phone the form is over the list, also after a reload', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server);
   await add(page, 'Everyday', 'Groceries', '7500');
@@ -133,7 +133,6 @@ test('on a phone the form is its own screen', async ({ tab: page, server }) => {
 
   await row(page, 'Groceries').click();
   await expect(page.getByRole('heading', { name: 'Groceries' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add to Home' })).toBeHidden();
   await fill(page, { 'Amount in Kč': '8000' });
   await click(page, 'Back to Expenses');
   await answer(page, 'Save');

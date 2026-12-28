@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { useStackOptions } from '../../features/navigation/stack';
+import { OVER_LIST, useStackOptions } from '../../features/navigation/stack';
 import { TaxesProvider } from '../../features/taxes/TaxesProvider';
 
 /** So that a screen opened directly still has the first one to go back to. */
@@ -11,7 +11,7 @@ export default function Layout() {
     <TaxesProvider>
       <Stack screenOptions={useStackOptions()}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="[item]" />
+        <Stack.Screen name="[item]" options={OVER_LIST} />
         <Stack.Screen name="presets/index" />
         <Stack.Screen name="presets/[preset]" />
       </Stack>

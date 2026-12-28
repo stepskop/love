@@ -1,4 +1,4 @@
-import { Children, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -24,13 +24,8 @@ export const move = (to: number, onEnd?: () => void) =>
 /** Something appears or goes away. */
 export const fade = (to: number) => withTiming(to, { duration: FADE_MS, easing: slowingDown });
 
-/** In a browser, a new view is drawn once before its first move starts. This is how high it is until then. */
-function holdOnWeb(view: unknown, height: string) {
-  if (Platform.OS === 'web' && view) (view as HTMLElement).style.height = height;
-}
-
 /** Styles for a move that the browser does by itself, also while the app is busy. Not used on phones, which do that with `move`. */
-export const movedByBrowser = (property: 'transform' | 'opacity') =>
+export const movedByBrowser = (property: 'transform' | 'opacity' | 'transform, opacity') =>
   ({ transitionProperty: property, transitionDuration: `${MOVE_MS}ms`, transitionTimingFunction: `cubic-bezier(${CURVE.join(', ')})`, willChange: property }) as ViewStyle;
 
 /** A page that appears in a browser from `x` and `y`, which it left `passed` ms ago. The browser moves it by itself. */
@@ -44,6 +39,41 @@ export function appearOnWeb(view: unknown, { x, y }: { x: number; y: number }, p
   for (const one of moves) one.currentTime = passed;
 }
 
+/** The browser moves `view` off the screen, after the app took it away. It moves a copy, which can't be pressed or read out. */
+export function goAwayOnWeb(view: unknown, { sheet, veil }: { sheet: unknown; veil: unknown }, away: Keyframe) {
+  if (Platform.OS !== 'web' || !view) return;
+  const real = view as HTMLElement;
+  const copy = real.cloneNode(true) as HTMLElement;
+  const [from, to] = [real, copy].map((one) => [...one.querySelectorAll<HTMLElement>('*')]) as [HTMLElement[], HTMLElement[]];
+  const over = document.createElement('div');
+  over.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;pointer-events:none';
+  over.setAttribute('aria-hidden', 'true');
+  over.inert = true;
+  over.append(copy);
+  for (const one of to) for (const name of ['id', 'aria-labelledby', 'aria-describedby', 'aria-label', 'role']) one.removeAttribute(name);
+  document.body.append(over);
+  from.forEach((one, i) => {
+    if (one.scrollTop > 0) to[i]!.scrollTop = one.scrollTop;
+    if (one instanceof HTMLSelectElement) (to[i] as HTMLSelectElement).value = one.value;
+  });
+  const timing = { duration: MOVE_MS, easing: `cubic-bezier(${CURVE.join(', ')})`, fill: 'forwards' } as const;
+  const play = (part: unknown, last: Keyframe) => {
+    // Where it is now, which is lower when a finger pulled it.
+    const { transform, opacity } = getComputedStyle(part as HTMLElement);
+    const one = to[from.indexOf(part as HTMLElement)]!;
+    one.style.transition = 'none';
+    return one.animate([{ transform, opacity }, last], timing);
+  };
+  play(veil, { opacity: 0 });
+  play(sheet, away);
+  setTimeout(() => over.remove(), MOVE_MS);
+}
+
+let browserMoved = -Infinity;
+if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => (browserMoved = performance.now()), true);
+/** Whether the browser itself went back or forward just now. A button in the app changes the page first, and the browser follows. */
+export const byGesture = () => Platform.OS === 'web' && performance.now() - browserMoved < 100;
+
 /** A number that moves to `target` whenever that changes, from where it is. It starts there too, unless `from` says otherwise. */
 export function useMoved(target: number, from = target): SharedValue<number> {
   const value = useSharedValue(from);
@@ -56,20 +86,15 @@ export function useMoved(target: number, from = target): SharedValue<number> {
   return value;
 }
 
-/** What a line showed before its form took its place, so that the amount can count from there. */
-const Kept = createContext<{ minor?: number } | undefined>(undefined);
-
 /** The number to show while an amount counts to `to`. */
 export function useCount(to: number): number {
   const calm = useReducedMotion();
-  const kept = useContext(Kept);
-  const now = useRef(kept?.minor ?? to);
+  const now = useRef(to);
   const [shown, setShown] = useState(now.current);
   useLayoutEffect(() => {
     const from = now.current;
     const show = (minor: number) => {
       now.current = minor;
-      if (kept) kept.minor = minor;
       setShown(minor);
     };
     if (from === to || calm) return show(to);
@@ -92,44 +117,36 @@ export function FadeIn({ style, children }: { style?: StyleProp<ViewStyle>; chil
   return <Animated.View style={[style, useAnimatedStyle(() => ({ opacity: seen.value }))]}>{children}</Animated.View>;
 }
 
-interface ResizingProps {
-  /** What is inside. When it changes, the height moves from the old one to the new one. */
-  kind: string;
-  /** Unfolds when it is added. */
-  unfold?: boolean;
-  onHeight?(height: number): void;
+interface UnfoldingProps {
+  /** Whether it was added just now. */
+  unfold: boolean;
+  onHeight(height: number): void;
   children: ReactNode;
 }
 
-/** Takes the height of what is inside, and gets there smoothly when that is replaced by something else. */
-export function Resizing({ kind, unfold = false, onHeight, children }: ResizingProps) {
+/** As high as what is inside. A line that is added gets there smoothly. */
+function Unfolding({ unfold, onHeight, children }: UnfoldingProps) {
   const calm = useReducedMotion();
-  const unfolds = unfold && !calm;
+  const [unfolds] = useState(unfold && !calm);
   const frame = useRef<ComponentRef<typeof View>>(null);
   const inside = useRef<ComponentRef<typeof View>>(null);
-  const known = useRef<number>(undefined);
-  // As high as what is inside, unless it is moving.
   const height = useSharedValue(unfolds ? 0 : AUTO);
   const seen = useSharedValue(unfolds ? 0 : 1);
 
   useLayoutEffect(() => {
-    const from = height.value === AUTO ? known.current : height.value;
-    // A browser would scroll up when the page gets shorter for a moment, while this measures.
-    if (from !== undefined) holdOnWeb(frame.current, `${from}px`);
+    if (!unfolds) return;
+    // In a browser, a new view is drawn once before its first move starts. A browser would also scroll when the page gets longer for a moment.
+    if (Platform.OS === 'web' && frame.current) (frame.current as unknown as HTMLElement).style.height = '0px';
     const to = inside.current!.getBoundingClientRect().height;
-    known.current = to;
     // A screen under another one has no height.
-    if (calm || from === undefined || from === to || to === 0) {
-      holdOnWeb(frame.current, 'auto');
+    if (to === 0) {
       height.value = AUTO;
       seen.value = 1;
       return;
     }
-    seen.value = 0;
     seen.value = fade(1);
-    height.value = from;
     height.value = move(to, () => (height.value = AUTO));
-  }, [kind]);
+  }, []);
 
   const outside = useAnimatedStyle(() => (height.value === AUTO ? { height: 'auto', overflow: 'visible' } : { height: height.value, overflow: 'hidden' }));
   const appearing = useAnimatedStyle(() => ({ opacity: seen.value }));
@@ -137,22 +154,13 @@ export function Resizing({ kind, unfold = false, onHeight, children }: ResizingP
     <Animated.View ref={frame} style={[ROOM, outside]}>
       <Animated.View
         ref={inside}
-        onLayout={({ nativeEvent }) => {
-          known.current = nativeEvent.layout.height;
-          onHeight?.(known.current);
-        }}
+        onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
         style={appearing}
       >
         {children}
       </Animated.View>
     </Animated.View>
   );
-}
-
-/** A line that is replaced by its form, and comes back when the form closes. */
-export function LineOrForm({ form, children }: { form: ReactNode; children: ReactNode }) {
-  const kept = useRef({});
-  return <Resizing kind={form ? 'form' : 'line'}>{form || <Kept.Provider value={kept.current}>{children}</Kept.Provider>}</Resizing>;
 }
 
 const AUTO = -1;
@@ -175,9 +183,9 @@ export function FoldingList({ children }: { children: ReactNode }) {
     gone ? (
       <Closing key={`gone ${key}`} from={heights.current.get(key) ?? 0} onEnd={() => close(key)} />
     ) : (
-      <Resizing key={key} kind="" unfold={started.current} onHeight={(height) => heights.current.set(key, height)}>
+      <Unfolding key={key} unfold={started.current} onHeight={(height) => heights.current.set(key, height)}>
         {lines.get(key)}
-      </Resizing>
+      </Unfolding>
     ),
   );
 }

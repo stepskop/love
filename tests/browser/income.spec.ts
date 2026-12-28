@@ -1,4 +1,6 @@
-import { addItem, addStream, click, expect, answer, dialog, fill, open, row, sampleYear, seed, status, test } from './fixtures';
+import type { Locator } from '@playwright/test';
+
+import { addItem, addStream, answer, click, dialog, expect, fill, form, open, pressOutside, row, sampleYear, seed, status, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -44,21 +46,21 @@ test('an item can be changed, removed and brought back', async ({ tab: page, ser
   await addStream(page, 'Northwind');
   await addItem(page, { name: 'Base pay', amount: '95000' });
   await row(page, 'Base pay').click();
-  await expect(page.getByRole('heading', { name: 'Editing Base pay' })).toBeVisible();
+  await expect(form(page, 'Base pay')).toBeVisible();
   await fill(page, { 'Amount in Kč': '96 500,50' });
   await expect(page.getByText(`${year} preview, ${kc('1 158 006')}`)).toBeVisible(); // Before it is saved.
   await click(page, 'Save');
   await expect(row(page, 'Base pay')).toContainText(kc('96 500,50'));
 
   await row(page, 'Base pay').click();
-  await click(page, 'Remove');
+  await click(page, 'Remove Base pay');
   await expect(page.getByText('Base pay was removed.')).toBeVisible();
   await expect(row(page, 'Base pay')).toHaveCount(0);
   await click(page, 'Undo');
   await expect(row(page, 'Base pay')).toContainText(kc('96 500,50'));
 
   await click(page, 'Edit Northwind');
-  await click(page, 'Remove with its items');
+  await click(page, 'Remove Northwind with its items');
   await expect(row(page, 'Base pay')).toHaveCount(0);
   await click(page, 'Undo');
   await expect(row(page, 'Base pay')).toBeVisible();
@@ -182,16 +184,15 @@ test('a form closes after saving, and its line says so for a moment', async ({ t
   await expect(row(page, 'Base pay')).not.toContainText('Saved');
 
   await row(page, 'Base pay').click();
-  await expect(page.getByText('Unsaved changes')).toBeHidden();
   await fill(page, { 'Amount in Kč': '1' });
-  await expect(page.getByText('Unsaved changes')).toBeVisible();
-  await click(page, 'Cancel');
+  await click(page, 'Close');
+  await answer(page, 'Discard changes');
   await expect(page.getByLabel('Name')).toHaveCount(0);
   await expect(row(page, 'Base pay')).toContainText(kc('95 000'));
   await expect(row(page, 'Base pay')).not.toContainText('Saved');
 });
 
-test('on a wide screen a form takes the place of its line, beside the year', async ({ tab: page, server }) => {
+test('on a wide screen a form is a window over the list, and the year is beside the list', async ({ tab: page, server }) => {
   await open(page, server);
   await addStream(page, 'Northwind');
   await addItem(page, { name: 'Base pay', amount: '95000' });
@@ -212,88 +213,125 @@ test('on a wide screen a form takes the place of its line, beside the year', asy
   await expect(page.getByRole('progressbar', { name: 'Northwind, share of the year' })).toHaveAttribute('aria-valuenow', '82');
   await expect(page.getByRole('img', { name: `Jan ${kc('95 000')}, Feb ${kc('117 000')}` })).toBeVisible();
 
-  const top = async (one: ReturnType<typeof page.getByText>) => (await one.boundingBox())!.y;
+  // Nothing behind it moves, not even the navigation.
+  const places = () => Promise.all([row(page, 'Base pay'), row(page, 'Retainer'), page.getByRole('link', { name: 'Taxes' })].map((one) => one.boundingBox()));
+  const before = await places();
   await row(page, 'Base pay').click();
-  await expect(row(page, 'Base pay')).toHaveCount(0);
-  const form = page.getByRole('heading', { name: 'Editing Base pay' });
-  expect(await top(form)).toBeGreaterThan(await top(page.getByRole('heading', { name: 'Northwind' })));
-  // The lines below are still moving down.
-  await expect(async () => expect(await top(page.getByRole('button', { name: 'Save', exact: true }))).toBeLessThan(await top(row(page, 'Office rental')))).toPass();
-  await expect(page.getByText(`Reaches your bank in ${year}`)).toBeVisible();
-  await click(page, 'Cancel');
+  await expect(form(page, 'Base pay')).toBeVisible();
+  expect(await places()).toEqual(before);
+  const save = (await page.getByRole('button', { name: 'Save', exact: true }).boundingBox())!;
+  expect(save.x + save.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
+  await click(page, 'Close');
+  await expect(page.getByLabel('Name')).toHaveCount(0);
+  expect(await places()).toEqual(before);
 
-  // A new item is in its own stream, and a stream is changed where its name is.
   await page.getByRole('button', { name: 'Add pay or deduction' }).first().click();
-  const lumen = page.getByRole('heading', { name: 'Lumen Studio' });
-  expect(await top(page.getByRole('heading', { name: 'New pay or deduction' }))).toBeLessThan(await top(lumen));
-  await click(page, 'Cancel');
+  await expect(form(page, 'New pay or deduction')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
+  await click(page, 'Close');
   await click(page, 'Edit Lumen Studio');
-  await expect(lumen).toHaveCount(0);
-  expect(await top(page.getByRole('heading', { name: 'Edit income' }))).toBeLessThan(await top(row(page, 'Retainer')));
+  await expect(form(page, 'Edit income')).toBeVisible();
 
-  // Something that is gone has no line.
-  await page.goto(`${server.url}/income?open=gone`);
+  await page.goto(`${server.url}/income/gone`);
   await expect(page.getByText('This was removed, maybe on another device.')).toBeVisible();
+  await click(page, 'Close');
+  await expect(page).toHaveURL(`${server.url}/income`);
   await expect(row(page, 'Base pay')).toBeVisible();
+});
+
+test('a form closes in every usual way, and gives the keyboard back', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await addItem(page, { name: 'Base pay', amount: '95000' });
+  const base = form(page, 'Base pay');
+  await expect(page).toHaveURL(`${server.url}/income`);
+
+  await row(page, 'Base pay').focus();
+  await page.keyboard.press('Enter');
+  await expect(base).toBeVisible();
+  for (let i = 0; i < 14; i++) {
+    await page.keyboard.press('Tab');
+    expect(await base.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(base).toHaveCount(0);
+  await expect(row(page, 'Base pay')).toBeFocused();
+
+  await row(page, 'Base pay').click();
+  await pressOutside(page);
+  await expect(base).toHaveCount(0);
+
+  await row(page, 'Base pay').click();
+  await expect(base).toBeVisible();
+  await page.goBack();
+  await expect(base).toHaveCount(0);
+  await expect(row(page, 'Base pay')).toBeVisible();
+  await expect(page).toHaveURL(`${server.url}/income`);
+});
+
+test('Escape in an open dropdown closes only the dropdown', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await click(page, 'Edit Northwind');
+  const arrives = page.getByLabel('Money arrives');
+  await arrives.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Escape');
+  await expect(form(page, 'Edit income')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(form(page, 'Edit income')).toHaveCount(0);
+});
+
+test('a mistake that isn’t in view is scrolled to', async ({ tab: page, server }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await click(page, 'Add pay or deduction');
+  await fill(page, { 'Amount in Kč': '1' });
+  await page.getByRole('checkbox', { name: /Reaches my bank/ }).scrollIntoViewIfNeeded();
+  await expect(page.getByLabel('Name')).not.toBeInViewport();
+  await click(page, 'Save');
+  await expect(page.getByText('Enter a name')).toBeInViewport({ ratio: 1 });
 });
 
 test('leaving unsaved changes asks what to do with them', async ({ tab: page, server }) => {
   await open(page, server);
   await addStream(page, 'Northwind');
-  await addItem(page, { name: 'Base pay', amount: '95000' });
   await addItem(page, { name: 'Office rental', amount: '8000' });
   const amount = page.getByLabel('Amount in Kč');
 
-  // Another line.
   await row(page, 'Office rental').click();
   await fill(page, { 'Amount in Kč': '9000' });
-  await row(page, 'Base pay').click();
+  await click(page, 'Close');
   await answer(page, 'Keep editing');
   await expect(amount).toHaveValue('9000');
-  await row(page, 'Base pay').click();
+  // Escape opens the question, and then closes only that.
+  await page.keyboard.press('Escape');
   await expect(dialog(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toBeHidden();
   await expect(amount).toHaveValue('9000');
-  await row(page, 'Base pay').click();
+  await pressOutside(page);
   await answer(page, 'Discard changes');
-  await expect(page.getByLabel('Name')).toHaveValue('Base pay');
+  await expect(amount).toHaveCount(0);
   await expect(row(page, 'Office rental')).toContainText(kc('8 000'));
 
-  await fill(page, { 'Amount in Kč': '96000' });
-  await row(page, 'Office rental').click();
-  await answer(page, 'Save');
-  await expect(page.getByLabel('Name')).toHaveValue('Office rental');
-  await expect(row(page, 'Base pay')).toContainText(kc('96 000'));
-
   // Something that can't be saved stays, and says why.
+  await row(page, 'Office rental').click();
   await fill(page, { 'Amount in Kč': 'a lot' });
-  await page.getByRole('link', { name: 'Expenses' }).click();
+  await click(page, 'Close');
   await answer(page, 'Save');
   await expect(page.getByText('Enter a number, such as 72 369,50')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Incomes' })).toBeVisible();
-
-  // Another screen. The form is closed when the person comes back.
   await fill(page, { 'Amount in Kč': '7000' });
-  await page.getByRole('link', { name: 'Expenses' }).click();
+  await click(page, 'Close');
   await answer(page, 'Save');
-  await expect(page.getByRole('heading', { name: 'Expenses' })).toBeVisible();
-  await page.getByRole('link', { name: 'Incomes' }).click();
-  await expect(row(page, 'Office rental')).toContainText(kc('7 000'));
   await expect(amount).toHaveCount(0);
-  await row(page, 'Office rental').click();
-  await fill(page, { 'Amount in Kč': '1' });
-  await page.getByRole('link', { name: 'Taxes' }).click();
-  await answer(page, 'Discard changes');
-  await expect(page.getByRole('heading', { name: 'Taxes', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Incomes' }).click();
   await expect(row(page, 'Office rental')).toContainText(kc('7 000'));
-  await expect(amount).toHaveCount(0);
 
   // Without changes nothing is asked.
   await row(page, 'Office rental').click();
-  await row(page, 'Base pay').click();
-  await expect(page.getByLabel('Name')).toHaveValue('Base pay');
+  await click(page, 'Close');
+  await expect(amount).toHaveCount(0);
 });
 
 test('closing the page with unsaved changes makes the browser ask', async ({ tab: page, server }) => {
@@ -307,7 +345,8 @@ test('closing the page with unsaved changes makes the browser ask', async ({ tab
   expect(question.type()).toBe('beforeunload');
   await question.dismiss();
   await expect(page.getByLabel('Name')).toHaveValue('Base pay');
-  await click(page, 'Cancel');
+  await click(page, 'Close');
+  await answer(page, 'Discard changes');
   let more = 0;
   page.on('dialog', (one) => (more++, one.accept()));
   await page.reload();
@@ -339,24 +378,9 @@ test('on a phone the back button asks about unsaved changes too', async ({ tab: 
   await answer(page, 'Save');
   await expect(list).toBeVisible();
   await expect(row(page, 'Base pay')).toContainText(kc('97 000'));
-
-  // The tab of this screen, and another one.
-  await row(page, 'Base pay').click();
-  await fill(page, { 'Amount in Kč': '98000' });
-  await page.getByRole('link', { name: 'Incomes' }).click();
-  await answer(page, 'Discard changes');
-  await expect(list).toBeVisible();
-  await row(page, 'Base pay').click();
-  await fill(page, { 'Amount in Kč': '98000' });
-  await page.getByRole('link', { name: 'Expenses' }).click();
-  await answer(page, 'Save');
-  await expect(page.getByRole('heading', { name: 'Expenses' })).toBeVisible();
-  await page.getByRole('link', { name: 'Incomes' }).click();
-  await expect(list).toBeVisible();
-  await expect(row(page, 'Base pay')).toContainText(kc('98 000'));
 });
 
-test('on a phone the form is its own screen', async ({ tab: page, server }) => {
+test('on a phone a form is pulled up over the bar, and has its own address', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server);
   await addStream(page, 'Northwind');
@@ -365,7 +389,15 @@ test('on a phone the form is its own screen', async ({ tab: page, server }) => {
 
   await row(page, 'Base pay').click();
   await expect(page.getByRole('heading', { name: 'Base pay' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'New income' })).toBeHidden();
+  const covers = (name: string) =>
+    page.getByRole('link', { name }).evaluate((link) => {
+      const { x, y, width, height } = link.getBoundingClientRect();
+      return !link.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+  expect(await covers('Overview')).toBe(true);
+  const bottomSave = (await page.getByRole('button', { name: 'Save', exact: true }).boundingBox())!;
+  expect(bottomSave.y + bottomSave.height).toBeGreaterThan(PHONE.height - 40);
+  await expect(page.getByText('In thousands of Kč')).toBeAttached();
   const bottom = await page.getByRole('button', { name: 'Add a change' }).boundingBox();
   const next = await page.getByLabel('To', { exact: true }).boundingBox();
   expect(next!.y - bottom!.y).toBeLessThan(120); // No hole in the form.
@@ -374,32 +406,53 @@ test('on a phone the form is its own screen', async ({ tab: page, server }) => {
   await answer(page, 'Save');
   await expect(row(page, 'Base pay')).toContainText(kc('96 000'));
 
-  // The browser's back button, and a form opened from its address.
+  // A form opened from its address has the list behind it.
   await row(page, 'Base pay').click();
-  await expect(page.getByRole('heading', { name: 'Base pay' })).toBeVisible();
+  await expect(page.getByLabel('Amount in Kč')).toBeVisible();
   const address = page.url();
-  await page.goBack();
-  await expect(page.getByRole('button', { name: 'New income' })).toBeVisible();
-  await page.goto(address);
+  await page.reload();
   await expect(page.getByLabel('Amount in Kč')).toHaveValue('96\u00a0000');
+  await expect(row(page, 'Base pay')).toBeVisible();
   await click(page, 'Back to Incomes');
-  await expect(page.getByRole('button', { name: 'New income' })).toBeVisible();
-  await expect(page.getByLabel('Amount in Kč')).toBeHidden();
+  await expect(page.getByLabel('Amount in Kč')).toHaveCount(0);
+  await expect(page).toHaveURL(`${server.url}/income`);
 
-  // The tab at the bottom also goes back to the list. A wider window shows both side by side.
-  await row(page, 'Base pay').click();
-  await page.getByRole('link', { name: 'Incomes' }).click();
-  await expect(page.getByRole('button', { name: 'New income' })).toBeVisible();
+  // What is typed stays when the window gets wider.
   await page.goto(address);
+  await fill(page, { 'Amount in Kč': '97000' });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.getByRole('heading', { name: 'Incomes' })).toBeVisible();
-  await click(page, 'Edit Northwind');
-  await expect(page.getByRole('heading', { name: 'Edit income' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
+  await expect(page.getByLabel('Amount in Kč')).toHaveValue('97000');
   await page.setViewportSize(PHONE);
-  await click(page, 'Back to Incomes');
+  await click(page, 'Save');
+
+  // A short form is only as high as it needs to be.
+  await click(page, 'Edit Northwind');
+  const middle = async (button: Locator) => {
+    const { x, y, width, height } = (await button.boundingBox())!;
+    return { x: x + width / 2, y: y + height / 2 };
+  };
+  const heading = page.getByRole('heading', { name: 'Edit income' });
+  const [cross, name, trash] = await Promise.all([page.getByRole('button', { name: 'Close' }), heading, page.getByRole('button', { name: /^Remove/ })].map(middle));
+  expect(name!.y).toBeGreaterThan(PHONE.height / 3);
+  expect(cross!.x).toBeLessThan(60);
+  expect(name!.x).toBeCloseTo(PHONE.width / 2, 0);
+  expect(trash!.x).toBeGreaterThan(PHONE.width - 60);
+
+  // Wider than a phone it is a window, also over the bottom bar. A pull-up is as wide as the screen.
+  const save = async () => (await page.getByRole('button', { name: 'Save', exact: true }).boundingBox())!;
+  await page.setViewportSize({ width: 480, height: PHONE.height });
+  await expect.poll(async () => (await save()).width).toBeGreaterThan(440);
+  expect((await save()).y).toBeGreaterThan(PHONE.height - 100);
+  await page.setViewportSize({ width: 850, height: PHONE.height });
+  await expect.poll(async () => (await save()).y).toBeLessThan(PHONE.height - 200);
+  expect((await middle(heading)).x).toBeCloseTo(425, 0);
+  await expect(page.getByRole('link', { name: 'Overview' })).toBeAttached();
+  await page.setViewportSize(PHONE);
+  await click(page, 'Close');
 
   await row(page, 'Base pay').click();
-  await click(page, 'Remove');
+  await click(page, 'Remove Base pay');
   await click(page, 'Undo');
   await expect(row(page, 'Base pay')).toBeVisible();
 });
@@ -430,9 +483,9 @@ test('says when a removal was not saved', async ({ tab: page, server }) => {
   await addItem(page, { name: 'Office rental', amount: '8000' });
   await row(page, 'Office rental').click();
   await server.stop();
-  await click(page, 'Remove');
+  await click(page, 'Remove Office rental');
   await expect(page.getByText('This was not removed. There is no connection to the server.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Editing Office rental' })).toBeVisible();
+  await expect(form(page, 'Office rental')).toBeVisible();
 });
 
 test('opens by itself when the server comes back', async ({ tab: page, server }) => {
@@ -524,7 +577,7 @@ test('an unknown address says so', async ({ tab: page, server }) => {
   await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
 });
 
-test('pressing another line while a form is saving opens it after that, without a question', async ({ tab: page, server }) => {
+test('closing a form while it saves waits for that, without a question', async ({ tab: page, server }) => {
   await seed(server, sampleYear(year));
   await page.goto(`${server.url}/income`);
   await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
@@ -537,10 +590,11 @@ test('pressing another line while a form is saving opens it after that, without 
   await row(page, 'Base pay').click();
   await fill(page, { Name: 'Salary' });
   await click(page, 'Save');
-  await row(page, 'Office rental').click();
+  await click(page, 'Close');
   await expect(page.getByText('Save your changes?')).toHaveCount(0);
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Salary');
   finish();
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Office rental');
+  await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
   await expect(row(page, 'Salary')).toBeVisible();
   await expect(page.getByText('Save your changes?')).toHaveCount(0);
 });

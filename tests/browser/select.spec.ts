@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { expect, row, sampleYear, seed, test } from './fixtures';
+import { expect, form, row, sampleYear, seed, test } from './fixtures';
 
 const now = new Date();
 const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
@@ -51,7 +51,7 @@ test.describe('the list for Firefox and Safari', () => {
     await from.click(); // Closes it again.
     await expect(list).toHaveCount(0);
     await from.click();
-    await page.getByText('Editing Base pay').click();
+    await form(page, 'Base pay').getByRole('heading', { name: 'Base pay' }).click();
     await expect(list).toHaveCount(0);
     await expect(from).toHaveValue(`${year}-01`);
     await from.click();
@@ -80,6 +80,6 @@ test.describe('the list for Firefox and Safari', () => {
     await page.keyboard.press('Escape');
     await expect(list).toHaveCount(0);
     await expect(from).toHaveValue(`${year}-03`);
-    await expect(page.getByText('Editing Base pay')).toBeVisible();
+    await expect(form(page, 'Base pay')).toBeVisible();
   });
 });

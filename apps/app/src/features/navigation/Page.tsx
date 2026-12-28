@@ -1,4 +1,4 @@
-import { useIsFocused, usePathname } from 'expo-router';
+import { useIsFocused, useNavigation, usePathname, useSegments } from 'expo-router';
 import { useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
-import { appearOnWeb, fade, makeStyles, move, MOVE_MS, size, space, Text, useTheme } from '../../ui';
+import { appearOnWeb, byGesture, fade, makeStyles, move, MOVE_MS, size, space, Text, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { TopNav } from './TopNav';
 
@@ -42,6 +42,7 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   const styles = useStyles();
   const { wide } = useTheme();
   const focused = useIsFocused();
+  const behind = useBehindForm(focused);
   const { top } = useSafeAreaInsets();
   const status = useStatus();
   const appearing = useAppearing(focused);
@@ -49,7 +50,7 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={[styles.fill, ROOM_FOR_BAR]} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[16] }]} keyboardShouldPersistTaps="handled">
         {/* The screens under this one are still there, and would have it too. */}
-        {wide && focused && <TopNav />}
+        {wide && (focused || behind) && <TopNav />}
         <Animated.View {...appearing}>
           {above}
           {title !== undefined && (
@@ -71,6 +72,13 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
       </ScrollView>
     </KeyboardAvoidingView>
   );
+}
+
+/** Whether only a form is over this page, so it can still be seen. */
+function useBehindForm(focused: boolean) {
+  const navigation = useNavigation();
+  const [, screen] = useSegments() as string[];
+  return !focused && screen === '[item]' && navigation.getParent()?.isFocused() === true;
 }
 
 /**
@@ -116,11 +124,6 @@ function comesFrom(before: string, path: string, width: number) {
   if (path.startsWith(`${before}/`)) return { x: width, y: 0 };
   if (before.startsWith(`${path}/`)) return { x: -width * BEHIND, y: 0 };
 }
-
-let browserMoved = -Infinity;
-if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => (browserMoved = performance.now()), true);
-/** Whether the browser itself went back or forward just now. A button in the app changes the page first, and the browser follows. */
-const byGesture = () => Platform.OS === 'web' && performance.now() - browserMoved < 100;
 
 const useStyles = makeStyles(({ colors, wide, scale }) => ({
   fill: { flex: 1, backgroundColor: colors.page },

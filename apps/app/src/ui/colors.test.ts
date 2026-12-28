@@ -41,7 +41,8 @@ describe('colors', () => {
 
   test.each(every)('%s %s: only real colors, and all text can be read', (mode, accent) => {
     const colors = colorsFor(mode, accent);
-    for (const color of Object.values(colors)) expect(color).toMatch(/^#[0-9A-F]{6}$/);
+    // Only the veil lets through what is under it.
+    for (const [name, color] of Object.entries(colors)) expect(color).toMatch(name === 'veil' ? /^rgba\(\d+, \d+, \d+, 0\.\d+\)$/ : /^#[0-9A-F]{6}$/);
     const hard = TEXT_ON.flatMap(([text, backgrounds]) =>
       backgrounds
         .map((on) => ({ pair: `${text} on ${on}`, contrast: contrast(colors[text], colors[on]) }))

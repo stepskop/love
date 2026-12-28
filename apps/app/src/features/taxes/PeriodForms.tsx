@@ -2,8 +2,7 @@ import { addMonths, formatAmount, parseMoney, type Month, type TaxSetup } from '
 import { useState } from 'react';
 
 import { Field, Text } from '../../ui';
-import { FormButtons } from '../items/FormButtons';
-import { FormCard } from '../items/FormCard';
+import { FormWindow } from '../items/FormWindow';
 import { CURRENCY, monthName } from '../items/items';
 import { MonthSelect } from '../items/MonthSelect';
 import { useDraft } from '../items/useDraft';
@@ -43,33 +42,24 @@ export function StartForm({ setup, from: start, year, taken, title, onSave, onRe
   };
   const right = Object.values(wrong).every((one) => one === undefined);
   const next = setup && { ...setup, name: name.trim(), yearlyIncomeLimit: none ? undefined : minor };
-  const { busy, tried, problem, save, remove, cancel } = useSaving({ unsaved, save: right ? () => onSave(from, next) : undefined, onClose });
+  const form = useSaving({ unsaved, save: right ? () => onSave(from, next) : undefined, onClose });
   return (
-    <FormCard title={title}>
+    <FormWindow small title={title} form={form} remove={setup ? 'Remove these taxes' : 'Remove this period'} onRemove={() => form.remove(onRemove)}>
       {setup && (
         <>
-          <Field label="Name" value={name} onChangeText={(name) => change({ name })} error={tried ? wrong.name : undefined} />
+          <Field label="Name" value={name} onChangeText={(name) => change({ name })} error={form.tried ? wrong.name : undefined} />
           <Field
             label="Yearly income limit in Kč"
             kind="amount"
             value={limit}
             onChangeText={(limit) => change({ limit })}
             hint="Leave it empty when there is no limit."
-            error={tried ? wrong.limit : undefined}
+            error={form.tried ? wrong.limit : undefined}
           />
         </>
       )}
       <MonthSelect label="From" value={from} year={year} onChange={(from) => change({ from })} hint="Months before keep the taxes they had." error={wrong.from} />
-      <FormButtons
-        problem={problem}
-        unsaved={unsaved}
-        busy={busy}
-        onSave={save}
-        onCancel={cancel}
-        remove={setup ? 'Remove these taxes' : 'Remove this period'}
-        onRemove={() => remove(onRemove)}
-      />
-    </FormCard>
+    </FormWindow>
   );
 }
 
@@ -83,12 +73,11 @@ export function NewRatesForm({ name, year, taken, title, onAdd, onClose }: FormP
   const [from, setFrom] = useState(first);
   const clash = taken.includes(from);
   const unsaved = from !== first;
-  const { busy, problem, save, cancel } = useSaving({ unsaved, save: clash ? undefined : () => onAdd(from), onClose });
+  const form = useSaving({ unsaved, save: clash ? undefined : () => onAdd(from), onClose });
   return (
-    <FormCard title={title}>
+    <FormWindow small title={title} form={form} save="Add new rates">
       <Text color="inkSoft">It starts as a copy of {name}. Then change only the numbers that are new.</Text>
       <MonthSelect label="From" value={from} year={year} onChange={setFrom} hint="Months before keep the taxes they had." error={clash ? takenIn(from) : undefined} />
-      <FormButtons problem={problem} unsaved={unsaved} save="Add new rates" busy={busy} onSave={save} onCancel={cancel} />
-    </FormCard>
+    </FormWindow>
   );
 }

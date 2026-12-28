@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Button, Dialog, useTheme } from '../../ui';
@@ -31,6 +31,16 @@ interface Forms {
 
 const Context = createContext<Forms | undefined>(undefined);
 
+/** The question about unsaved changes, and how a window says that it shows it. */
+const Question = createContext<{ question: ReactNode; showIn(): () => void }>({ question: null, showIn: () => () => {} });
+
+/** For a window with a form. The question belongs in it, because an iPhone can't open one from the page behind it. */
+export function useQuestion(): ReactNode {
+  const { question, showIn } = useContext(Question);
+  useEffect(showIn, [showIn]);
+  return question;
+}
+
 export function useFormsContext(): Forms {
   const forms = useContext(Context);
   if (!forms) throw new Error('This is outside of FormsProvider.');
@@ -41,7 +51,7 @@ const SAVED_FOR_MS = 4_000;
 
 /** Knows what isn't saved yet, asks about it before it would be lost, and remembers what was just saved. */
 export function FormsProvider({ children }: { children: ReactNode }) {
-  const { wide } = useTheme();
+  const { phone } = useTheme();
   const unsaved = useRef(new Set<UnsavedForm>());
   const [leaving, setLeaving] = useState<{ go: () => void; closing: boolean; forms: UnsavedForm[] }>();
   const [busy, setBusy] = useState(false);
@@ -69,6 +79,11 @@ export function FormsProvider({ children }: { children: ReactNode }) {
     setSaved(key);
     timer.current = setTimeout(() => setSaved(undefined), SAVED_FOR_MS);
   }, []);
+  const [windows, setWindows] = useState(0);
+  const showIn = useCallback(() => {
+    setWindows((count) => count + 1);
+    return () => setWindows((count) => count - 1);
+  }, []);
   const forms = useMemo(() => ({ leave, add, saved, showSaved }), [saved]);
 
   const go = async (save: boolean) => {
@@ -88,16 +103,21 @@ export function FormsProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const question = (
+    <Dialog open={leaving !== undefined} title="Save your changes?" text="You changed something here, and it isn’t saved yet." onClose={() => setLeaving(undefined)}>
+      <Button label="Save" look="main" wide={phone} disabled={busy} onPress={() => void go(true)} />
+      <Button label="Discard changes" wide={phone} disabled={busy} onPress={() => void go(false)} />
+      <View>
+        <Button label="Keep editing" look="text" wide={phone} disabled={busy} onPress={() => setLeaving(undefined)} />
+      </View>
+    </Dialog>
+  );
   return (
     <Context.Provider value={forms}>
-      {children}
-      <Dialog open={leaving !== undefined} title="Save your changes?" text="You changed something here, and it isn’t saved yet." onClose={() => setLeaving(undefined)}>
-        <Button label="Save" look="main" wide={!wide} disabled={busy} onPress={() => void go(true)} />
-        <Button label="Discard changes" wide={!wide} disabled={busy} onPress={() => void go(false)} />
-        <View>
-          <Button label="Keep editing" look="text" wide={!wide} disabled={busy} onPress={() => setLeaving(undefined)} />
-        </View>
-      </Dialog>
+      <Question.Provider value={{ question, showIn }}>
+        {children}
+        {windows === 0 && question}
+      </Question.Provider>
     </Context.Provider>
   );
 }

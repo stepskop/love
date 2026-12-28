@@ -1,8 +1,7 @@
 import { useState } from 'react';
 
 import { Field, Select } from '../../ui';
-import { FormButtons } from '../items/FormButtons';
-import { FormCard } from '../items/FormCard';
+import { FormWindow } from '../items/FormWindow';
 import { useSaving } from '../items/useSaving';
 import type { StreamFields } from './IncomeProvider';
 import { delayName, DELAYS, type Stream } from './income';
@@ -21,18 +20,18 @@ export function StreamForm({ stream, onSave, onRemove, onClose }: StreamFormProp
   const unsaved = name !== (stream?.name ?? '') || paidAfter !== (stream?.paidAfter ?? 0);
   // Only what was changed, so that an edit from another device to the other one is kept.
   const fields = { ...(name.trim() !== stream?.name && { name: name.trim() }), ...(paidAfter !== stream?.paidAfter && { paidAfter }) };
-  const { busy, tried, problem, save, remove, cancel } = useSaving({ unsaved, save: name.trim() === '' ? undefined : () => onSave(fields), onClose });
+  const form = useSaving({ unsaved, save: name.trim() === '' ? undefined : () => onSave(fields), onClose });
 
   return (
-    <FormCard title={stream ? 'Edit income' : 'New income'}>
+    <FormWindow small title={stream ? 'Edit income' : 'New income'} form={form} remove={stream && `Remove ${stream.name} with its items`} onRemove={onRemove && (() => form.remove(onRemove))}>
       <Field
         label="Name"
         value={name}
         onChangeText={setName}
         hint="A client or a job. Its pay, bonuses and deductions are items inside it."
-        error={tried && !name.trim() ? 'Enter a name' : undefined}
+        error={form.tried && !name.trim() ? 'Enter a name' : undefined}
         autoFocus={!stream}
-        onSubmit={save}
+        onSubmit={form.save}
       />
       <Select
         label="Money arrives"
@@ -41,7 +40,6 @@ export function StreamForm({ stream, onSave, onRemove, onClose }: StreamFormProp
         onChange={(value) => setPaidAfter(Number(value))}
         hint="Counted from the month of the invoice. Free money and taxes use the month the money arrives."
       />
-      <FormButtons problem={problem} unsaved={unsaved} busy={busy} onSave={save} onCancel={cancel} remove="Remove with its items" onRemove={onRemove && (() => remove(onRemove))} />
-    </FormCard>
+    </FormWindow>
   );
 }
