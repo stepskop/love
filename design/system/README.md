@@ -52,7 +52,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 
 ## Logo
 
-A blue heart and a €, leaning away from each other: love and money. The files are in `assets/Logo` of the design system on claude.ai. The app’s own drawings are in `design/icon/`, one for each use, and the PNG files in `apps/app/assets/` are made from them.
+A blue heart and a €, leaning away from each other: love and money. The files are in `assets/Logo` of the design system on claude.ai. The app’s own drawings are in `design/icon/`, one for each use: iPhone, iPhone tinted, three layers for Android, one without a background for browser tabs, whose colors follow light and dark mode (`browser.svg`), and a flat one on black for browsers that can’t show it (`small.svg`). The files in `apps/app/assets/` and `apps/app/public/` are made from them. The corners are square because the phone cuts the shape itself.
 
 - **App icon:** `app-icon.svg`, glass on black. This is the default look on phones and desktop.
 - **Symbol:** the heart and € without a background. Use `symbol-on-light.svg` on `card` and `page` in light mode, and `symbol-on-dark.svg` in dark mode.
