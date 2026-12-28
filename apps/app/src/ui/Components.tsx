@@ -1,0 +1,259 @@
+import type { Money } from '@love/core';
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+
+import {
+  Amount,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  ChoiceCard,
+  ColorPicker,
+  Field,
+  FilterPills,
+  FormulaChip,
+  Icon,
+  ListRow,
+  makeStyles,
+  Note,
+  PickRow,
+  Progress,
+  Select,
+  size,
+  space,
+  SplitBar,
+  TabSwitch,
+  Text,
+  useAppearance,
+  type Appearance,
+  type IconName,
+} from './index';
+
+const czk = (whole: number): Money => ({ minor: whole * 100, currency: 'CZK' });
+const eur = (whole: number): Money => ({ minor: whole * 100, currency: 'EUR' });
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June'].map((name, i) => ({ value: `2028-0${i + 1}`, label: `${name} 2028` }));
+const ICONS: IconName[] = ['overview', 'income', 'spending', 'investments', 'more', 'device', 'server'];
+
+/** Every component on one page. Not a part of the app that people see. All names and amounts are made up. */
+export function Components() {
+  const styles = useStyles();
+  const { appearance, setAppearance } = useAppearance();
+  const [repeats, setRepeats] = useState('quarterly');
+  const [range, setRange] = useState('year');
+  const [month, setMonth] = useState('2028-01');
+  const [name, setName] = useState('Quarterly bonus');
+  const [goal, setGoal] = useState('100 000');
+  const [server, setServer] = useState('love.example.com');
+  const [formula, setFormula] = useState('base * 3 * target');
+  const [reaches, setReaches] = useState(true);
+  const [listed, setListed] = useState(false);
+  const [picked, setPicked] = useState('bonus');
+  const [presses, setPresses] = useState(0);
+  const press = () => setPresses(presses + 1);
+
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.page}>
+      <Text type="title">Components</Text>
+
+      <View style={styles.columns}>
+        <View style={styles.column}>
+          <Card title="Appearance">
+            <TabSwitch<Appearance['mode']>
+              label="Theme"
+              value={appearance.mode}
+              options={[
+                { value: 'system', label: 'System' },
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+              ]}
+              onChange={(mode) => setAppearance({ ...appearance, mode })}
+            />
+            <ColorPicker value={appearance.accent} onChange={(accent) => setAppearance({ ...appearance, accent })} />
+            <Text type="small" color="inkMuted">
+              Profit stays green and losses red-orange in every color.
+            </Text>
+          </Card>
+
+          <Card title="Buttons">
+            <View style={styles.line}>
+              <Button label="Issue in Fakturoid" look="main" onPress={press} />
+              <Button label="Cancel" onPress={press} />
+              <Button label="Switched off" look="main" disabled onPress={press} />
+            </View>
+            <View style={styles.line}>
+              <Button label="Add income" look="text" onPress={press} />
+              <Button label="Remove" look="remove" onPress={press} />
+              <Button label="New setup" look="outline" onPress={press} />
+            </View>
+            <Button label="New stream" look="main" wide onPress={press} />
+            <Text type="small" color="inkMuted">
+              Pressed {presses} times
+            </Text>
+          </Card>
+
+          <Card title="Fields">
+            <Field label="Name" value={name} onChangeText={setName} />
+            <Field label="Goal, €" kind="amount" value={goal} onChangeText={setGoal} />
+            <Field
+              label="Server address"
+              value={server}
+              onChangeText={setServer}
+              error={server.startsWith('https://') ? undefined : 'Start with https://'}
+            />
+            <View style={styles.tight}>
+              <Field label="Formula" kind="formula" value={formula} onChangeText={setFormula} hint="Use + − * / and brackets." />
+              <View style={styles.line}>
+                {['base', 'target', 'performance'].map((key) => (
+                  <FormulaChip key={key} name={key} onPress={() => setFormula(`${formula} ${key}`)} />
+                ))}
+              </View>
+            </View>
+            <Field label="Yearly income limit, Kč" kind="amount" value="" placeholder="No limit" onChangeText={() => {}} />
+            <Field label="Move, Kč" kind="amount" value="103 000" disabled onChangeText={() => {}} />
+            <Select label="To" value={month} options={MONTHS} onChange={setMonth} />
+          </Card>
+
+          <Card title="Choices">
+            <TabSwitch
+              label="Repeats"
+              value={repeats}
+              options={[
+                { value: 'monthly', label: 'Monthly' },
+                { value: 'quarterly', label: 'Quarterly' },
+                { value: 'once', label: 'Once' },
+              ]}
+              onChange={setRepeats}
+            />
+            <FilterPills
+              label="Range"
+              value={range}
+              options={[
+                { value: 'half', label: '6 months' },
+                { value: 'year', label: '2027' },
+                { value: 'three', label: '3 years' },
+                { value: 'five', label: '5 years' },
+                { value: 'ten', label: '10 years' },
+              ]}
+              onChange={setRange}
+            />
+            <Checkbox
+              label="Reaches my bank account"
+              explanation="Turn off for items that are only on the invoice, like office rental."
+              checked={reaches}
+              onChange={setReaches}
+            />
+            <Checkbox label="Reaches my bank" checked={listed} onChange={setListed} />
+          </Card>
+        </View>
+
+        <View style={styles.column}>
+          <Card>
+            <Text color="inkSoft">Free money at the end of January</Text>
+            <Amount type="amountHero" money={czk(72_369)} color="profit" />
+            <Amount type="amountLarge" money={eur(12_345)} />
+            <Amount type="amount" money={czk(131_500)} />
+            <View style={styles.line}>
+              <Amount money={eur(1_200)} sign color="profit" />
+              <Amount money={eur(-1_200)} sign color="loss" />
+            </View>
+          </Card>
+
+          <Card title="Rows">
+            <View>
+              <ListRow name="Invoiced">
+                <Amount money={czk(153_500)} />
+              </ListRow>
+              <ListRow name="Taxes">
+                <Amount money={czk(-9_661)} />
+              </ListRow>
+              <ListRow name="A client with a very long name that needs two lines" detail="Due 8 Jan">
+                <Amount money={czk(15_000)} />
+              </ListRow>
+            </View>
+            <View>
+              <PickRow name="Base pay" detail="Every month" picked={picked === 'base'} onPress={() => setPicked('base')}>
+                <Amount money={czk(95_000)} />
+              </PickRow>
+              <PickRow name="Quarterly bonus" detail="Jan, Apr, Jul, Oct, formula" picked={picked === 'bonus'} onPress={() => setPicked('bonus')}>
+                <Amount money={czk(28_500)} />
+              </PickRow>
+            </View>
+          </Card>
+
+          <Card title="Bars and notes">
+            <View style={styles.tight}>
+              <View style={styles.between}>
+                <Text>Home</Text>
+                <Text type="bodyStrong">51%</Text>
+              </View>
+              <Progress label="Home" value={0.51} />
+            </View>
+            <View style={styles.tight}>
+              <View style={styles.between}>
+                <Text>Yearly limit</Text>
+                <Text type="bodyStrong" color="loss">
+                  12 000 Kč over the limit
+                </Text>
+              </View>
+              <Progress label="Yearly limit" value={1.01} />
+            </View>
+            <SplitBar
+              parts={[
+                { name: 'First fund 60%', share: 60, color: 'chartIncome' },
+                { name: 'Second fund 25%', share: 25, color: 'chartSecond' },
+                { name: 'Third fund 15%', share: 15, color: 'chartInvesting' },
+              ]}
+            />
+            <Note>Your free money runs out. Cut spending, or pause investing.</Note>
+            <Badge>In use</Badge>
+          </Card>
+
+          <Card title="Type and icons">
+            <Text type="subheading">Shared values</Text>
+            <Text>Reaches your bank</Text>
+            <Text type="small" color="inkMuted">
+              Every month, formula
+            </Text>
+            <Text type="formula">base * 3 * target</Text>
+            <View style={styles.line}>
+              {ICONS.map((icon) => (
+                <View key={icon} style={styles.icon}>
+                  <Icon name={icon} color="inkSoft" />
+                  <Text type="caption" color="inkSoft">
+                    {icon}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+
+          <ChoiceCard icon="device" name="Only on this device" detail="No account, no internet needed." on onPress={press} />
+          <ChoiceCard icon="server" name="On this device and a server" detail="Syncs your computer and phone. Still works offline." onPress={press} />
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+const useStyles = makeStyles(({ colors, wide }) => {
+  const gap = wide ? space[20] : space[16];
+  return {
+    scroll: { flex: 1, backgroundColor: colors.page },
+    page: {
+      width: '100%',
+      maxWidth: wide ? size.page : size.phone,
+      alignSelf: 'center',
+      paddingHorizontal: wide ? space[20] : space[16],
+      paddingTop: wide ? space[32] : 64,
+      paddingBottom: space[56],
+      gap,
+    },
+    columns: { flexDirection: wide ? 'row' : 'column', gap },
+    column: { gap, ...(wide && { flex: 1 }) },
+    line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[12] },
+    between: { flexDirection: 'row', justifyContent: 'space-between', gap: space[12] },
+    tight: { gap: space[8] },
+    icon: { alignItems: 'center', gap: space[4] },
+  };
+});

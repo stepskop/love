@@ -1,0 +1,53 @@
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { fontFamily } from './fonts';
+import { Text } from './Text';
+import { makeStyles } from './theme';
+import { radius, space } from './tokens';
+
+/** Holds one subject. Never put a card in a card. */
+export function Card({ title, children }: { title?: string; children: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.card}>
+      {title !== undefined && <Text type="heading">{title}</Text>}
+      {children}
+    </View>
+  );
+}
+
+/** A warning that needs a decision, inside the card it is about. Only for money problems. */
+export function Note({ children }: { children: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.note} role="alert">
+      <Text color="onLossTint">{children}</Text>
+    </View>
+  );
+}
+
+/** Marks the one item that is active: "In use". Not for statuses in a list. */
+export function Badge({ children }: { children: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.badge}>
+      <Text type="small" color="onAccent" style={styles.badgeText}>
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+const useStyles = makeStyles(({ colors, wide }) => ({
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radius.card,
+    paddingVertical: wide ? space[28] : space[20],
+    paddingHorizontal: wide ? space[28] : space[16],
+    gap: space[20],
+  },
+  note: { padding: space[14], borderRadius: radius.field, backgroundColor: colors.lossTint },
+  badge: { alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 10, borderRadius: radius.field, backgroundColor: colors.accent },
+  badgeText: { fontFamily: fontFamily[600] },
+}));

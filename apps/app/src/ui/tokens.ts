@@ -1,0 +1,400 @@
+// Generated from design/system by npm run generate. Do not edit.
+
+/** "{accent}" means the same color as `accent`. */
+export const colorTokens = {
+  "light": {
+    "page": "#F3F5F3",
+    "card": "#FFFFFF",
+    "field": "#EEF2EF",
+    "buttonQuiet": "#DDE4DF",
+    "line": "#E8ECE9",
+    "controlEdge": "#8A968F",
+    "ink": "#14201B",
+    "inkSoft": "#4C5A53",
+    "inkMuted": "#56635C",
+    "onInk": "{card}",
+    "accent": "#0A7A55",
+    "onAccent": "#FFFFFF",
+    "accentText": "#0A6B4B",
+    "accentTextHover": "#074D36",
+    "accentTint": "#E4EFE9",
+    "profit": "#0A6B4B",
+    "loss": "#A33A14",
+    "lossFill": "#C2491D",
+    "lossTint": "#FBEDE6",
+    "onLossTint": "#7A2C10",
+    "chartIncome": "{accent}",
+    "chartSpending": "#8A968F",
+    "chartOnce": "#A86A00",
+    "chartInvesting": "#2B6CB0",
+    "chartStripe": "#6F7F76",
+    "chartBand": "#5FAE90",
+    "chartSecond": "#8CC4AD"
+  },
+  "dark": {
+    "page": "#111112",
+    "card": "#1C1C1E",
+    "field": "#2C2C2F",
+    "buttonQuiet": "#343437",
+    "line": "#303033",
+    "controlEdge": "#7E7E83",
+    "ink": "#F2F2F3",
+    "inkSoft": "#B8B8BC",
+    "inkMuted": "#A3A3A8",
+    "onInk": "{card}",
+    "accent": "#3FB98E",
+    "onAccent": "#1C1C1E",
+    "accentText": "#5CC9A0",
+    "accentTextHover": "#8ADDBD",
+    "accentTint": "#323235",
+    "profit": "#5CC9A0",
+    "loss": "#F08F6A",
+    "lossFill": "#E06A3E",
+    "lossTint": "#3A2118",
+    "onLossTint": "#F5B79E",
+    "chartIncome": "{accent}",
+    "chartSpending": "#7E7E83",
+    "chartOnce": "#E0A23A",
+    "chartInvesting": "#5E9FE0",
+    "chartStripe": "#919196",
+    "chartBand": "#2A7A5F",
+    "chartSecond": "#6E6E73"
+  }
+} as const;
+
+/** The colors that each accent replaces. Green is the default and replaces nothing. */
+export const accentTokens = {
+  "green": {
+    "light": {},
+    "dark": {}
+  },
+  "ink": {
+    "light": {
+      "accent": "#18181B",
+      "accentText": "#18181B",
+      "chartBand": "#BDBDC4",
+      "accentTint": "#E9E9EC"
+    },
+    "dark": {
+      "accent": "#F2F2F3",
+      "accentText": "#F2F2F3",
+      "chartBand": "#6A6A71",
+      "accentTint": "#323235"
+    }
+  },
+  "blue": {
+    "light": {
+      "accent": "#1F5FD0",
+      "accentText": "#1F5FD0",
+      "chartBand": "#9DBDF2",
+      "accentTint": "#E3ECFC"
+    },
+    "dark": {
+      "accent": "#6EA3FF",
+      "accentText": "#6EA3FF",
+      "chartBand": "#34568F",
+      "accentTint": "#25324A"
+    }
+  },
+  "violet": {
+    "light": {
+      "accent": "#6B3FD4",
+      "accentText": "#6B3FD4",
+      "chartBand": "#C0ABF2",
+      "accentTint": "#EDE7FB"
+    },
+    "dark": {
+      "accent": "#A98BFF",
+      "accentText": "#A98BFF",
+      "chartBand": "#5B4896",
+      "accentTint": "#332B4B"
+    }
+  },
+  "raspberry": {
+    "light": {
+      "accent": "#B5206F",
+      "accentText": "#B5206F",
+      "chartBand": "#EAA6C9",
+      "accentTint": "#FAE6F0"
+    },
+    "dark": {
+      "accent": "#F07AB2",
+      "accentText": "#F07AB2",
+      "chartBand": "#8A3F66",
+      "accentTint": "#43283A"
+    }
+  },
+  "indigo": {
+    "light": {
+      "accent": "#4338CA",
+      "accentText": "#4338CA",
+      "chartBand": "#B1ACF0",
+      "accentTint": "#E8E6FB"
+    },
+    "dark": {
+      "accent": "#8F8CFF",
+      "accentText": "#8F8CFF",
+      "chartBand": "#4A4796",
+      "accentTint": "#2C2B4A"
+    }
+  },
+  "sky": {
+    "light": {
+      "accent": "#0B6FA4",
+      "accentText": "#0B6FA4",
+      "chartBand": "#92CBE8",
+      "accentTint": "#DFF0F9"
+    },
+    "dark": {
+      "accent": "#5CC4F5",
+      "accentText": "#5CC4F5",
+      "chartBand": "#2A6785",
+      "accentTint": "#203845"
+    }
+  },
+  "steel": {
+    "light": {
+      "accent": "#44607F",
+      "accentText": "#44607F",
+      "chartBand": "#B0C0D2",
+      "accentTint": "#E6ECF2"
+    },
+    "dark": {
+      "accent": "#A3BAD6",
+      "accentText": "#A3BAD6",
+      "chartBand": "#50647D",
+      "accentTint": "#2E3742"
+    }
+  },
+  "plum": {
+    "light": {
+      "accent": "#7A3E75",
+      "accentText": "#7A3E75",
+      "chartBand": "#D3AFD0",
+      "accentTint": "#F4E9F3"
+    },
+    "dark": {
+      "accent": "#D39ACD",
+      "accentText": "#D39ACD",
+      "chartBand": "#75496F",
+      "accentTint": "#3D2B3B"
+    }
+  },
+  "fuchsia": {
+    "light": {
+      "accent": "#A81BB8",
+      "accentText": "#A81BB8",
+      "chartBand": "#E6A4EE",
+      "accentTint": "#F9E5FB"
+    },
+    "dark": {
+      "accent": "#EC82F7",
+      "accentText": "#EC82F7",
+      "chartBand": "#87418F",
+      "accentTint": "#42264A"
+    }
+  },
+  "yellow": {
+    "light": {
+      "accent": "#F2BC0C",
+      "accentText": "#18181B",
+      "chartBand": "#957312",
+      "accentTint": "#FDF5D9",
+      "onAccent": "#18181B"
+    },
+    "dark": {
+      "accent": "#FFD233",
+      "accentText": "#FFD233",
+      "chartBand": "#84701F",
+      "accentTint": "#3C3620",
+      "onAccent": "#1C1C1E"
+    }
+  }
+} as const;
+
+export const textTokens = {
+  "amountHero": {
+    "family": "sans",
+    "weight": 700,
+    "fontSize": 52,
+    "lineHeight": 57,
+    "letterSpacing": -1.04
+  },
+  "amountLarge": {
+    "family": "sans",
+    "weight": 700,
+    "fontSize": 44,
+    "lineHeight": 51,
+    "letterSpacing": -0.88
+  },
+  "amount": {
+    "family": "sans",
+    "weight": 700,
+    "fontSize": 28,
+    "lineHeight": 34,
+    "letterSpacing": 0
+  },
+  "title": {
+    "family": "sans",
+    "weight": 700,
+    "fontSize": 36,
+    "lineHeight": 41,
+    "letterSpacing": -0.54
+  },
+  "heading": {
+    "family": "sans",
+    "weight": 700,
+    "fontSize": 20,
+    "lineHeight": 26,
+    "letterSpacing": 0
+  },
+  "subheading": {
+    "family": "sans",
+    "weight": 700,
+    "fontSize": 17,
+    "lineHeight": 23,
+    "letterSpacing": 0
+  },
+  "body": {
+    "family": "sans",
+    "weight": 400,
+    "fontSize": 16,
+    "lineHeight": 23,
+    "letterSpacing": 0
+  },
+  "bodyStrong": {
+    "family": "sans",
+    "weight": 600,
+    "fontSize": 16,
+    "lineHeight": 23,
+    "letterSpacing": 0
+  },
+  "bodyDesktop": {
+    "family": "sans",
+    "weight": 400,
+    "fontSize": 15,
+    "lineHeight": 22,
+    "letterSpacing": 0
+  },
+  "bodyDesktopStrong": {
+    "family": "sans",
+    "weight": 600,
+    "fontSize": 15,
+    "lineHeight": 22,
+    "letterSpacing": 0
+  },
+  "small": {
+    "family": "sans",
+    "weight": 400,
+    "fontSize": 14,
+    "lineHeight": 20,
+    "letterSpacing": 0
+  },
+  "caption": {
+    "family": "sans",
+    "weight": 600,
+    "fontSize": 12,
+    "lineHeight": 16,
+    "letterSpacing": 0
+  },
+  "formula": {
+    "family": "mono",
+    "weight": 400,
+    "fontSize": 15,
+    "lineHeight": 22,
+    "letterSpacing": 0
+  }
+} as const;
+
+export const space = {
+  "4": 4,
+  "8": 8,
+  "12": 12,
+  "14": 14,
+  "16": 16,
+  "20": 20,
+  "28": 28,
+  "32": 32,
+  "56": 56
+} as const;
+
+export const radius = {
+  "bar": 4,
+  "chip": 10,
+  "field": 12,
+  "row": 14,
+  "card": 20,
+  "pill": 26
+} as const;
+
+export const size = {
+  "touch": 44,
+  "control": 48,
+  "large": 52,
+  "switchWidth": 400,
+  "page": 1200,
+  "phone": 480
+} as const;
+
+export const icons = {
+  "back": {
+    "width": 10,
+    "height": 16,
+    "lineWidth": 2.2,
+    "path": "M8 2 L2 8 L8 14"
+  },
+  "device": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 1.8,
+    "path": "M7 3 H17 A1.5 1.5 0 0 1 18.5 4.5 V19.5 A1.5 1.5 0 0 1 17 21 H7 A1.5 1.5 0 0 1 5.5 19.5 V4.5 A1.5 1.5 0 0 1 7 3 Z M10.5 18 H13.5"
+  },
+  "forward": {
+    "width": 10,
+    "height": 16,
+    "lineWidth": 2.2,
+    "path": "M2 2 L8 8 L2 14"
+  },
+  "income": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M12 3 V14 M7 9.5 L12 14.5 L17 9.5 M4 17 V20 H20 V17"
+  },
+  "investments": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M3 17 L9 11 L13 14.5 L21 6 M15.5 6 H21 V11.5"
+  },
+  "more": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 3.5,
+    "path": "M5 12 H5.01 M12 12 H12.01 M19 12 H19.01"
+  },
+  "open": {
+    "width": 12,
+    "height": 8,
+    "lineWidth": 1.8,
+    "path": "M1.5 1.5 L6 6 L10.5 1.5"
+  },
+  "overview": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M5 20 V11 M12 20 V4 M19 20 V14"
+  },
+  "server": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 1.8,
+    "path": "M4 4 H20 V10 H4 Z M4 14 H20 V20 H4 Z M7.5 7 H7.51 M7.5 17 H7.51"
+  },
+  "spending": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M3 6 H21 V18 H3 Z M3 10.5 H21 M7 14.5 H10"
+  }
+} as const;

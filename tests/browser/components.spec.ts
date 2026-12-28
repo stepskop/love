@@ -1,0 +1,93 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const color = (page: Page, name: string, property: string) =>
+  button(page, name).evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), property);
+
+test.beforeEach(async ({ tab: page, server }) => {
+  await page.goto(`${server.url}/#components`);
+  await page.getByRole('heading', { name: 'Components' }).waitFor({ timeout: 15_000 });
+});
+
+test('light and dark follow the system until one is chosen, and the accent can change', async ({ tab: page }) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(background).toBe('rgb(17, 17, 18)');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(background).toBe('rgb(243, 245, 243)');
+  await button(page, 'Dark').click();
+  await expect.poll(background).toBe('rgb(17, 17, 18)');
+  await expect(button(page, 'Dark')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'System')).toHaveAttribute('aria-pressed', 'false');
+
+  await button(page, 'Light').click();
+  expect(await color(page, 'New stream', 'background-color')).toBe('rgb(10, 122, 85)');
+  await button(page, 'Yellow').click();
+  await expect.poll(() => color(page, 'New stream', 'background-color')).toBe('rgb(242, 188, 12)');
+});
+
+for (const width of [320, 390, 1280]) {
+  test(`at ${width}px everything fits, and everything to tap is at least 44px high`, async ({ tab: page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const problems = await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('button, input, select, [role=button], [role=checkbox]')];
+      const small = all.filter((element) => element.getBoundingClientRect().height < 44);
+      const outside = [...document.querySelectorAll<HTMLElement>('#root *')].filter((element) => element.getBoundingClientRect().right > innerWidth + 1);
+      return { count: all.length, small: small.map((element) => element.outerHTML), outside: outside.map((element) => element.textContent) };
+    });
+    expect(problems.count).toBeGreaterThan(30);
+    expect(problems).toMatchObject({ small: [], outside: [] });
+  });
+}
+
+test('everything works from the keyboard, and shows where the focus is', async ({ tab: page, browserName }) => {
+  // Safari moves to buttons with Tab only when that is turned on in its settings, so focus is set here.
+  const save = button(page, 'Issue in Fakturoid');
+  await save.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Pressed 2 times')).toBeVisible();
+  if (browserName === 'chromium') {
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'Cancel')).toBeFocused();
+    expect(await color(page, 'Cancel', 'outline')).toContain('3px');
+    await page.keyboard.press('Tab');
+    // The switched off button is skipped.
+    await expect(button(page, 'Add income')).toBeFocused();
+  }
+
+  const box = page.getByRole('checkbox', { name: 'Reaches my bank', exact: true });
+  await box.focus();
+  await page.keyboard.press('Space');
+  await expect(box).toBeChecked();
+  await page.keyboard.press('Enter');
+  await expect(box).not.toBeChecked();
+});
+
+test('fields say what they are and what is wrong', async ({ tab: page }) => {
+  const server = page.getByRole('textbox', { name: 'Server address' });
+  await expect(server).toHaveAttribute('aria-invalid', 'true');
+  await expect(server).toHaveAccessibleDescription('Start with https://');
+  await server.fill('https://love.example.com');
+  await expect(page.getByText('Start with https://')).toHaveCount(0);
+  await expect(server).not.toHaveAttribute('aria-invalid', 'true');
+
+  await button(page, 'Insert performance').click();
+  await expect(page.getByLabel('Formula', { exact: true })).toHaveValue('base * 3 * target performance');
+  await expect(page.getByLabel('Move, Kč')).not.toBeEditable();
+  await page.getByLabel('To', { exact: true }).selectOption('March 2028');
+  await expect(page.getByLabel('To', { exact: true })).toHaveValue('2028-03');
+});
+
+test('a switched off button does nothing', async ({ tab: page }) => {
+  await button(page, 'Switched off').click({ force: true });
+  await expect(page.getByText('Pressed 0 times')).toBeVisible();
+});
+
+test('the fonts come from the app', async ({ tab: page }) => {
+  await expect
+    .poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', '')).sort()))
+    .toEqual(['Figtree_400Regular', 'Figtree_600SemiBold', 'Figtree_700Bold', 'JetBrainsMono_400Regular']);
+});
