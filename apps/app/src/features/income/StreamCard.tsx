@@ -2,7 +2,7 @@ import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, IncomeMark, ListRow, makeStyles, PickRow, space, Text, useTheme } from '../../ui';
-import { CURRENCY, describeItem, firstAmount, yearTotals, type Stream } from './income';
+import { CURRENCY, delayName, describeItem, firstAmount, yearTotals, type Stream } from './income';
 import type { Open } from './open';
 
 /** A stream with its items. */
@@ -18,6 +18,11 @@ export function StreamCard({ stream, year, open, onOpen }: { stream: Stream; yea
         </Text>
         <Text color="inkSoft">{formatMoney({ minor: total.invoiced, currency: CURRENCY })} a year</Text>
       </View>
+      {stream.paidAfter > 0 && (
+        <Text type="small" color="inkSoft" style={styles.delay}>
+          Money arrives {delayName(stream.paidAfter).toLowerCase()}
+        </Text>
+      )}
 
       {stream.items.length + stream.unreadable.length > 0 && (
         <View style={wide && styles.picks}>
@@ -48,6 +53,7 @@ export function StreamCard({ stream, year, open, onOpen }: { stream: Stream; yea
 const useStyles = makeStyles(() => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space[12] },
   name: { flexShrink: 1 },
+  delay: { marginTop: -space[12] },
   // The rows have their own space on the sides, for the color of the picked one.
   picks: { marginHorizontal: -space[12] },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20] },

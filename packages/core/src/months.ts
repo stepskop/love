@@ -43,10 +43,15 @@ export function dayIn(month: Month, day: number): IsoDate {
 export type Schedule =
   /** Every `every` months: 1 is monthly, 3 quarterly, 12 yearly. `to` is included, and without it there is no end. */
   | { kind: 'repeat'; every: number; from: Month; to?: Month }
+  /** Every year in the same months, which are numbers from 1 to 12. `to` works as above. */
+  | { kind: 'months'; months: number[]; from: Month; to?: Month }
   | { kind: 'once'; month: Month };
 
 export function happensIn(schedule: Schedule, month: Month): boolean {
   if (schedule.kind === 'once') return schedule.month === month;
+  if (schedule.kind === 'months') {
+    return month >= schedule.from && (schedule.to === undefined || month <= schedule.to) && schedule.months.includes(Number(month.slice(5)));
+  }
   if (!Number.isInteger(schedule.every) || schedule.every < 1) throw new Error(`Not a number of months: ${schedule.every}`);
   const since = monthNumber(month) - monthNumber(schedule.from);
   return since >= 0 && since % schedule.every === 0 && (schedule.to === undefined || month <= schedule.to);

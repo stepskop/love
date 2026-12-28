@@ -18,6 +18,8 @@ test('schedules', () => {
   expect(when({ kind: 'repeat', every: 3, from: '2027-02', to: '2027-08' })).toEqual(['2027-02', '2027-05', '2027-08']);
   expect(when({ kind: 'repeat', every: 12, from: '2026-12' })).toEqual(['2026-12', '2027-12']);
   expect(when({ kind: 'once', month: '2027-06' })).toEqual(['2027-06']);
+  expect(when({ kind: 'months', months: [12, 4], from: '2026-12', to: '2027-11' })).toEqual(['2026-12', '2027-04']);
+  expect(when({ kind: 'months', months: [1], from: '2027-02' })).toEqual(['2028-01']);
 });
 
 describe('income', () => {
@@ -61,6 +63,28 @@ describe('income', () => {
         .map((payment) => payment.amount.minor / 100);
     expect(amounts('base')).toEqual([...Array(6).fill(95_000), ...Array(3).fill(105_000), ...Array(3).fill(110_000)]);
     expect(amounts('bonus')).toEqual([28_500, 22_800, 31_500, 31_500]);
+  });
+
+  test('money can arrive in a later month than its invoice', () => {
+    const { streams: late } = sample();
+    late[0]!.paidAfter = 1;
+    late[0]!.items = [
+      { ...late[0]!.items[0]!, amount: { minor: 95_000_00, changes: [{ from: '2027-07', minor: 105_000_00 }] }, schedule: { kind: 'repeat', every: 1, from: '2026-12' } },
+      { ...late[0]!.items[1]!, schedule: { kind: 'months', months: [4, 7, 10, 12], from: '2027-01' } },
+    ];
+    const show = (moves: Postponement[], id: string) =>
+      incomePayments(late, moves, '2027-01', '2028-01')
+        .filter((payment) => payment.itemId === id)
+        .map(({ invoicedIn, plannedFor, paidIn, amount }) => [invoicedIn, plannedFor, paidIn, amount.minor / 100]);
+    expect(show([], 'base').slice(0, 2)).toEqual([['2026-12', '2027-01', '2027-01', 95_000], ['2027-01', '2027-02', '2027-02', 95_000]]);
+    // The raise is on the invoice for July.
+    expect(show([], 'base')[6]).toEqual(['2027-06', '2027-07', '2027-07', 95_000]);
+    expect(show([], 'base')[7]).toEqual(['2027-07', '2027-08', '2027-08', 105_000]);
+    expect(show([], 'bonus').map(([, planned]) => planned)).toEqual(['2027-05', '2027-08', '2027-11', '2028-01']);
+    // Postponing is about an invoice. Moving it to before it is paid anyway changes nothing.
+    expect(show([{ itemId: 'bonus', month: '2027-10', part: 'all', to: '2028-02' }], 'bonus')[2]).toEqual(['2027-10', '2027-11', '2028-02', 28_500]);
+    late[0]!.paidAfter = 2;
+    expect(show([{ itemId: 'bonus', month: '2027-07', part: 'all', to: '2027-08' }], 'bonus')).toEqual(show([], 'bonus'));
   });
 
   test('a change to zero pauses an item', () => {

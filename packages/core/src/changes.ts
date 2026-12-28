@@ -31,6 +31,7 @@ export const isKind = (text: string): text is Kind => Object.hasOwn(KINDS, text)
 const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is FieldTypes[T] } = {
   text: (value) => typeof value === 'string',
   boolean: (value) => typeof value === 'boolean',
+  months: isMonthCount,
   amount: isAmount,
   schedule: isSchedule,
 };
@@ -38,15 +39,23 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
 const asRecord = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
+const isBetween = (value: unknown, least: number, most: number): value is number => Number.isInteger(value) && (value as number) >= least && (value as number) <= most;
+
+function isMonthCount(value: unknown): value is number {
+  return isBetween(value, 0, 12);
+}
+
 function isAmount(value: unknown): value is ChangingAmount {
   const { minor, changes = [] } = asRecord(value);
   return Number.isSafeInteger(minor) && Array.isArray(changes) && changes.every((one) => isMonth(asRecord(one).from) && Number.isSafeInteger(asRecord(one).minor));
 }
 
 function isSchedule(value: unknown): value is Schedule {
-  const { kind, every, from, to, month } = asRecord(value);
+  const { kind, every, months, from, to, month } = asRecord(value);
   if (kind === 'once') return isMonth(month);
-  return kind === 'repeat' && Number.isSafeInteger(every) && (every as number) >= 1 && isMonth(from) && (to === undefined || isMonth(to));
+  if (!isMonth(from) || (to !== undefined && !isMonth(to))) return false;
+  if (kind === 'months') return Array.isArray(months) && months.length > 0 && months.every((one) => isBetween(one, 1, 12));
+  return kind === 'repeat' && isBetween(every, 1, Number.MAX_SAFE_INTEGER);
 }
 
 /** Values can come from another version of the app, so an unknown field or a wrong shape is possible. */

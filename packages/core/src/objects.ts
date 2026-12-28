@@ -5,6 +5,8 @@ import type { Schedule } from './months';
 export interface FieldTypes {
   text: string;
   boolean: boolean;
+  /** A number of months, from 0 to 12. */
+  months: number;
   amount: ChangingAmount;
   schedule: Schedule;
 }
@@ -15,7 +17,7 @@ export interface FieldTypes {
  */
 export const KINDS = {
   /** A client or a job. */
-  income_stream: { name: 'text', currency: 'text' },
+  income_stream: { name: 'text', currency: 'text', paidAfter: 'months' },
   income_item: { streamId: 'text', name: 'text', amount: 'amount', schedule: 'schedule', reachesBank: 'boolean' },
 } as const satisfies Record<string, Record<string, keyof FieldTypes>>;
 

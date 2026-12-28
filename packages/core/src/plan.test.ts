@@ -12,6 +12,7 @@ const pay = (minor: number, currency = 'CZK', from = '2027-01'): Plan['streams']
     id: 'job',
     name: 'Job',
     currency,
+    paidAfter: 0,
     items: [{ id: 'pay', name: 'Pay', amount: { minor }, schedule: { kind: 'repeat', every: 1, from }, reachesBank: true }],
   },
 ];
@@ -101,6 +102,18 @@ describe('free money', () => {
   test('starts with what is already there', () => {
     expect(month(bare({ startingBalance: 5_000_00, streams: pay(100_00) }), '2027-02').freeMoney).toBe(5_200_00);
     expect(warningsFor(month(bare({ startingBalance: -1 }), '2027-01'))).toEqual(['below_zero']);
+  });
+
+  test('an invoice from December that is paid in January counts in the new year, for free money and for the limit', () => {
+    const streams = pay(100_000_00);
+    streams[0]!.paidAfter = 1;
+    const plan: Plan = { ...sample(), streams, postponements: [], taxes: [], spending: [], investing: [] };
+    const { months } = calculatePlan(plan, '2028-01');
+    expect(months[0]!.toBank).toBe(0); // There was no invoice in December 2026.
+    expect(months.at(-1)).toMatchObject({ period: '2028-01', toBank: 100_000_00, postponed: 0 });
+    const use = sample().taxes[0]!;
+    expect(calculateTaxYear(plan, 2027, use).income).toBe(1_100_000_00);
+    expect(calculateTaxYear(plan, 2028, use).income).toBe(1_200_000_00);
   });
 
   test('yearly taxes are paid in the next year', () => {

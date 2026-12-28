@@ -1,4 +1,4 @@
-import { planYear, uuidv7, type Edit } from '@love/core';
+import { planYear, uuidv7, type Edit, type Objects } from '@love/core';
 import { getRandomBytes } from 'expo-crypto';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
@@ -7,6 +7,8 @@ import { messageOf, useData, useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import type { ItemFields } from './draft';
 import { CURRENCY, toStreams, type Stream } from './income';
+
+export type StreamFields = Partial<Omit<Objects['income_stream'], 'currency'>>;
 
 const read = async (store: Store) => {
   const [streams, items] = await Promise.all([store.list('income_stream'), store.list('income_item')]);
@@ -30,12 +32,14 @@ function useIncomeState() {
       streams,
       error,
       year: planYear(today()),
+      now: today().slice(0, 7),
       saveItem: async (id: string, fields: Partial<ItemFields> & { streamId?: string }) => {
         await store.save([{ kind: 'income_item', id, fields }]);
       },
-      saveStream: async (id: string, name: string) => {
+      saveStream: async (id: string, fields: StreamFields) => {
         const known = streams?.some((stream) => stream.id === id);
-        await store.save([{ kind: 'income_stream', id, fields: { name, ...(!known && { currency: CURRENCY }) } }]);
+        if (known && Object.keys(fields).length === 0) return;
+        await store.save([{ kind: 'income_stream', id, fields: { ...fields, ...(!known && { currency: CURRENCY }) } }]);
       },
       removeItem: (item: { id: string; name: string }) => remove(item.name, [{ kind: 'income_item', id: item.id }]),
       /** Its items stay as they are. Without their stream they aren't shown or counted. */

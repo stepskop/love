@@ -1,17 +1,22 @@
-import type { IncomeItem, Month } from '@love/core';
+import { addMonths, type IncomeItem, type Month } from '@love/core';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { messageOf } from '../../data/StoreProvider';
 import { Button, Card, Checkbox, Field, makeStyles, Select, space, TabSwitch, Text } from '../../ui';
-import { addAmount, changedOnly, readDraft, toDraft, type Draft, type ItemFields, type Problems } from './draft';
+import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft, type ItemFields, type Problems } from './draft';
 import { monthName, monthsOf, yearOfItem } from './income';
+import { MonthsOfYear } from './MonthsOfYear';
 import { Preview } from './Preview';
 
 interface ItemFormProps {
   /** Missing for a new one. */
   item?: IncomeItem;
   year: number;
+  /** The current month. */
+  now: Month;
+  /** Of the stream. */
+  paidAfter: number;
   /** A sentence about why another item can't be opened yet. */
   notice?: string;
   onChanged(unsaved: boolean): void;
@@ -22,11 +27,12 @@ interface ItemFormProps {
 
 const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
-export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRemove }: ItemFormProps) {
+export function ItemForm({ item, year, now, paidAfter, notice, onChanged, onSave, onCancel, onRemove }: ItemFormProps) {
   const styles = useStyles();
   // The values when editing started. Only what the person changed after that is saved.
   const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year) }));
   const [draft, setDraft] = useState(before.draft);
+  const [folded, setFolded] = useState(() => pastAmounts(draft, now));
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -41,7 +47,8 @@ export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRe
     const draft = toDraft(item, year);
     setBefore({ item, draft });
     setDraft(draft);
-  }, [item, unsaved, busy, year]);
+    setFolded(pastAmounts(draft, now));
+  }, [item, unsaved, busy, year, now]);
 
   const change = (part: Partial<Draft>) => {
     setDraft({ ...draft, ...part });
@@ -67,7 +74,11 @@ export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRe
 
   const save = () => {
     setTried(true);
-    if (!fields) return;
+    if (!fields) {
+      // The mistake can be in an amount that isn't shown.
+      if (problems.amounts.slice(0, folded).some((one) => one.text || one.from)) setFolded(0);
+      return;
+    }
     void run(async () => {
       const changes = changedOnly(fields, before.item);
       if (Object.keys(changes).length > 0) await onSave(changes);
@@ -79,6 +90,9 @@ export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRe
   const shown: Problems = tried ? problems : { amounts: [] };
   const once = draft.repeats === 'once';
   const amounts = once ? draft.amounts.slice(0, 1) : draft.amounts;
+
+  const first = firstMonth(draft);
+  const arrives = paidAfter > 0 && first ? `First in the bank in ${monthName(addMonths(first, paidAfter))}.` : undefined;
 
   return (
     <Card>
@@ -92,13 +106,21 @@ export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRe
           options={[
             { value: 'monthly', label: 'Monthly' },
             { value: 'quarterly', label: 'Quarterly' },
+            { value: 'custom', label: 'Custom' },
             { value: 'once', label: 'Once' },
           ]}
-          onChange={(repeats) => change({ repeats })}
+          onChange={(repeats) => change({ repeats, ...(repeats === 'custom' && { months: startMonths(draft) }) })}
         />
       </View>
 
-      {amounts.map(({ text, from }, i) => (
+      {draft.repeats === 'custom' && <MonthsOfYear value={draft.months} onChange={(months) => change({ months })} error={shown.months} />}
+
+      {!once && folded > 0 && (
+        <View style={styles.earlier}>
+          <Button label={`Show earlier amounts (${folded})`} look="text" onPress={() => setFolded(0)} />
+        </View>
+      )}
+      {amounts.map(({ text, from }, i) => i < (once ? 0 : folded) ? null : (
         <View key={i} style={styles.row}>
           <View style={styles.cell}>
             <Field
@@ -112,9 +134,9 @@ export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRe
           </View>
           <View style={styles.cell}>
             {once ? (
-              <MonthSelect label="Paid in" value={draft.month} year={year} onChange={(month) => change({ month })} />
+              <MonthSelect label="Month" value={draft.month} year={year} onChange={(month) => change({ month })} hint={arrives?.replace('First in', 'In')} />
             ) : (
-              <MonthSelect label="From" value={from} year={year} onChange={(from) => changeAmount(i, { from })} error={shown.amounts[i]?.from} />
+              <MonthSelect label="From" value={from} year={year} onChange={(from) => changeAmount(i, { from })} hint={i === 0 ? arrives : undefined} error={shown.amounts[i]?.from} />
             )}
           </View>
           {i > 0 && (
@@ -140,7 +162,8 @@ export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRe
         onChange={(reachesBank) => change({ reachesBank })}
       />
 
-      {fields && <Preview year={year} amounts={yearOfItem(fields, year)} />}
+      {fields && <Preview title={paidAfter > 0 ? `Invoiced in ${year}` : `${year} preview`} year={year} amounts={yearOfItem(fields, year)} />}
+      {fields && paidAfter > 0 && fields.reachesBank && <Preview title={`In the bank in ${year}`} year={year} amounts={yearOfItem(fields, year, paidAfter)} />}
 
       {(problem ?? notice) !== undefined && (
         <Text role="alert" color="loss">
@@ -168,24 +191,26 @@ export function ItemForm({ item, year, notice, onChanged, onSave, onCancel, onRe
 interface MonthSelectProps<T> {
   label: string;
   value: T;
-  /** The planned year. The list has this one and the next. */
+  /** The planned year. The list also has the one before and the next. */
   year: number;
   /** For no month at all. */
   none?: string;
+  hint?: string;
   error?: string;
   onChange(value: T): void;
 }
 
-function MonthSelect<T extends Month | ''>({ label, value, year, none, error, onChange }: MonthSelectProps<T>) {
-  const months = new Set([...monthsOf(year), ...monthsOf(year + 1), ...(value ? [value as Month] : [])]);
+function MonthSelect<T extends Month | ''>({ label, value, year, none, hint, error, onChange }: MonthSelectProps<T>) {
+  const months = new Set([...monthsOf(year - 1), ...monthsOf(year), ...monthsOf(year + 1), ...(value ? [value as Month] : [])]);
   const options = [...months].sort().map((month) => ({ value: month as T, label: monthName(month) }));
-  return <Select label={label} value={value} options={none === undefined ? options : [{ value: '' as T, label: none }, ...options]} onChange={onChange} error={error} />;
+  return <Select label={label} value={value} options={none === undefined ? options : [{ value: '' as T, label: none }, ...options]} onChange={onChange} hint={hint} error={error} />;
 }
 
 const useStyles = makeStyles(({ wide }) => ({
   labelled: { gap: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[12] },
   cell: { flexGrow: 1, flexBasis: wide ? '40%' : '45%' },
+  earlier: { alignItems: 'flex-start', marginBottom: -space[12] },
   under: { width: '100%', alignItems: 'flex-start', marginTop: -space[12] },
   add: { alignItems: 'flex-start', marginTop: -space[12] },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[12] },
