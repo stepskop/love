@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { sample } from '../../../../../packages/core/src/sample';
 import type { PlanData } from '../plan/plan';
-import { chosenPeriod, endName, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanOf, startOf } from './overview';
+import { chosenPeriod, columnsOf, endName, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, startOf } from './overview';
 
 const { streams, spending, postponements, taxes } = sample();
 const data: PlanData = {
@@ -25,6 +25,16 @@ test('ranges', () => {
   // In December the plan is already the next year, so nothing of it has passed.
   expect(spanOf('+6', 2027, '2026-12')).toEqual({ from: '2027-01', to: '2027-06' });
   expect(over({}, spanOf('back', 2027, '2026-12'))).toMatchObject({ periods: [], shown: undefined });
+});
+
+test('a range without data still has its months and a name', () => {
+  const span = spanOf('back', 2027, '2026-12');
+  expect(columnsOf(span)).toHaveLength(12);
+  expect(columnsOf(span)[0]).toBe('2026-01');
+  expect(spanName(span)).toBe('Jan to Dec 2026');
+  expect(spanName({ from: '2026-09', to: '2027-08' })).toBe('Sep 2026 to Aug 2027');
+  expect(spanName({ from: '2026-09', to: '2026-09' })).toBe('September 2026');
+  expect(columnsOf({ from: '2024-06', to: '2026-12' })).toEqual(['2024', '2025', '2026']);
 });
 
 test('the year of the design, without investing', () => {

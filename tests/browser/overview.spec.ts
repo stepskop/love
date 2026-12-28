@@ -73,9 +73,14 @@ test('the range goes back and ahead from this month', async ({ tab: page, server
 
   await click(page, 'Last 12 months');
   if (year > now.getFullYear()) {
-    await expect(page.getByText(`Nothing to show yet. Your plan starts in January ${year}.`)).toBeVisible();
+    // The chart stays without data, and the ranges stay in their place.
+    const place = await page.getByRole('button', { name: 'Last 12 months' }).boundingBox();
+    await expect(page.getByText('Nothing to show yet')).toBeVisible();
+    await expect(page.getByText(`Your plan starts in January ${year}.`)).toBeVisible();
     await click(page, `All of ${year}`);
     await expect(columns).toHaveCount(12);
+    const before = await page.getByRole('button', { name: 'Last 12 months' }).boundingBox();
+    expect(Math.abs(before!.y - place!.y)).toBeLessThan(4);
   } else {
     await expect(columns).toHaveCount(now.getMonth() + 1);
   }

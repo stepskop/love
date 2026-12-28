@@ -131,8 +131,10 @@ test('nothing plays when coming back to a page', async ({ tab: page, server }) =
   const before = kc(await main(page).innerText());
   await page.getByRole('link', { name: /^Spending/ }).click();
   await row(page, 'Rent').click();
+  await page.waitForTimeout(700); // Save moves while the form unfolds, and a click would miss.
   await fill(page, { 'Amount in Kč': '30 000' });
   await click(page, 'Save');
+  await expect(page.getByLabel('Amount in Kč')).toHaveCount(0);
   await page.waitForTimeout(700);
   const amounts = (await frames(main(page), () => page.getByRole('link', { name: /^Overview/ }).click())).map(({ text }) => kc(text));
   expect(amounts.at(-1)).not.toBe(before);

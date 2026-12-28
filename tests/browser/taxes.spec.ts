@@ -189,6 +189,7 @@ test('a formula with a mistake is not saved, and a shared value is renamed every
   await expect(page.getByText('A formula uses this value. Income tax: Unknown name: profit.')).toBeVisible();
   await fill(page, { 'Name in formulas': 'base' });
   await click(page, 'Save');
+  await expect(page.getByLabel('Name in formulas')).toHaveCount(0); // The lines below move up when it closes, and a click would miss.
   await row(page, 'Income tax').click();
   await expect(formula).toHaveValue('base * 10%');
 });

@@ -1,5 +1,5 @@
 import {
-  addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, lowestPoint, yearOf,
+  addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, lowestPoint, monthsBetween, yearOf,
   type ComingUp, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
 } from '@love/core';
 
@@ -102,6 +102,19 @@ export function periodName(period: string, year: number, shown?: Span): string {
 export function endName(period: string, year: number, shown?: Span): string {
   const part = partOfYear(period, shown);
   return part && !part.to.endsWith('-12') ? monthName(part.to) : periodName(period, year);
+}
+
+/** "Jan to Dec 2026", or "Sep 2026 to Aug 2027" */
+export function spanName({ from, to }: Span): string {
+  const last = `${shortName(to)} ${yearOf(to)}`;
+  if (from === to) return monthName(from);
+  return yearOf(from) === yearOf(to) ? `${shortName(from)} to ${last}` : `${shortName(from)} ${yearOf(from)} to ${last}`;
+}
+
+/** What the columns of a range are, also when there is no data for them. */
+export function columnsOf({ from, to }: Span): string[] {
+  const months = monthsBetween(from, to);
+  return months.length > MOST_MONTHS ? [...new Set(months.map((month) => month.slice(0, 4)))] : months;
 }
 
 /** Under a column of the chart: "72", "−3" or "1 394" */

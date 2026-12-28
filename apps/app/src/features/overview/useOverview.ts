@@ -56,6 +56,8 @@ export function useOverview(data: PlanData) {
     start,
     range,
     custom,
+    /** The chosen range, also where the plan has no months. */
+    span,
     onRange: (next: RangeName) =>
       leaving(() => {
         if (next === 'custom') setCustom(span); // What is shown now, to change from there.
