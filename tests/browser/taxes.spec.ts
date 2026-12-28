@@ -98,6 +98,7 @@ test('the limit, the next payments, and spending after tax', async ({ tab: page,
   await click(page, 'Edit setup');
   await fill(page, { 'Yearly income limit in Kč': '1 000 000' });
   await click(page, 'Save');
+  await expect(page.getByRole('button', { name: 'Edit setup' })).toBeVisible(); // Saved, and the form is closed.
   await click(page, 'Back to Taxes');
   await expect(page.getByText(`${kc('200 000')} over the limit`)).toBeVisible();
 });

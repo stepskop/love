@@ -22,7 +22,7 @@ export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
           {stream.name}
         </Text>
         {saved === stream.id && <Saved />}
-        <Text color="inkSoft">{formatMoney({ minor: stream.invoiced, currency: CURRENCY })} a year</Text>
+        <Text color="inkMuted">{formatMoney({ minor: stream.invoiced, currency: CURRENCY })} a year</Text>
       </View>
       {stream.paidAfter > 0 && (
         <Text type="small" color="inkSoft" style={styles.delay}>
@@ -68,6 +68,6 @@ export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
 const useStyles = makeStyles(() => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space[12] },
   name: { flexShrink: 1 },
-  delay: { marginTop: -space[12] },
+  delay: { marginTop: -space[8] },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20] },
 }));

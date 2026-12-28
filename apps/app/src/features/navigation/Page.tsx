@@ -11,26 +11,29 @@ interface PageProps {
   title?: string;
   /** Over the title, such as a link back. */
   above?: ReactNode;
+  /** Under the title, in a sentence or two. */
+  intro?: string;
   /** Right of the title on a wide screen. */
   beside?: ReactNode;
   children: ReactNode;
 }
 
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
-export function Page({ title, above, beside, children }: PageProps) {
+export function Page({ title, intro, above, beside, children }: PageProps) {
   const styles = useStyles();
   const { wide } = useTheme();
   const { top } = useSafeAreaInsets();
   const status = useStatus();
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[20] }]} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.fill} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[16] }]} keyboardShouldPersistTaps="handled">
         {above}
         {title !== undefined && (
           <View style={styles.top}>
-            <Text type="title" style={styles.title}>
-              {title}
-            </Text>
+            <View style={styles.title}>
+              <Text type="title">{title}</Text>
+              {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
+            </View>
             {beside}
           </View>
         )}
@@ -57,5 +60,5 @@ const useStyles = makeStyles(({ colors, wide }) => ({
     gap: wide ? space[20] : space[16],
   },
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space[20] },
-  title: { flexShrink: 1 },
+  title: { flexShrink: 1, maxWidth: 760, gap: space[8] },
 }));

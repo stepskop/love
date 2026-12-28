@@ -83,14 +83,14 @@ function Totals({ totals }: { totals: IncomePageState['totals'] }) {
   return (
     <View style={styles.totals}>
       <View>
-        <Text color="inkSoft">Invoiced a year</Text>
-        <Amount type="amount" money={{ minor: totals.invoiced, currency: CURRENCY }} />
+        <Text color="inkMuted">Invoiced a year</Text>
+        <Amount type="heading" money={{ minor: totals.invoiced, currency: CURRENCY }} />
       </View>
       <View>
-        <Text color="inkSoft">Reaches your bank a year</Text>
-        <Amount type="amount" money={{ minor: totals.toBank, currency: CURRENCY }} color="profit" />
+        <Text color="inkMuted">Reaches your bank a year</Text>
+        <Amount type="heading" money={{ minor: totals.toBank, currency: CURRENCY }} color="profit" />
       </View>
-      <Text type="small" color="inkSoft">
+      <Text type="small" color="inkMuted">
         Before postponing
       </Text>
     </View>
