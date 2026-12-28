@@ -25,6 +25,7 @@ export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
   const [tried, setTried] = useState(false);
   const [problem, setProblem] = useState<string>();
   const running = useRef(false);
+  const work = useRef<Promise<boolean>>(undefined);
 
   const mine = useRef<UnsavedForm>(undefined);
 
@@ -63,14 +64,29 @@ export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
     if (mine.current) mine.current.release();
     onClose(saved);
   };
+  const closeAfter = (done: boolean) => {
+    if (done) close(true);
+    return done;
+  };
+
+  /** Lets the provider wait for it, so that the next form opens after this one closed. */
+  const start = async (action: () => Promise<boolean>) => {
+    if (running.current) return;
+    const promise = action();
+    work.current = promise;
+    await promise;
+    if (work.current === promise) work.current = undefined;
+  };
 
   // What the provider calls is always from the last render.
   const last = useRef({ trySave, allow, onClose });
   last.current = { trySave, allow, onClose };
+  const held = unsaved || busy;
   useEffect(() => {
-    if (!unsaved) return;
+    if (!held) return;
     const form: UnsavedForm = {
       here: () => navigation.isFocused(),
+      working: () => work.current,
       save: () => last.current.trySave(),
       release: () => {
         remove();
@@ -84,21 +100,17 @@ export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
       remove();
       mine.current = undefined;
     };
-  }, [unsaved]);
+  }, [held]);
 
   return {
     busy,
     /** Save was pressed, so mistakes are shown. */
     tried,
     problem,
-    save: async () => {
-      if (await trySave()) close(true);
-    },
-    remove: async (action: () => Promise<void>) => {
-      if (await run(action, 'This was not removed.')) close(true);
-    },
+    save: () => start(async () => closeAfter(await trySave())),
+    remove: (action: () => Promise<void>) => start(async () => closeAfter(await run(action, 'This was not removed.'))),
     cancel: () => close(false),
     /** For what is saved at once, without the Save button. */
-    now: (action: () => Promise<void>) => void run(action, 'This was not saved.'),
+    now: (action: () => Promise<void>) => void start(() => run(action, 'This was not saved.')),
   };
 }

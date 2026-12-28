@@ -3,10 +3,12 @@ import { View } from 'react-native';
 
 import { Button, Dialog, useTheme } from '../../ui';
 
-/** A form with unsaved changes. */
+/** A form with unsaved changes, or one that is saving. */
 export interface UnsavedForm {
   /** Whether it is on the screen that is shown. The other tabs keep their forms. */
   here(): boolean;
+  /** What it is saving or removing right now. It ends after the form closed, and says whether that worked. */
+  working(): Promise<boolean> | undefined;
   /** Returns whether it was saved. If not, the form says why. */
   save(): Promise<boolean>;
   /** Nothing holds the screen any more. */
@@ -48,7 +50,14 @@ export function FormsProvider({ children }: { children: ReactNode }) {
 
   const leave = useCallback((go: () => void, closing = false, only?: UnsavedForm) => {
     const forms = only ? [only] : [...unsaved.current].filter((form) => form.here());
-    if (forms.length > 0) setLeaving({ go, closing, forms });
+    const working = forms.map((form) => form.working()).filter((work) => work !== undefined);
+    if (working.length > 0) {
+      // Save was pressed already, so there is nothing to ask. After a problem, the form stays and shows it.
+      // With `only`, the person was leaving the form, and by then it closed itself.
+      void Promise.all(working).then((done) => {
+        if (done.every(Boolean) && !only) leave(go, closing);
+      });
+    } else if (forms.length > 0) setLeaving({ go, closing, forms });
     else go();
   }, []);
   const add = useCallback((form: UnsavedForm) => {
