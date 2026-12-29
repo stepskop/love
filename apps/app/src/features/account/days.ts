@@ -10,6 +10,12 @@ export function dayOf(time: number, now: number): string {
   yesterday.setDate(today.getDate() - 1);
   if (day.toDateString() === today.toDateString()) return 'today';
   if (day.toDateString() === yesterday.toDateString()) return 'yesterday';
-  const year = day.getFullYear() === today.getFullYear() ? undefined : 'numeric';
-  return `on ${day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year })}`;
+  return `on ${dateOf(time, now)}`;
+}
+
+/** "3 December", or "3 December 2025" in another year. */
+export function dateOf(time: number, now: number): string {
+  const day = new Date(time);
+  const year = day.getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric';
+  return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year });
 }

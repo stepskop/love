@@ -16,9 +16,9 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Navigation
 
-- Desktop: a tile for each of Overview, Incomes, Invoices, Taxes, Expenses and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it.
+- Desktop: a tile for each of Overview, Incomes, Invoices, Taxes, Expenses and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
 - Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, overdue invoices, and what the portfolio is worth. The last two come with their screens. A tile has no number until there is something to count.
-- Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Invoices, Taxes and Settings. In one of those, the tab has its name.
+- Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Invoices, Taxes and Settings, and Server for the admin in a browser. In one of those, the tab has its name.
 
 ## Overview
 
@@ -139,8 +139,8 @@ Two separate parts:
 - **First start:** "Only on this device" or "On this device and a server". This can be changed later. In a browser there is no choice: the data is on the server that the page comes from.
 - **Connect to a server:** "Hosted for you" or "My own server" with an address. Require `https://`, except for addresses on the home network, which only work at home. Sign in or create an account with a password of at least 12 characters.
 - **Sign-in in a browser:** no choice of a server and nothing to go back to, only "Sign in" or "Create an account".
-- **Who can create an account:** the first person on a server, and nobody after. The person who runs it can open it to everyone.
-- **A forgotten password:** the person who runs the server sets a new one with a command. That signs out every device.
+- **Who can create an account:** the first person on a server, and after that only people with an invite. The person who runs it can open it to everyone. The first person is its admin, see “Server”.
+- **A forgotten password:** the admin sets a new one on the page Server. For the admin's own, there is a command on the server. That signs out every device.
 - **When a session ends while the app is open,** the sign-in covers the app, and what was typed is still there after it.
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first, which Settings can restore. If only one side has data, nothing is asked. Connecting again to the same account also asks nothing.
 - **Data:** sync status, sync now, disconnect. A browser shows whether it is connected, who is signed in, and "Sign out".
@@ -148,6 +148,18 @@ Two separate parts:
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect. Connecting tries the key first and keeps it only if it works. Disconnecting asks, and forgets the key and what was fetched. Fakturoid is listed once it is built.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.
+
+## Server
+
+Only for the admin, who is the first person with an account on the server, and only in a browser. The apps for the phone and desktop don't have it.
+
+- **Users:** everyone's email and when they last used Love, correct to an hour. The admin sees nothing of what others saved.
+- **Add a user** with an email and a password. Love can suggest one, and shows it, because the admin has to pass it on.
+- **A new password** signs that person out everywhere. The admin who changes their own stays signed in only where they are.
+- **Deleting a user** asks first, deletes their data on the server too, and can't be undone. What is on their phone stays there. The admin can't delete themselves.
+- **Invites:** a link that works once, for 7 days, for one email or for anyone who has it. The admin sends it, because Love can't send emails, and can look at it again until it is used. Removing one has Undo.
+- **Whoever opens the link** creates an account with their own password. With an invite for one email, no other can be used. A link that was used, removed or is too old says so. Someone who is signed in is told to sign out first.
+- Saving here does something for someone else, so leaving a form only asks whether to discard what was typed.
 
 ## Home screen widgets, later
 

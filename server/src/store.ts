@@ -42,7 +42,7 @@ export interface Clock {
 
 /**
  * All SQL is in this file. Every method for data takes the user, and every query must filter by it,
- * because all users share the same tables.
+ * because all users share the same tables. Only the few for the admin don't.
  */
 export class Store {
   private constructor(
@@ -76,12 +76,16 @@ export class Store {
   }
 
   /**
-   * Adds an account and returns its user, or says why not. The first one takes over what was saved
-   * before there were accounts. `onlyFirst` refuses everyone after it.
+   * Adds an account and returns its user, or says why not. The first one is the admin, and takes over
+   * what was saved before there were accounts. `onlyFirst` refuses everyone after it. An invite is used up.
    */
-  addAccount({ email, password, onlyFirst }: { email: string; password: string; onlyFirst: boolean }): Promise<{ id: string } | 'closed' | 'taken'> {
+  addAccount({ email, password, onlyFirst, invite }: { email: string; password: string; onlyFirst: boolean; invite?: string }): Promise<{ id: string } | 'closed' | 'taken' | 'badInvite'> {
     return this.#transaction(async (client) => {
       await client.query('SELECT pg_advisory_xact_lock($1)', [ADDING_ACCOUNT]);
+      if (invite !== undefined) {
+        const { rows } = await client.query('SELECT 1 FROM invites WHERE code = $1 AND NOT removed AND works_until > $2 AND (email IS NULL OR email = $3)', [invite, this.clock.now(), email]);
+        if (!rows[0]) return 'badInvite';
+      }
       const { rows } = await client.query<{ email: string | null; id: string }>(
         'SELECT id, email FROM users WHERE email IS NULL OR email = $1 OR id = (SELECT id FROM users WHERE email IS NOT NULL LIMIT 1)',
         [email],
@@ -92,9 +96,12 @@ export class Store {
       const before = first ? rows[0] : undefined;
       const id = before?.id ?? uuidv7(this.clock.now(), this.clock.randomBytes(10));
       await client.query(
-        'INSERT INTO users (id, email, password) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET email = excluded.email, password = excluded.password',
-        [id, email, password],
+        `INSERT INTO users (id, email, password, admin) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO UPDATE SET email = excluded.email, password = excluded.password, admin = excluded.admin`,
+        [id, email, password, first],
       );
+      // Another invite for the same email can't be used any more either.
+      await client.query('DELETE FROM invites WHERE code = $1 OR email = $2', [invite ?? null, email]);
       return { id };
     });
   }
@@ -104,25 +111,70 @@ export class Store {
     return rows[0];
   }
 
-  /** Changes the password and signs out everywhere. Returns whether there is such an account. */
-  setPassword(email: string, password: string): Promise<boolean> {
+  /** Changes the password and signs out everywhere, except in the session `keep`. Returns whether there is such an account. */
+  setPassword(userId: string, password: string, keep?: Buffer): Promise<boolean> {
     return this.#transaction(async (client) => {
-      const { rows } = await client.query('UPDATE users SET password = $2 WHERE email = $1 RETURNING id', [email, password]);
-      if (!rows[0]) return false;
-      await client.query('DELETE FROM sessions WHERE user_id = $1', [rows[0].id]);
+      const { rowCount } = await client.query('UPDATE users SET password = $2 WHERE id = $1 AND email IS NOT NULL', [userId, password]);
+      if (!rowCount) return false;
+      await client.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash IS DISTINCT FROM $2', [userId, keep ?? null]);
       return true;
     });
   }
 
+  // The next ones are about everyone on the server, and only for the admin. They never read anyone's data.
+
+  /** The admin first. */
+  async users(): Promise<{ id: string; email: string; admin: boolean; usedAt: number | null }[]> {
+    const { rows } = await this.pool.query('SELECT id, email, admin, used_at AS "usedAt" FROM users WHERE email IS NOT NULL ORDER BY admin DESC, email');
+    return rows;
+  }
+
+  /** Deletes the account with all its data. Never the admin's. Returns whether it was there. */
+  deleteUser(userId: string): Promise<boolean> {
+    return this.#transaction(async (client) => {
+      // Waits for a save of this person that is running.
+      const { rows } = await client.query('SELECT 1 FROM users WHERE id = $1 AND NOT admin AND email IS NOT NULL FOR UPDATE', [userId]);
+      if (!rows[0]) return false;
+      for (const table of ['changes', 'objects']) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
+      // Everything else goes with it.
+      await client.query('DELETE FROM users WHERE id = $1', [userId]);
+      return true;
+    });
+  }
+
+  /** Those that still work, the oldest first. */
+  async invites(): Promise<{ code: string; email: string | null; worksUntil: number }[]> {
+    const { rows } = await this.pool.query('SELECT code, email, works_until AS "worksUntil" FROM invites WHERE NOT removed AND works_until > $1 ORDER BY works_until', [this.clock.now()]);
+    return rows;
+  }
+
+  async findInvite(code: string): Promise<{ email: string | null } | undefined> {
+    const { rows } = await this.pool.query('SELECT email FROM invites WHERE code = $1 AND NOT removed AND works_until > $2', [code, this.clock.now()]);
+    return rows[0];
+  }
+
+  async addInvite(code: string, email: string | undefined, worksUntil: number): Promise<void> {
+    await this.pool.query('DELETE FROM invites WHERE works_until <= $1', [this.clock.now()]);
+    await this.pool.query('INSERT INTO invites (code, email, works_until) VALUES ($1, $2, $3)', [code, email ?? null, worksUntil]);
+  }
+
+  /** Removes it, or brings it back. Returns whether it is there. */
+  async setInviteRemoved(code: string, removed: boolean): Promise<boolean> {
+    const { rowCount } = await this.pool.query('UPDATE invites SET removed = $2 WHERE code = $1 AND works_until > $3', [code, removed, this.clock.now()]);
+    return rowCount !== 0;
+  }
+
   async addSession(userId: string, tokenHash: Buffer): Promise<void> {
-    await this.pool.query('INSERT INTO sessions (token_hash, user_id, used_at) VALUES ($1, $2, $3)', [tokenHash, userId, this.clock.now()]);
+    const now = this.clock.now();
+    await this.pool.query('INSERT INTO sessions (token_hash, user_id, used_at) VALUES ($1, $2, $3)', [tokenHash, userId, now]);
+    await this.pool.query('UPDATE users SET used_at = $2 WHERE id = $1', [userId, now]);
   }
 
   /** Whose session it is, if it was used after `since`. */
-  async findSession(tokenHash: Buffer, since: number): Promise<{ userId: string; email: string; usedAt: number } | undefined> {
+  async findSession(tokenHash: Buffer, since: number): Promise<{ userId: string; email: string; admin: boolean; usedAt: number } | undefined> {
     const { rows } = await this.pool.query(
-      `SELECT user_id AS "userId", email, used_at AS "usedAt" FROM sessions JOIN users ON users.id = user_id
-       WHERE token_hash = $1 AND used_at > $2`,
+      `SELECT user_id AS "userId", email, admin, sessions.used_at AS "usedAt" FROM sessions JOIN users ON users.id = user_id
+       WHERE token_hash = $1 AND sessions.used_at > $2`,
       [tokenHash, since],
     );
     return rows[0];
@@ -130,7 +182,10 @@ export class Store {
 
   /** Notes that the session was used now, and removes the ones nobody used since `since`. */
   async keepSession(tokenHash: Buffer, since: number): Promise<void> {
-    await this.pool.query('UPDATE sessions SET used_at = $2 WHERE token_hash = $1', [tokenHash, this.clock.now()]);
+    await this.pool.query(
+      'WITH session AS (UPDATE sessions SET used_at = $2 WHERE token_hash = $1 RETURNING user_id) UPDATE users SET used_at = $2 WHERE id IN (SELECT user_id FROM session)',
+      [tokenHash, this.clock.now()],
+    );
     await this.pool.query('DELETE FROM sessions WHERE used_at <= $1', [since]);
   }
 

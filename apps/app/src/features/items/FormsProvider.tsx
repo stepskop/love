@@ -14,6 +14,8 @@ export interface UnsavedForm {
   /** Nothing holds the screen any more. */
   release(): void;
   close(saved: boolean): void;
+  /** Saving it does something for someone else, such as creating their account. Then only its own button does it. */
+  onlyDiscard?: boolean;
 }
 
 interface Forms {
@@ -103,7 +105,13 @@ export function FormsProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const question = (
+  const onlyDiscard = leaving?.forms.some((form) => form.onlyDiscard) ?? false;
+  const question = onlyDiscard ? (
+    <Dialog open title="Discard what you typed?" text="It isn’t saved yet." onClose={() => setLeaving(undefined)}>
+      <Button label="Keep editing" look="main" wide={phone} onPress={() => setLeaving(undefined)} />
+      <Button label="Discard" wide={phone} onPress={() => void go(false)} />
+    </Dialog>
+  ) : (
     <Dialog open={leaving !== undefined} title="Save your changes?" text="You changed something here, and it isn’t saved yet." onClose={() => setLeaving(undefined)}>
       <Button label="Save" look="main" wide={phone} disabled={busy} onPress={() => void go(true)} />
       <Button label="Discard changes" wide={phone} disabled={busy} onPress={() => void go(false)} />

@@ -1,12 +1,16 @@
 import { argon2, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
+import type { components } from '@love/api-client';
+
 import { BadRequest } from './check';
 import type { Store } from './store';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 /** Someone who didn't open Love for this long has to sign in again. */
 export const SESSION_DAYS = 90;
+const INVITE_DAYS = 7;
 
 /** What OWASP recommends for Argon2id. It takes 19 MB and about 30 ms. */
 const COST = { memory: 19_456, passes: 2, parallelism: 1 };
@@ -23,7 +27,11 @@ const MOST_WAITING = 50;
 export interface Session {
   userId: string;
   email: string;
+  /** The first person on this server. */
+  admin: boolean;
 }
+
+type People = components['schemas']['People'];
 
 /** Checks passwords, and knows who is signed in. */
 export class Accounts {
@@ -44,16 +52,79 @@ export class Accounts {
     return this.open ? 'anyone' : 'nobody';
   }
 
-  /** Creates an account and signs in. Returns the token of the session. */
+  /** Creates an account and signs in. Returns the token of the session. An invite works on a closed server too. */
   async signUp(input: unknown): Promise<Session & { token: string }> {
-    const { email, password } = checkSignIn(input);
+    const { email, password } = checkNew(input);
+    const invite = (input as { invite?: unknown }).invite;
+    if (invite === undefined) {
+      if ((await this.signUpFor()) === 'nobody') throw closed();
+    } else {
+      const found = await this.invite(invite);
+      if (found.email !== undefined && found.email !== email) throw new BadRequest(`This invite is only for ${found.email}.`);
+    }
+    const added = await this.store.addAccount({
+      email,
+      password: await this.#oneAtATime(() => hash(password)),
+      onlyFirst: !this.open && invite === undefined,
+      invite: invite as string | undefined,
+    });
+    if (added === 'closed') throw closed();
+    if (added === 'badInvite') throw badInvite();
+    if (added === 'taken') throw refuse(409, 'There already is an account with this email. Sign in instead.');
+    return this.#start(added.id, email);
+  }
+
+  /** What the invite with this code says. Fails when it doesn't work any more. */
+  async invite(code: unknown): Promise<{ email?: string }> {
+    const invite = typeof code === 'string' && INVITE_CODE.test(code) ? await this.store.findInvite(code) : undefined;
+    if (!invite) throw badInvite();
+    return { email: invite.email ?? undefined };
+  }
+
+  // For the admin.
+
+  /** Everyone on this server, and the invites that still work. */
+  async people(): Promise<People> {
+    const [users, invites] = await Promise.all([this.store.users(), this.store.invites()]);
+    return {
+      users: users.map(({ usedAt, ...user }) => ({ ...user, ...(usedAt !== null && { usedAt }) })),
+      invites: invites.map(({ email, ...invite }) => ({ ...invite, ...(email !== null && { email }) })),
+    };
+  }
+
+  /** Returns the id. */
+  async addUser(input: unknown): Promise<string> {
+    const { email, password } = checkNew(input);
+    const added = await this.store.addAccount({ email, password: await this.#oneAtATime(() => hash(password)), onlyFirst: false });
+    if (typeof added === 'string') throw refuse(409, 'There already is an account with this email.');
+    return added.id;
+  }
+
+  /** Signs that person out everywhere. The one who changes their own password stays signed in with `token`. */
+  async changePassword(userId: string, input: unknown, token: string): Promise<void> {
+    const password = (input as { password?: unknown } | null)?.password;
+    if (typeof password !== 'string') throw new BadRequest('Enter a password.');
     const wrong = passwordProblem(password);
     if (wrong) throw new BadRequest(wrong);
-    if ((await this.signUpFor()) === 'nobody') throw closed();
-    const added = await this.store.addAccount({ email, password: await this.#oneAtATime(() => hash(password)), onlyFirst: !this.open });
-    if (added === 'closed') throw closed();
-    if (added === 'taken') throw refuse(409, 'There already is an account with this email. Sign in instead.');
-    return this.#start({ userId: added.id, email });
+    if (!(await this.store.setPassword(userId, await this.#oneAtATime(() => hash(password)), digest(token)))) throw noUser();
+  }
+
+  async deleteUser(userId: string): Promise<void> {
+    if (!(await this.store.deleteUser(userId))) throw noUser();
+  }
+
+  /** Returns the code for the link. Without an email, anyone who has the link can use it. */
+  async addInvite(input: unknown): Promise<string> {
+    const sent = (input as { email?: unknown } | null)?.email;
+    const email = sent === undefined ? undefined : checkEmail(sent);
+    if (email !== undefined && (await this.store.findAccount(email))) throw refuse(409, 'There already is an account with this email.');
+    const code = randomBytes(16).toString('base64url');
+    await this.store.addInvite(code, email, this.now() + INVITE_DAYS * DAY_MS);
+    return code;
+  }
+
+  async removeInvite(code: string, removed: boolean): Promise<void> {
+    if (!INVITE_CODE.test(code) || !(await this.store.setInviteRemoved(code, removed))) throw refuse(404, 'This invite was used, or is older than 7 days.');
   }
 
   async signIn(input: unknown): Promise<Session & { token: string }> {
@@ -73,7 +144,7 @@ export class Accounts {
       this.#wrong.set(key, { until: this.now() + WRONG_WITHIN_MS, ...this.#wrong.get(key), count: (this.#wrong.get(key)?.count ?? 0) + 1 });
       throw refuse(401, 'The email or the password is wrong.');
     });
-    return this.#start({ userId, email });
+    return this.#start(userId, email);
   }
 
   /** Who the token belongs to. `renewed` says that it lasts longer from now on. */
@@ -83,9 +154,10 @@ export class Accounts {
     const since = now - SESSION_DAYS * DAY_MS;
     const session = await this.store.findSession(digest(token), since);
     if (!session) return undefined;
-    const renewed = session.usedAt < now - DAY_MS;
+    // Often enough to know when someone last used Love, and not with every request.
+    const renewed = session.usedAt < now - HOUR_MS;
     if (renewed) await this.store.keepSession(digest(token), since);
-    return { userId: session.userId, email: session.email, renewed };
+    return { userId: session.userId, email: session.email, admin: session.admin, renewed };
   }
 
   async signOut(token: string): Promise<void> {
@@ -96,13 +168,14 @@ export class Accounts {
   async resetPassword(email: string, password: string): Promise<void> {
     const wrong = passwordProblem(password);
     if (wrong) throw new Error(wrong);
-    if (!(await this.store.setPassword(normalize(email), await hash(password)))) throw new Error(`There is no account with the email ${email}.`);
+    const account = await this.store.findAccount(normalize(email));
+    if (!account || !(await this.store.setPassword(account.id, await hash(password)))) throw new Error(`There is no account with the email ${email}.`);
   }
 
-  async #start(session: Session): Promise<Session & { token: string }> {
+  async #start(userId: string, email: string): Promise<Session & { token: string }> {
     const token = randomBytes(32).toString('base64url');
-    await this.store.addSession(session.userId, digest(token));
-    return { ...session, token };
+    await this.store.addSession(userId, digest(token));
+    return { userId, email, admin: (await this.find(token))?.admin ?? false, token };
   }
 
   #refuseTooMany(key: string) {
@@ -124,15 +197,30 @@ export class Accounts {
 }
 
 const refuse = (statusCode: number, message: string) => Object.assign(new BadRequest(message), { statusCode });
+const badInvite = () => refuse(404, 'This invite no longer works. Ask the person who sent it for a new one.');
+const noUser = () => refuse(404, 'This user isn’t here any more.');
+const INVITE_CODE = /^[\w-]{22}$/;
 const closed = () => refuse(403, 'This server takes no new accounts. Sign in instead.');
 
 function checkSignIn(input: unknown): { email: string; password: string } {
   const { email, password } = (input ?? {}) as Record<string, unknown>;
+  const checked = checkEmail(email);
+  if (typeof password !== 'string' || password.length > LONGEST_PASSWORD) throw new BadRequest(`Enter a password of at most ${LONGEST_PASSWORD} characters.`);
+  return { email: checked, password };
+}
+
+function checkNew(input: unknown): { email: string; password: string } {
+  const checked = checkSignIn(input);
+  const wrong = passwordProblem(checked.password);
+  if (wrong) throw new BadRequest(wrong);
+  return checked;
+}
+
+function checkEmail(email: unknown): string {
   if (typeof email !== 'string' || email.length > LONGEST_EMAIL || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalize(email)) || email.includes('\0')) {
     throw new BadRequest('Enter your whole email, such as me@example.com.');
   }
-  if (typeof password !== 'string' || password.length > LONGEST_PASSWORD) throw new BadRequest(`Enter a password of at most ${LONGEST_PASSWORD} characters.`);
-  return { email: normalize(email), password };
+  return normalize(email);
 }
 
 const normalize = (email: string) => email.trim().toLowerCase();
