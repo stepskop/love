@@ -102,7 +102,7 @@ After changing the code in `apps/desktop/src-tauri`, run `cargo test` there. `pn
 
 ## Files for all devices
 
-On GitHub, open Actions, **Build apps**, and press Run workflow. Choose what to build. After about 15 minutes the files are at the bottom of the run, each in a zip, for 7 days.
+On GitHub, open Actions, **Build apps**, and press Run workflow. Choose what to build. Mac, Windows and Linux take about 15 minutes, and Android about 30. The files are then at the bottom of the run, each in a zip, for 7 days.
 
 | File | For |
 | --- | --- |
