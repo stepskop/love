@@ -1,5 +1,6 @@
 import type { ChangingAmount, Postponement } from './income';
 import { LAST_DAY, type AutoInvest, type Override } from './investments';
+import type { InvoiceItem } from './invoices';
 import { isDate, isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
 import type { PlanStart } from './plan';
@@ -43,6 +44,8 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
   setupUses: isSetupUses,
   planStart: (value): value is PlanStart => isMonth(asRecord(value).month) && Number.isSafeInteger(asRecord(value).minor),
   autoInvest: isAutoInvest,
+  invoiceItems: isInvoiceItems,
+  count: (value) => isBetween(value, 1, Number.MAX_SAFE_INTEGER),
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -105,6 +108,10 @@ function isAutoInvest(value: unknown): value is AutoInvest {
   if (!isBetween(day, 1, LAST_DAY) || !isDate(until) || !Array.isArray(split)) return false;
   if ((from !== undefined && !isMonth(from)) || (overrides !== undefined && !isOverrides(overrides))) return false;
   return split.map(asRecord).every(({ name, share, yearlyReturn }) => isText(name) && isBetween(share, 1, 100) && typeof yearlyReturn === 'number' && yearlyReturn > -1);
+}
+
+function isInvoiceItems(value: unknown): value is InvoiceItem[] {
+  return Array.isArray(value) && value.map(asRecord).every(({ name, minor, reachesBank }) => isText(name) && Number.isSafeInteger(minor) && typeof reachesBank === 'boolean');
 }
 
 /** Values can come from another version of the app, so an unknown field or a wrong shape is possible. */

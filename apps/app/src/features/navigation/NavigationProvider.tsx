@@ -8,7 +8,7 @@ import { today } from '../../data/today';
 import { useTheme, type Whereabouts } from '../../ui';
 import { useFormsContext } from '../items/FormsProvider';
 import { readPlan, withRate } from '../plan/plan';
-import { NO_NUMBERS, numbersOf, type Numbers } from './numbers';
+import { invoiceNumbers, NO_NUMBERS, numbersOf, type Numbers } from './numbers';
 import type { Jump } from './places';
 
 /** Where a page comes from in a browser, and when it started. */
@@ -51,11 +51,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const day = today();
   const { now, error } = useApps();
   const portfolio = connectedTo('trading212', now)?.data;
+  const invoicing = connectedTo('fakturoid', now)?.data;
   // Without the exchange rate, free money would jump a moment later.
   const known = data && (!data.autoInvest || now || error !== undefined) ? data : undefined;
   const numbers = useMemo<Numbers>(
-    () => (known ? numbersOf(withRate(known, portfolio), planYear(day), day, portfolio) : NO_NUMBERS),
-    [known, day, portfolio],
+    () => ({ ...NO_NUMBERS, ...(known && numbersOf(withRate(known, portfolio), planYear(day), day, portfolio)), ...invoiceNumbers(invoicing, day) }),
+    [known, day, portfolio, invoicing],
   );
   const [menuOpen, setMenuOpen] = useState(false);
   const [barHeight, setBarHeight] = useState(0);

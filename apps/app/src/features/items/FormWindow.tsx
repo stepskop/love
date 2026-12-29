@@ -18,11 +18,13 @@ interface FormWindowProps {
   onRemove?(): void;
   /** Why nothing was saved, when the form knows more than `useSaving`. */
   problem?: string;
+  /** Instead of the button, such as a last question before something that can't be undone. */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
 /** Around every form: over the page, with Save at the bottom. */
-export function FormWindow({ title, small, form, save = 'Save', remove, onRemove, problem = form.problem, children }: FormWindowProps) {
+export function FormWindow({ title, small, form, save = 'Save', remove, onRemove, problem = form.problem, footer, children }: FormWindowProps) {
   return (
     <OverPage
       title={title}
@@ -39,7 +41,7 @@ export function FormWindow({ title, small, form, save = 'Save', remove, onRemove
               {problem}
             </Text>
           )}
-          <Button label={save} look="main" wide disabled={form.busy} onPress={form.save} />
+          {footer ?? <Button label={save} look="main" wide disabled={form.busy} onPress={form.save} />}
         </>
       }
     >

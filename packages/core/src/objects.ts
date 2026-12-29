@@ -1,5 +1,6 @@
 import type { ChangingAmount, Postponement } from './income';
 import type { AutoInvest } from './investments';
+import type { InvoiceItem } from './invoices';
 import type { Month, Schedule } from './months';
 import type { PlanStart } from './plan';
 import type { SetupUse, TaxRules } from './taxes';
@@ -18,6 +19,9 @@ export interface FieldTypes {
   setupUses: SetupUse[];
   planStart: PlanStart;
   autoInvest: AutoInvest;
+  invoiceItems: InvoiceItem[];
+  /** A whole number from 1. */
+  count: number;
 }
 
 /**
@@ -25,16 +29,21 @@ export interface FieldTypes {
  * below, the tables on the device and the checks on synced values all follow from it.
  */
 export const KINDS = {
-  /** A client or a job. */
-  income_stream: { name: 'text', currency: 'text', paidAfter: 'months' },
+  /** A client or a job. `fakturoidClient` is its id there, or empty. */
+  income_stream: { name: 'text', currency: 'text', paidAfter: 'months', fakturoidClient: 'text' },
   income_item: { streamId: 'text', name: 'text', amount: 'amount', schedule: 'schedule', reachesBank: 'boolean' },
   spending_item: { name: 'text', group: 'text', currency: 'text', amount: 'amount', schedule: 'schedule' },
   /** See Postponement. There is one for each item and month. */
   postponement: { itemId: 'text', month: 'month', part: 'part', to: 'month' },
   /** Its taxes are one value, so that a formula never comes without the name it uses. */
   tax_setup: { name: 'text', currency: 'text', taxes: 'taxes' },
+  /**
+   * What Fakturoid doesn't know about an invoice that was issued here, such as what of it reaches the bank.
+   * It is saved before issuing, so there can be one without an invoice.
+   */
+  invoice: { items: 'invoiceItems' },
   /** Only one, with SETTINGS_ID. */
-  settings: { taxSetups: 'setupUses', start: 'planStart', autoInvest: 'autoInvest' },
+  settings: { taxSetups: 'setupUses', start: 'planStart', autoInvest: 'autoInvest', fakturoidRequests: 'count' },
 } as const satisfies Record<string, Record<string, keyof FieldTypes>>;
 
 /** The same on every device, so that they all edit the same object. */

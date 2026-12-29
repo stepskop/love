@@ -1,7 +1,7 @@
 import type { Portfolio } from '@love/connections';
 import {
   addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, investedAt, lastPaymentIn, lowestPoint, overrideIn, roundHalfAway, monthsBetween, yearOf,
-  type AutoInvest, type ComingUp, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
+  type AutoInvest, type ComingUp, type IsoDate, type Month, type Plan, type PlannedInvoice, type PlanPeriod, type PlanStart, type SpendingItem,
 } from '@love/core';
 
 import { CURRENCY, inThousands, monthName, nameOf, shortName } from '../items/items';
@@ -51,7 +51,7 @@ export interface Overview {
   problem?: string;
 }
 
-export function overviewOf(data: Data, { from, to }: Span, year: number, today: IsoDate): Overview {
+export function overviewOf(data: Data, { from, to }: Span, year: number, today: IsoDate, invoices: readonly PlannedInvoice[] = []): Overview {
   const start = startOf(data, year);
   const planFor = (one: Data): Plan => ({ ...toPlan(one, year), start: start.month, startingBalance: start.minor });
   const calculate = (one: Data): Overview => {
@@ -69,7 +69,7 @@ export function overviewOf(data: Data, { from, to }: Span, year: number, today: 
       runsOut: months.find(({ freeMoney }) => freeMoney < 0)?.period,
       postponedTo: moved.size === 1 && [...moved][0]! > yearOf(from) ? [...moved][0] : undefined,
       taxes: yearOfTaxes(one, year),
-      comingUp: comingUp(plan, today, 3),
+      comingUp: comingUp(plan, today, 3, invoices),
     };
   };
   const { result, problem } = attempt(() => calculate(data));

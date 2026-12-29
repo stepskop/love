@@ -14,7 +14,7 @@ const uses = [{ from: '2027-01', setupId: 'flat' }];
 test('what is from a newer version is named, not dropped in silence', () => {
   const spending = [rent, { ...rent, id: 'newer', group: undefined }, { ...rent, id: 'euro', currency: 'EUR' }] as Stored<'spending_item'>[];
   const setups = [saved, { ...saved, id: 'newer', taxes: undefined }];
-  expect(toPlanData(streams, spending, setups, [{ id: SETTINGS_ID, start: undefined, autoInvest: undefined, taxSetups: uses }], [])).toEqual({
+  expect(toPlanData(streams, spending, setups, [{ id: SETTINGS_ID, start: undefined, autoInvest: undefined, fakturoidRequests: undefined, taxSetups: uses }], [])).toEqual({
     streams,
     spending: [rent],
     setups: [flat],

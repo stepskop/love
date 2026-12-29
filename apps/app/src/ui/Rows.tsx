@@ -14,6 +14,8 @@ interface RowProps {
   name: string;
   /** Says when or what, not more numbers: "Due 18 Jan". */
   detail?: string;
+  /** The detail says that something is late. */
+  late?: boolean;
   /** Before the name, such as the color of the item in the chart. */
   mark?: ReactNode;
   /** On the right: an Amount, a word or a button. */
@@ -23,12 +25,12 @@ interface RowProps {
 }
 
 /** Name on the left, amount on the right, and a line under it. With `onPress` it can be changed, and says so. */
-export function ListRow({ name, detail, mark, children, saved = false, onPress }: RowProps & { onPress?(): void }) {
+export function ListRow({ name, detail, late = false, mark, children, saved = false, onPress }: RowProps & { onPress?(): void }) {
   const styles = useStyles();
   const inside = (hovered: boolean) => (
     <>
       {mark}
-      <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />
+      <Words name={name} detail={detail} color={late ? 'loss' : 'inkMuted'} strong={onPress !== undefined} />
       {saved && <Saved word={saved === true ? undefined : saved} />}
       <Right>{children}</Right>
       {onPress && <EditMark hovered={hovered} />}
@@ -138,7 +140,7 @@ function Right({ children }: { children: ReactNode }) {
   return <View style={styles.right}>{typeof children === 'string' ? <Text type="bodyStrong">{children}</Text> : children}</View>;
 }
 
-function Words({ name, detail, color, strong }: { name: string; detail?: string; color: 'inkMuted' | 'inkSoft'; strong?: boolean }) {
+function Words({ name, detail, color, strong }: { name: string; detail?: string; color: 'inkMuted' | 'inkSoft' | 'loss'; strong?: boolean }) {
   const styles = useStyles();
   return (
     <View style={styles.words}>

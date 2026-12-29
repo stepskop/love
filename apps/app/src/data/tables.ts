@@ -108,6 +108,16 @@ const TYPES: {
     columns: [['', 'TEXT', '$']],
     read: readJson,
   },
+  invoiceItems: {
+    valid: `CASE json_type(value) WHEN 'array' THEN ${eachIs('$', `${isText('$.name')} AND ${isWhole('$.minor', 'one.value')} AND json_type(one.value, '$.reachesBank') IN ('true', 'false')`)} ELSE false END`,
+    columns: [['', 'TEXT', '$']],
+    read: readJson,
+  },
+  count: {
+    valid: `CASE json_type(value) WHEN 'integer' THEN value ->> '$' BETWEEN 1 AND ${LARGEST} ELSE false END`,
+    columns: [['', 'INTEGER', '$']],
+    read: (row, field) => (row[field] as number | null) ?? undefined,
+  },
 };
 
 /** A list in which everything is an object that fits. In `condition`, `one.value` is the object. */

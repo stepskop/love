@@ -1,5 +1,5 @@
 import type { Api } from '@love/api-client';
-import { Connections, servicesAt, type Connected, type Keys, type SavedConnection, type ServiceId, type Shelf } from '@love/connections';
+import { Connections, servicesAt, type Connected, type Keys, type NewInvoice, type SavedConnection, type ServiceId, type Shelf } from '@love/connections';
 
 import type { LocalStore } from './local';
 import { answer, isNetworkError, problemWith, ServerError, timeout } from './request';
@@ -20,10 +20,16 @@ export interface ConnectedApps {
   connect(service: ServiceId, keys: Keys): Promise<AppsNow>;
   refresh(service: ServiceId): Promise<AppsNow>;
   disconnect(service: ServiceId): Promise<AppsNow>;
+  /** Issues it in Fakturoid. Never twice with the same id. */
+  issue(invoice: NewInvoice): Promise<AppsNow>;
 }
 
 /** The first refresh can read years of history, and Trading 212 makes it wait in between. */
 const REFRESHED_WITHIN_MS = 3 * 60_000;
+/** The server looks for the invoice when Fakturoid doesn't answer. */
+const ISSUED_WITHIN_MS = 90_000;
+
+class NoConnection extends Error {}
 
 /** The server has the keys and asks the services. */
 export class ServerApps implements ConnectedApps {
@@ -63,6 +69,19 @@ export class ServerApps implements ConnectedApps {
     return this.#ask(async () => answer(await this.api.DELETE('/api/v1/connections/{service}', { params: { path: { service } }, signal: timeout() })));
   }
 
+  async issue(invoice: NewInvoice): Promise<AppsNow> {
+    const request = { body: invoice, signal: timeout(ISSUED_WITHIN_MS) };
+    try {
+      return await this.#ask(async () => answer(await this.api.POST('/api/v1/connections/fakturoid/invoices', request)));
+    } catch (error) {
+      if (!(error instanceof NoConnection)) throw error;
+      // Only the answer may be lost.
+      const now = await this.list().catch(() => undefined);
+      if (now?.connections.some((one) => one.service === 'fakturoid' && one.data.invoices.some(({ loveId }) => loveId === invoice.id))) return now;
+      throw new Error('There was no answer from the server, so it isn’t known whether the invoice was issued. Try again when you’re online. Love looks for it first, so it isn’t issued twice.', { cause: error });
+    }
+  }
+
   async #ask(request: () => Promise<{ canConnect: boolean; connections: Connected[] }>): Promise<AppsNow> {
     let now: AppsNow;
     try {
@@ -71,7 +90,8 @@ export class ServerApps implements ConnectedApps {
     } catch (error) {
       if (error instanceof ServerError && error.status === 401) this.on.signedOut?.();
       if (error instanceof ServerError && error.status === 404) throw new Error('This server is from an older version of Love. Update it first.', { cause: error });
-      throw new Error(isNetworkError(error) ? 'There is no connection to the server. Try again later.' : problemWith(error), { cause: error });
+      if (isNetworkError(error)) throw new NoConnection('There is no connection to the server. Try again later.', { cause: error });
+      throw new Error(problemWith(error), { cause: error });
     }
     await this.on.last?.write(now);
     return now;
@@ -95,8 +115,8 @@ export class DeviceApps implements ConnectedApps {
 
   constructor(
     { local, secret, now }: { local: LocalStore; secret: Secrets; now(): number },
-    /** Browsers aren't allowed to ask Trading 212, so the desktop app has to bring its own way. */
-    private readonly send?: (url: string, headers: Record<string, string>) => Promise<Response>,
+    /** Browsers aren't allowed to ask the services, so the desktop app has to bring its own way. */
+    private readonly send?: (url: string, headers: Record<string, string>, body?: string) => Promise<Response>,
   ) {
     const all = async () => (await local.remembered<Record<string, SavedConnection>>(CONNECTIONS)) ?? {};
     // By service, only for the current month.
@@ -121,7 +141,7 @@ export class DeviceApps implements ConnectedApps {
       counted,
     };
     this.#connections = new Connections(servicesAt(), shelf, {
-      send: (url, headers) => (send ? send(url, headers) : Promise.reject(new Error('Nothing can be sent'))),
+      send: (url, headers, body) => (send ? send(url, headers, body) : Promise.reject(new Error('Nothing can be sent'))),
       now,
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     });
@@ -130,7 +150,7 @@ export class DeviceApps implements ConnectedApps {
   async list(): Promise<AppsNow> {
     return {
       connections: await this.#connections.list(),
-      ...(!this.send && { cannotConnect: 'Connect Love to your server first. On a computer, only the server can ask Trading 212.' }),
+      ...(!this.send && { cannotConnect: 'Connect Love to your server first. On a computer, only the server can ask other services.' }),
     };
   }
 
@@ -146,6 +166,11 @@ export class DeviceApps implements ConnectedApps {
 
   async disconnect(service: ServiceId): Promise<AppsNow> {
     await this.#connections.disconnect(service);
+    return this.list();
+  }
+
+  async issue(invoice: NewInvoice): Promise<AppsNow> {
+    await this.#connections.issue(invoice);
     return this.list();
   }
 }

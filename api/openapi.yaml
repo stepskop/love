@@ -299,6 +299,21 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Connections' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/connections/fakturoid/invoices:
+    post:
+      operationId: issueInvoice
+      summary: Issues an invoice in Fakturoid, which is a real document
+      description: >
+        Only when the person confirmed it, and never again by itself. With the `id` of an invoice that was
+        issued already, it issues nothing and answers in the same way. 422 says what is wrong.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewInvoice' }
+      responses:
+        '200': { $ref: '#/components/responses/Connections' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     device: { type: http, scheme: bearer, description: For the apps. The token is in the answer to signing in }
@@ -491,12 +506,12 @@ components:
               id: { type: string, description: 'UUIDv7, lowercase' }
               fields: { type: object, additionalProperties: true }
               deleted: { type: boolean }
-    ServiceId: { type: string, enum: [trading212] }
+    ServiceId: { type: string, enum: [trading212, fakturoid] }
     ConnectKeys:
       type: object
       required: [keys]
       properties:
-        keys: { type: object, additionalProperties: { type: string }, description: 'For Trading 212: `key` and `secret`' }
+        keys: { type: object, additionalProperties: { type: string }, description: 'For Trading 212: `key` and `secret`. For Fakturoid: `id`, `secret` and `email`' }
     ConnectionList:
       type: object
       required: [canConnect, connections]
@@ -504,15 +519,84 @@ components:
         canConnect: { type: boolean, description: Whether the server has a place for keys }
         connections: { type: array, items: { $ref: '#/components/schemas/Connection' } }
     Connection:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/Refreshed'
+            - type: object
+              required: [service, data]
+              properties:
+                service: { type: string, enum: [trading212] }
+                data: { $ref: '#/components/schemas/Portfolio' }
+        - allOf:
+            - $ref: '#/components/schemas/Refreshed'
+            - type: object
+              required: [service, data]
+              properties:
+                service: { type: string, enum: [fakturoid] }
+                data: { $ref: '#/components/schemas/Invoicing' }
+    Refreshed:
       type: object
-      required: [service, refreshedAt, refreshAgainAt, requests, lastRequests, data]
+      required: [refreshedAt, refreshAgainAt, requests, lastRequests]
       properties:
-        service: { $ref: '#/components/schemas/ServiceId' }
         refreshedAt: { type: integer, description: Milliseconds since 1970 }
         refreshAgainAt: { type: integer, description: Milliseconds since 1970 }
         requests: { type: integer, description: 'All in this month, also the failed ones' }
         lastRequests: { type: integer, description: In the last refresh }
-        data: { $ref: '#/components/schemas/Portfolio' }
+    Invoicing:
+      type: object
+      description: From Fakturoid
+      required: [account, clients, invoices]
+      properties:
+        account: { type: string, description: The name on the invoices }
+        cannotIssue: { type: string, description: 'Why Love can’t issue invoices for this account, for the person' }
+        clients:
+          type: array
+          items:
+            type: object
+            required: [id, name, dueInDays]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              dueInDays: { type: integer }
+        invoices:
+          type: array
+          description: The newest first
+          items: { $ref: '#/components/schemas/Invoice' }
+    Invoice:
+      type: object
+      required: [id, number, clientId, client, issuedOn, dueOn, minor, currency, status]
+      properties:
+        id: { type: string }
+        number: { type: string, example: 2027-0003 }
+        clientId: { type: string }
+        client: { type: string }
+        issuedOn: { type: string, example: '2027-01-31' }
+        dueOn: { type: string, example: '2027-02-14' }
+        minor: { type: integer, description: 'In the smallest unit, negative for a credit note' }
+        currency: { type: string }
+        status:
+          type: string
+          enum: [issued, sent, paid, cancelled, uncollectible]
+          description: '`issued` wasn’t sent to the client yet. Late ones are found by `dueOn`.'
+        loveId: { type: string, description: 'The `id` it was issued with, if that was in Love' }
+        url: { type: string, description: Where to open it }
+    NewInvoice:
+      type: object
+      required: [id, clientId, issuedOn, dueOn, lines]
+      properties:
+        id: { type: string, description: 'UUID, made once for each invoice' }
+        clientId: { type: string }
+        issuedOn: { type: string, example: '2027-01-31' }
+        dueOn: { type: string, example: '2027-02-14' }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [name, minor]
+            properties:
+              name: { type: string }
+              minor: { type: integer, description: 'In haléře, negative for a deduction' }
     Portfolio:
       type: object
       description: >

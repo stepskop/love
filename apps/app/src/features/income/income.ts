@@ -4,18 +4,21 @@ import { CURRENCY, describeItem } from '../items/items';
 
 /** A stream with its items, and the items that this version of the app can't read. */
 export interface Stream extends IncomeStream {
+  /** Its id in Fakturoid, once an invoice was issued for it here. */
+  clientId?: string;
   unreadable: { id: string; name: string }[];
 }
 
 /** Puts the saved objects together. Items of a removed stream are left out. */
 export function toStreams(streams: Stored<'income_stream'>[], items: Stored<'income_item'>[]): Stream[] {
-  return streams.map(({ id, name = '', currency = CURRENCY, paidAfter = 0 }) => {
+  return streams.map(({ id, name = '', currency = CURRENCY, paidAfter = 0, fakturoidClient }) => {
     const own = items.filter((item) => item.streamId === id).map((item) => ({ item, whole: whole(item, currency) }));
     return {
       id,
       name,
       currency,
       paidAfter,
+      ...(fakturoidClient && { clientId: fakturoidClient }),
       items: own.flatMap((one) => one.whole ?? []),
       unreadable: own.filter((one) => !one.whole).map(({ item }) => ({ id: item.id, name: item.name ?? '' })),
     };

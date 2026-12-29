@@ -5,6 +5,8 @@ import { useMemo, useRef, useState } from 'react';
 import { connectedTo, useApps } from '../../data/AppsProvider';
 import { useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
+import { plannedInvoices } from '../invoices/invoices';
+import { useInvoiceData } from '../invoices/useInvoiceData';
 import { useFormsContext } from '../items/FormsProvider';
 import { withRate, type PlanData } from '../plan/plan';
 import type { SpendingFields } from '../spending/SpendingForm';
@@ -17,7 +19,11 @@ export type Editing = { what: 'once'; id?: string } | { what: 'start' };
 /** What the wide and the narrow layout have in common. */
 export function useOverview(saved: PlanData) {
   const store = useStore();
-  const portfolio = connectedTo('trading212', useApps().now)?.data;
+  const { now: connected } = useApps();
+  const portfolio = connectedTo('trading212', connected)?.data;
+  const invoicing = connectedTo('fakturoid', connected)?.data;
+  const { data: ofInvoices } = useInvoiceData();
+  const invoices = useMemo(() => (invoicing && ofInvoices ? plannedInvoices(invoicing, ofInvoices.streams, ofInvoices.items) : []), [invoicing, ofInvoices]);
   const data = useMemo(() => withRate(saved, portfolio), [saved, portfolio]);
   const { add, change, remove, ...messages } = useSpending();
   const day = today();
@@ -33,7 +39,7 @@ export function useOverview(saved: PlanData) {
   const newId = useRef<string>(undefined);
 
   const span = range === 'custom' ? custom : spanOf(range, year, now);
-  const overview = useMemo(() => overviewOf(data, span, year, day), [data, span.from, span.to, year, day]);
+  const overview = useMemo(() => overviewOf(data, span, year, day, invoices), [data, span.from, span.to, year, day, invoices]);
   const start = startOf(data, year);
   const chosen = chosenPeriod(overview.periods, picked, now);
   // Not while a form is open, because it belongs to the chosen month.
@@ -75,6 +81,9 @@ export function useOverview(saved: PlanData) {
     onPick: (next: string) => leaving(() => setPicked(next)),
     once: period && overview.shown ? onceIn(data.spending, period.period, overview.shown) : [],
     portfolio,
+    invoicing,
+    /** Today. */
+    day,
     /** At the end of what is shown. */
     invested: period && investedIn(data, portfolio, period.period, overview.shown, day),
     editing,

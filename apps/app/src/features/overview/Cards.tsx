@@ -1,9 +1,10 @@
-import { formatMoney } from '@love/core';
+import { daysLate, formatMoney } from '@love/core';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, ListRow, makeStyles, Progress, space, Text, useTheme } from '../../ui';
-import { CURRENCY, nameOf, shortName } from '../items/items';
+import { shortDate } from '../items/dates';
+import { CURRENCY, nameOf } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
 import { gainColor, inWhole, percentOf } from '../investments/investments';
 import { isTaxed } from '../taxes/taxes';
@@ -77,8 +78,8 @@ export function PortfolioCard({ portfolio, data }: OverviewState) {
   );
 }
 
-/** What is planned next. Invoices with their due dates come with the Invoices screen. */
-export function ComingUpCard({ overview: { comingUp }, data, year }: OverviewState) {
+/** Unpaid invoices, and what is planned next. */
+export function ComingUpCard({ overview: { comingUp }, data, year, invoicing, day }: OverviewState) {
   const { wide } = useTheme();
   const inYear = (month: string) => (month.startsWith(String(year)) ? '' : ` ${month.slice(0, 4)}`);
   return (
@@ -93,7 +94,16 @@ export function ComingUpCard({ overview: { comingUp }, data, year }: OverviewSta
             const setup = data.setups.find(({ id }) => id === one.setupId);
             const name = setup?.rules.length === 1 ? setup.name : one.name;
             return (
-              <ListRow key={`${dueOn} ${name}`} name={name} detail={`Due ${Number(dueOn.slice(8))} ${shortName(dueOn.slice(0, 7))}${inYear(dueOn)}`}>
+              <ListRow key={`${dueOn} ${name}`} name={name} detail={`Due ${shortDate(dueOn, year)}`}>
+                {amount}
+              </ListRow>
+            );
+          }
+          if (one.kind === 'invoice') {
+            const late = daysLate(one.dueOn, day);
+            const invoice = invoicing?.invoices.find(({ id }) => id === one.invoiceId);
+            return (
+              <ListRow key={`invoice ${one.invoiceId}`} name={`${invoice?.client ?? 'An'} invoice`} detail={late > 0 ? `Overdue, ${late} ${late === 1 ? 'day' : 'days'} late` : `Due ${shortDate(one.dueOn, year)}`} late={late > 0}>
                 {amount}
               </ListRow>
             );

@@ -1,11 +1,13 @@
 // The public API of Trading 212, version 0, which is still a beta. It is described at
 // https://docs.trading212.com/api. Only reads, so a key without any right to place orders is enough.
-import { toMinor, type Money } from '@love/core';
+import type { Money } from '@love/core';
 
 import type { Rate } from './rates';
+import { reading } from './read';
 import { ServiceError, type Keys, type Service, type Tools } from './service';
 
 export const TRADING_212 = 'https://live.trading212.com';
+const { amount, list, object, text, unreadable } = reading('Trading 212');
 
 /** The main currency of the app. It needs no rate. */
 const MAIN = 'CZK';
@@ -181,25 +183,4 @@ function problemOf(status: number, waitMs = 0): string {
     default:
       return status >= 500 || status === 408 ? 'Trading 212 doesn’t work now. Try again later.' : `Trading 212 refused the request (${status}). Love may need an update.`;
   }
-}
-
-const unreadable = () => new ServiceError('Trading 212 answered in a way that Love doesn’t understand. Love may need an update.');
-
-// The beta can change without notice. A missing number must never count as 0.
-function object(value: unknown): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw unreadable();
-  return value as Record<string, unknown>;
-}
-function list(value: unknown): unknown[] {
-  if (!Array.isArray(value)) throw unreadable();
-  return value;
-}
-function text(value: unknown): string {
-  if (typeof value !== 'string' || value === '') throw unreadable();
-  return value;
-}
-/** They come as decimals, and from here on they are in the smallest unit. */
-function amount(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) throw unreadable();
-  return toMinor(value);
 }

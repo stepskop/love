@@ -3,7 +3,7 @@ import { getRandomBytes } from 'expo-crypto';
 import { router, useNavigation } from 'expo-router';
 import { useRef, type ReactNode } from 'react';
 
-type ListPage = '/income' | '/expenses' | '/taxes';
+type ListPage = '/income' | '/invoices' | '/expenses' | '/taxes';
 
 /** Opens a form over its list. It has its own address, so that the back button and a reload work. */
 export const openForm = (page: ListPage, item: string, params: Record<string, string> = {}) => router.push({ pathname: `${page}/[item]`, params: { ...params, item } });
