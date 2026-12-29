@@ -1,5 +1,5 @@
 import type { ChangingAmount, Postponement } from './income';
-import { LAST_DAY, type AutoInvest } from './investments';
+import { LAST_DAY, type AutoInvest, type Override } from './investments';
 import { isDate, isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
 import type { PlanStart } from './plan';
@@ -92,10 +92,18 @@ function isSetupUses(value: unknown): value is SetupUse[] {
   return Array.isArray(value) && value.map(asRecord).every(({ from, setupId }) => isMonth(from) && isText(setupId));
 }
 
+function isOverrides(value: unknown): value is Override[] {
+  return (
+    Array.isArray(value) &&
+    value.map(asRecord).every(({ from, to, monthly }) => isMonth(from) && (to === undefined || (isMonth(to) && to >= from)) && isBetween(monthly, 0, Number.MAX_SAFE_INTEGER))
+  );
+}
+
 function isAutoInvest(value: unknown): value is AutoInvest {
-  const { currency, monthly, day, goal, until, split } = asRecord(value);
+  const { currency, monthly, day, from, overrides, goal, until, split } = asRecord(value);
   if (!isText(currency) || !isBetween(monthly, 0, Number.MAX_SAFE_INTEGER) || !isBetween(goal, 0, Number.MAX_SAFE_INTEGER)) return false;
   if (!isBetween(day, 1, LAST_DAY) || !isDate(until) || !Array.isArray(split)) return false;
+  if ((from !== undefined && !isMonth(from)) || (overrides !== undefined && !isOverrides(overrides))) return false;
   return split.map(asRecord).every(({ name, share, yearlyReturn }) => isText(name) && isBetween(share, 1, 100) && typeof yearlyReturn === 'number' && yearlyReturn > -1);
 }
 

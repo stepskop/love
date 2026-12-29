@@ -1,4 +1,4 @@
-import { addMonths, dayIn, type IsoDate, type Month } from './months';
+import { addMonths, dayIn, monthsBetween, type IsoDate, type Month } from './months';
 import type { Investing } from './plan';
 
 /** All amounts here are in the smallest unit of the account's currency. Rates are yearly: 0.075 is 7.5%. */
@@ -19,6 +19,10 @@ export interface AutoInvest {
   monthly: number;
   /** From 1 to 28. */
   day: number;
+  /** The first month with a payment. Without it, every month since the start of the plan has one. */
+  from?: Month;
+  /** Months with another amount. No two start in the same month. */
+  overrides?: Override[];
   goal: number;
   /** When the goal should be reached. */
   until: IsoDate;
@@ -29,6 +33,27 @@ export interface AutoInvest {
     /** 0.125 is 12.5% a year, over the last 5 years. */
     yearlyReturn: number;
   }[];
+}
+
+/** Another amount instead of the usual one, in some months. */
+export interface Override {
+  from: Month;
+  /** Included. Without it there is no end. */
+  to?: Month;
+  /** 0 is a pause. */
+  monthly: number;
+}
+
+type Amounts = Pick<AutoInvest, 'monthly' | 'from' | 'overrides'>;
+
+/** The one that counts in a month. If more of them have it, the one that starts later. */
+export function overrideIn({ overrides = [] }: Pick<AutoInvest, 'overrides'>, month: Month): Override | undefined {
+  return overrides.filter(({ from, to }) => from <= month && (to === undefined || month <= to)).reduce<Override | undefined>((last, one) => (last && last.from > one.from ? last : one), undefined);
+}
+
+/** What is invested in a month. An override also counts before the first month, because someone typed it in for exactly that time. */
+export function investedMonthly(auto: Amounts, month: Month): number {
+  return overrideIn(auto, month)?.monthly ?? (auto.from !== undefined && month < auto.from ? 0 : auto.monthly);
 }
 
 const DAY = 86_400_000;
@@ -51,12 +76,26 @@ export function averageReturn(split: readonly { share: number; yearlyReturn: num
   return Math.min(average, HIGHEST_PLANNED_RETURN);
 }
 
+export interface Payment {
+  on: IsoDate;
+  amount: number;
+  /** The usual monthly amount, so it changes when that one does. */
+  usual: boolean;
+}
+
+/** After `today` and before `until`. */
+export function paymentsOf(auto: Amounts & Pick<AutoInvest, 'day'>, today: IsoDate, until: IsoDate): Payment[] {
+  return paymentDates(auto.day, today, until).map((on) => {
+    const month = on.slice(0, 7);
+    return { on, amount: investedMonthly(auto, month), usual: !overrideIn(auto, month) && (auto.from === undefined || month >= auto.from) };
+  });
+}
+
 export interface InvestmentPlan {
   /** Today's value. */
   value: number;
-  monthly: number;
-  /** From `paymentDates`. */
-  payments: readonly IsoDate[];
+  /** From `paymentsOf`. */
+  payments: readonly Payment[];
   today: IsoDate;
   /** The goal date. */
   until: IsoDate;
@@ -64,20 +103,26 @@ export interface InvestmentPlan {
 
 function growth({ value, payments, today, until }: InvestmentPlan, rate: number) {
   const grow = (from: IsoDate) => (1 + rate) ** yearsBetween(from, until);
-  return { value: value * grow(today), perUnit: payments.reduce((sum, date) => sum + grow(date), 0) };
+  const usual = payments.filter((one) => one.usual);
+  return {
+    value: value * grow(today) + payments.reduce((sum, { on, amount }) => sum + amount * grow(on), 0),
+    usual: usual.reduce((sum, { on, amount }) => sum + amount * grow(on), 0),
+    /** What one unit in every usual payment becomes. */
+    perUnit: usual.reduce((sum, { on }) => sum + grow(on), 0),
+  };
 }
 
 export function projectedValue(plan: InvestmentPlan, rate: number): number {
-  const grown = growth(plan, rate);
-  return Math.round(grown.value + plan.monthly * grown.perUnit);
+  return Math.round(growth(plan, rate).value);
 }
 
-/** What to invest each month to reach the goal. 0 when today's value gets there alone, undefined when no payments are left. */
+/** The usual amount that reaches the goal, with overrides as they are. 0 when it isn't needed, undefined when no usual payments are left. */
 export function monthlyNeeded(plan: InvestmentPlan, goal: number, rate: number): number | undefined {
-  const grown = growth(plan, rate);
-  if (grown.value >= goal) return 0;
+  const { value, usual, perUnit } = growth(plan, rate);
+  const missing = goal - (value - usual);
+  if (missing <= 0) return 0;
   // Rounded up, because one haléř less would miss the goal.
-  return grown.perUnit > 0 ? Math.ceil((goal - grown.value) / grown.perUnit) : undefined;
+  return perUnit > 0 ? Math.ceil(missing / perUnit) : undefined;
 }
 
 export type GoalStatus = 'on_track' | 'close' | 'behind';
@@ -99,8 +144,10 @@ export interface Projection {
   status: GoalStatus;
   /** How much is missing, or left over. */
   difference: number;
-  /** What to invest each month to reach the goal. Undefined when no payments are left. */
+  /** What to invest in every month without an override to reach the goal. Undefined when none are left. */
   needed: number | undefined;
+  /** Whether an override changes any payment until the goal date. */
+  overridden: boolean;
   /** The same numbers on the way, from today to the goal date. */
   points: { value: number; paid: number; low: number; high: number }[];
 }
@@ -109,11 +156,12 @@ export interface Projection {
 const STEPS = 60;
 
 /** Undefined when the goal date has passed, or when the split isn't complete. */
-export function projectionOf({ monthly, day, goal, until, split }: Omit<AutoInvest, 'currency'>, value: number, today: IsoDate): Projection | undefined {
+export function projectionOf(auto: Omit<AutoInvest, 'currency'>, value: number, today: IsoDate): Projection | undefined {
+  const { goal, until, split } = auto;
   const rate = averageReturn(split);
   if (rate === undefined || until <= today) return undefined;
-  const plan: InvestmentPlan = { value, monthly, payments: paymentDates(day, today, until), today, until };
-  const at = (date: IsoDate, growth: number) => projectedValue({ ...plan, payments: plan.payments.filter((one) => one < date), until: date }, growth);
+  const plan: InvestmentPlan = { value, payments: paymentsOf(auto, today, until), today, until };
+  const at = (date: IsoDate, growth: number) => projectedValue({ ...plan, payments: plan.payments.filter(({ on }) => on < date), until: date }, growth);
   const [from, to] = [Date.parse(today), Date.parse(until)];
   const dates = Array.from({ length: STEPS + 1 }, (_, i) => new Date(from + ((to - from) * i) / STEPS).toISOString().slice(0, 10));
   const reached = projectedValue(plan, rate);
@@ -125,6 +173,7 @@ export function projectionOf({ monthly, day, goal, until, split }: Omit<AutoInve
     status: goalStatus(reached, goal),
     difference: Math.abs(goal - reached),
     needed: monthlyNeeded(plan, goal, rate),
+    overridden: plan.payments.some(({ on }) => overrideIn(auto, on.slice(0, 7))),
     points: dates.map((date) => ({ value: at(date, rate), paid: at(date, 0), low: at(date, LONG_TERM_GROWTH.low), high: at(date, LONG_TERM_GROWTH.high) })),
   };
 }
@@ -136,16 +185,47 @@ export function investedAt(auto: AutoInvest | undefined, value: number, today: I
   if (month < now || (month > now && rate === undefined)) return undefined;
   if (!auto || rate === undefined) return { value, paid: value };
   const until = `${addMonths(month, 1)}-01`;
-  const payments = paymentDates(auto.day, today, until < auto.until ? until : auto.until);
-  const plan = { value, monthly: auto.monthly, payments, today, until };
+  const payments = paymentsOf(auto, today, until < auto.until ? until : auto.until);
+  const plan = { value, payments, today, until };
   return { value: projectedValue(plan, rate), paid: projectedValue(plan, 0) };
 }
 
-/** AutoInvest as a part of the plan. It ends at the goal date, like the projection. */
-export function investingOf({ currency, monthly, day, until }: AutoInvest, from: Month): Investing | undefined {
-  const last = Number(until.slice(8)) > day ? until.slice(0, 7) : addMonths(until.slice(0, 7), -1);
-  if (last < from) return undefined;
-  return { id: 'auto', name: 'AutoInvest', amount: { minor: monthly, currency }, schedule: { kind: 'repeat', every: 1, from, to: last } };
+/** The month of the last payment before the goal date. */
+export const lastPaymentIn = ({ day, until }: Pick<AutoInvest, 'day' | 'until'>): Month => (Number(until.slice(8)) > day ? until.slice(0, 7) : addMonths(until.slice(0, 7), -1));
+
+/** AutoInvest as a part of the plan, with one item for each time that the amount stays the same. It ends at the goal date, like the projection. */
+export function investingOf(auto: AutoInvest, from: Month): Investing[] {
+  const parts: { minor: number; from: Month; to: Month }[] = [];
+  for (const month of monthsBetween(from, lastPaymentIn(auto))) {
+    const minor = investedMonthly(auto, month);
+    const part = parts.at(-1);
+    if (part?.minor === minor) part.to = month;
+    else parts.push({ minor, from: month, to: month });
+  }
+  return parts
+    .filter(({ minor }) => minor > 0)
+    .map(({ minor, from, to }) => ({ id: `auto-${from}`, name: 'AutoInvest', amount: { minor, currency: auto.currency }, schedule: { kind: 'repeat', every: 1, from, to } }));
+}
+
+export interface OverrideEffect {
+  /** How many monthly amounts it changes, from `first` to the goal date. */
+  payments: number;
+  /** Positive when more free money is left. */
+  freeMoney: number;
+  /** How the projected value changes, and what it is. Undefined when there is no projection. */
+  projected?: { change: number; value: number };
+}
+
+/** What one more override does. `first` is the first month that the plan counts, `value` is what the portfolio is worth today. */
+export function effectOf(auto: AutoInvest, added: Override, first: Month, value: number, today: IsoDate): OverrideEffect {
+  const next = { ...auto, overrides: [...(auto.overrides ?? []), added] };
+  const months = monthsBetween(added.from > first ? added.from : first, lastPaymentIn(auto)).filter((month) => overrideIn(next, month) === added && investedMonthly(auto, month) !== added.monthly);
+  const [before, after] = [projectionOf(auto, value, today), projectionOf(next, value, today)];
+  return {
+    payments: months.length,
+    freeMoney: months.reduce((sum, month) => sum + investedMonthly(auto, month) - added.monthly, 0),
+    ...(before && after && { projected: { change: after.value - before.value, value: after.value } }),
+  };
 }
 
 export interface Flow {

@@ -8,6 +8,7 @@
     "@love/api-client": "workspace:*",
     "@love/connections": "workspace:*",
     "@love/core": "workspace:*",
+    "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-picker/picker": "^2.11.4",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
