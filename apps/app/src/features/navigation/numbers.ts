@@ -1,5 +1,7 @@
+import type { Portfolio } from '@love/connections';
 import { formatMoney, type IsoDate, type Money } from '@love/core';
 
+import { inWhole } from '../investments/investments';
 import { CURRENCY, shortName, whole } from '../items/items';
 import { chosenPeriod, overviewOf, spanOf } from '../overview/overview';
 import { attempt, yearOfSpending, type PlanData } from '../plan/plan';
@@ -10,7 +12,7 @@ export interface Numbers {
   freeMoney?: Money;
   /** Regular expenses in a month. */
   spending?: Money;
-  /** In the currency of the account, until there are exchange rates. */
+  /** In the currency of the account while there is no exchange rate. */
   portfolio?: Money;
   /** "9 661 Kč due 20 Jan" */
   taxes: string;
@@ -19,7 +21,7 @@ export interface Numbers {
 export const NO_NUMBERS: Numbers = { taxes: 'Your yearly limit and next payments' };
 
 /** The same numbers as the screens show when they are opened. */
-export function numbersOf(data: PlanData, year: number, today: IsoDate): Numbers {
+export function numbersOf(data: PlanData, year: number, today: IsoDate, portfolio?: Pick<Portfolio, 'value' | 'currency' | 'rate'>): Numbers {
   const hasSpending = data.spending.length > 0;
   const hasIncome = data.streams.some(({ items }) => items.length > 0);
   const now = today.slice(0, 7);
@@ -28,6 +30,7 @@ export function numbersOf(data: PlanData, year: number, today: IsoDate): Numbers
   return {
     ...(period && (hasIncome || hasSpending) && { freeMoney: { minor: period.freeMoney, currency: CURRENCY } }),
     ...(hasSpending && { spending: whole(yearOfSpending(data, year).perMonth.regular) }),
+    ...(portfolio && { portfolio: portfolio.rate ? inWhole(portfolio.value * portfolio.rate.perUnit, CURRENCY) : inWhole(portfolio.value, portfolio.currency) }),
     taxes: taxesOf(data, today),
   };
 }

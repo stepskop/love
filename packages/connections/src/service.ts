@@ -1,3 +1,5 @@
+import type { Rate } from './rates';
+
 /** Something went wrong with an outside service. The message is for the person, and says what to do. */
 export class ServiceError extends Error {}
 
@@ -7,6 +9,8 @@ export type Keys = Record<string, string>;
 export interface Tools {
   /** Sends one request. Only this, because it also counts them. */
   send(url: string, headers: Record<string, string>): Promise<Response>;
+  /** Today's rate to Czech koruna. Undefined when there is none now, which must not stop a refresh. */
+  rate(currency: string): Promise<Rate | undefined>;
   now(): number;
   wait(ms: number): Promise<void>;
 }

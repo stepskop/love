@@ -6,9 +6,8 @@ import { connectedTo, useApps } from '../../data/AppsProvider';
 import { useData } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { useTheme, type Whereabouts } from '../../ui';
-import { inWhole } from '../investments/investments';
 import { useFormsContext } from '../items/FormsProvider';
-import { readPlan } from '../plan/plan';
+import { readPlan, withRate } from '../plan/plan';
 import { NO_NUMBERS, numbersOf, type Numbers } from './numbers';
 import type { Jump } from './places';
 
@@ -50,10 +49,13 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const { leave } = useFormsContext();
   const { data } = useData(readPlan);
   const day = today();
-  const portfolio = connectedTo('trading212', useApps().now)?.data;
+  const { now, error } = useApps();
+  const portfolio = connectedTo('trading212', now)?.data;
+  // Without the exchange rate, free money would jump a moment later.
+  const known = data && (!data.autoInvest || now || error !== undefined) ? data : undefined;
   const numbers = useMemo<Numbers>(
-    () => ({ ...(data ? numbersOf(data, planYear(day), day) : NO_NUMBERS), ...(portfolio && { portfolio: inWhole(portfolio.value, portfolio.currency) }) }),
-    [data, day, portfolio],
+    () => (known ? numbersOf(withRate(known, portfolio), planYear(day), day, portfolio) : NO_NUMBERS),
+    [known, day, portfolio],
   );
   const [menuOpen, setMenuOpen] = useState(false);
   const [barHeight, setBarHeight] = useState(0);

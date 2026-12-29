@@ -67,7 +67,7 @@ function setUp() {
       clock.waited += ms;
       clock.now += ms;
     },
-  });
+  }, { id: 'bank', get: async () => undefined });
   return { outside, clock, rows, connections, shown: async () => (await connections.list())[0] };
 }
 

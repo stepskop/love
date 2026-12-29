@@ -49,6 +49,18 @@ test('connects, refreshes and disconnects', async () => {
   expect(await connect()).toMatchObject({ connections: [{ requests: 12 }] });
 });
 
+test('the euro rate comes with a refresh, and the last one stays when there is no new one', async () => {
+  server.trading212.euro = undefined;
+  expect((await connect()).connections[0].data.rate).toBeUndefined();
+  server.trading212.euro = 25;
+  await later();
+  expect(await ask('POST', '/trading212/refresh')).toMatchObject({ connections: [{ requests: 8, data: { rate: { currency: 'EUR', perUnit: 25, on: '2026-12-28' } } }] });
+  server.trading212.euro = undefined;
+  await later();
+  expect(await ask('POST', '/trading212/refresh')).toMatchObject({ status: 200, connections: [{ data: { rate: { perUnit: 25 } } }] });
+  expect(await server.query(`SELECT count FROM service_requests WHERE service = 'cnb'`)).toEqual([{ count: 3 }]);
+});
+
 test('says what is wrong, and keeps what was there', async () => {
   expect(await ask('PUT', '/trading212', { keys: { ...TRADING_212_KEYS, secret: 'wrong' } })).toMatchObject({ status: 422, message: expect.stringContaining('doesn’t accept this key') });
   for (const body of [{}, { keys: { key: 'only-one' } }, { keys: null }]) expect(await ask('PUT', '/trading212', body)).toMatchObject({ status: 422, message: expect.stringContaining('isn’t complete') });

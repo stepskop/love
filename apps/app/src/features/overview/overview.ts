@@ -1,10 +1,11 @@
+import type { Portfolio } from '@love/connections';
 import {
-  addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, lowestPoint, monthsBetween, yearOf,
+  addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, investedAt, lowestPoint, roundHalfAway, monthsBetween, yearOf,
   type ComingUp, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
 } from '@love/core';
 
 import { CURRENCY, inThousands, monthName, nameOf, shortName } from '../items/items';
-import { attempt, toPlan, type PlanData } from '../plan/plan';
+import { attempt, canCount, toPlan, type PlanData } from '../plan/plan';
 import { yearOfTaxes, type YearOfTaxes } from '../taxes/taxes';
 
 type Data = Omit<PlanData, 'unreadable'>;
@@ -135,6 +136,38 @@ export const OUT: [Bar, (period: PlanPeriod) => number][] = [
   ['chartOnce', ({ oneTimeSpending }) => oneTimeSpending],
   ['chartInvesting', ({ investing }) => investing],
 ];
+
+export interface Invested {
+  value: number;
+  growth: number;
+}
+
+/** What all investments are worth at the end of a month or a year, in the main currency. Undefined when it isn't known. */
+export function investedIn(data: Pick<Data, 'autoInvest' | 'rates'>, portfolio: Pick<Portfolio, 'value' | 'currency'> | undefined, period: string, shown: Span | undefined, today: IsoDate): Invested | undefined {
+  if (!portfolio) return undefined;
+  const { currency, value } = portfolio;
+  const rate = currency === CURRENCY ? 1 : data.rates?.[currency];
+  if (rate === undefined) return undefined;
+  const end = isYear(period) ? `${period}-12` : period;
+  const month = shown && shown.to < end ? shown.to : end;
+  const invested = investedAt(data.autoInvest?.currency === currency ? data.autoInvest : undefined, value, today, month);
+  if (!invested) return undefined;
+  const main = (minor: number) => roundHalfAway((minor * rate) / 100) * 100;
+  return { value: main(invested.value), growth: main(invested.value - invested.paid) };
+}
+
+/** "After taxes, expenses and investing" */
+export function afterWhat(taxed: boolean, investing: boolean): string {
+  const all = [...(taxed ? ['taxes'] : []), 'expenses', ...(investing ? ['investing'] : [])];
+  return `After ${all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]}`;
+}
+
+/** What to say when investing is missing from free money. */
+export function notCounted(data: Pick<Data, 'autoInvest' | 'rates'>): string | undefined {
+  if (!data.autoInvest || canCount(data)) return undefined;
+  const { monthly, currency } = data.autoInvest;
+  return `${formatMoney({ minor: monthly, currency })} of investing every month isn’t counted, because the exchange rate isn’t known. Connect Trading 212 or press Refresh in Investments.`;
+}
 
 export interface Line {
   bar: Bar;

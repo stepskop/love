@@ -5,7 +5,7 @@ import { Amount, Button, Card, makeStyles, Note, RangePills, Saved, Select, spac
 import { CURRENCY, monthName } from '../items/items';
 import { Chart, EmptyChart, hasProjection } from './Chart';
 import { isTaxed } from '../taxes/taxes';
-import { endName, periodName, spanName, type RangeName } from './overview';
+import { afterWhat, endName, notCounted, periodName, spanName, type RangeName } from './overview';
 import { PeriodUnderChart } from './Period';
 import { StartForm } from './StartForm';
 import type { OverviewState } from './useOverview';
@@ -17,8 +17,9 @@ const YEARS_AHEAD = 30;
 export function FreeMoney(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { overview, period, chosen, year, now, start, range, onRange, onPick, onPoint, data, span } = page;
+  const { overview, period, chosen, invested, year, now, start, range, onRange, onPick, onPoint, data, span } = page;
   const { periods, lowest, runsOut, byYear, shown } = overview;
+  const investing = periods.some((one) => one.investing > 0);
   const ending = period && endName(period.period, year, shown);
   // On the phone the month or year is the title of the page.
   const end = wide || (byYear && ending !== period?.period) ? ending : byYear ? 'the year' : 'the month';
@@ -49,7 +50,8 @@ export function FreeMoney(page: OverviewState) {
             </Text>
             <Amount type="amountHero" money={{ minor: period.freeMoney, currency: CURRENCY }} color={period.freeMoney < 0 ? 'loss' : 'profit'} />
             <Text color="inkMuted">
-              {overview.problem !== undefined ? 'After expenses, before taxes' : isTaxed(data.uses) ? 'After taxes and expenses' : 'After expenses'}
+              {afterWhat(overview.problem === undefined && isTaxed(data.uses), investing)}
+              {overview.problem !== undefined && ', before taxes'}
               {yearOf(period.period) > year && ', projected'}
             </Text>
           </View>
@@ -62,9 +64,20 @@ export function FreeMoney(page: OverviewState) {
               End of {periodName(lowest.period, year)}
             </Text>
           </View>
+          {invested && (
+            <View>
+              <Text color="inkMuted">Total invested</Text>
+              <Text type="heading" role="none">
+                {formatMoney({ minor: invested.value, currency: CURRENCY })}
+              </Text>
+              <Text type="small" color="inkMuted">
+                Growth from now {formatMoney({ minor: invested.growth, currency: CURRENCY })}
+              </Text>
+            </View>
+          )}
         </View>
       )}
-      {runsOut !== undefined && <Note>{`Your free money runs out in ${periodName(runsOut, year)}. Cut expenses, or move some of them to a later month.`}</Note>}
+      {runsOut !== undefined && <Note>{`Your free money runs out in ${periodName(runsOut, year)}. Cut expenses, ${investing ? 'pause investing, ' : ''}or move some expenses to a later month.`}</Note>}
       {period ? (
         <>
           {wide && (
@@ -141,20 +154,26 @@ function Custom({ custom, onCustom, start, year }: OverviewState) {
   );
 }
 
-function Explanation({ overview: { periods, byYear }, start, year, editing, saved, saveStart, close, onEdit }: OverviewState) {
+function Explanation({ overview: { periods, byYear }, data, start, year, editing, saved, saveStart, close, onEdit }: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
+  const missing = notCounted(data);
   const starts = `starts from ${formatMoney({ minor: start.minor, currency: CURRENCY })} on 1 ${monthName(start.month)}.`;
   return (
     <View style={styles.explanation}>
       <Text type="small" color="inkMuted" style={styles.note}>
         {wide && periods.length > 0 ? `The number under each ${byYear ? 'year' : 'month'} is your free money at its end, in thousands of Kč. It ${starts}` : `Free money ${starts}`}
-        {hasProjection(periods, year) && ` After ${year}, this is a projection that repeats your regular income, taxes and expenses.`}
+        {hasProjection(periods, year) && ` After ${year}, this is a projection that repeats your regular income, taxes${periods.some(({ investing }) => investing > 0) ? ', expenses and investing' : ' and expenses'}.`}
       </Text>
       <View style={styles.change}>
         <Button label="Edit" fullLabel="Edit what you start with" look="text" onPress={() => onEdit({ what: 'start' })} />
         {saved === 'start' && <Saved />}
       </View>
+      {missing !== undefined && (
+        <Text type="small" role="status" color="inkSoft" style={styles.missing}>
+          {missing}
+        </Text>
+      )}
       {editing?.what === 'start' && <StartForm start={start} year={year} onSave={saveStart} onClose={close} />}
     </View>
   );
@@ -168,5 +187,6 @@ const useStyles = makeStyles(({ wide }) => ({
   month: { flex: 1 },
   explanation: { flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', alignItems: wide ? 'center' : 'stretch', columnGap: space[12] },
   note: { flexShrink: 1 },
+  missing: { width: '100%' },
   change: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16] },
 }));

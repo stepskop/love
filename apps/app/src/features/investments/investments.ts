@@ -8,6 +8,8 @@ import { monthName, nameOf } from '../items/items';
 /** Shown without cents, which don't matter in a portfolio. */
 export const inWhole = (minor: number, currency: string): Money => ({ minor: roundHalfAway(minor / 100) * 100, currency });
 
+export const gainColor = (gain: number): ColorName => (gain < 0 ? 'loss' : gain > 0 ? 'profit' : 'inkMuted');
+
 /** "26.6%". Undefined when there is nothing to compare with. */
 export function percentOf(part: number, whole: number): string | undefined {
   if (whole <= 0) return undefined;

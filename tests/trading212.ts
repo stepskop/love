@@ -12,12 +12,14 @@ const position = (ticker: string, name: string, currentValue: number, totalCost:
 });
 const paid = (reference: string, amount: number) => ({ reference, amount, type: 'DEPOSIT', currency: 'EUR', dateTime: '2026-01-05T10:00:00Z' });
 
-/** Answers like Trading 212, with a made-up portfolio. */
+/** Answers like Trading 212 with a made-up portfolio, and like the Czech National Bank. */
 export class FakeTrading212 {
   /** Every request, also the refused ones. */
   asked: string[] = [];
   /** Answers everything with this status. */
   broken: number | undefined;
+  /** Of the Czech National Bank. Undefined when it doesn't answer. */
+  euro: number | undefined = 24.5;
   total = 10_000;
   cash = 250;
   positions = [
@@ -53,6 +55,9 @@ export class FakeTrading212 {
 
   #answer({ url = '', headers }: IncomingMessage): [number, unknown] {
     const path = url.replace(/^\/api\/v0\/equity\//, '').replace(/\?.*/, '');
+    if (path === '/cnbapi/exrates/daily') {
+      return this.euro === undefined ? [503, {}] : [200, { rates: [{ validFor: '2026-12-28', order: 249, country: 'EMU', currency: 'euro', amount: 1, currencyCode: 'EUR', rate: this.euro }] }];
+    }
     this.asked.push(path);
     if (this.broken !== undefined) return [this.broken, {}];
     if (headers.authorization !== ACCEPTED) return [401, {}];

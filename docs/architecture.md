@@ -214,6 +214,13 @@ Check the current official documentation before building either one.
 - Not available: AutoInvest settings and past prices.
 - Ask for a read-only key.
 
+**Czech National Bank, daily rates**
+
+- One request with each refresh of an account that isn't in Czech koruna. No key. Counted under its own name, `cnb`.
+- If it fails, the refresh still works and the last rate stays.
+- The rate is saved with the portfolio, not synced on its own.
+- Its format comes from descriptions by others, and was not checked with the real address yet.
+
 **Fakturoid**
 
 - Used: clients, invoices, creating an invoice.

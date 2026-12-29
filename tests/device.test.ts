@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi } from '@love/api-client';
-import { TRADING_212 } from '@love/connections';
+import { CZECH_NATIONAL_BANK, TRADING_212 } from '@love/connections';
 import { SETTINGS_ID, uuidv7, type Edit } from '@love/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
@@ -60,7 +60,7 @@ class Phone {
         },
         sendOut: async (url, headers) => {
           if (this.offline) throw new TypeError('fetch failed');
-          return fetch(url.replace(TRADING_212, home.trading212.url), { headers });
+          return fetch(url.replace(TRADING_212, home.trading212.url).replace(CZECH_NATIONAL_BANK, home.trading212.url), { headers });
         },
       },
       (opened) => (this.shown = opened),
@@ -296,7 +296,7 @@ describe('connected apps', () => {
     await phone.restart();
     phone.offline = true;
     // The refused request counts too.
-    expect(await phone.apps.list()).toMatchObject({ connections: [{ requests: 5, lastRequests: 4, data: { value: 10_000_00, gain: 1_000_00 } }] });
+    expect(await phone.apps.list()).toMatchObject({ connections: [{ requests: 5, lastRequests: 4, data: { value: 10_000_00, gain: 1_000_00, rate: { currency: 'EUR', perUnit: 24.5 } } }] });
     expect(phone.saved).toBeUndefined();
     await phone.data.saveBackup();
     expect(phone.saved!.text).not.toMatch(/made-up|trading212/);

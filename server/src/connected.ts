@@ -1,4 +1,4 @@
-import { Connections, ServiceError, type Services, type Shelf } from '@love/connections';
+import { Connections, ServiceError, type RateSource, type Services, type Shelf } from '@love/connections';
 
 import type { Store } from './store';
 import type { Vault } from './vault';
@@ -16,6 +16,7 @@ export class ConnectedServices {
     private readonly services: Services,
     /** Missing when the server has no KEY_FILE. Then nothing can be connected. */
     private readonly vault: Vault | undefined,
+    private readonly rates: RateSource,
   ) {}
 
   of(userId: string): Connections {
@@ -26,7 +27,7 @@ export class ConnectedServices {
         send: (url, headers) => fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(ANSWER_WITHIN_MS) }),
         now: Date.now,
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      });
+      }, this.rates);
       this.#people.set(userId, one);
     }
     return one;

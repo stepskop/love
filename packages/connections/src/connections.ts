@@ -1,3 +1,4 @@
+import { czechNationalBank, type RateSource } from './rates';
 import { ServiceError, type Keys, type Tools } from './service';
 import { isServiceId, type ServiceId, type Services, type Shown } from './services';
 
@@ -16,8 +17,8 @@ export interface Shelf {
   /** Without `keys`, they stay as they are. */
   write(service: ServiceId, connection: SavedConnection, keys?: Keys): Promise<void>;
   remove(service: ServiceId): Promise<void>;
-  /** Counts one request. The counts stay after disconnecting, because the services count on too. */
-  count(service: ServiceId, month: string): Promise<void>;
+  /** Counts one request, also to a source of exchange rates. The counts stay after disconnecting, because the services count on too. */
+  count(service: string, month: string): Promise<void>;
   counted(service: ServiceId, month: string): Promise<number>;
 }
 
@@ -46,7 +47,8 @@ export class Connections {
     private readonly services: Services,
     private readonly shelf: Shelf,
     /** Its `send` doesn't count. */
-    private readonly outside: Tools,
+    private readonly outside: Omit<Tools, 'rate'>,
+    private readonly rates: RateSource = czechNationalBank(),
   ) {}
 
   async list(): Promise<Connected[]> {
@@ -100,7 +102,18 @@ export class Connections {
         throw new ServiceError(`${name} can’t be reached now. Try again later.`, { cause: error });
       }
     };
-    const saved = await refresh(keys, before, { ...this.outside, send });
+    const rate: Tools['rate'] = async (currency) => {
+      try {
+        return await this.rates.get(currency, async (url, headers) => {
+          await this.shelf.count(this.rates.id, this.#month());
+          return this.outside.send(url, headers);
+        });
+      } catch {
+        // The last one is still good enough.
+        return undefined;
+      }
+    };
+    const saved = await refresh(keys, before, { ...this.outside, send, rate });
     return { saved, refreshedAt: this.outside.now(), lastRequests };
   }
 

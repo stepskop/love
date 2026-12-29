@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { useApps } from '../../data/AppsProvider';
 import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
 import type { PlanData } from '../plan/plan';
 import { useSpending } from '../spending/SpendingProvider';
-import { ComingUpCard, LimitCard } from './Cards';
+import { ComingUpCard, LimitCard, PortfolioCard } from './Cards';
 import { FreeMoney } from './FreeMoney';
 import { OnceCard, Period } from './Period';
 import { periodName, spanName } from './overview';
@@ -14,7 +15,9 @@ import { useOverview } from './useOverview';
 
 export function OverviewPage() {
   const { data, error } = useSpending();
-  if (!data) {
+  const { now, error: unknown } = useApps();
+  // Without the exchange rate, free money would jump a moment later.
+  if (!data || (data.autoInvest && !now && unknown === undefined)) {
     return (
       <Page title="Overview">
         <Text role="status">{error ?? 'Opening your data…'}</Text>
@@ -52,6 +55,7 @@ function Filled({ data }: { data: PlanData }) {
         <OnceCard {...page} />
         <LimitCard {...page} />
         <ComingUpCard {...page} />
+        <PortfolioCard {...page} />
       </Page>
     );
   }
@@ -71,6 +75,7 @@ function Filled({ data }: { data: PlanData }) {
       <View style={styles.row}>
         <LimitCard {...page} />
         <ComingUpCard {...page} />
+        <PortfolioCard {...page} />
       </View>
     </Page>
   );

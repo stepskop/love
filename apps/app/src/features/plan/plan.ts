@@ -1,6 +1,7 @@
+import type { Portfolio } from '@love/connections';
 import {
-  calculateSpending, PlanError, SETTINGS_ID, taxesInUse,
-  type IncomeStream, type Plan, type PlanStart, type Postponement, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
+  calculateSpending, investingOf, PlanError, SETTINGS_ID, taxesInUse,
+  type AutoInvest, type IncomeStream, type Plan, type PlanStart, type Postponement, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
 } from '@love/core';
 
 import type { Store } from '../../data/store';
@@ -23,6 +24,9 @@ export interface PlanData {
   postponements: SavedPostponement[];
   /** Missing until it is filled in. */
   start?: PlanStart;
+  autoInvest?: AutoInvest;
+  /** Not saved here, they come with the portfolio. See `withRate`. */
+  rates?: Plan['rates'];
   /** From a newer version of the app, so this one can't count it. */
   unreadable: { spending: Unreadable[]; setups: Unreadable[] };
 }
@@ -46,13 +50,14 @@ export function toPlanData(
   settings: Stored<'settings'>[],
   postponements: Stored<'postponement'>[],
 ): PlanData {
-  const { taxSetups = [], start } = settings.find(({ id }) => id === SETTINGS_ID) ?? {};
+  const { taxSetups = [], start, autoInvest } = settings.find(({ id }) => id === SETTINGS_ID) ?? {};
   return {
     streams,
     spending: spending.flatMap((one) => wholeSpending(one) ?? []),
     setups: setups.flatMap((one) => wholeSetup(one) ?? []),
     uses: taxSetups,
     ...(start && { start }),
+    ...(autoInvest && { autoInvest }),
     postponements: onePerMonth(postponements.flatMap((one) => wholePostponement(one) ?? [])),
     unreadable: { spending: named(spending.filter((one) => !wholeSpending(one))), setups: named(setups.filter((one) => !wholeSetup(one))) },
   };
@@ -79,18 +84,28 @@ function wholePostponement({ id, itemId, month, part, to }: Stored<'postponement
 /** Two devices can postpone the same payment while they are offline. Only the later one counts, or parts would be moved twice. */
 const onePerMonth = (all: SavedPostponement[]) => [...new Map(all.map((one) => [`${one.itemId} ${one.month}`, one])).values()];
 
+/** Adds the exchange rate that came with the portfolio. */
+export const withRate = (data: PlanData, portfolio: Pick<Portfolio, 'rate'> | undefined): PlanData =>
+  portfolio?.rate ? { ...data, rates: { [portfolio.rate.currency]: portfolio.rate.perUnit } } : data;
+
+/** Whether investing can be taken off free money, or is still waiting for an exchange rate. */
+export const canCount = ({ autoInvest, rates = {} }: Pick<PlanData, 'autoInvest' | 'rates'>) =>
+  autoInvest !== undefined && (autoInvest.currency === CURRENCY || rates[autoInvest.currency] !== undefined);
+
 /** Throws a PlanError when the setup in use is missing. */
-export function toPlan({ streams, spending, setups, uses, postponements }: Omit<PlanData, 'unreadable'>, year: number): Plan {
+export function toPlan({ streams, spending, setups, uses, postponements, start, autoInvest, rates = {} }: Omit<PlanData, 'unreadable'>, year: number): Plan {
+  const first = `${year}-01`;
+  const investing = autoInvest && canCount({ autoInvest, rates }) && investingOf(autoInvest, start && start.month < first ? start.month : first);
   return {
     currency: CURRENCY,
-    rates: {},
-    start: `${year}-01`,
+    rates,
+    start: first,
     startingBalance: 0,
     streams,
     postponements,
     taxes: taxesInUse(uses, setups),
     spending,
-    investing: [],
+    investing: investing ? [investing] : [],
   };
 }
 
