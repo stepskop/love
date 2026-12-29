@@ -542,7 +542,7 @@ test('many saves from three tabs at once are all kept', async ({ newBrowser, ser
 
 test('every place in the menus opens, and is marked as the current one', async ({ tab: page, server }) => {
   await page.goto(server.url);
-  for (const name of ['Incomes', 'Invoices', 'Taxes', 'Expenses', 'Investments', 'Settings', 'Overview']) {
+  for (const name of ['Incomes', 'Taxes', 'Expenses', 'Investments', 'Settings', 'Overview']) {
     await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     await expect(page.locator('[aria-current=page]')).toHaveAccessibleName(name);
@@ -556,7 +556,7 @@ test('every place in the menus opens, and is marked as the current one', async (
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
     await expect(page.locator('[aria-current=page]')).toHaveText(name);
   }
-  for (const name of ['Invoices', 'Taxes', 'Settings']) {
+  for (const name of ['Taxes', 'Settings']) {
     await page.getByRole('button', { name: /^More/ }).click();
     await page.getByRole('link', { name: new RegExp(`^${name} `) }).click();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();

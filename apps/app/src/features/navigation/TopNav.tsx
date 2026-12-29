@@ -1,15 +1,12 @@
 import { formatMoney, type Money } from '@love/core';
 import { Link, usePathname } from 'expo-router';
 import { useRef, type ComponentRef, type RefObject } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useAccount } from '../../data/StoreProvider';
-import { Icon, Logo, makeStyles, Press, radius, size, SlidingColor, space, Text, useTheme } from '../../ui';
+import { Icon, Logo, makeStyles, Press, radius, size, SlidingColor, space, Text } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
-import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES, type Place } from './places';
-
-/** Six tiles fit beside each other from here. Narrower windows get two rows of three. */
-const ONE_ROW_FROM = 1080;
+import { INCOME, INVESTMENTS, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
 /** On top of every wide screen: the places, with the number that matters most in each. Scrolls away with the page. */
 export function TopNav() {
@@ -36,7 +33,6 @@ export function TopNav() {
       <View role="navigation" aria-label="Main" style={[styles.tiles, !inTop && styles.over]}>
         <Tile place={OVERVIEW} number={numbers.freeMoney} nav={nav} />
         <Tile place={INCOME} nav={nav} />
-        <Tile place={INVOICES} nav={nav} />
         <Tile place={TAXES} nav={nav} />
         <Tile place={SPENDING} number={numbers.spending} nav={nav} />
         <Tile place={INVESTMENTS} number={numbers.portfolio} nav={nav} />
@@ -69,10 +65,8 @@ function Tile({ place, number, nav }: { place: Place; number?: Money; nav: Nav }
   const path = usePathname();
   const { jump, color } = useNavigationContext();
   const here = isAt(path, place);
-  const { scale } = useTheme();
-  const oneRow = useWindowDimensions().width / scale >= ONE_ROW_FROM;
   return (
-    <View style={[oneRow ? styles.sixth : styles.third, here && styles.over]}>
+    <View style={[styles.place, here && styles.over]}>
       <Link href={place.href} onPress={pressed(place, path, jump)} asChild>
         <Press hover={here ? 'none' : 'edge'} role="link" aria-current={here ? (path === place.href ? 'page' : 'true') : undefined} style={styles.tile}>
           <SlidingColor place={place.href} here={here} whereabouts={color} inside={nav} style={styles.ink} />
@@ -114,9 +108,8 @@ const useStyles = makeStyles(({ colors }) => {
     pill: { borderRadius: radius.pill, backgroundColor: colors.ink },
     // The color slides from one place to another, over what is between them.
     over: { zIndex: 1 },
-    tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
-    sixth: { flexGrow: 1, flexBasis: 0, minWidth: 0 },
-    third: { flexGrow: 1, flexBasis: '30%', minWidth: 0 },
+    tiles: { flexDirection: 'row', gap: space[12] },
+    place: { flexGrow: 1, flexBasis: 0, minWidth: 0 },
     tile,
     ink: { borderRadius: radius.nav, backgroundColor: colors.ink },
     words: { flex: 1 },

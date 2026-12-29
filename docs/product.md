@@ -16,9 +16,11 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Navigation
 
-- Desktop: a tile for each of Overview, Incomes, Invoices, Taxes, Expenses and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
-- Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, overdue invoices, and what the portfolio is worth. The last two come with their screens. A tile has no number until there is something to count.
-- Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Invoices, Taxes and Settings, and Server for the admin in a browser. In one of those, the tab has its name.
+- Desktop: a tile for each of Overview, Incomes, Taxes, Expenses and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
+- Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, and what the portfolio is worth. A tile has no number until there is something to count.
+- Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Taxes and Settings, and Server for the admin in a browser. In one of those, the tab has its name.
+
+- Invoices isn't in the navigation until it is released.
 
 ## Overview
 
@@ -58,6 +60,8 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - A 12-month preview shows when the item is invoiced and how much, and a second one when it reaches the bank, if that is a later month.
 
 ## Invoices
+
+**Coming later.** The owner decided in December 2026 to release without it. Until then the screen isn't in the app. This is the plan for it.
 
 - List with filters All, Unpaid, Overdue, Paid. Two amounts per invoice: on the invoice, and reaches the bank.
 - Totals for waiting and overdue. The count of Fakturoid requests this month and when the data was last refreshed.

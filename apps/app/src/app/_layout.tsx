@@ -14,7 +14,7 @@ import { Button, space, Text, ThemeProvider, useTheme } from '../ui';
 import { useAppFonts } from '../ui/fonts';
 
 /** A screen that isn't here is never shown. */
-const SCREENS = ['index', 'income', 'invoices', 'taxes', 'expenses', 'investments', 'server', 'settings', 'invite/[code]', 'components', '+not-found'];
+const SCREENS = ['index', 'income', 'taxes', 'expenses', 'investments', 'server', 'settings', 'invite/[code]', 'components', '+not-found'];
 
 const appearance = readAppearance();
 
