@@ -224,3 +224,27 @@ test('a click on the navigation isn’t lost when the data comes during it', asy
   await page.mouse.up();
   await expect(page).toHaveURL(`${server.url}/income`);
 });
+
+for (const { path, tile } of [
+  { path: '/', tile: 'Expenses' },
+  { path: '/income', tile: 'Expenses' },
+  { path: '/expenses', tile: 'Incomes' },
+]) {
+  test(`a click on the navigation counts when the data comes during it, at ${path}`, async ({ tab: page, server }) => {
+    await seed(server, sampleYear(year));
+    let letThrough = () => {};
+    const held = new Promise<void>((resolve) => (letThrough = resolve));
+    await page.route('**/api/v1/objects/**', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${server.url}${path}`);
+    await expect(page.getByText('Opening your data…')).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('link', { name: tile }).hover();
+    await page.mouse.down();
+    letThrough();
+    await expect(page.getByText('Opening your data…')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.getByRole('heading', { level: 1, name: tile })).toBeVisible();
+  });
+}

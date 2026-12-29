@@ -11,21 +11,20 @@ import { useIncomePage, type IncomePageState } from './useIncomePage';
 export function IncomePage() {
   const { wide } = useTheme();
   const page = useIncomePage();
-  if (!page.loaded) {
-    return (
-      <Page title="Incomes">
-        <Text role="status">{page.error ?? 'Opening your data…'}</Text>
-      </Page>
-    );
-  }
-  return wide ? <Wide {...page} /> : <Narrow {...page} />;
+  if (page.loaded && !wide) return <Narrow {...page} />;
+  // One page for both. With another one, a click on the navigation is lost when the data comes during it.
+  return (
+    <Page title="Incomes" beside={page.loaded && <Button label="New income" look="main" onPress={() => page.onOpen({ what: 'stream' })} />}>
+      {page.loaded ? <Wide {...page} /> : <Text role="status">{page.error ?? 'Opening your data…'}</Text>}
+    </Page>
+  );
 }
 
 function Wide(page: IncomePageState) {
   const styles = useStyles();
-  const { streams, onOpen } = page;
+  const { streams } = page;
   return (
-    <Page title="Incomes" beside={<Button label="New income" look="main" onPress={() => onOpen({ what: 'stream' })} />}>
+    <>
       <Messages {...page} />
       <View style={styles.columns}>
         <View style={styles.list}>
@@ -40,7 +39,7 @@ function Wide(page: IncomePageState) {
           </View>
         )}
       </View>
-    </Page>
+    </>
   );
 }
 
