@@ -1,7 +1,7 @@
 import type { Portfolio } from '@love/connections';
 import {
-  addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, investedAt, lowestPoint, roundHalfAway, monthsBetween, yearOf,
-  type ComingUp, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
+  addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, investedAt, lastPaymentIn, lowestPoint, overrideIn, roundHalfAway, monthsBetween, yearOf,
+  type AutoInvest, type ComingUp, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
 } from '@love/core';
 
 import { CURRENCY, inThousands, monthName, nameOf, shortName } from '../items/items';
@@ -176,14 +176,36 @@ export interface Line {
   minor: number;
   /** Not money that comes or goes. */
   aside?: boolean;
+  /** An override of AutoInvest changes it, and can be edited in Investments. */
+  overridden?: boolean;
+}
+
+/** Why a month or a year has the investing that it has. `shown` are the months of the range. */
+export function describeInvesting(auto: AutoInvest | undefined, period: string, shown: Span): Pick<Line, 'detail' | 'overridden'> {
+  const usual = { detail: 'Sent to your investments' };
+  if (!auto) return usual;
+  const { from, to } = partOfYear(period, shown) ?? (isYear(period) ? { from: `${period}-01`, to: `${period}-12` } : { from: period, to: period });
+  const last = lastPaymentIn(auto);
+  const months = monthsBetween(from, to < last ? to : last).filter((month) => overrideIn(auto, month));
+  if (months.length === 0) return auto.from !== undefined && to < auto.from ? { detail: `Starts in ${monthName(auto.from)}` } : usual;
+  const money = (minor: number) => formatMoney({ minor, currency: auto.currency });
+  const { monthly } = overrideIn(auto, months[0]!)!;
+  if (isYear(period)) return { detail: months.length === 1 ? 'An override in 1 month' : `Overrides in ${months.length} months`, overridden: true };
+  return { detail: monthly === 0 ? 'Paused by an override' : `${money(monthly)} instead of ${money(auto.monthly)}`, overridden: true };
 }
 
 /**
  * Where the money of a month or a year goes, in the order of the chart, so that the list also
  * explains its colors. What no column of the chart has is left out. `once` are the names of the
- * one-time spending.
+ * one-time spending, and `invested` is from `describeInvesting`.
  */
-export function linesOf({ periods, postponedTo }: Pick<Overview, 'periods' | 'postponedTo'>, period: PlanPeriod, taxed: boolean, once: string[]): Line[] {
+export function linesOf(
+  { periods, postponedTo }: Pick<Overview, 'periods' | 'postponedTo'>,
+  period: PlanPeriod,
+  taxed: boolean,
+  once: string[],
+  invested: Pick<Line, 'detail' | 'overridden'> = { detail: 'Sent to your investments' },
+): Line[] {
   const { postponed, invoiceOnly, toBank, withheld, taxes, regularSpending, oneTimeSpending, investing } = period;
   const plain = (minor: number) => formatMoney({ minor, currency: CURRENCY });
   // "0 - x", because "-x" would show nothing as −0.
@@ -204,9 +226,9 @@ export function linesOf({ periods, postponedTo }: Pick<Overview, 'periods' | 'po
       ? { name: 'Taxes and regular expenses', detail: `Taxes ${plain(taxes)}, regular ${plain(regularSpending)}`, minor: 0 - taxes - regularSpending }
       : { name: 'Regular expenses', detail: 'Repeat, such as rent', minor: 0 - regularSpending },
     chartOnce: { name: 'One-time expenses', detail: once.join(', ') || 'Things you pay for once', minor: 0 - oneTimeSpending },
-    chartInvesting: { name: 'Investing', detail: 'Sent to your investments', minor: 0 - investing },
+    chartInvesting: { name: 'Investing', ...invested, minor: 0 - investing },
   };
-  return [...IN, ...OUT].filter(([bar, size]) => bar === 'chartIncome' || periods.some((one) => size(one) !== 0)).map(([bar]) => ({ bar, ...lines[bar] }));
+  return [...IN, ...OUT].filter(([bar, size]) => bar === 'chartIncome' || lines[bar].overridden || periods.some((one) => size(one) !== 0)).map(([bar]) => ({ bar, ...lines[bar] }));
 }
 
 /** One-time expenses of a month or a year, the earliest first, only in the months that are shown. */

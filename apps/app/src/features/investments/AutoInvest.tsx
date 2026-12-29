@@ -1,5 +1,5 @@
 import type { Portfolio } from '@love/connections';
-import { averageReturn, formatMoney, LONG_TERM_GROWTH, projectionOf, SETTINGS_ID, type AutoInvest } from '@love/core';
+import { averageReturn, formatMoney, LONG_TERM_GROWTH, projectionOf, SETTINGS_ID, type AutoInvest, type Edit } from '@love/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -7,9 +7,16 @@ import { useData, useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { Amount, Button, Card, ListRow, makeStyles, radius, Saved, space, Text, useTheme } from '../../ui';
 import { useFormsContext } from '../items/FormsProvider';
+import { monthName } from '../items/items';
+import { Messages } from '../items/Messages';
+import { useRemoval } from '../items/useRemoval';
 import { AutoInvestForm } from './AutoInvestForm';
 import { GrowthChart, Key } from './GrowthChart';
 import { dateName, inThousands, monthOfDate, rateText, readAutoInvest, roundedUp, statusText } from './investments';
+import { OverrideList } from './OverrideList';
+import { firstCounted } from './overrides';
+
+const toEdit = (autoInvest: AutoInvest): Edit => ({ kind: 'settings', id: SETTINGS_ID, fields: { autoInvest } });
 
 const range = `${rateText(LONG_TERM_GROWTH.low)} to ${rateText(LONG_TERM_GROWTH.high)}`;
 
@@ -21,17 +28,25 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
   const { leave, showSaved } = useFormsContext();
   const { data, error } = useData(readAutoInvest);
   const [open, setOpen] = useState(false);
+  const { removeWith, forget, ...messages } = useRemoval();
   if (!data) return error === undefined ? null : <Text role="alert" color="loss">{error}</Text>;
 
   // Its amounts would mean something else in another currency.
   const plan = data.plan?.currency === portfolio.currency ? data.plan : undefined;
+  const first = firstCounted(data.start, today());
   const edit = () => leave(() => setOpen(true));
+  const save = async (autoInvest: AutoInvest) => {
+    await store.save([toEdit(autoInvest)]);
+    // Everything of AutoInvest is one value, so undoing would undo this too.
+    forget();
+  };
   const form = open && (
     <AutoInvestForm
       plan={plan}
       portfolio={portfolio}
+      first={first}
       onSave={async (autoInvest) => {
-        await store.save([{ kind: 'settings', id: SETTINGS_ID, fields: { autoInvest } }]);
+        await save(autoInvest);
         showSaved('autoInvest');
       }}
       onClose={() => setOpen(false)}
@@ -49,35 +64,44 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
       </Card>
     );
   }
+  const overrides = (
+    <OverrideList plan={plan} first={first} value={portfolio.value} onSave={save} onRemove={(name, next) => removeWith(name, [toEdit(next)], [toEdit(plan)])} />
+  );
   if (!wide) {
     return (
       <>
+        <Messages {...messages} />
         <Card>
           <Growth plan={plan} portfolio={portfolio} />
         </Card>
         <Card>
           <Plan plan={plan} onEdit={edit} />
+          {overrides}
         </Card>
         {form}
       </>
     );
   }
   return (
-    <Card>
-      <View style={styles.columns}>
-        <View style={styles.plan}>
-          <Plan plan={plan} onEdit={edit} />
+    <>
+      <Messages {...messages} />
+      <Card>
+        <View style={styles.columns}>
+          <View style={styles.plan}>
+            <Plan plan={plan} onEdit={edit} />
+          </View>
+          <View style={styles.growth}>
+            <Growth plan={plan} portfolio={portfolio} />
+          </View>
         </View>
-        <View style={styles.growth}>
-          <Growth plan={plan} portfolio={portfolio} />
-        </View>
-      </View>
-      {form}
-    </Card>
+        {overrides}
+        {form}
+      </Card>
+    </>
   );
 }
 
-function Plan({ plan: { currency, monthly, day, goal, until, split }, onEdit }: { plan: AutoInvest; onEdit(): void }) {
+function Plan({ plan: { currency, monthly, day, from, goal, until, split }, onEdit }: { plan: AutoInvest; onEdit(): void }) {
   const styles = useStyles();
   const { saved } = useFormsContext();
   return (
@@ -94,6 +118,7 @@ function Plan({ plan: { currency, monthly, day, goal, until, split }, onEdit }: 
           <Amount money={{ minor: monthly, currency }} />
         </ListRow>
         <ListRow name="Day of the month">{String(day)}</ListRow>
+        {from !== undefined && <ListRow name="First month">{monthName(from)}</ListRow>}
         <ListRow name="Goal">
           <Amount money={{ minor: goal, currency }} />
         </ListRow>
@@ -189,7 +214,7 @@ function Growth({ plan, portfolio: { value } }: { plan: AutoInvest; portfolio: P
         <Explained of="paid">{`Today’s value and deposits, ${thousands(projection.paid)}`}</Explained>
       </View>
       <View>
-        <ListRow name="To reach the goal, invest every month">{projection.needed === undefined ? 'No payments left' : formatMoney(roundedUp(projection.needed, currency))}</ListRow>
+        <ListRow name={projection.overridden ? 'To reach the goal, invest in months without an override' : 'To reach the goal, invest every month'}>{projection.needed === undefined ? 'No payments left' : formatMoney(roundedUp(projection.needed, currency))}</ListRow>
         <ListRow name={`If growth is only ${rateText(LONG_TERM_GROWTH.low)} a year`}>{thousands(projection.careful)}</ListRow>
       </View>
       <Text type="small" color="inkMuted">

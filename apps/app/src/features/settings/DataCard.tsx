@@ -101,7 +101,7 @@ function Backups({ connection, synced }: { connection: Connection; synced: boole
     <View style={styles.backups}>
       <View>
         <Text type="bodyStrong">Backup</Text>
-        <Text color="inkMuted">One file with everything. You choose where to keep it.</Text>
+        <Text color="inkMuted">One file with everything you typed in. You choose where to keep it. Connected apps aren’t in it, so on a new account you connect them again.</Text>
       </View>
       <View style={styles.buttons}>
         <Button label="Save a backup" disabled={busy} onPress={() => void run(() => connection.saveBackup(), 'The backup wasn’t saved.')} />

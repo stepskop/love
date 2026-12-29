@@ -1,13 +1,16 @@
 import type { PlanPeriod } from '@love/core';
+import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, FoldingList, Icon, ListRow, makeStyles, Note, Press, radius, size, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf } from '../items/items';
+import { useFormsContext } from '../items/FormsProvider';
+import { canCount } from '../plan/plan';
 import { isTaxed } from '../taxes/taxes';
 import { SpendingForm } from '../spending/SpendingForm';
 import { Swatch } from './Chart';
 import { firstMonthOf, type OverviewState } from './useOverview';
-import { linesOf, periodName } from './overview';
+import { describeInvesting, linesOf, periodName } from './overview';
 
 /** Beside the chart on a wide screen. */
 export function Period(page: OverviewState) {
@@ -43,11 +46,13 @@ export function PeriodUnderChart(page: OverviewState) {
 /** Where the money of the chosen month or year goes. It also explains the colors of the chart. */
 function Where({ overview, period, data, once }: OverviewState & { period: PlanPeriod }) {
   const styles = useStyles();
+  const { leave } = useFormsContext();
   const { added, freeMoney } = period;
+  const invested = describeInvesting(canCount(data) ? data.autoInvest : undefined, period.period, overview.shown!);
   const taxed = overview.problem === undefined && isTaxed(data.uses);
   return (
     <View>
-      {linesOf(overview, period, taxed, once.map(({ name }) => name)).map(({ bar, name, detail, minor, aside }) => (
+      {linesOf(overview, period, taxed, once.map(({ name }) => name), invested).map(({ bar, name, detail, minor, aside, overridden }) => (
         <View key={bar} style={styles.line}>
           <View style={styles.color}>
             <Swatch bar={bar} />
@@ -62,6 +67,7 @@ function Where({ overview, period, data, once }: OverviewState & { period: PlanP
             <Text type="small" color="inkMuted">
               {detail}
             </Text>
+            {overridden && <Button label="Edit override" look="text" onPress={() => leave(() => router.navigate('/investments'))} />}
           </View>
         </View>
       ))}
