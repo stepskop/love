@@ -75,4 +75,26 @@ export const MIGRATIONS = [
     PRIMARY KEY (user_id, service, month)
   );
   `,
+
+  // 4. The first person on the server is its admin, who can add others and invite them.
+  `
+  ALTER TABLE users
+    ADD COLUMN admin   boolean NOT NULL DEFAULT false,
+    -- When they last used Love. Missing until they sign in. The session alone doesn't stay.
+    ADD COLUMN used_at bigint;
+  CREATE UNIQUE INDEX users_admin ON users (admin) WHERE admin;
+  -- The ids start with the time, so the lowest one is the first.
+  UPDATE users SET admin = true WHERE id = (SELECT id FROM users WHERE email IS NOT NULL ORDER BY id LIMIT 1);
+  UPDATE users SET used_at = (SELECT max(used_at) FROM sessions WHERE user_id = users.id);
+
+  -- The code can be read, unlike a session, because the admin can look at the link again. It works once, and only until its time.
+  CREATE TABLE invites (
+    code        text    PRIMARY KEY,
+    -- Missing when anyone with the link can use it.
+    email       text,
+    works_until bigint  NOT NULL,
+    -- Kept until its time, so that removing it can be undone.
+    removed     boolean NOT NULL DEFAULT false
+  );
+  `,
 ];

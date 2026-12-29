@@ -25,9 +25,13 @@ paths:
     post:
       operationId: createAccount
       summary: Creates an account and signs in
-      description: Only the first person can, unless the server is open to everyone.
+      description: Only the first person can, and people with an invite, unless the server is open to everyone.
       security: []
-      requestBody: { $ref: '#/components/requestBodies/SignIn' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignUp' }
       responses:
         '200': { $ref: '#/components/responses/SignedIn' }
         default: { $ref: '#/components/responses/Error' }
@@ -55,6 +59,90 @@ paths:
       summary: Signs out here. Other devices stay signed in
       responses:
         '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/invites/{code}:
+    get:
+      operationId: fetchInvite
+      summary: Who an invite is for. 404 when it doesn't work any more
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: It works
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InviteFor' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin:
+    get:
+      operationId: fetchPeople
+      summary: Everyone on this server, and the invites that still work
+      description: This and everything under it is only for the admin, the first person on the server. Others get 403.
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/users:
+    post:
+      operationId: addUser
+      summary: Creates an account for someone else
+      requestBody: { $ref: '#/components/requestBodies/SignIn' }
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteUser
+      summary: Deletes an account and all its data. Not the admin's own
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/users/{id}/password:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: changePassword
+      summary: Sets a new password and signs that person out everywhere, except in the session that asks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, description: At least 12 characters }
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/invites:
+    post:
+      operationId: createInvite
+      summary: Makes an invite, which works once and for 7 days
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteFor' }
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/admin/invites/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: removeInvite
+      summary: Its link stops working
+      responses:
+        '200': { $ref: '#/components/responses/People' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: bringBackInvite
+      summary: Undoes removing it
+      responses:
+        '200': { $ref: '#/components/responses/People' }
         default: { $ref: '#/components/responses/Error' }
   /api/v1/changes:
     get:
@@ -227,6 +315,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/NewSession' }
+    People:
+      description: Everyone on this server
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/People' }
     Connections:
       description: Everything that is connected
       content:
@@ -254,18 +347,54 @@ components:
         email: { type: string }
         password: { type: string, description: At least 12 characters in a new account }
         device: { type: boolean, description: Answers with a token instead of a cookie }
+    SignUp:
+      allOf:
+        - $ref: '#/components/schemas/SignIn'
+        - type: object
+          properties:
+            invite: { type: string, description: The code of an invite }
     Session:
       type: object
-      required: [id, email]
+      required: [id, email, admin]
       properties:
         id: { type: string, description: The account }
         email: { type: string }
+        admin: { type: boolean, description: The first person on this server }
     NewSession:
       allOf:
         - $ref: '#/components/schemas/Session'
         - type: object
           properties:
             token: { type: string, description: 'Only for `device`. Send it as "Authorization: Bearer …"' }
+    InviteFor:
+      type: object
+      properties:
+        email: { type: string, description: The only email that can use it. Missing when anyone with the link can }
+    People:
+      type: object
+      required: [users, invites]
+      properties:
+        users:
+          type: array
+          description: The admin first
+          items:
+            type: object
+            required: [id, email, admin]
+            properties:
+              id: { type: string }
+              email: { type: string }
+              admin: { type: boolean }
+              usedAt: { type: integer, description: 'Milliseconds since 1970, correct to an hour. Missing until they sign in' }
+        invites:
+          type: array
+          items:
+            type: object
+            required: [code, worksUntil]
+            properties:
+              code: { type: string, description: The link is /invite/ and this }
+              email: { type: string }
+              worksUntil: { type: integer, description: Milliseconds since 1970 }
+        added: { type: string, description: The id of the user or the code of the invite that was just added }
     Change:
       type: object
       description: One field of one item
