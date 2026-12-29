@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
+    "desktop": "node scripts/desktop.mjs",
     "generate": "node scripts/generate.mjs",
     "reset-password": "node scripts/reset-password.mjs",
     "typecheck": "pnpm -r run typecheck",

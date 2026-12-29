@@ -1,0 +1,9 @@
+{
+  "name": "@love/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "typecheck": "tsc --noEmit", "tauri": "tauri" },
+  "dependencies": { "@tauri-apps/api": "~2.13.0" },
+  "devDependencies": { "@tauri-apps/cli": "~2.13.1", "typescript": "~6.0.3" }
+}
