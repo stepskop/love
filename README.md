@@ -44,6 +44,8 @@ docker compose exec love node server.cjs reset-password me@example.com
 
 To update, get the new code and run `docker compose up -d --build`.
 
+**Without building it yourself,** use the image of a release. In `compose.yaml`, write `image: ghcr.io/stepskop/love:latest` instead of `build: .`. That file is then all you need on the server. The image is as private as you set it on GitHub. While it is private, sign in once with `docker login ghcr.io`, your GitHub name, and a token that may read packages. To update, run `docker compose pull` and `docker compose up -d`.
+
 One person can save a backup of their data in Settings. For the whole server, with all accounts, **back up** to the file `love.dump`:
 
 ```
@@ -102,14 +104,17 @@ After changing the code in `apps/desktop/src-tauri`, run `cargo test` there. `pn
 
 ## Files for all devices
 
-On GitHub, open Actions, **Build apps**, and press Run workflow. Choose what to build. Mac, Windows and Linux take about 15 minutes, and Android about 30. The files are then at the bottom of the run, each in a zip, for 7 days.
+On GitHub, open Actions, **Release**, and press Run workflow. Type a version that is higher than the last one, such as `1.2.0`, and choose what to build. After about 30 minutes, everything is under Releases. If something can't be built, there is no release, and you can use the same version again.
+
+Only people who can see the repository can download the files.
 
 | File | For |
 | --- | --- |
-| `love-mac` | `.dmg` for macOS 13 or newer, Apple silicon and Intel in one |
-| `love-windows-x64`, `love-windows-arm64` | `.exe` that installs Love, without admin rights. Most computers are x64 |
-| `love-linux-x64`, `love-linux-arm64` | `.AppImage`, which runs on most systems without installing, and `.deb` for Debian and Ubuntu |
-| `love-android` | `.apk` for Android phones and tablets |
+| `.dmg` | macOS 13 or newer, Apple silicon and Intel in one |
+| `x64-setup.exe`, `arm64-setup.exe` | Windows. Installs Love without admin rights. Most computers are x64 |
+| `.AppImage` | Linux, on most systems and without installing. `amd64` or `aarch64` (ARM) |
+| `.deb` | Debian and Ubuntu. `amd64` or `arm64` |
+| `.apk` | Android phones and tablets |
 
 There is no file for the iPhone, because Apple allows that only with a paid developer account.
 
