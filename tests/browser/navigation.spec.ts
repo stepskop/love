@@ -16,7 +16,11 @@ async function open(page: Page, server: TestServer, height = 500) {
 }
 
 const bar = (page: Page) => page.getByTestId('top-nav').filter({ visible: true });
-const height = async (page: Page) => Math.round((await bar(page).boundingBox())!.height);
+/** None while one page takes over from another. */
+const height = async (page: Page) => {
+  const all = await bar(page).evaluateAll((bars) => bars.map((one) => Math.round(one.getBoundingClientRect().height)));
+  return all.length === 1 ? all[0] : undefined;
+};
 const link = (page: Page, name: string) => bar(page).getByRole('link', { name: new RegExp(`^${name}`) });
 /** Scrolls with the mouse over the page, as a person does. */
 async function scroll(page: Page, by: number) {
@@ -82,7 +86,7 @@ test('the keyboard never ends up under the navigation', async ({ tab: page, serv
       const it = document.activeElement!;
       return { inNav: !!it.closest('[data-testid=top-nav]'), y: it.getBoundingClientRect().y };
     });
-    if (!at.inNav) expect(at.y).toBeGreaterThanOrEqual(await height(page));
+    if (!at.inNav) expect(at.y).toBeGreaterThanOrEqual((await height(page))!);
   }
 });
 
