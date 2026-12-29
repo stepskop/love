@@ -1,6 +1,8 @@
 # Builds the files that people install. Start it by hand: Actions, Build apps, Run workflow.
 name: Build apps
 on:
+  push:
+    branches: [try-build-apps]
   workflow_dispatch:
     inputs:
       mac: { description: 'Mac (.dmg)', type: boolean, default: true }
@@ -18,9 +20,9 @@ jobs:
     steps:
       - id: choose
         env:
-          MAC: ${{ inputs.mac }}
-          WINDOWS: ${{ inputs.windows }}
-          LINUX: ${{ inputs.linux }}
+          MAC: ${{ inputs.mac || true }}
+          WINDOWS: ${{ inputs.windows || true }}
+          LINUX: ${{ inputs.linux || true }}
         # Windows and Linux are built on a computer of each kind. One Mac builds for both kinds, into one file.
         # The older Ubuntu makes files that also start on older Linux versions.
         run: |
@@ -67,7 +69,7 @@ jobs:
           retention-days: 7
 
   android:
-    if: inputs.android
+    if: true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
