@@ -397,6 +397,14 @@ components:
         deposited: { type: array, items: { $ref: '#/components/schemas/Money' } }
         dividends: { type: integer }
         gain: { type: integer }
+        rate:
+          type: object
+          description: To show it in Czech koruna
+          required: [currency, perUnit, on]
+          properties:
+            currency: { type: string }
+            perUnit: { type: number, description: 'How much one unit costs, such as 24.47' }
+            on: { type: string, description: The day the rate is for }
         holdings:
           type: array
           items:

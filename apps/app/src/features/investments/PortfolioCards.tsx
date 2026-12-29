@@ -3,9 +3,7 @@ import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
 import { Amount, Card, ListRow, makeStyles, radius, space, SplitBar, Text, useTheme, type ColorName } from '../../ui';
-import { inWhole, partsOf, percentOf, slicesOf, type Slice } from './investments';
-
-const gainColor = (gain: number): ColorName => (gain < 0 ? 'loss' : gain > 0 ? 'profit' : 'inkMuted');
+import { gainColor, inWhole, partsOf, percentOf, slicesOf, type Slice } from './investments';
 
 /** "+€1 200 (12.0%)" */
 function Return({ gain, cost, currency, small = false }: { gain: number; cost: number; currency: string; small?: boolean }) {

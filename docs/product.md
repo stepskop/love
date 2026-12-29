@@ -34,7 +34,9 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - Warnings: free money below zero ("Your free money runs out. Cut expenses, or pause investing."), or a month where more goes out than comes in.
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
 - Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January, and there is nothing in the past yet. The chart then keeps its place, with the months and a message when the plan starts, but without bars. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
-- **Not here yet:** total invested, the portfolio and investing in the chart come with Investments. Coming up shows planned money by income and month, because due dates come with Invoices.
+- **Investing** is the monthly amount of AutoInvest at the last known exchange rate, the same one for every month. It counts from the start of the plan to the goal date. Without a rate it isn't counted, and the screen says so.
+- **Total invested** is what the portfolio could be worth at the end of the chosen month or year, with the average return of AutoInvest. Its growth is only what is gained from today on. It isn't shown for months that have passed, because their value isn't known.
+- **Not here yet:** Coming up shows planned money by income and month, because due dates come with Invoices.
 - Without taxes, the main number says "After expenses", and the card of the limit says that no taxes are taken off, with a link to set them up.
 - Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.
 

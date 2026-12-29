@@ -2,20 +2,23 @@ import { planYear, SETTINGS_ID, uuidv7, yearOf, type Month, type PlanStart } fro
 import { getRandomBytes } from 'expo-crypto';
 import { useMemo, useRef, useState } from 'react';
 
+import { connectedTo, useApps } from '../../data/AppsProvider';
 import { useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { useFormsContext } from '../items/FormsProvider';
-import type { PlanData } from '../plan/plan';
+import { withRate, type PlanData } from '../plan/plan';
 import type { SpendingFields } from '../spending/SpendingForm';
 import { useSpending } from '../spending/SpendingProvider';
-import { chosenPeriod, onceIn, overviewOf, spanOf, startOf, type RangeName, type Span } from './overview';
+import { chosenPeriod, investedIn, onceIn, overviewOf, spanOf, startOf, type RangeName, type Span } from './overview';
 
 /** What is being edited: one-time spending, by id or new, or what free money starts from. */
 export type Editing = { what: 'once'; id?: string } | { what: 'start' };
 
 /** What the wide and the narrow layout have in common. */
-export function useOverview(data: PlanData) {
+export function useOverview(saved: PlanData) {
   const store = useStore();
+  const portfolio = connectedTo('trading212', useApps().now)?.data;
+  const data = useMemo(() => withRate(saved, portfolio), [saved, portfolio]);
   const { add, change, remove, ...messages } = useSpending();
   const day = today();
   const now = day.slice(0, 7);
@@ -25,7 +28,7 @@ export function useOverview(data: PlanData) {
   const [picked, setPicked] = useState<string>();
   const [pointed, setPointed] = useState<string>();
   const [editing, setEditing] = useState<Editing>();
-  const { leave, saved, showSaved } = useFormsContext();
+  const { leave, saved: justSaved, showSaved } = useFormsContext();
   // Made when the form opens. If a save fails and is tried again, it is still one item.
   const newId = useRef<string>(undefined);
 
@@ -71,8 +74,11 @@ export function useOverview(data: PlanData) {
     onPoint: (at: string, inside: boolean) => setPointed((before) => (inside ? at : before === at ? undefined : before)),
     onPick: (next: string) => leaving(() => setPicked(next)),
     once: period && overview.shown ? onceIn(data.spending, period.period, overview.shown) : [],
+    portfolio,
+    /** At the end of what is shown. */
+    invested: period && investedIn(data, portfolio, period.period, overview.shown, day),
     editing,
-    saved,
+    saved: justSaved,
     onEdit: (next: Editing) => leaving(() => edit(next)),
     close: () => edit(undefined),
     saveOnce: async (id: string | undefined, fields: Partial<SpendingFields>) => {

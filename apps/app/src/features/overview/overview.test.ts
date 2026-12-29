@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { sample } from '../../../../../packages/core/src/sample';
 import type { PlanData } from '../plan/plan';
-import { chosenPeriod, columnsOf, endName, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, startOf } from './overview';
+import { afterWhat, chosenPeriod, columnsOf, endName, investedIn, notCounted, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, startOf } from './overview';
 
 const { streams, spending, postponements, taxes } = sample();
 const data: PlanData = {
@@ -150,4 +150,29 @@ test('a year that the range has only a part of says which part', () => {
   expect(all.map((period) => endName(period, 2027, shown))).toEqual(['2027', '2028', '2029', '2030', '2031', 'August 2032']);
   expect(periodName('2027', 2027, { from: '2025-01', to: '2027-01' })).toBe('January 2027');
   expect(endName('2027-05', 2027, shown)).toBe('May');
+});
+
+const autoInvest = { currency: 'EUR', monthly: 1_000_00, day: 20, goal: 500_000_00, until: '2038-04-08', split: [{ name: 'World', share: 100, yearlyReturn: 0.1 }] };
+
+test('investing is taken off free money at the exchange rate, and only when there is one', () => {
+  const rates = { EUR: 24.47 };
+  const [before] = over().periods;
+  const [january] = over({ autoInvest, rates }).periods;
+  expect(january).toMatchObject({ investing: 24_470_00, freeMoney: before!.freeMoney - 24_470_00 });
+  expect(over({ autoInvest }).periods[0]).toEqual(before);
+  expect(notCounted({ autoInvest })).toMatch(/^€1\u00a0000 of investing every month isn’t counted/);
+  expect([notCounted({ autoInvest, rates }), notCounted({}), notCounted({ autoInvest: { ...autoInvest, currency: 'CZK' } })]).toEqual([undefined, undefined, undefined]);
+  expect([afterWhat(false, false), afterWhat(true, false), afterWhat(true, true)]).toEqual(['After expenses', 'After taxes and expenses', 'After taxes, expenses and investing']);
+});
+
+test('total invested at the end of a month or a year', () => {
+  const portfolio = { value: 10_000_00, currency: 'EUR' };
+  const at = (period: string, shown = { from: '2027-01', to: '2027-12' }) => investedIn({ autoInvest, rates: { EUR: 25 } }, portfolio, period, shown, '2026-12-28');
+  const january = at('2027-01')!;
+  expect(january.value - january.growth).toBe(275_000_00);
+  expect(january.growth).toBeGreaterThan(0);
+  expect(at('2027')).toEqual(at('2027-12'));
+  expect(at('2027', { from: '2027-01', to: '2027-05' })).toEqual(at('2027-05'));
+  expect(investedIn({ autoInvest }, portfolio, '2027-01', undefined, '2026-12-28')).toBeUndefined();
+  expect(investedIn({ autoInvest, rates: { EUR: 25 } }, undefined, '2027-01', undefined, '2026-12-28')).toBeUndefined();
 });

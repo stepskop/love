@@ -370,6 +370,14 @@ export interface components {
             deposited: components["schemas"]["Money"][];
             dividends: number;
             gain?: number;
+            /** @description To show it in Czech koruna */
+            rate?: {
+                currency: string;
+                /** @description How much one unit costs, such as 24.47 */
+                perUnit: number;
+                /** @description The day the rate is for */
+                on: string;
+            };
             holdings: {
                 id: string;
                 ticker: string;

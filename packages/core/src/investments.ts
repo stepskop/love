@@ -1,4 +1,5 @@
-import { addMonths, dayIn, type IsoDate } from './months';
+import { addMonths, dayIn, type IsoDate, type Month } from './months';
+import type { Investing } from './plan';
 
 /** All amounts here are in the smallest unit of the account's currency. Rates are yearly: 0.075 is 7.5%. */
 
@@ -126,6 +127,25 @@ export function projectionOf({ monthly, day, goal, until, split }: Omit<AutoInve
     needed: monthlyNeeded(plan, goal, rate),
     points: dates.map((date) => ({ value: at(date, rate), paid: at(date, 0), low: at(date, LONG_TERM_GROWTH.low), high: at(date, LONG_TERM_GROWTH.high) })),
   };
+}
+
+/** What the investments are worth at the end of a month, and what of it was there today or paid in since. Undefined for months that have passed, and when there is no plan for the future. */
+export function investedAt(auto: AutoInvest | undefined, value: number, today: IsoDate, month: Month): { value: number; paid: number } | undefined {
+  const now = today.slice(0, 7);
+  const rate = auto && averageReturn(auto.split);
+  if (month < now || (month > now && rate === undefined)) return undefined;
+  if (!auto || rate === undefined) return { value, paid: value };
+  const until = `${addMonths(month, 1)}-01`;
+  const payments = paymentDates(auto.day, today, until < auto.until ? until : auto.until);
+  const plan = { value, monthly: auto.monthly, payments, today, until };
+  return { value: projectedValue(plan, rate), paid: projectedValue(plan, 0) };
+}
+
+/** AutoInvest as a part of the plan. It ends at the goal date, like the projection. */
+export function investingOf({ currency, monthly, day, until }: AutoInvest, from: Month): Investing | undefined {
+  const last = Number(until.slice(8)) > day ? until.slice(0, 7) : addMonths(until.slice(0, 7), -1);
+  if (last < from) return undefined;
+  return { id: 'auto', name: 'AutoInvest', amount: { minor: monthly, currency }, schedule: { kind: 'repeat', every: 1, from, to: last } };
 }
 
 export interface Flow {

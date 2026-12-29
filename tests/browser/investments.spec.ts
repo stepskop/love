@@ -1,8 +1,9 @@
+import { SETTINGS_ID } from '@love/core';
 import type { Page } from '@playwright/test';
 
 import { TRADING_212_KEYS } from '../trading212';
 import { asDevice } from './desktop';
-import { answer, click, expect, fill, form, test } from './fixtures';
+import { answer, click, expect, fill, form, sampleYear, seed, test } from './fixtures';
 
 const euro = (text: string) => `€${text.replaceAll(' ', '\u00a0')}`;
 const connectWith = async (page: Page, secret = TRADING_212_KEYS.secret) => {
@@ -21,13 +22,13 @@ test('connects Trading 212, shows the portfolio, refreshes and disconnects', asy
   await connectWith(page);
   await expect(window).toBeHidden();
 
-  await expect(page.getByText(euro('10 000')).last()).toBeVisible();
+  await expect(page.getByText(euro('10 000')).first()).toBeVisible();
   await expect(page.getByText(`+${euro('1 000')} (11.1%)`)).toBeVisible();
   const table = page.getByRole('table', { name: 'Distribution' });
   await expect(table.getByRole('row')).toHaveCount(6);
   await expect(table.getByRole('row', { name: /Europe shares/ })).toContainText(`−${euro('100')} (−4.8%)`);
   await expect(page.getByRole('img', { name: /World shares 61.5%.*Others 7.7%/ })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Investments/ })).toContainText(euro('10 000'));
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Investments/ })).toContainText('245\u00a0000\u00a0Kč');
   await expect(page.getByText(/^5 requests in \w+, 4 in the last refresh$/)).toBeVisible();
 
   await server.query('UPDATE connections SET refreshed_at = refreshed_at - 60000');
@@ -46,7 +47,7 @@ test('connects Trading 212, shows the portfolio, refreshes and disconnects', asy
   await click(page, 'Disconnect Trading 212');
   await page.getByRole('dialog', { name: 'Disconnect Trading 212?' }).getByRole('button', { name: 'Disconnect' }).click();
   await expect(page.getByText('Not connected')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main' })).not.toContainText('€');
+  await expect(page.getByRole('navigation', { name: 'Main' })).not.toContainText('245');
 });
 
 test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page, server, newBrowser }) => {
@@ -79,6 +80,30 @@ test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page
   await fill(page, { 'Goal, €': '900 000' });
   await click(page, 'Save');
   await expect(page.getByText(/^Behind by €\d+\s000$/)).toBeVisible();
+});
+
+test('the Overview takes investing off free money, and shows the portfolio in Kč', async ({ tab: page, server }) => {
+  const year = new Date().getFullYear() + 1;
+  await seed(server, [
+    ...sampleYear(year),
+    { kind: 'settings', id: SETTINGS_ID, fields: { autoInvest: { currency: 'EUR', monthly: 200_00, day: 5, goal: 100_000_00, until: `${year + 20}-04-08`, split: [{ name: 'World shares', share: 100, yearlyReturn: 0.08 }] } } },
+  ]);
+  await page.goto(server.url);
+  await expect(page.getByText('€200 of investing every month isn’t counted')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('link', { name: /Investments/ }).click();
+  await click(page, 'Connect Trading 212');
+  await connectWith(page);
+  await page.getByRole('link', { name: /Overview/ }).click();
+  await page.getByRole('button', { name: /^January.*free money/ }).first().click();
+  // 200 € at 24.50.
+  await expect(page.getByText('Sent to your investments').locator('..')).toContainText('−4\u00a0900\u00a0Kč');
+  await expect(page.getByText(/^After taxes, expenses and investing/)).toBeVisible();
+  await expect(page.getByText('isn’t counted')).toHaveCount(0);
+  await expect(page.getByText('Total invested')).toBeVisible();
+  await expect(page.getByText('+24\u00a0500\u00a0Kč (11.1%) total return')).toBeVisible();
+  await expect(page.getByText(`${euro('10 000')} at 24.50 Kč per EUR. €200 invested every month.`)).toBeVisible();
+  await click(page, 'View investments');
+  await expect(page.getByRole('heading', { name: 'Investments', level: 1 })).toBeVisible();
 });
 
 test('a key that isn’t sent yet is not lost by accident', async ({ tab: page, server }) => {

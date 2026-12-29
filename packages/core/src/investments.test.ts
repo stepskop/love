@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { averageReturn, goalStatus, monthlyNeeded, paymentDates, projectedValue, projectionOf, yearlyRate, type InvestmentPlan } from './index';
+import { averageReturn, goalStatus, investedAt, investingOf, monthlyNeeded, paymentDates, projectedValue, projectionOf, yearlyRate, type InvestmentPlan } from './index';
 
 const today = '2026-12-27';
 const until = '2038-04-08';
@@ -84,5 +84,28 @@ describe('the whole projection', () => {
     expect(projectionOf({ ...auto, split: [] }, 1, today)).toBeUndefined();
     // The goal is tomorrow, before the next payment.
     expect(projectionOf({ ...auto, until: '2026-12-28' }, 1_00, today)).toMatchObject({ needed: undefined, paid: 1_00, status: 'behind' });
+  });
+});
+
+describe('in the plan', () => {
+  const auto = { currency: 'EUR', monthly: 100_00, day: 20, goal: 1, until: '2027-03-20', split: [{ name: 'World', share: 100, yearlyReturn: 0.1 }] };
+
+  test('what it is worth at the end of a month', () => {
+    expect(investedAt(auto, 1_000_00, today, '2026-11')).toBeUndefined();
+    expect(investedAt(auto, 1_000_00, today, '2026-12')).toMatchObject({ paid: 1_000_00 });
+    // Two payments before the goal date, and none after it. The value still grows.
+    expect(investedAt(auto, 1_000_00, today, '2027-06')!.paid).toBe(1_200_00);
+    expect(investedAt(auto, 1_000_00, today, '2027-06')!.value).toBeGreaterThan(investedAt(auto, 1_000_00, today, '2027-05')!.value);
+  });
+
+  test('without a plan only today’s value is known', () => {
+    expect(investedAt(undefined, 5, today, '2026-12')).toEqual({ value: 5, paid: 5 });
+    expect(investedAt(undefined, 5, today, '2027-01')).toBeUndefined();
+  });
+
+  test('takes money until the last payment before the goal date', () => {
+    expect(investingOf(auto, '2027-01')).toMatchObject({ amount: { minor: 100_00, currency: 'EUR' }, schedule: { from: '2027-01', to: '2027-02' } });
+    expect(investingOf({ ...auto, until: '2027-03-21' }, '2027-01')).toMatchObject({ schedule: { to: '2027-03' } });
+    expect(investingOf(auto, '2027-03')).toBeUndefined();
   });
 });

@@ -2,10 +2,13 @@
 // https://docs.trading212.com/api. Only reads, so a key without any right to place orders is enough.
 import { toMinor, type Money } from '@love/core';
 
+import type { Rate } from './rates';
 import { ServiceError, type Keys, type Service, type Tools } from './service';
 
 export const TRADING_212 = 'https://live.trading212.com';
 
+/** The main currency of the app. It needs no rate. */
+const MAIN = 'CZK';
 const PAGE = 50;
 /** The limit starts again after a minute at most. */
 const LONGEST_WAIT_MS = 61_000;
@@ -23,6 +26,8 @@ export interface Portfolio {
   dividends: number;
   /** `value` without what was deposited. Missing when that was in another currency. */
   gain?: number;
+  /** To show it in the main currency. Missing when there was never one, and for an account in Czech koruna. */
+  rate?: Rate;
   /** The largest first. */
   holdings: Holding[];
 }
@@ -52,6 +57,7 @@ interface Saved {
   /** What was paid in, and paid out with a minus. */
   deposits: Entry[];
   dividends: Entry[];
+  rate?: Rate;
 }
 
 export const trading212 = (address: string): Service<Saved, Portfolio> => ({
@@ -68,7 +74,7 @@ export const trading212 = (address: string): Service<Saved, Portfolio> => ({
     const holdings = list((await get('positions')).body).map((one) => toHolding(object(one), currency));
     // Dividends are in the currency of the account, so with another one all of them are fetched again.
     const known = before?.currency === currency ? before : undefined;
-    return {
+    const saved = {
       currency,
       value: amount(summary.totalValue),
       cash: amount(availableToTrade) + amount(reservedForOrders ?? 0) + amount(inPies ?? 0),
@@ -76,9 +82,11 @@ export const trading212 = (address: string): Service<Saved, Portfolio> => ({
       deposits: await fetchHistory(get, tools, 'history/transactions', known?.deposits, toDeposit),
       dividends: await fetchHistory(get, tools, 'history/dividends', known?.dividends, (entry) => ({ minor: amount(entry.amount), currency })),
     };
+    const rate = currency === MAIN ? undefined : ((await tools.rate(currency)) ?? known?.rate);
+    return { ...saved, ...(rate && { rate }) };
   },
 
-  show({ currency, value, cash, holdings, deposits, dividends }) {
+  show({ currency, value, cash, holdings, deposits, dividends, rate }) {
     const byCurrency = new Map<string, number>([[currency, 0]]);
     for (const entry of deposits) byCurrency.set(entry.currency, (byCurrency.get(entry.currency) ?? 0) + entry.minor);
     const deposited = [...byCurrency].map(([name, minor]) => ({ minor, currency: name })).filter(({ minor }, _, all) => minor !== 0 || all.length === 1);
@@ -90,6 +98,7 @@ export const trading212 = (address: string): Service<Saved, Portfolio> => ({
       deposited,
       dividends: dividends.reduce((sum, { minor }) => sum + minor, 0),
       ...(others.length === 0 && only?.currency === currency && { gain: value - only.minor }),
+      ...(rate && { rate }),
       holdings: [...holdings].sort((a, b) => b.value - a.value),
     };
   },
