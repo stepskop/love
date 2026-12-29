@@ -44,12 +44,16 @@ async function frames(what: Locator, act: () => Promise<void>): Promise<Seen[]> 
   return page.evaluate(() => (window as unknown as { seen: Seen[] }).seen);
 }
 
-/** On its way from the first to the last one, without going back or past it. */
-function expectSteady(all: number[]) {
+/**
+ * On its way from the first to the last one, without going back or past it. `moving` says whether the
+ * browser was moving it. Without that, enough frames must show it, which a slow machine may not draw.
+ */
+function expectSteady(all: number[], moving?: boolean) {
   const [first, last] = [all[0]!, all.at(-1)!];
   const way = Math.sign(last - first);
   expect(way).not.toBe(0);
-  expect(all.length).toBeGreaterThan(AT_ONCE);
+  if (moving === undefined) expect(all.length).toBeGreaterThan(AT_ONCE);
+  else expect(moving).toBe(true);
   all.forEach((one, i) => i > 0 && expect((one - all[i - 1]!) * way).toBeGreaterThanOrEqual(-0.5));
 }
 
@@ -83,21 +87,25 @@ test('free money counts to the picked month, and the highlight slides there', as
 /** Where the window or the pull-up is in every frame, also while a copy of it leaves the screen. */
 async function form(page: Page, act: () => Promise<void>) {
   await page.evaluate(() => {
-    const seen: { y: number; opacity: number }[] = [];
+    const seen: { y: number; opacity: number; moving: boolean }[] = [];
     Object.assign(window, { forms: seen });
     const look = () => {
       const save = [...document.querySelectorAll('body > div:not(#root) *')].find((one) => one.childElementCount === 0 && one.textContent === 'Save');
       let sheet = save as HTMLElement | null | undefined;
       while (sheet && !/transform/.test(sheet.style.willChange) && !sheet.style.transform) sheet = sheet.parentElement;
-      if (sheet) seen.push({ y: sheet.getBoundingClientRect().y, opacity: Number(getComputedStyle(sheet).opacity) });
+      if (sheet) {
+        const moving = document.getAnimations().some(({ effect }) => (effect as KeyframeEffect).target?.contains(sheet!));
+        seen.push({ y: sheet.getBoundingClientRect().y, opacity: Number(getComputedStyle(sheet).opacity), moving });
+      }
       if ((window as unknown as { forms: unknown }).forms === seen) requestAnimationFrame(look);
     };
     look();
   });
   await act();
   await page.waitForTimeout(700);
-  return page.evaluate(() => (window as unknown as { forms: { y: number; opacity: number }[] }).forms);
+  return page.evaluate(() => (window as unknown as { forms: { y: number; opacity: number; moving: boolean }[] }).forms);
 }
+const moved = (all: { moving: boolean }[]) => all.some(({ moving }) => moving);
 /** Without frames that are the same as the one before. */
 const steps = (all: number[]) => all.filter((one, i) => one !== all[i - 1]);
 
@@ -106,8 +114,8 @@ test('a form fades in and rises, and leaves the same way, over a page that stays
   const below = row(page, 'Office rental');
   let opened: Awaited<ReturnType<typeof form>> = [];
   expect(await frames(below, async () => void (opened = await form(page, () => row(page, 'Base pay').click())))).toHaveLength(1);
-  expectSteady(steps(opened.map(({ opacity }) => opacity)));
-  expectSteady(steps(opened.map(({ y }) => y)));
+  expectSteady(steps(opened.map(({ opacity }) => opacity)), moved(opened));
+  expectSteady(steps(opened.map(({ y }) => y)), moved(opened));
   expect(opened.at(-1)!.opacity).toBe(1);
 
   // It closes, and the amounts count from what they were.
@@ -115,7 +123,7 @@ test('a form fades in and rises, and leaves the same way, over a page that stays
   const total = page.getByText(`Reaches your bank in ${year}`).locator('xpath=following-sibling::*[1]');
   let closed: typeof opened = [];
   expectSteady((await frames(total, async () => void (closed = await form(page, () => click(page, 'Save'))))).map(({ text }) => kc(text)));
-  expectSteady(steps(closed.map(({ opacity }) => opacity)));
+  expectSteady(steps(closed.map(({ opacity }) => opacity)), moved(closed));
   expect(closed.at(-1)!.opacity).toBeLessThan(0.2);
   await expect(page.getByLabel('Name')).toHaveCount(0);
   await expect(row(page, 'Base pay')).toContainText('99\u00a0000');
@@ -211,9 +219,10 @@ test('More slides up, and closes when it is pulled down', async ({ tab: page, se
 test('on a phone a form slides up and down, and a finger can pull it down', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server, '/income', row(page, 'Base pay'));
-  const opened = (await form(page, () => row(page, 'Base pay').click())).map(({ y }) => y);
+  const opening = await form(page, () => row(page, 'Base pay').click());
+  const opened = opening.map(({ y }) => y);
   expect(opened[0]).toBeGreaterThan(opened.at(-1)!); // From under the screen. A slow machine draws its first frame when it is well on its way.
-  expectSteady(steps(opened));
+  expectSteady(steps(opened), moved(opening));
   const top = opened.at(-1)!;
   expect(top).toBeCloseTo(28, 0);
 
@@ -222,9 +231,10 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
     const before = (await head.boundingBox())!.y;
     await page.mouse.move(195, top + 12);
     await page.mouse.down();
-    await page.mouse.move(195, top + 12 + by, { steps: 12 });
+    await page.mouse.move(195, top + 12 + 40); // All at once, as on a slow phone.
+    await page.mouse.move(195, top + 12 + by, { steps: 6 });
+    await expect.poll(async () => (await head.boundingBox())!.y - before).toBeCloseTo(by, 0); // It stays under the finger.
     await page.waitForTimeout(100); // It was fast, but then it stopped.
-    expect((await head.boundingBox())!.y - before).toBeGreaterThan(by - 50); // It follows, after the first step.
     await page.mouse.up();
   };
   // Not far enough, so it comes back up.
@@ -253,8 +263,9 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
   await page.waitForTimeout(400);
   await row(page, 'Base pay').click();
   await page.waitForTimeout(400);
-  const closed = (await form(page, () => click(page, 'Back to Incomes'))).map(({ y }) => y);
-  expectSteady(steps(closed));
+  const closing = await form(page, () => click(page, 'Back to Incomes'));
+  const closed = closing.map(({ y }) => y);
+  expectSteady(steps(closed), moved(closing));
   expect(closed.at(-1)).toBeGreaterThan(PHONE.height * 0.8);
 
   // Phones have their own animation for going back. Two would play.
