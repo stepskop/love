@@ -1,4 +1,5 @@
-FROM node:24-slim AS build
+# What it builds runs on every kind of processor, so this part never has to imitate another one.
+FROM --platform=$BUILDPLATFORM node:24-slim AS build
 WORKDIR /love
 COPY . .
 # Corepack gets the pnpm that package.json names.

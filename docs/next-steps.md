@@ -29,9 +29,9 @@ It is done when all of these work and are covered by tests where possible:
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
 3. Incomes, Expenses, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices.
-4. Real accounts, first start, sign-in, first sync, backup and restore. **Built.** Try it on a real phone. "Hosted for you" is hidden until there is such a server (`EXPO_PUBLIC_HOSTED_URL`). The finished phone app will also need permission for `http://` in the home network, which Expo Go already has.
+4. Real accounts, first start, sign-in, first sync, backup and restore. **Built.** Try it on a real phone. "Hosted for you" is hidden until there is such a server (`EXPO_PUBLIC_HOSTED_URL`). The Android app allows `http://` for servers in the home network (`expo-build-properties`). The address field refuses it for any other.
 5. Trading 212 and Investments. Fakturoid and Invoices. **Built:** connected apps, the portfolio from Trading 212, and the invest plan with its projection and overrides, which also works without Trading 212, and what the Overview shows of them. Fakturoid and Invoices come later, as the owner decided in December 2026. They are written, in a draft pull request, but not in the navigation.
-6. Desktop app, then widgets. **The Mac app is built,** for the Mac that builds it. A `.dmg` for others comes when it is shared.
+6. Desktop app, then widgets. **The Mac app is built.** The action “Release” on GitHub makes files for Mac, Windows, Linux and Android, not signed by a known developer yet.
 
 ## Not designed yet
 

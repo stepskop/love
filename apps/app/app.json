@@ -16,6 +16,7 @@
       "bundleIdentifier": "xyz.stepskop.love"
     },
     "android": {
+      "package": "xyz.stepskop.love",
       "adaptiveIcon": {
         "backgroundColor": "#131315",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -38,7 +39,8 @@
       ],
       "expo-sqlite",
       "expo-font",
-      "expo-system-ui"
+      "expo-system-ui",
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
     ]
   }
 }
