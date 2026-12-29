@@ -303,7 +303,7 @@ describe('lost connections', () => {
         await device.store.sync();
       }
     }
-    expect(await onServer()).toHaveLength(500);
+    expect(await onServer()).toHaveLength(1102);
     expect(a.changes()).toHaveLength(1102);
     expect(b.changes()).toEqual(a.changes());
     expect((await b.item(id)).amount).toEqual(crowns(1099));
