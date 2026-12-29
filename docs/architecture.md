@@ -37,11 +37,12 @@ love/
 │  └─ desktop/             Tauri, wraps the web build
 ├─ packages/
 │  ├─ core/                objects, conflict rule, formulas, taxes, projections
+│  ├─ connections/         outside services such as Trading 212
 │  └─ api-client/          generated TypeScript
 ├─ api/openapi.yaml
 ├─ tests/                  sync and browser tests, using the real server
 ├─ scripts/                the commands in package.json
-├─ server/src/             main, app (routes), check, store (all SQL), migrations
+├─ server/src/             main, app (routes), check, store (all SQL), vault (encryption), migrations
 ├─ compose.yaml            for self-hosting: the server and Postgres
 ├─ design/                 screens and design system
 └─ docs/
@@ -188,9 +189,16 @@ seq         given by the server, always increasing for the account
 - After ten wrong passwords for an email, wait 15 minutes. It counts by email and not by address, because behind a proxy everyone can have the same one.
 - A browser gets the session only as a cookie, never in the answer, so no script can read it. The apps ask for it with `device: true` and send it as `Authorization: Bearer`.
 - Before accounts there was one shared user. The first account takes over its data.
-- Access keys for outside services are encrypted in the database with a key kept outside it. The app can never read them back.
+- Access keys for outside services are encrypted in the database with a key kept outside it. The app can never read them back. That key is in the file `KEY_FILE`, which the first start makes. Each saved key opens only for its own user and service.
 
-Without a server, the phone and desktop apps can call the services directly and keep the keys in secure storage. A browser may be blocked from doing so. Test this early.
+## Connected apps
+
+- **`packages/connections` has everything about outside services**, for the server and for a phone without one. A service says which keys it needs, how to refresh, and what the app may show. To add one, such as Fakturoid, write a `Service` and add it in `services.ts`, `ServiceId` in `api/openapi.yaml`, and its form in the app.
+- `Connections` runs one thing at a time for a person, counts every request before it is sent, and saves nothing when a refresh fails. Only the counts by month (in UTC) stay after disconnecting.
+- **With a server,** it keeps the keys and asks the services. Devices keep its last answer, so the portfolio is there offline too.
+- **Without a server,** a phone asks the services itself. The keys are in secure storage and the portfolio is in its own database. They are never synced and not in a backup. If the phone connects to a server later, they stay on the phone, and the server needs its own connection.
+- **Browsers can't ask Trading 212,** because it refuses requests from other websites. The desktop app has to send them from Tauri (`sendOut`). Until then, a computer without a server says that it needs one.
+- A problem with a service is answered with 422, never 401, which would sign the person out of Love.
 
 ## Outside services
 
@@ -198,8 +206,11 @@ Check the current official documentation before building either one.
 
 **Trading 212, public API**
 
-- Used: account summary (including currency), positions, and order and dividend history.
-- Each address has its own rate limit. A refresh in the design uses 4 requests. Respect the limits and show when the next refresh is possible.
+- Used: account summary (including currency), positions, and the history of deposits and dividends. A refresh is 4 requests, and more only when the history has several new pages.
+- The history is fetched once. Later refreshes stop at the first entry that is known.
+- Each address has its own rate limit. The slowest is one account summary in 5 seconds, so a refresh right after another one does nothing.
+- Only real accounts work, not practice ones.
+- Checked with a made-up Trading 212 and its published description, not with a real account yet.
 - Not available: AutoInvest settings and past prices.
 - Ask for a read-only key.
 

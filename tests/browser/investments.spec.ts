@@ -1,0 +1,68 @@
+import type { Page } from '@playwright/test';
+
+import { TRADING_212_KEYS } from '../trading212';
+import { asDevice } from './desktop';
+import { answer, click, expect, fill, form, test } from './fixtures';
+
+const euro = (text: string) => `€${text.replaceAll(' ', '\u00a0')}`;
+const connectWith = async (page: Page, secret = TRADING_212_KEYS.secret) => {
+  await fill(page, { 'API key': TRADING_212_KEYS.key, 'API secret': secret });
+  await click(page, 'Connect');
+};
+
+test('connects Trading 212, shows the portfolio, refreshes and disconnects', async ({ tab: page, server }) => {
+  await page.goto(`${server.url}/investments`);
+  await click(page, 'Connect Trading 212');
+  const window = form(page, 'Trading 212');
+  await click(page, 'Connect');
+  await expect(window.getByText('Paste the key from Trading 212.')).toBeVisible();
+  await connectWith(page, 'wrong');
+  await expect(window.getByRole('alert')).toContainText('Trading 212 doesn’t accept this key');
+  await connectWith(page);
+  await expect(window).toBeHidden();
+
+  await expect(page.getByText(euro('10 000')).last()).toBeVisible();
+  await expect(page.getByText(`+${euro('1 000')} (11.1%)`)).toBeVisible();
+  const table = page.getByRole('table', { name: 'Distribution' });
+  await expect(table.getByRole('row')).toHaveCount(6);
+  await expect(table.getByRole('row', { name: /Europe shares/ })).toContainText(`−${euro('100')} (−4.8%)`);
+  await expect(page.getByRole('img', { name: /World shares 61.5%.*Others 7.7%/ })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Investments/ })).toContainText(euro('10 000'));
+  await expect(page.getByText(/^5 requests in \w+, 4 in the last refresh$/)).toBeVisible();
+
+  await server.query('UPDATE connections SET refreshed_at = refreshed_at - 60000');
+  server.trading212.total = 12_000;
+  await click(page, 'Refresh');
+  await expect(page.getByText(`+${euro('3 000')} (33.3%)`)).toBeVisible();
+  await server.query('UPDATE connections SET refreshed_at = refreshed_at - 60000');
+  server.trading212.broken = 503;
+  await click(page, 'Refresh');
+  await expect(page.getByRole('alert')).toHaveText('Trading 212 doesn’t work now. Try again later.');
+  await expect(page.getByText(`+${euro('3 000')} (33.3%)`)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByText('EUR account', { exact: true })).toBeVisible();
+  await expect(page.getByText('Your server keeps the access keys and does the refreshing.')).toBeVisible();
+  await click(page, 'Disconnect Trading 212');
+  await page.getByRole('dialog', { name: 'Disconnect Trading 212?' }).getByRole('button', { name: 'Disconnect' }).click();
+  await expect(page.getByText('Not connected')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main' })).not.toContainText('€');
+});
+
+test('a key that isn’t sent yet is not lost by accident', async ({ tab: page, server }) => {
+  await page.goto(`${server.url}/settings`);
+  await click(page, 'Connect Trading 212');
+  await fill(page, { 'API key': TRADING_212_KEYS.key });
+  await click(page, 'Close');
+  await answer(page, 'Keep editing');
+  await expect(page.getByLabel('API key')).toHaveValue(TRADING_212_KEYS.key);
+});
+
+test('a computer without a server says that it needs one', async ({ tab: page, server }) => {
+  await asDevice(page);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: /^Only on this device/ }).click();
+  await page.getByRole('link', { name: /Investments/ }).click();
+  await expect(page.getByText('Connect Love to your server first.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect Trading 212' })).toHaveCount(0);
+});

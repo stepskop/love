@@ -6,7 +6,7 @@ export function NotBuilt({ title }: { title: string }) {
   return (
     <Page title={title}>
       <Card>
-        <Text color="inkSoft">This screen isn’t built yet. Incomes, Taxes and Expenses work.</Text>
+        <Text color="inkSoft">This screen isn’t built yet. The others work.</Text>
       </Card>
     </Page>
   );

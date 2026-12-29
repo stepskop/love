@@ -59,6 +59,8 @@ docker compose exec db pg_restore -U love -d love --clean --if-exists /tmp/love.
 docker compose start love
 ```
 
+The access keys of connected apps, such as Trading 212, are encrypted in that backup. What opens them is in the volume `keys`, not in the file. On a new computer without it, disconnect and connect those apps again.
+
 Without Docker, run `node dist/server.cjs` after `pnpm run build`, with these environment variables:
 
 | Variable | Meaning |
@@ -66,6 +68,7 @@ Without Docker, run `node dist/server.cjs` after `pnpm run build`, with these en
 | `DATABASE_URL` | Your Postgres, such as `postgres://love:password@localhost:5432/love`. Required |
 | `HOST` | Address to listen on. `127.0.0.1` if not set, which only this computer can reach |
 | `PORT` | `8080` if not set |
+| `KEY_FILE` | A file with the key that encrypts the access keys of connected apps, such as `/var/lib/love/love.key`. The first start makes it. Without it, no apps can be connected |
 | `SIGN_UP` | `open` lets everyone create an account. Otherwise only the first person can |
 
 ## Try it on a phone

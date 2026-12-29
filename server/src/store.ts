@@ -1,4 +1,5 @@
 import type { AcceptedChange, StoredChange } from '@love/api-client';
+import type { SavedConnection } from '@love/connections';
 import {
   applyChange,
   changedFields,
@@ -236,6 +237,53 @@ export class Store {
       await add([...missing.values()]);
       for (const edit of changesBackTo(backup, await all(), { deviceId: 'browser', now, randomBytes: this.clock.randomBytes })) await add(edit);
     });
+  }
+
+  /** The outside services that this person connected, without their keys. */
+  async connections(userId: string): Promise<(SavedConnection & { service: string })[]> {
+    const { rows } = await this.pool.query(
+      'SELECT service, saved, refreshed_at AS "refreshedAt", last_requests AS "lastRequests" FROM connections WHERE user_id = $1 ORDER BY service',
+      [userId],
+    );
+    return rows;
+  }
+
+  /** Still encrypted. */
+  async connectionKeys(userId: string, service: string): Promise<Buffer | undefined> {
+    const { rows } = await this.pool.query('SELECT keys FROM connections WHERE user_id = $1 AND service = $2', [userId, service]);
+    return rows[0]?.keys;
+  }
+
+  /** Without `keys` it changes a connection that is there, and never brings back one that isn't. */
+  async keepConnection(userId: string, service: string, { saved, refreshedAt, lastRequests }: SavedConnection, keys?: Buffer): Promise<void> {
+    const values = [userId, service, JSON.stringify(saved), refreshedAt, lastRequests];
+    if (!keys) {
+      await this.pool.query('UPDATE connections SET saved = $3, refreshed_at = $4, last_requests = $5 WHERE user_id = $1 AND service = $2', values);
+      return;
+    }
+    await this.pool.query(
+      `INSERT INTO connections (user_id, service, saved, refreshed_at, last_requests, keys) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (user_id, service) DO UPDATE
+         SET saved = excluded.saved, refreshed_at = excluded.refreshed_at, last_requests = excluded.last_requests, keys = excluded.keys`,
+      [...values, keys],
+    );
+  }
+
+  async removeConnection(userId: string, service: string): Promise<void> {
+    await this.pool.query('DELETE FROM connections WHERE user_id = $1 AND service = $2', [userId, service]);
+  }
+
+  async countRequest(userId: string, service: string, month: string): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO service_requests (user_id, service, month, count) VALUES ($1, $2, $3, 1)
+       ON CONFLICT (user_id, service, month) DO UPDATE SET count = service_requests.count + 1`,
+      [userId, service, month],
+    );
+  }
+
+  async countedRequests(userId: string, service: string, month: string): Promise<number> {
+    const { rows } = await this.pool.query('SELECT count FROM service_requests WHERE user_id = $1 AND service = $2 AND month = $3', [userId, service, month]);
+    return rows[0]?.count ?? 0;
   }
 
   /** Saves the changes and brings their objects up to date. */

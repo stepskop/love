@@ -3,9 +3,10 @@ import { View } from 'react-native';
 import { makeStyles, space, useTheme } from '../../ui';
 import { Page } from '../navigation/Page';
 import { AppearanceCard } from './AppearanceCard';
+import { ConnectedAppsCard } from './ConnectedAppsCard';
 import { DataCard } from './DataCard';
 
-/** The sync status and the look. The rest of Settings comes with accounts, invoices and investments. */
+/** Where the data is, the connected apps and the look. The rest of Settings comes later. */
 export function SettingsPage() {
   const styles = useStyles();
   const { wide } = useTheme();
@@ -13,6 +14,7 @@ export function SettingsPage() {
     return (
       <Page title="Settings">
         <DataCard />
+        <ConnectedAppsCard />
         <AppearanceCard />
       </Page>
     );
@@ -22,6 +24,7 @@ export function SettingsPage() {
       <View style={styles.columns}>
         <View style={styles.column}>
           <DataCard />
+          <ConnectedAppsCard />
         </View>
         <View style={styles.column}>
           <AppearanceCard />
@@ -33,5 +36,5 @@ export function SettingsPage() {
 
 const useStyles = makeStyles(() => ({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space[20] },
-  column: { flex: 1 },
+  column: { flex: 1, gap: space[20] },
 }));

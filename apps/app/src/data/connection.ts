@@ -1,3 +1,4 @@
+import type { ConnectedApps } from './apps';
 import type { FirstSync } from './local';
 import type { Store } from './store';
 
@@ -14,6 +15,7 @@ export type Opened =
   | {
       kind: 'ready';
       store: Store;
+      apps: ConnectedApps;
       /** Changes when the data is someone else's, and then nothing on the screen stays. */
       whose: string;
       email?: string;
@@ -25,7 +27,7 @@ export type Opened =
       kind: 'signIn';
       signUp: SignUp;
       /** What was open when the server stopped knowing who this is. It stays under the sign-in, so that nothing typed is lost. */
-      before?: { store: Store; email: string };
+      before?: { store: Store; apps: ConnectedApps; email: string };
     }
   /** Only on phones and the desktop: nobody chose yet where the data should be. */
   | { kind: 'start' };

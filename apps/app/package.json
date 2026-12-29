@@ -6,6 +6,7 @@
     "@expo-google-fonts/figtree": "^0.4.1",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@love/api-client": "workspace:*",
+    "@love/connections": "workspace:*",
     "@love/core": "workspace:*",
     "@react-native-picker/picker": "^2.11.4",
     "expo": "~58.1.5",

@@ -1,6 +1,7 @@
 import { createApi, type StoredChange } from '@love/api-client';
 import type { Change } from '@love/core';
 
+import { DeviceApps, ServerApps, type AppsNow, type Secrets } from './apps';
 import { hasData, lastChanged, readBackup, toBackup } from './backup';
 import type { Backup, BothHaveData, DeviceConnection, Opened, SignIn, SignUp } from './connection';
 import type { Account, FirstSync, LocalStore } from './local';
@@ -11,12 +12,19 @@ import { SyncedStore } from './synced';
 export interface DeviceParts {
   local: LocalStore;
   now(): number;
-  /** Keeps the token where other apps can't read it. */
-  secret: { read(): Promise<string | null>; write(token: string): Promise<void>; remove(): Promise<void> };
+  /** Keeps the token, and the keys of connected apps, where other apps can't read them. */
+  secret: Secrets;
   /** Files that the person saves and chooses. */
   files: { save(name: string, text: string): Promise<void>; pick(): Promise<string | undefined> };
+  /** To the Love server. */
   send?(request: Request): Promise<Response>;
+  /** To an outside service, such as Trading 212. Missing where only a server can ask them. */
+  sendOut?(url: string, headers: Record<string, string>): Promise<Response>;
 }
+
+const TOKEN = 'love-session';
+/** What the server said last about the connected apps. */
+const SERVER_APPS = 'server_apps';
 
 interface Pending {
   account: Account;
@@ -28,13 +36,16 @@ interface Pending {
 export class DeviceData implements DeviceConnection {
   readonly on = 'device';
   #synced: SyncedStore | undefined;
+  readonly #ownApps: DeviceApps;
   /** Signed in, but the person still has to say what happens with the data. */
   #pending: Pending | undefined;
 
   constructor(
     private readonly parts: DeviceParts,
     private readonly show: (opened: Opened) => void,
-  ) {}
+  ) {
+    this.#ownApps = new DeviceApps(parts, parts.sendOut);
+  }
 
   async open(): Promise<void> {
     if (await this.parts.local.hasStarted()) return this.#open();
@@ -110,9 +121,9 @@ export class DeviceData implements DeviceConnection {
   async disconnect(): Promise<void> {
     const { local, secret } = this.parts;
     const account = await local.account();
-    const token = await secret.read();
+    const token = await secret.read(TOKEN);
     await local.disconnect();
-    await secret.remove();
+    await secret.remove(TOKEN);
     if (account && token) this.#signOut({ account, token });
     await this.#open();
   }
@@ -148,11 +159,22 @@ export class DeviceData implements DeviceConnection {
     // Nothing sends with the old token any more.
     this.#synced?.stop();
     this.#synced = undefined;
+    let apps: ServerApps | undefined;
     if (account) {
-      this.#synced = new SyncedStore(local, this.#api(account.server, (await secret.read()) ?? ''));
+      const api = this.#api(account.server, (await secret.read(TOKEN)) ?? '');
+      this.#synced = new SyncedStore(local, api);
+      const whose = `${account.server} ${account.id}`;
+      const last = {
+        read: async () => {
+          const known = await local.remembered<{ whose: string; now: AppsNow }>(SERVER_APPS);
+          return known?.whose === whose ? known.now : undefined;
+        },
+        write: (now: AppsNow) => local.remember(SERVER_APPS, { whose, now }),
+      };
+      apps = new ServerApps(api, { last });
       void this.#synced.sync();
     }
-    this.show({ kind: 'ready', store: this.#synced ?? local, whose: 'device', email: account?.email, server: account?.server });
+    this.show({ kind: 'ready', store: this.#synced ?? local, apps: apps ?? this.#ownApps, whose: 'device', email: account?.email, server: account?.server });
   }
 
   async #finish({ account, token, changes }: Pending, how?: FirstSync): Promise<void> {
@@ -160,7 +182,7 @@ export class DeviceData implements DeviceConnection {
     this.#synced?.stop();
     try {
       await this.parts.local.connect(account, how && { how, changes });
-      await this.parts.secret.write(token);
+      await this.parts.secret.write(TOKEN, token);
     } finally {
       await this.#open();
     }

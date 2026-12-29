@@ -1,11 +1,13 @@
 import httpProxy from '@fastify/http-proxy';
 import fastifyStatic from '@fastify/static';
 import type { components } from '@love/api-client';
+import { isServiceId, ServiceError, type ServiceId } from '@love/connections';
 import { MOST_AT_ONCE } from '@love/core';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 
 import { SESSION_DAYS, type Accounts, type Session } from './accounts';
 import { BadRequest, checkBackup, checkChanges, checkEdits, checkKind, checkSeq, uuid } from './check';
+import type { ConnectedServices } from './connected';
 import type { Store } from './store';
 
 type Answers = components['schemas'];
@@ -27,11 +29,12 @@ const LARGEST_BACKUP = 100 * 1024 * 1024;
 interface Options {
   store: Store;
   accounts: Accounts;
+  services: ConnectedServices;
   /** The folder with the web build, or the address of Expo's development server. */
   web: { folder: string } | { address: string };
 }
 
-export async function createApp({ store, accounts, web }: Options): Promise<FastifyInstance> {
+export async function createApp({ store, accounts, services, web }: Options): Promise<FastifyInstance> {
   // 10 MB is enough for the most changes of the largest size.
   const app = Fastify({ bodyLimit: 10 * 1024 * 1024, logger: { level: 'warn' } });
 
@@ -107,6 +110,28 @@ export async function createApp({ store, accounts, web }: Options): Promise<Fast
       await store.save(session.userId, editId, edits);
       return { seq: await store.lastSeq(session.userId) };
     });
+
+    // Outside services, such as Trading 212. The keys come in and never go out.
+    const connected = async (userId: string): Promise<Answers['ConnectionList']> => ({ canConnect: services.canConnect, connections: await services.of(userId).list() });
+    /** Then answers with all of them, so that nobody has to ask again. */
+    const changing = (change: (userId: string, service: ServiceId, body: unknown) => Promise<void>) =>
+      async ({ session, params, body }: FastifyRequest<{ Params: { service: string } }>): Promise<Answers['ConnectionList']> => {
+        if (!isServiceId(params.service)) throw new BadRequest('This server doesn’t know that service. Update the server.');
+        try {
+          await change(session.userId, params.service, body);
+        } catch (error) {
+          if (error instanceof ServiceError) throw Object.assign(new BadRequest(error.message), { statusCode: 422 });
+          throw error;
+        }
+        return connected(session.userId);
+      };
+    api.get('/connections', async ({ session }) => connected(session.userId));
+    api.put('/connections/:service', { bodyLimit: 10 * 1024 }, changing(async (userId, service, body) => {
+      if (!services.canConnect) throw new ServiceError('This server can’t keep keys safely yet. Whoever runs it has to set KEY_FILE, see its README.');
+      await services.of(userId).connect(service, (body as Partial<Answers['ConnectKeys']> | null)?.keys);
+    }));
+    api.post('/connections/:service/refresh', changing((userId, service) => services.of(userId).refresh(service)));
+    api.delete('/connections/:service', changing((userId, service) => services.of(userId).disconnect(service)));
   }, { prefix: '/api/v1' });
 
   if ('address' in web) {

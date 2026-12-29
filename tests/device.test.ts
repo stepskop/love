@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi } from '@love/api-client';
+import { TRADING_212 } from '@love/connections';
 import { SETTINGS_ID, uuidv7, type Edit } from '@love/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
@@ -11,6 +12,7 @@ import { DeviceData } from '../apps/app/src/data/device';
 import { LocalStore } from '../apps/app/src/data/local';
 import { RemoteStore } from '../apps/app/src/data/remote';
 import { ACCOUNT, TestServer } from './server';
+import { TRADING_212_KEYS } from './trading212';
 
 const random = (count: number) => new Uint8Array(randomBytes(count));
 const newId = () => uuidv7(Date.now(), random(10));
@@ -19,7 +21,7 @@ const expense = (name: string, id = newId()): Edit => ({ kind: 'spending_item', 
 
 class Phone {
   shown: Opened | undefined;
-  token: string | null = null;
+  readonly secrets = new Map<string, string>();
   saved: { name: string; text: string } | undefined;
   picked: string | undefined;
   offline = false;
@@ -46,11 +48,19 @@ class Phone {
       {
         local,
         now: Date.now,
-        secret: { read: async () => this.token, write: async (token) => void (this.token = token), remove: async () => void (this.token = null) },
+        secret: {
+          read: async (name) => this.secrets.get(name) ?? null,
+          write: async (name, secret) => void this.secrets.set(name, secret),
+          remove: async (name) => void this.secrets.delete(name),
+        },
         files: { save: async (name, text) => void (this.saved = { name, text }), pick: async () => this.picked },
         send: async (request) => {
           if (this.offline) throw new TypeError('fetch failed');
           return fetch(request);
+        },
+        sendOut: async (url, headers) => {
+          if (this.offline) throw new TypeError('fetch failed');
+          return fetch(url.replace(TRADING_212, home.trading212.url), { headers });
         },
       },
       (opened) => (this.shown = opened),
@@ -58,9 +68,15 @@ class Phone {
     await this.data.open();
   }
 
-  get store() {
+  get #ready() {
     if (this.shown?.kind !== 'ready') throw new Error(`The phone shows ${this.shown?.kind}`);
-    return this.shown.store;
+    return this.shown;
+  }
+  get store() {
+    return this.#ready.store;
+  }
+  get apps() {
+    return this.#ready.apps;
   }
 
   async names() {
@@ -123,7 +139,7 @@ test('says what is wrong with an address or a password, and changes nothing', as
   await expect(phone.data.find(`${home.url}/nothing`)).rejects.toThrow('no Love server');
   await expect(phone.data.connect(home.url, { ...ACCOUNT, password: 'wrong' }, false)).rejects.toThrow('The email or the password is wrong.');
   expect(phone.shown).toEqual({ kind: 'start' });
-  expect(phone.token).toBeNull();
+  expect(phone.secrets.size).toBe(0);
 });
 
 test('with data on one side only, nothing is asked', async () => {
@@ -198,7 +214,7 @@ test('after disconnecting everything stays, and connecting again asks nothing', 
   await phone.store.save([expense('Rent')]);
   await phone.sync();
   await phone.data.disconnect();
-  expect(phone.token).toBeNull();
+  expect(phone.secrets.size).toBe(0);
   expect(phone.shown).toMatchObject({ kind: 'ready', server: undefined });
   await phone.store.save([expense('Offline')]);
   await browser().save([expense('Meanwhile')]);
@@ -265,4 +281,51 @@ test('a backup file moves everything to a phone without a server', async () => {
   second.picked = phone.saved!.text;
   await (await second.data.pickBackup())!.restore();
   expect(await second.names()).toEqual(['Rent']);
+});
+
+describe('connected apps', () => {
+  const values = async (phone: Phone) => (await phone.apps.list()).connections.map(({ data }) => data.value);
+
+  test('without a server, the phone keeps the key and asks Trading 212 itself', async () => {
+    const phone = await Phone.start();
+    await phone.data.startHere();
+    expect(phone.apps.keptOn).toBe('device');
+    await expect(phone.apps.connect('trading212', { ...TRADING_212_KEYS, secret: 'wrong' })).rejects.toThrow('doesn’t accept this key');
+    expect([await values(phone), phone.secrets.size]).toEqual([[], 0]);
+    await phone.apps.connect('trading212', TRADING_212_KEYS);
+    await phone.restart();
+    phone.offline = true;
+    // The refused request counts too.
+    expect(await phone.apps.list()).toMatchObject({ connections: [{ requests: 5, lastRequests: 4, data: { value: 10_000_00, gain: 1_000_00 } }] });
+    expect(phone.saved).toBeUndefined();
+    await phone.data.saveBackup();
+    expect(phone.saved!.text).not.toMatch(/made-up|trading212/);
+    await phone.apps.disconnect('trading212');
+    expect([await values(phone), phone.secrets.size]).toEqual([[], 0]);
+  });
+
+  test('with a server, the key is only there, and the phone shows the last portfolio offline', async () => {
+    const phone = await Phone.start();
+    await phone.connect();
+    expect(phone.apps.keptOn).toBe('server');
+    await phone.apps.connect('trading212', TRADING_212_KEYS);
+    expect([...phone.secrets.keys()]).toEqual(['love-session']);
+    phone.offline = true;
+    await phone.restart();
+    expect(await values(phone)).toEqual([10_000_00]);
+    await expect(phone.apps.refresh('trading212')).rejects.toThrow('There is no connection to the server. Try again later.');
+
+    // The next account must not see it.
+    phone.offline = false;
+    const other = await TestServer.start();
+    try {
+      await phone.data.disconnect();
+      expect(await values(phone)).toEqual([]);
+      await phone.connect(false, other.url);
+      phone.offline = true;
+      await expect(phone.apps.list()).rejects.toThrow('no connection');
+    } finally {
+      await other.remove();
+    }
+  });
 });

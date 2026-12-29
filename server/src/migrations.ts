@@ -52,4 +52,27 @@ export const MIGRATIONS = [
   );
   CREATE INDEX sessions_user ON sessions (user_id);
   `,
+
+  // 3. Outside services, such as Trading 212. The keys are encrypted, see vault.ts.
+  `
+  CREATE TABLE connections (
+    user_id       uuid   NOT NULL REFERENCES users ON DELETE CASCADE,
+    service       text   NOT NULL,
+    keys          bytea  NOT NULL,
+    -- What was fetched. It can be fetched again.
+    saved         json   NOT NULL,
+    refreshed_at  bigint NOT NULL,
+    last_requests int    NOT NULL,
+    PRIMARY KEY (user_id, service)
+  );
+
+  -- How many requests were sent in a month. Stays after disconnecting.
+  CREATE TABLE service_requests (
+    user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    service text NOT NULL,
+    month   text NOT NULL,
+    count   int  NOT NULL,
+    PRIMARY KEY (user_id, service, month)
+  );
+  `,
 ];

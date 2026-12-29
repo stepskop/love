@@ -14,6 +14,7 @@
     "@fastify/http-proxy": "^11.7.2",
     "@fastify/static": "^11.0.0",
     "@love/api-client": "workspace:*",
+    "@love/connections": "workspace:*",
     "@love/core": "workspace:*",
     "fastify": "^5.12.10",
     "pg": "^8.23.1"

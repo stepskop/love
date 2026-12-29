@@ -9,6 +9,10 @@ services:
       DATABASE_URL: postgres://love:love@db:5432/love
       # Set to "open" to let everyone who reaches it create an account. Otherwise only the first person can.
       SIGN_UP: ${SIGN_UP:-}
+      # Encrypts the keys of connected apps, such as Trading 212. Made at the first start.
+      KEY_FILE: /keys/love.key
+    volumes:
+      - keys:/keys
     ports:
       # Only this computer can reach it. To let others in, create your account first. See README.md.
       - 127.0.0.1:8080:8080
@@ -29,3 +33,4 @@ services:
 
 volumes:
   data:
+  keys:
