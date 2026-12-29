@@ -5,7 +5,6 @@
 **/target
 data
 design
-reference
 test-results
 .env*
 *.dump

@@ -102,7 +102,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 ### Formula language
 
-Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `round`, `if(test, then, else)`. Only taxes use it. Errors are plain sentences, such as "Unknown name: salary". See `reference/formula.ts`.
+Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `round`, `if(test, then, else)`. Only taxes use it. Errors are plain sentences, such as "Unknown name: salary". See `packages/core/src/formula.ts`.
 
 ## Expenses
 

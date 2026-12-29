@@ -44,7 +44,7 @@ love/
 ├─ scripts/                the commands in package.json
 ├─ server/src/             main, app (routes), check, store (all SQL), vault (encryption), migrations
 ├─ compose.yaml            for self-hosting: the server and Postgres
-├─ design/                 screens and design system
+├─ design/                 design system and app icons
 └─ docs/
 ```
 
@@ -259,5 +259,3 @@ Check the current official documentation before building either one.
 - A schedule has months and no days. Only taxes and the invest plan have a day.
 - **If something can't be calculated, the calculation stops** with an error that says which item to fix. It never leaves the item out, because the total would be wrong without anyone noticing.
 - Nothing of this is saved or synced yet. `KINDS` gets the real objects together with the screens.
-
-`reference/` is the code this started from. It is no longer up to date.

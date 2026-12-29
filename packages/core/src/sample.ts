@@ -1,7 +1,7 @@
 import type { IncomeItem, Plan, Schedule, SpendingItem, TaxSetup } from './index';
 import { taxTemplates } from './index';
 
-/** The example year from the design: `design/screens/desktop-*.png`. Only for tests. */
+/** The example year from the design. Only for tests. */
 const monthly: Schedule = { kind: 'repeat', every: 1, from: '2027-01' };
 const once = (month: string): Schedule => ({ kind: 'once', month });
 

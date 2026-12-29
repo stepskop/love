@@ -1,6 +1,6 @@
 # Love
 
-A personal finance app. Start with [CLAUDE.md](CLAUDE.md) and [docs/](docs/). This repository must stay private, because `design/` shows real portfolio numbers.
+A personal finance app. Start with [CLAUDE.md](CLAUDE.md) and [docs/](docs/).
 
 ## Run it
 
