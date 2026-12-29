@@ -101,6 +101,9 @@ const TYPES: {
       json_type(value, '$.currency') IS 'text' AND ${isWhole('$.monthly')} AND value ->> '$.monthly' >= 0 AND ${isWhole('$.goal')} AND value ->> '$.goal' >= 0
       AND json_type(value, '$.day') IS 'integer' AND value ->> '$.day' BETWEEN 1 AND ${LAST_DAY}
       AND json_type(value, '$.until') IS 'text' AND value ->> '$.until' GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(value ->> '$.until', '+0 days') IS value ->> '$.until'
+      AND (json_type(value, '$.from') IS NULL OR ${isMonth('$.from')})
+      AND (json_type(value, '$.overrides') IS NULL OR ${eachIs('$.overrides', `${isMonth('$.from', 'one.value')} AND ${isWhole('$.monthly', 'one.value')} AND one.value ->> '$.monthly' >= 0
+        AND (json_type(one.value, '$.to') IS NULL OR (${isMonth('$.to', 'one.value')} AND one.value ->> '$.to' >= one.value ->> '$.from'))`)})
       AND ${eachIs('$.split', `${isText('$.name')} AND ${isFrom1To('$.share', 100)} AND json_type(one.value, '$.yearlyReturn') IN ('integer', 'real') AND one.value ->> '$.yearlyReturn' > -1`)}, false) ELSE false END`,
     columns: [['', 'TEXT', '$']],
     read: readJson,

@@ -1,6 +1,8 @@
 // Connected apps on the real server, with a made-up Trading 212 and Fakturoid.
+import { randomBytes } from 'node:crypto';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 
+import { SETTINGS_ID, uuidv7 } from '@love/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { FAKTUROID_KEYS } from './fakturoid';
@@ -89,6 +91,35 @@ test('each person has their own, and nobody without signing in', async () => {
   // Encrypted for one person: keys that were copied to another one don't open.
   await server.query(`INSERT INTO connections SELECT u.id, service, keys, saved, 0, 4 FROM connections, users u WHERE u.email = 'other@example.com'`);
   expect(await ask('POST', '/trading212/refresh', undefined, other)).toMatchObject({ status: 422, message: expect.stringContaining('can’t read the saved key') });
+});
+
+test('a backup has what was typed in, and nothing of a connected app', async () => {
+  const autoInvest = { currency: 'EUR', monthly: 200_00, day: 5, from: '2027-02', overrides: [{ from: '2027-05', to: '2027-07', monthly: 0 }], goal: 1, until: '2040-01-01', split: [] };
+  const save = (value: unknown) => server.post('/edits', { editId: uuidv7(Date.now(), randomBytes(10)), edits: [{ kind: 'settings', id: SETTINGS_ID, fields: { autoInvest: value } }] }, server.signedIn);
+  const saved = async (one: TestServer) => (await (await fetch(`${one.url}/api/v1/objects/settings`, { headers: one.signedIn })).json()).objects[0].fields.autoInvest;
+  await connect();
+  expect((await save(autoInvest)).status).toBe(200);
+  const { changes } = await (await fetch(`${server.url}/api/v1/changes?after=0`, { headers: server.signedIn })).json();
+  expect(JSON.stringify(changes)).not.toMatch(/made-up|World shares|10000/);
+
+  // On the same account, the app stays connected.
+  await save({ ...autoInvest, monthly: 1 });
+  expect((await server.post('/backup', { changes }, server.signedIn)).status).toBe(200);
+  expect(await saved(server)).toEqual(autoInvest);
+  expect(await ask('GET')).toMatchObject({ connections: [{ service: 'trading212', data: { value: 10_000_00 } }] });
+  await later();
+  expect((await ask('POST', '/trading212/refresh')).status).toBe(200);
+
+  // On another server, AutoInvest is there and the app has to be connected again.
+  const other = await TestServer.start();
+  try {
+    expect((await other.post('/backup', { changes }, other.signedIn)).status).toBe(200);
+    expect(await saved(other)).toEqual(autoInvest);
+    expect(await (await fetch(`${other.url}/api/v1/connections`, { headers: other.signedIn })).json()).toMatchObject({ connections: [] });
+    expect(other.trading212.asked).toEqual([]);
+  } finally {
+    await other.remove();
+  }
 });
 
 test('the keys are encrypted, with a key that only the server can read', async () => {

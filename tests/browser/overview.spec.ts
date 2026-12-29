@@ -206,3 +206,21 @@ test('on a phone the months are changed with arrows, and everything fits', async
   await click(page, 'Add one-time expense');
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-02`);
 });
+
+test('a click on the navigation isn’t lost when the data comes during it', async ({ tab: page, server }) => {
+  let answerNow = () => {};
+  const held = new Promise<void>((resolve) => (answerNow = resolve));
+  // The browser reads what it shows from here.
+  await page.route('**/api/v1/objects/**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(server.url);
+  await expect(page.getByText('Opening your data…')).toBeVisible();
+  await page.getByRole('link', { name: 'Incomes' }).hover();
+  await page.mouse.down();
+  answerNow();
+  await expect(page.getByRole('button', { name: 'Add income' })).toBeVisible();
+  await page.mouse.up();
+  await expect(page).toHaveURL(`${server.url}/income`);
+});

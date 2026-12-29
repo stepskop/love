@@ -34,7 +34,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - Warnings: free money below zero ("Your free money runs out. Cut expenses, or pause investing."), or a month where more goes out than comes in.
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
 - Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January, and there is nothing in the past yet. The chart then keeps its place, with the months and a message when the plan starts, but without bars. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
-- **Investing** is the monthly amount of AutoInvest at the last known exchange rate, the same one for every month. It counts from the start of the plan to the goal date. Without a rate it isn't counted, and the screen says so.
+- **Investing** is the monthly amount of AutoInvest at the last known exchange rate, the same one for every month. It counts from its first month to the goal date, and overrides change it. A month with an override says so, with a link to edit it. Without a rate it isn't counted, and the screen says so.
 - **Total invested** is what the portfolio could be worth at the end of the chosen month or year, with the average return of AutoInvest. Its growth is only what is gained from today on. It isn't shown for months that have passed, because their value isn't known.
 - **Coming up** has the unpaid invoices by due date, late ones first. An invoice takes the place of what was planned for that income in the month of the invoice. Money without an invoice has only a month. None of this changes free money, which comes only from the plan.
 - Without taxes, the main number says "After expenses", and the card of the limit says that no taxes are taken off, with a link to set them up.
@@ -126,17 +126,19 @@ Two separate parts:
    - Deposited is without what was withdrawn. The total return is the value without what was deposited. If some of it was in another currency, the return isn't shown.
    - The three largest holdings have their own color, and the others share one. Amounts are in whole units of the currency.
    - It is fetched only when connecting and with "Refresh". The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays.
-2. **AutoInvest, typed in by the user:** amount per month, day (1 to 28), goal, goal date, and instruments with a split that must add up to 100% before saving.
+2. **AutoInvest, typed in by the user:** amount per month, day (1 to 28), first month, goal, goal date (picked in a calendar), and instruments with a split that must add up to 100% before saving.
    - The API does not give AutoInvest settings, so the app never claims to read them.
    - A new one starts with the names of the three largest holdings, and nothing else is filled in.
    - It is shown once Trading 212 is connected, because the projection starts at the portfolio's value. If the account's currency changes, it has to be typed in again.
+   - **Nothing is counted as invested before the first month.** A new plan starts in the current month. An older one without a first month counts from the start of the plan. The owner chose this in December 2026, over counting the real deposits from Trading 212.
+   - **An override** is another amount in some months, or a pause. It has a first month and a last one, or no end. If two share a month, the one that starts later is used, so two can't start in the same month. It also counts before the first month. Before it is saved, it shows how free money and the projected value change.
    - It is **not** built around Trading 212 pies. That idea was dropped.
 
 **Projection:** today's value grows at the average yearly return of the split, with a payment on the chosen day every month until the goal date.
 
 - Average return = each instrument's 5-year yearly return, weighted by its split. The design caps it at 20%.
 - Shown beside it: a range like the S&P 500 long term (7.5% to 11.2% a year), and the value with no growth.
-- Status: on track, close (at least 90% of the goal), or behind by how much. Also the monthly amount needed, and the result at only 7.5% a year.
+- Status: on track, close (at least 90% of the goal), or behind by how much. Also the monthly amount needed, which with overrides is for the months without one, and the result at only 7.5% a year.
 - Always state that past returns don't predict future ones, and that inflation and tax are not included.
 - It is calculated with the exact dates, and shown in thousands. The amount needed is rounded up to 10, or 100 for Kč.
 - 5-year returns must be in the account's currency. People type them in for each instrument, because Trading 212 has no past prices. The owner hasn't confirmed this, see the open questions.
@@ -151,7 +153,7 @@ Two separate parts:
 - **When a session ends while the app is open,** the sign-in covers the app, and what was typed is still there after it.
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first, which Settings can restore. If only one side has data, nothing is asked. Connecting again to the same account also asks nothing.
 - **Data:** sync status, sync now, disconnect. A browser shows whether it is connected, who is signed in, and "Sign out".
-- **Backup:** one file with everything, also what was replaced or deleted. Restoring it replaces everything in the account that is signed in, so it can also move the data to another account, server or computer. It asks first. On a device that syncs, it also replaces the data on the server and the other devices.
+- **Backup:** one file with everything that was typed in, also what was replaced or deleted. Connected apps aren't in it: not their keys, and not what was fetched. On the same account they stay connected, and on another one they have to be connected again. Restoring it replaces everything in the account that is signed in, so it can also move the data to another account, server or computer. It asks first. On a device that syncs, it also replaces the data on the server and the other devices.
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect. Connecting tries the key first and keeps it only if it works. Disconnecting asks, and forgets the key and what was fetched. The number of Fakturoid requests a month is 1 500 until it is changed, and syncs.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.

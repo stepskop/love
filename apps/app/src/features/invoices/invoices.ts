@@ -1,9 +1,8 @@
 import type { Client, Invoice, Invoicing, NewInvoice } from '@love/connections';
-import { addDays, daysLate, formatAmount, formatMoney, invoiceItems, invoiceTotals, parseMoney, yearOf, type InvoiceItem, type IsoDate, type Money, type Month, type PlannedInvoice } from '@love/core';
+import { addDays, daysLate, formatAmount, formatMoney, invoiceItems, invoiceTotals, isDate, parseMoney, yearOf, type InvoiceItem, type IsoDate, type Money, type Month, type PlannedInvoice } from '@love/core';
 
 import type { ColorName } from '../../ui/colors';
 import type { Stream } from '../income/income';
-import { readDate, typedDate } from '../items/dates';
 import { CURRENCY, nameOf } from '../items/items';
 
 /** What was on an invoice that was issued here, by the id that Love gave it. */
@@ -140,7 +139,7 @@ export function newDraft(id: string, { clients, streams }: DraftSources, today: 
     return stream !== undefined && invoiceItems(stream, month).length > 0;
   };
   const client = clients.find(pays) ?? clients.find((one) => streamOf(one, streams)) ?? clients[0];
-  const empty = { id, clientId: '', streamId: '', issued: typedDate(today), due: '', ownDue: false, items: [EMPTY_ITEM], ownItems: false };
+  const empty = { id, clientId: '', streamId: '', issued: today, due: '', ownDue: false, items: [EMPTY_ITEM], ownItems: false };
   return client ? withClient(empty, client.id, { clients, streams }) : empty;
 }
 
@@ -159,7 +158,9 @@ export const withIssued = (draft: InvoiceDraft, issued: string, sources: DraftSo
   return withDue(month === undefined || month === monthOf(draft) ? next : withItems(next, sources), sources);
 };
 
-const monthOf = ({ issued }: InvoiceDraft): Month | undefined => readDate(issued)?.slice(0, 7);
+/** Nothing while it is being typed. */
+const dateIn = (text: string): IsoDate | undefined => (isDate(text) ? text : undefined);
+const monthOf = ({ issued }: InvoiceDraft): Month | undefined => dateIn(issued)?.slice(0, 7);
 
 function withItems(draft: InvoiceDraft, { streams }: DraftSources): InvoiceDraft {
   const stream = streams.find(({ id }) => id === draft.streamId);
@@ -170,9 +171,9 @@ function withItems(draft: InvoiceDraft, { streams }: DraftSources): InvoiceDraft
 }
 
 function withDue(draft: InvoiceDraft, { clients }: DraftSources): InvoiceDraft {
-  const issuedOn = readDate(draft.issued);
+  const issuedOn = dateIn(draft.issued);
   const client = clients.find(({ id }) => id === draft.clientId);
-  return draft.ownDue || !issuedOn || !client ? draft : { ...draft, due: typedDate(addDays(issuedOn, client.dueInDays)) };
+  return draft.ownDue || !issuedOn || !client ? draft : { ...draft, due: addDays(issuedOn, client.dueInDays) };
 }
 
 /** "Items, filled in from your January income" */
@@ -206,15 +207,15 @@ export interface InvoiceProblems {
 
 /** What to issue and what to remember about it, or what is wrong. */
 export function readInvoice(draft: InvoiceDraft, { clients }: Pick<DraftSources, 'clients'>): { ready?: { invoice: NewInvoice; items: InvoiceItem[] }; problems: InvoiceProblems } {
-  const issuedOn = readDate(draft.issued);
-  const dueOn = readDate(draft.due);
+  const issuedOn = dateIn(draft.issued);
+  const dueOn = dateIn(draft.due);
   const items = draft.items.map(({ name, amount, reachesBank }) => ({ name: name.trim(), minor: parseMoney(amount, CURRENCY)?.minor, reachesBank }));
   const complete = items.filter((item): item is InvoiceItem => item.name !== '' && item.minor !== undefined);
   const { onInvoice } = invoiceTotals(complete);
   const problems: InvoiceProblems = {
     ...(!clients.some(({ id }) => id === draft.clientId) && { client: 'Choose a client' }),
-    ...(!issuedOn && { issued: 'Enter a date, such as 31.1.2027' }),
-    ...(!dueOn ? { due: 'Enter a date, such as 14.2.2027' } : issuedOn && dueOn < issuedOn && { due: 'It can’t be before the issue date' }),
+    ...(!issuedOn && { issued: 'Pick a date' }),
+    ...(!dueOn ? { due: 'Pick a date' } : issuedOn && dueOn < issuedOn && { due: 'It can’t be before the issue date' }),
     items: items.map(({ name, minor }) => ({ ...(!name && { name: 'Enter a name' }), ...(minor === undefined && { amount: 'Such as 1 500' }) })),
     ...(complete.length === items.length && onInvoice <= 0 && { total: 'The invoice has to be for more than 0 Kč.' }),
   };

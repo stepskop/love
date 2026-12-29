@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { today } from '../../data/today';
-import { Button, Checkbox, Field, Icon, makeStyles, Press, radius, Select, size, space, Text, useTheme } from '../../ui';
+import { Button, Checkbox, DateField, Field, Icon, makeStyles, Press, radius, Select, size, space, Text, useTheme } from '../../ui';
 import { shortDate } from '../items/dates';
 import { useFormsContext } from '../items/FormsProvider';
 import { FormWindow } from '../items/FormWindow';
@@ -18,6 +18,8 @@ import type { InvoiceData } from './useInvoiceData';
 
 /** Token and invoice. More only when the answer gets lost. */
 const REQUESTS = 2;
+/** Some invoices are issued with an older date. */
+const EARLIEST = '2000-01-01';
 const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 
 export function InvoiceFormPage() {
@@ -112,10 +114,10 @@ function InvoiceForm({ draft, onChange, invoicing, streams, onIssue, onClose }: 
       )}
       <View style={styles.dates}>
         <View style={styles.date}>
-          <Field label="Issue date" kind="signed" value={draft.issued} onChangeText={(issued) => change(withIssued(draft, issued, sources))} error={shown.issued} disabled={form.busy} />
+          <DateField label="Issue date" min={EARLIEST} start={today()} value={draft.issued} onChange={(issued) => change(withIssued(draft, issued, sources))} error={shown.issued} disabled={form.busy} />
         </View>
         <View style={styles.date}>
-          <Field label="Due date" kind="signed" value={draft.due} onChangeText={(due) => change({ ...draft, due, ownDue: true })} error={shown.due} disabled={form.busy} />
+          <DateField label="Due date" min={draft.issued || EARLIEST} start={draft.issued || today()} value={draft.due} onChange={(due) => change({ ...draft, due, ownDue: true })} error={shown.due} disabled={form.busy} />
         </View>
       </View>
       {earlier && (

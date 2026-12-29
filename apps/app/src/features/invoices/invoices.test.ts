@@ -70,22 +70,22 @@ test('a client is matched by its name, or by what was chosen before', () => {
 
 test('a new invoice is filled in from the month of its issue date', () => {
   const draft = newDraft('id', sources, TODAY);
-  expect(draft).toMatchObject({ clientId: '3', streamId: 'northwind', issued: '4.1.2027', due: '18.1.2027' });
+  expect(draft).toMatchObject({ clientId: '3', streamId: 'northwind', issued: '2027-01-04', due: '2027-01-18' });
   expect(draft.items).toHaveLength(3);
   expect(draftTotals(draft)).toEqual({ onInvoice: 131_500_00, toBank: 123_500_00 });
   expect(itemsTitle(draft, sources, TODAY)).toBe('Items, filled in from your January income');
 
-  const february = withIssued(draft, '28.2.2027', sources);
-  expect([february.items.length, february.due]).toEqual([2, '14.3.2027']);
+  const february = withIssued(draft, '2027-02-28', sources);
+  expect([february.items.length, february.due]).toEqual([2, '2027-03-14']);
   // While a date is typed, nothing disappears.
-  expect(withIssued(draft, '28.', sources)).toMatchObject({ items: draft.items, due: draft.due });
+  expect(withIssued(draft, '', sources)).toMatchObject({ items: draft.items, due: draft.due });
   // What the person changed stays.
-  const own = { ...draft, items: [{ name: 'Own', amount: '5', reachesBank: true }], ownItems: true, due: '31.1.2027', ownDue: true };
-  expect(withIssued(own, '28.2.2027', sources)).toMatchObject({ items: own.items, due: '31.1.2027' });
+  const own = { ...draft, items: [{ name: 'Own', amount: '5', reachesBank: true }], ownItems: true, due: '2027-01-31', ownDue: true };
+  expect(withIssued(own, '2027-02-28', sources)).toMatchObject({ items: own.items, due: '2027-01-31' });
   expect(itemsTitle(own, sources, TODAY)).toBe('Items');
 
   const lumen = withClient(own, '2', sources);
-  expect(lumen).toMatchObject({ streamId: '', due: '3.2.2027', items: [{ name: '', amount: '', reachesBank: true }] });
+  expect(lumen).toMatchObject({ streamId: '', due: '2027-02-03', items: [{ name: '', amount: '', reachesBank: true }] });
   expect(withStream(lumen, 'lumen', sources).items.map(({ amount }) => plain(amount))).toEqual(['22 000']);
   expect(newDraft('id', { clients: [], streams }, TODAY)).toMatchObject({ clientId: '', items: [{ name: '' }] });
 });
@@ -100,8 +100,8 @@ test('only a complete invoice can be issued', () => {
   const line = { name: 'Pay', amount: '100', reachesBank: true };
   const wrong = (more: object) => readInvoice({ ...draft, ...more }, sources);
   expect(wrong({ clientId: '9' }).problems.client).toBeDefined();
-  expect(wrong({ issued: '30.2.2027' }).problems.issued).toBeDefined();
-  expect(wrong({ due: '3.1.2027' }).problems.due).toBe('It can’t be before the issue date');
+  expect(wrong({ issued: '2027-02-30' }).problems.issued).toBeDefined();
+  expect(wrong({ due: '2027-01-03' }).problems.due).toBe('It can’t be before the issue date');
   expect(wrong({ items: [line, { ...line, name: ' ', amount: 'x' }] }).problems.items).toEqual([{}, { name: 'Enter a name', amount: 'Such as 1 500' }]);
   expect(wrong({ items: [line, { ...line, amount: '−100' }] }).problems.total).toBeDefined();
   for (const more of [{ clientId: '9' }, { issued: '' }, { due: '' }, { items: [{ ...line, amount: '' }] }, { items: [{ ...line, amount: '0' }] }]) expect(wrong(more).ready).toBeUndefined();

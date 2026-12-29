@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
-import { averageReturn, goalStatus, investedAt, investingOf, monthlyNeeded, paymentDates, projectedValue, projectionOf, yearlyRate, type InvestmentPlan } from './index';
+import { averageReturn, goalStatus, investedAt, effectOf, investedMonthly, investingOf, monthlyNeeded, paymentDates, paymentsOf, projectedValue, projectionOf, yearlyRate, type InvestmentPlan } from './index';
 
 const today = '2026-12-27';
 const until = '2038-04-08';
-const plan: InvestmentPlan = { value: 20_000_00, monthly: 1_000_00, payments: paymentDates(20, today, until), today, until };
+const plan: InvestmentPlan = { value: 20_000_00, payments: paymentsOf({ monthly: 1_000_00, day: 20 }, today, until), today, until };
 
 describe('projection', () => {
   test('payment dates are after today and before the goal date', () => {
@@ -17,14 +17,15 @@ describe('projection', () => {
 
   test('10% a year on one amount', () =>
     // 4 years are exactly 1461 days.
-    expect(projectedValue({ value: 100_00, monthly: 0, payments: [], today: '2027-01-01', until: '2031-01-01' }, 0.1)).toBe(146_41));
+    expect(projectedValue({ value: 100_00, payments: [], today: '2027-01-01', until: '2031-01-01' }, 0.1)).toBe(146_41));
 
   test.each([0, 0.0751, 0.1121, 0.1255])('the amount needed reaches the goal, and one cent less doesn’t (%d)', (rate) => {
     const goal = 500_000_00;
     const monthly = monthlyNeeded(plan, goal, rate)!;
     expect(Number.isInteger(monthly)).toBe(true);
-    expect(projectedValue({ ...plan, monthly }, rate)).toBeGreaterThanOrEqual(goal);
-    expect(projectedValue({ ...plan, monthly: monthly - 1 }, rate)).toBeLessThan(goal);
+    const reached = (monthly: number) => projectedValue({ ...plan, payments: plan.payments.map((one) => ({ ...one, amount: monthly })) }, rate);
+    expect(reached(monthly)).toBeGreaterThanOrEqual(goal);
+    expect(reached(monthly - 1)).toBeLessThan(goal);
   });
 
   test('nothing is needed, or nothing can help', () => {
@@ -104,8 +105,59 @@ describe('in the plan', () => {
   });
 
   test('takes money until the last payment before the goal date', () => {
-    expect(investingOf(auto, '2027-01')).toMatchObject({ amount: { minor: 100_00, currency: 'EUR' }, schedule: { from: '2027-01', to: '2027-02' } });
-    expect(investingOf({ ...auto, until: '2027-03-21' }, '2027-01')).toMatchObject({ schedule: { to: '2027-03' } });
-    expect(investingOf(auto, '2027-03')).toBeUndefined();
+    expect(investingOf(auto, '2027-01')).toMatchObject([{ amount: { minor: 100_00, currency: 'EUR' }, schedule: { from: '2027-01', to: '2027-02' } }]);
+    expect(investingOf({ ...auto, until: '2027-03-21' }, '2027-01')).toMatchObject([{ schedule: { to: '2027-03' } }]);
+    expect(investingOf(auto, '2027-03')).toEqual([]);
+  });
+});
+
+describe('the first month and overrides', () => {
+  const pause = { from: '2027-05', to: '2027-07', monthly: 0 };
+  const more = { from: '2027-07', monthly: 150_00 };
+  const auto = { currency: 'EUR', monthly: 100_00, day: 20, goal: 5_000_00, until: '2028-01-01', split: [{ name: 'World', share: 100, yearlyReturn: 0 }] };
+  const amounts = (one: Parameters<typeof investedMonthly>[0], months: string[]) => months.map((month) => investedMonthly(one, month) / 100);
+
+  test('nothing is invested before the first month, except where an override says so', () => {
+    expect(amounts({ ...auto, from: '2027-03' }, ['2027-02', '2027-03', '2030-01'])).toEqual([0, 100, 100]);
+    expect(amounts({ ...auto, from: '2027-03', overrides: [{ from: '2027-01', to: '2027-01', monthly: 5_00 }] }, ['2027-01', '2027-02'])).toEqual([5, 0]);
+  });
+
+  test('of two overrides in one month, the one that starts later counts, in any order', () => {
+    for (const overrides of [[pause, more], [more, pause]]) {
+      expect(amounts({ ...auto, overrides }, ['2027-04', '2027-05', '2027-06', '2027-07', '2027-08', '2040-01'])).toEqual([100, 0, 0, 150, 150, 150]);
+    }
+    // The longer one goes on after the shorter one inside it.
+    expect(amounts({ ...auto, overrides: [{ from: '2027-01', monthly: 1_00 }, { from: '2027-02', to: '2027-02', monthly: 2_00 }] }, ['2027-01', '2027-02', '2027-03'])).toEqual([1, 2, 1]);
+  });
+
+  test('the plan has a part for each amount, and none for a pause', () => {
+    const parts = investingOf({ ...auto, from: '2027-02', overrides: [pause, { from: '2027-12', to: '2027-12', monthly: 300_00 }] }, '2027-01');
+    expect(parts.map(({ amount, schedule }) => [amount.minor / 100, schedule])).toEqual([
+      [100, { kind: 'repeat', every: 1, from: '2027-02', to: '2027-04' }],
+      [100, { kind: 'repeat', every: 1, from: '2027-08', to: '2027-11' }],
+      [300, { kind: 'repeat', every: 1, from: '2027-12', to: '2027-12' }],
+    ]);
+  });
+
+  test('the projection has the same payments, and says what is needed in the other months', () => {
+    const at = (overrides: { from: string; to?: string; monthly: number }[]) => projectionOf({ ...auto, overrides }, 1_000_00, today)!;
+    expect(at([])).toMatchObject({ paid: 2_200_00, overridden: false });
+    // 1 000 and 9 usual payments, so 4 000 are missing for 9 months.
+    expect(at([pause])).toMatchObject({ paid: 1_900_00, overridden: true, needed: Math.ceil(4_000_00 / 9) });
+    expect(at([{ from: '2027-01', monthly: 200_00 }])).toMatchObject({ paid: 3_400_00, needed: undefined });
+    expect(at([{ from: '2027-01', monthly: 400_00 }])).toMatchObject({ paid: 5_800_00, needed: 0 });
+    expect(at([{ from: '2026-01', to: '2026-12', monthly: 0 }]).overridden).toBe(false);
+    expect(investedAt({ ...auto, overrides: [pause] }, 1_000_00, today, '2027-06')!.paid).toBe(1_400_00);
+  });
+
+  test('what an override changes', () => {
+    expect(effectOf(auto, pause, '2027-01', 1_000_00, today)).toEqual({ payments: 3, freeMoney: 300_00, projected: { change: -300_00, value: 1_900_00 } });
+    expect(effectOf(auto, more, '2027-01', 1_000_00, today)).toMatchObject({ payments: 6, freeMoney: -300_00, projected: { change: 300_00 } });
+    // July is of the later one already.
+    expect(effectOf({ ...auto, overrides: [more] }, pause, '2027-01', 1_000_00, today)).toMatchObject({ payments: 2, freeMoney: 200_00 });
+    // There is nothing to pause before the first month.
+    expect(effectOf({ ...auto, from: '2027-06' }, pause, '2027-01', 1_000_00, today)).toMatchObject({ payments: 2, freeMoney: 200_00 });
+    // Months before the plan aren't counted anywhere.
+    expect(effectOf(auto, { from: '2026-10', to: '2027-01', monthly: 0 }, '2027-01', 1_000_00, today)).toMatchObject({ payments: 1, freeMoney: 100_00 });
   });
 });

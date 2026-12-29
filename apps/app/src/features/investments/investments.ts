@@ -1,9 +1,8 @@
 import type { Holding, Portfolio } from '@love/connections';
-import { formatAmount, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Projection } from '@love/core';
+import { formatAmount, isDate, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Month, type PlanStart, type Projection } from '@love/core';
 
 import type { Store } from '../../data/store';
 import type { ColorName } from '../../ui/colors';
-import { readDate, typedDate } from '../items/dates';
 import { monthName, nameOf } from '../items/items';
 
 /** Shown without cents, which don't matter in a portfolio. */
@@ -53,9 +52,9 @@ export function partsOf(slices: Slice[]) {
   ];
 }
 
-export async function readAutoInvest(store: Store): Promise<{ plan?: AutoInvest }> {
+export async function readAutoInvest(store: Store): Promise<{ plan?: AutoInvest; start?: PlanStart }> {
   const settings = (await store.list('settings')).find(({ id }) => id === SETTINGS_ID);
-  return settings?.autoInvest ? { plan: settings.autoInvest } : {};
+  return { ...(settings?.autoInvest && { plan: settings.autoInvest }), ...(settings?.start && { start: settings.start }) };
 }
 
 /** "8 April 2038" */
@@ -70,7 +69,10 @@ const numberText = (rate: number) => (rate * 100).toFixed(1).replace('-', '−')
 export interface AutoInvestDraft {
   monthly: string;
   day: string;
+  /** The first month. */
+  from: Month;
   goal: string;
+  /** "2038-04-08", or empty. */
   until: string;
   split: { name: string; share: string; yearlyReturn: string }[];
 }
@@ -78,6 +80,7 @@ export interface AutoInvestDraft {
 export interface AutoInvestProblems {
   monthly?: string;
   day?: string;
+  from?: string;
   goal?: string;
   until?: string;
   /** In the order of the split. */
@@ -88,21 +91,30 @@ export interface AutoInvestProblems {
 const EMPTY_LINE = { name: '', share: '', yearlyReturn: '' };
 /** How many holdings a new plan starts with. */
 const SUGGESTED = 3;
+/** Where the calendar of the goal date opens. */
+const USUAL_YEARS = 10;
+export const usualUntil = (today: IsoDate): IsoDate => `${Number(today.slice(0, 4)) + USUAL_YEARS}-12-31`;
 /** Later than this is a typing mistake. */
 const LATEST_YEARS = 60;
 
-/** A new one starts with the names of the largest holdings. How they are split has to be typed in, because Trading 212 doesn't say. */
-export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pick<Portfolio, 'holdings'>): AutoInvestDraft {
+/**
+ * A new one starts now, with the names of the largest holdings. How they are split has to be typed in,
+ * because Trading 212 doesn't say. `first` is the first month that free money is counted from, which is
+ * also what an older plan without a first month starts from.
+ */
+export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pick<Portfolio, 'holdings'>, first: Month, today: IsoDate): AutoInvestDraft {
   if (!plan) {
     const names = holdings.slice(0, SUGGESTED).map(({ name }) => ({ ...EMPTY_LINE, name }));
-    return { monthly: '', day: '', goal: '', until: '', split: names.length > 0 ? names : [EMPTY_LINE] };
+    const now = today.slice(0, 7);
+    return { monthly: '', day: '', from: now > first ? now : first, goal: '', until: '', split: names.length > 0 ? names : [EMPTY_LINE] };
   }
-  const { currency, monthly, day, goal, until, split } = plan;
+  const { currency, monthly, day, from = first, goal, until, split } = plan;
   return {
     monthly: formatAmount({ minor: monthly, currency }),
     day: String(day),
+    from,
     goal: formatAmount({ minor: goal, currency }),
-    until: typedDate(until),
+    until,
     split: split.map(({ name, share, yearlyReturn }) => ({ name, share: String(share), yearlyReturn: String(Math.round(yearlyReturn * 10_000) / 100).replace('-', '−') })),
   };
 }
@@ -129,7 +141,7 @@ export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: Is
   const monthly = parseMoney(draft.monthly, currency)?.minor;
   const goal = parseMoney(draft.goal, currency)?.minor;
   const day = readWhole(draft.day);
-  const until = readDate(draft.until);
+  const until = isDate(draft.until) ? draft.until : undefined;
   const split = draft.split.map(({ name, share, yearlyReturn }) => ({ name: name.trim(), share: readWhole(share), yearlyReturn: readReturn(yearlyReturn) }));
   const total = totalOf(draft.split);
   const latest = Number(today.slice(0, 4)) + LATEST_YEARS;
@@ -138,10 +150,11 @@ export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: Is
     ...((goal === undefined || goal <= 0) && { goal: 'Enter an amount, such as 100 000' }),
     ...((day === undefined || day < 1 || day > LAST_DAY) && { day: `Enter a day from 1 to ${LAST_DAY}` }),
     ...(until === undefined
-      ? { until: 'Enter a date, such as 8.4.2038' }
+      ? { until: 'Pick a date' }
       : until <= today
-        ? { until: 'Enter a date in the future' }
-        : Number(until.slice(0, 4)) > latest && { until: `Enter a date before ${latest + 1}` }),
+        ? { until: 'Pick a date in the future' }
+        : Number(until.slice(0, 4)) > latest && { until: `Pick a date before ${latest + 1}` }),
+    ...(until !== undefined && draft.from > until.slice(0, 7) && { from: 'Pick a month before the goal date' }),
     split: split.map(({ name, share, yearlyReturn }) => ({
       ...(!name && { name: 'Enter a name' }),
       ...((share === undefined || share < 1 || share > 100) && { share: '1 to 100' }),
@@ -151,7 +164,7 @@ export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: Is
   };
   const { split: lines, ...others } = problems;
   if (Object.keys(others).length > 0 || lines.some((line) => Object.keys(line).length > 0)) return { problems };
-  return { plan: { currency, monthly: monthly!, day: day!, goal: goal!, until: until!, split: split as AutoInvest['split'] }, problems };
+  return { plan: { currency, monthly: monthly!, day: day!, from: draft.from, goal: goal!, until: until!, split: split as AutoInvest['split'] }, problems };
 }
 
 /** How far the projection is from the goal. */

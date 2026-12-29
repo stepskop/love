@@ -13,7 +13,6 @@ const day = (from = 0) => {
   date.setDate(date.getDate() + from);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
-const typed = (date: string) => date.split('-').reverse().map(Number).join('.');
 
 const connect = async (page: Page, secret = FAKTUROID_KEYS.secret) => {
   await fill(page, { 'Client ID': FAKTUROID_KEYS.id, 'Client Secret': secret, 'Contact email': FAKTUROID_KEYS.email });
@@ -86,8 +85,8 @@ test('a new invoice is filled in from the income, and issued only after the ques
   await click(page, 'New invoice');
   const window = form(page, 'New invoice');
   await expect(page.getByLabel('Client', { exact: true }).locator('option:checked')).toHaveText('Northwind s.r.o.');
-  await expect(page.getByLabel('Issue date')).toHaveValue(typed(day()));
-  await expect(page.getByLabel('Due date')).toHaveValue(typed(day(30)));
+  await expect(page.getByLabel('Issue date')).toHaveValue(day());
+  await expect(page.getByLabel('Due date')).toHaveValue(day(30));
   await expect(window.getByText(/^Items, filled in from your \w+ income$/)).toBeVisible();
   await expect(page.getByLabel('Fill in from')).toHaveCount(0);
   await expect(page.getByLabel('Item 2')).toHaveValue('Office rental');
