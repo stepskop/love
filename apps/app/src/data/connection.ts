@@ -35,7 +35,11 @@ export type Opened =
       before?: { store: Store; apps: ConnectedApps; people?: People; email: string };
     }
   /** Only on phones and the desktop: nobody chose yet where the data should be. */
-  | { kind: 'start' };
+  | {
+      kind: 'start';
+      /** The data was just deleted: all of it, or only what was here and not on the server. */
+      deleted?: 'everything' | 'here';
+    };
 
 /** Where the data comes from. connect.ts and connect.web.ts make one. */
 export type Connection = BrowserConnection | DeviceConnection;
@@ -80,6 +84,10 @@ export interface DeviceConnection extends AnyConnection {
   cancel(): void;
   /** The data stays on both sides. */
   disconnect(): Promise<void>;
+  /** How many changes the server doesn't have yet. */
+  unsent(): Promise<number>;
+  /** Deletes everything on this device, also the keys of connected apps, and starts from the beginning. The server keeps its copy. */
+  deleteData(): Promise<void>;
   /** The one from before the first sync. */
   savedBackup(): Promise<Backup | undefined>;
 }

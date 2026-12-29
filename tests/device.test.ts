@@ -25,6 +25,7 @@ class Phone {
   saved: { name: string; text: string } | undefined;
   picked: string | undefined;
   offline = false;
+  locked = false;
   data!: DeviceData;
   readonly #db = new DatabaseSync(':memory:');
 
@@ -51,7 +52,10 @@ class Phone {
         secret: {
           read: async (name) => this.secrets.get(name) ?? null,
           write: async (name, secret) => void this.secrets.set(name, secret),
-          remove: async (name) => void this.secrets.delete(name),
+          remove: async (name) => {
+            if (this.locked) throw new Error('The phone is locked.');
+            this.secrets.delete(name);
+          },
         },
         files: { save: async (name, text) => void (this.saved = { name, text }), pick: async () => this.picked },
         send: async (request) => {
@@ -66,6 +70,12 @@ class Phone {
       (opened) => (this.shown = opened),
     );
     await this.data.open();
+  }
+
+  /** Everything in the database, except how the tables look and which device it is. */
+  rows() {
+    const tables = this.#db.prepare(`SELECT name FROM sqlite_schema WHERE type = 'table'`).all() as { name: string }[];
+    return tables.flatMap(({ name }) => this.#db.prepare(`SELECT * FROM ${name}`).all()).filter((row) => row.name !== 'tables' && row.name !== 'device_id');
   }
 
   get #ready() {
@@ -281,6 +291,81 @@ test('a backup file moves everything to a phone without a server', async () => {
   second.picked = phone.saved!.text;
   await (await second.data.pickBackup())!.restore();
   expect(await second.names()).toEqual(['Rent']);
+});
+
+describe('deleting the data', () => {
+  test('without a server, nothing is left, also no key, and the app starts from the beginning', async () => {
+    const phone = await Phone.start();
+    await phone.data.startHere();
+    await phone.store.save([expense('Rent')]);
+    await phone.apps.connect('trading212', TRADING_212_KEYS);
+    const { store, apps } = phone;
+    await phone.data.deleteData();
+    expect(phone.shown).toEqual({ kind: 'start', deleted: 'everything' });
+    expect(phone.secrets.size).toBe(0);
+    expect(phone.rows()).toEqual([]);
+
+    // What was still running can't bring anything back.
+    await expect(store.save([expense('Late')])).rejects.toThrow('was deleted');
+    await expect(apps.connect('trading212', TRADING_212_KEYS)).rejects.toThrow('was deleted');
+    expect(phone.secrets.size).toBe(0);
+
+    await phone.data.startHere();
+    expect([await phone.names(), (await phone.apps.list()).connections]).toEqual([[], []]);
+    await phone.store.save([expense('New')]);
+    await phone.restart();
+    expect(await phone.names()).toEqual(['New']);
+  });
+
+  test('with a server, it keeps everything, and connecting again brings it back', async () => {
+    const phone = await Phone.start();
+    await phone.data.startHere();
+    await phone.store.save([expense('Rent')]);
+    await phone.connect();
+    await phone.sync();
+    await phone.apps.connect('trading212', TRADING_212_KEYS);
+    expect(await phone.data.savedBackup()).toBeDefined();
+    phone.offline = true;
+    await phone.store.save([expense('Not sent')]);
+    await phone.sync();
+    expect(await phone.data.unsent()).toBeGreaterThan(0);
+    phone.offline = false;
+    await phone.sync();
+    expect(await phone.data.unsent()).toBe(0);
+
+    await phone.data.deleteData();
+    expect(phone.shown).toEqual({ kind: 'start', deleted: 'here' });
+    expect([phone.secrets.size, phone.rows()]).toEqual([0, []]);
+    expect(await onServer()).toEqual(['Not sent', 'Rent']);
+    await expect.poll(async () => (await home.query('SELECT 1 FROM sessions')).length).toBe(1); // Only the browser of the test.
+    expect(await phone.data.savedBackup()).toBeUndefined();
+
+    expect(await phone.connect()).toBeUndefined();
+    expect(await phone.names()).toEqual(['Not sent', 'Rent']);
+    expect((await phone.apps.list()).connections).toHaveLength(1);
+  });
+
+  test('an answer that comes too late is not saved', async () => {
+    const phone = await Phone.start();
+    await phone.connect();
+    await browser().save([expense('From elsewhere')]);
+    const running = Promise.all([phone.store.sync(), phone.apps.connect('trading212', TRADING_212_KEYS).catch(() => {})]);
+    await phone.data.deleteData();
+    await running;
+    expect([phone.secrets.size, phone.rows()]).toEqual([0, []]);
+  });
+
+  test('when the keys can’t be deleted, nothing is, and it can be done again', async () => {
+    const phone = await Phone.start();
+    await phone.data.startHere();
+    await phone.store.save([expense('Rent')]);
+    phone.locked = true;
+    await expect(phone.data.deleteData()).rejects.toThrow('locked');
+    expect(await phone.names()).toEqual(['Rent']);
+    phone.locked = false;
+    await phone.data.deleteData();
+    expect(phone.rows()).toEqual([]);
+  });
 });
 
 describe('connected apps', () => {

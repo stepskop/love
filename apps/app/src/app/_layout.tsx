@@ -35,7 +35,7 @@ function Inside() {
       <StoreProvider
         waiting={(error, tryAgain) => <Waiting error={error} tryAgain={tryAgain} />}
         ask={(opened, connection) => {
-          if (connection.on === 'device') return <StartPage connection={connection} />;
+          if (connection.on === 'device') return <StartPage connection={connection} deleted={opened.kind === 'start' ? opened.deleted : undefined} />;
           if (opened.kind !== 'signIn') return null;
           return opened.before ? <SignInWindow email={opened.before.email} connection={connection} /> : <SignInPage signUp={opened.signUp} connection={connection} />;
         }}
