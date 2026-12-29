@@ -64,15 +64,16 @@ export async function createApp({ store, accounts, services, web }: Options): Pr
     api.get('/server', everyone, async (): Promise<Answers['Server']> => ({ name: 'Love', signUp: await accounts.signUpFor() }));
     const start = (signIn: (input: unknown) => Promise<Session & { token: string }>) =>
       async (request: FastifyRequest, reply: FastifyReply): Promise<Answers['NewSession']> => {
-        const { userId: id, email, token } = await signIn(request.body);
+        const { userId: id, email, admin, token } = await signIn(request.body);
         // The apps keep the token themselves. In a browser no script should ever see it.
-        if ((request.body as Answers['SignIn']).device) return { id, email, token };
+        if ((request.body as Answers['SignIn']).device) return { id, email, admin, token };
         setCookie(request, reply, token);
-        return { id, email };
+        return { id, email, admin };
       };
     api.post('/account', everyone, start((input) => accounts.signUp(input)));
     api.post('/session', everyone, start((input) => accounts.signIn(input)));
-    api.get('/session', async ({ session }): Promise<Answers['Session']> => ({ id: session.userId, email: session.email }));
+    api.get('/session', async ({ session }): Promise<Answers['Session']> => ({ id: session.userId, email: session.email, admin: session.admin }));
+    api.get<{ Params: { code: string } }>('/invites/:code', everyone, async ({ params }): Promise<Answers['InviteFor']> => accounts.invite(params.code));
     api.delete('/session', async (request, reply) => {
       await accounts.signOut(tokenOf(request).token!);
       setCookie(request, reply, undefined);
@@ -132,6 +133,27 @@ export async function createApp({ store, accounts, services, web }: Options): Pr
     }));
     api.post('/connections/:service/refresh', changing((userId, service) => services.of(userId).refresh(service)));
     api.delete('/connections/:service', changing((userId, service) => services.of(userId).disconnect(service)));
+
+    await api.register(async (admin) => {
+      admin.addHook('preHandler', async ({ session }) => {
+        if (!session.admin) throw Object.assign(new BadRequest('Only the admin of this server can do this.'), { statusCode: 403 });
+      });
+      /** Then answers with everyone, so that nobody has to ask again. */
+      const changingPeople = <Params>(change: (request: FastifyRequest<{ Params: Params }>) => Promise<string | void>) =>
+        async (request: FastifyRequest<{ Params: Params }>): Promise<Answers['People']> => {
+          const added = await change(request);
+          return { ...(await accounts.people()), ...(added && { added }) };
+        };
+      type OfUser = { Params: { id: string } };
+      type OfInvite = { Params: { code: string } };
+      admin.get('/', async () => accounts.people());
+      admin.post('/users', changingPeople(({ body }) => accounts.addUser(body)));
+      admin.put<OfUser>('/users/:id/password', changingPeople((request) => accounts.changePassword(uuid(request.params.id, 'id'), request.body, tokenOf(request).token!)));
+      admin.delete<OfUser>('/users/:id', changingPeople(({ params }) => accounts.deleteUser(uuid(params.id, 'id'))));
+      admin.post('/invites', changingPeople(({ body }) => accounts.addInvite(body)));
+      admin.delete<OfInvite>('/invites/:code', changingPeople(({ params }) => accounts.removeInvite(params.code, true)));
+      admin.put<OfInvite>('/invites/:code', changingPeople(({ params }) => accounts.removeInvite(params.code, false)));
+    }, { prefix: '/admin' });
   }, { prefix: '/api/v1' });
 
   if ('address' in web) {

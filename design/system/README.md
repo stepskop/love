@@ -61,7 +61,7 @@ The same on every screen:
 - Switched off: fields at 60%, buttons at 50%.
 - Under the mouse, what can be pressed changes within 180 ms. What is already chosen doesn't, and a finger never leaves it on:
   - Buttons, tabs, filters, dropdowns and months: 8% `ink` over their background, 16% on the main button. On an accent that is almost as light or dark as `ink`, such as yellow in dark mode, 16% `on-accent` instead.
-  - Navigation tiles, the round Settings button and cards: a 2px `button-quiet` ring. They would look like `page` if they got darker.
+  - Navigation tiles, the round Settings and Server buttons and cards: a 2px `button-quiet` ring. They would look like `page` if they got darker.
   - Lines with “Edit”: a `field` background, `space-12` wider on both sides than the text.
   - Time ranges: a `field` background.
   - Links and text buttons: `accent-text-hover`, or an underline when the accent isn't blue. Removing goes from `loss` to `on-loss-tint`.
@@ -85,7 +85,7 @@ A blue heart and a €, leaning away from each other: love and money. The files 
 
 ## Icons
 
-Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar, the round Settings button, `calendar` in RangePills, and `close` and `trash` at the top of a form. Those need an `aria-label`. No emoji.
+Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar, the round Settings and Server buttons, `calendar` in RangePills, and `close` and `trash` at the top of a form. Those need an `aria-label`. No emoji.
 
 ## Building with it
 

@@ -3,12 +3,15 @@ import { View } from 'react-native';
 
 import type { SignIn } from '../../data/connection';
 import { messageOf } from '../../data/StoreProvider';
-import { Button, Card, Field, makeStyles, space, Text } from '../../ui';
+import { Button, Card, Field, Labelled, makeStyles, space, Text } from '../../ui';
 
-const SHORTEST_PASSWORD = 12;
+export const SHORTEST_PASSWORD = 12;
+export const isEmail = (text: string) => /.+@.+\..+/.test(text);
 
 interface SignInCardProps {
   email?: string;
+  /** Why no other email than `email` can be used. */
+  onlyEmail?: string;
   creating: boolean;
   /** Fails with the reason. */
   onSubmit(input: SignIn): Promise<void>;
@@ -20,13 +23,13 @@ interface SignInCardProps {
   children?: ReactNode;
 }
 
-export function SignInCard({ email: known = '', creating, onSubmit, onSwap, blocked = false, children }: SignInCardProps) {
+export function SignInCard({ email: known = '', onlyEmail, creating, onSubmit, onSwap, blocked = false, children }: SignInCardProps) {
   const styles = useStyles();
   const [email, setEmail] = useState(known);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const ready = /.+@.+\..+/.test(email) && password.length >= (creating ? SHORTEST_PASSWORD : 1) && !busy && !blocked;
+  const ready = isEmail(email) && password.length >= (creating ? SHORTEST_PASSWORD : 1) && !busy && !blocked;
 
   const submit = async () => {
     if (!ready) return;
@@ -45,7 +48,13 @@ export function SignInCard({ email: known = '', creating, onSubmit, onSwap, bloc
       {/* A real form, so that password managers offer to save the password. */}
       <View role="form" style={styles.form}>
         {children}
-        <Field label="Email" kind="email" autoComplete="email" value={email} onChangeText={setEmail} autoFocus={known === '' && !children} onSubmit={() => void submit()} />
+        {onlyEmail !== undefined ? (
+          <Labelled id="only-email" label="Email" hint={onlyEmail}>
+            <Text type="bodyStrong">{known}</Text>
+          </Labelled>
+        ) : (
+          <Field label="Email" kind="email" autoComplete="email" value={email} onChangeText={setEmail} autoFocus={known === '' && !children} onSubmit={() => void submit()} />
+        )}
         <Field
           label="Password"
           kind="password"

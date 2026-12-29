@@ -1,10 +1,13 @@
 import type { ConnectedApps } from './apps';
 import type { FirstSync } from './local';
+import type { People } from './people';
 import type { Store } from './store';
 
 export interface SignIn {
   email: string;
   password: string;
+  /** The code of an invite, for a new account. */
+  invite?: string;
 }
 
 /** Whether a server takes new accounts. `first` means that it has none yet. */
@@ -16,6 +19,8 @@ export type Opened =
       kind: 'ready';
       store: Store;
       apps: ConnectedApps;
+      /** Only for the admin of the server, in a browser. */
+      people?: People;
       /** Changes when the data is someone else's, and then nothing on the screen stays. */
       whose: string;
       email?: string;
@@ -27,7 +32,7 @@ export type Opened =
       kind: 'signIn';
       signUp: SignUp;
       /** What was open when the server stopped knowing who this is. It stays under the sign-in, so that nothing typed is lost. */
-      before?: { store: Store; apps: ConnectedApps; email: string };
+      before?: { store: Store; apps: ConnectedApps; people?: People; email: string };
     }
   /** Only on phones and the desktop: nobody chose yet where the data should be. */
   | {
@@ -54,6 +59,8 @@ export interface BrowserConnection extends AnyConnection {
   /** Fails with the reason, such as a wrong password. */
   signIn(input: SignIn): Promise<void>;
   createAccount(input: SignIn): Promise<void>;
+  /** Who the invite with this code is for. Nothing when it doesn't work any more. */
+  invite(code: string): Promise<{ email?: string } | undefined>;
   signOut(): Promise<void>;
 }
 
