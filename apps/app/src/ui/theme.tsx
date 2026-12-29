@@ -173,6 +173,7 @@ function paintOutside({ mode, colors, scale }: Theme) {
   }
   document.documentElement.style.colorScheme = mode;
   document.body.style.backgroundColor = colors.page;
+  window.loveDesktop?.paint?.(colors.page);
   // Safari on the iPad and on a wide iPhone zooms in on a field with text under 16px, and stays there. This stops that, and people can still zoom.
   // On Android it would stop them, so it isn't in index.html.
   if (/iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {

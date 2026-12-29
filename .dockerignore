@@ -1,7 +1,8 @@
 .git
 **/node_modules
 **/.expo
-dist
+**/dist
+**/target
 data
 design
 reference
