@@ -1,6 +1,9 @@
 node_modules/
 dist/
 .expo/
+# Made by expo run:ios and run:android
+/apps/app/ios/
+/apps/app/android/
 *.db
 *.db-*
 .env*

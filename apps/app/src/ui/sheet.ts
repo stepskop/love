@@ -28,6 +28,7 @@ export function useSheet(open: boolean, close: () => void) {
   const height = useRef(1);
   const pulled = useRef(false);
   const movedAt = useRef(0);
+  const startY = useRef(0);
   const [sheetView, veilView] = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)];
   const settle = (to: number) => {
     if (!ON_WEB) return void (down.value = move(to, () => to === 1 && setClosing(false)));
@@ -46,24 +47,30 @@ export function useSheet(open: boolean, close: () => void) {
     return () => clearTimeout(gone);
   }, [open]);
 
+  /** Not from `dy`, which leaves out the first move. That one is long when the phone is busy. */
+  const partDown = (y: number) => Math.min(1, Math.max(0, (y - startY.current) / height.current));
   const latest = useRef({ close, settle, follow });
   latest.current = { close, settle, follow };
   const [{ panHandlers }] = useState(() =>
     PanResponder.create({
-      onStartShouldSetPanResponderCapture: () => (pulled.current = false),
+      onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
+        startY.current = nativeEvent.pageY;
+        return (pulled.current = false);
+      },
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => dy > 6 && dy > Math.abs(dx),
-      onPanResponderGrant: () => {
+      onPanResponderGrant: (_, { moveY }) => {
         pulled.current = true;
         latest.current.follow(false);
+        down.value = partDown(moveY);
       },
-      onPanResponderMove: (_, { dy }) => {
+      onPanResponderMove: (_, { moveY }) => {
         movedAt.current = Date.now();
-        down.value = Math.min(1, Math.max(0, dy / height.current));
+        down.value = partDown(moveY);
       },
-      onPanResponderRelease: (_, { dy, vy }) => {
+      onPanResponderRelease: (_, { moveY, vy }) => {
         // `vy` stays at the speed of the last move, also when the finger then stops.
         const speed = Date.now() - movedAt.current < STOPPED_MS ? vy : 0;
-        if (dy / height.current > FAR || speed > FAST) latest.current.close();
+        if (partDown(moveY) > FAR || speed > FAST) latest.current.close();
         else latest.current.settle(0);
       },
       // Safari selects text while a finger or the mouse moves, and that would let go of it.

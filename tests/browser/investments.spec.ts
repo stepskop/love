@@ -41,7 +41,7 @@ test('connects Trading 212, shows the portfolio, refreshes and disconnects', asy
   await expect(page.getByText(`+${euro('3 000')} (33.3%)`)).toBeVisible();
 
   await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page.getByText('EUR account')).toBeVisible();
+  await expect(page.getByText('EUR account', { exact: true })).toBeVisible();
   await expect(page.getByText('Your server keeps the access keys and does the refreshing.')).toBeVisible();
   await click(page, 'Disconnect Trading 212');
   await page.getByRole('dialog', { name: 'Disconnect Trading 212?' }).getByRole('button', { name: 'Disconnect' }).click();
