@@ -119,6 +119,8 @@ Two separate parts:
    - It is fetched only when connecting and with "Refresh". The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays.
 2. **AutoInvest, typed in by the user:** amount per month, day (1 to 28), goal, goal date, and instruments with a split that must add up to 100% before saving.
    - The API does not give AutoInvest settings, so the app never claims to read them.
+   - A new one starts with the names of the three largest holdings, and nothing else is filled in.
+   - It is shown once Trading 212 is connected, because the projection starts at the portfolio's value. If the account's currency changes, it has to be typed in again.
    - It is **not** built around Trading 212 pies. That idea was dropped.
 
 **Projection:** today's value grows at the average yearly return of the split, with a payment on the chosen day every month until the goal date.
@@ -127,9 +129,8 @@ Two separate parts:
 - Shown beside it: a range like the S&P 500 long term (7.5% to 11.2% a year), and the value with no growth.
 - Status: on track, close (at least 90% of the goal), or behind by how much. Also the monthly amount needed, and the result at only 7.5% a year.
 - Always state that past returns don't predict future ones, and that inflation and tax are not included.
-- **Not here yet:** AutoInvest and the projection.
-- 5-year returns must be in the account's currency. They need a price source other than Trading 212, see the open questions.
-- See `reference/returns.ts`.
+- It is calculated with the exact dates, and shown in thousands. The amount needed is rounded up to 10, or 100 for Kč.
+- 5-year returns must be in the account's currency. People type them in for each instrument, because Trading 212 has no past prices. The owner hasn't confirmed this, see the open questions.
 
 ## Settings, start and sign-in
 

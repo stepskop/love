@@ -7,6 +7,29 @@ export const LONG_TERM_GROWTH = { low: 0.075, high: 0.112 };
 /** The design doesn't plan with more than this, even when the last 5 years were better. */
 export const HIGHEST_PLANNED_RETURN = 0.2;
 
+/** Payments are on a day that every month has. */
+export const LAST_DAY = 28;
+
+/** The regular investing that the person set up at the broker, as they typed it in. One value, because its parts only make sense together. */
+export interface AutoInvest {
+  /** The one of the account. */
+  currency: string;
+  /** In the smallest unit. */
+  monthly: number;
+  /** From 1 to 28. */
+  day: number;
+  goal: number;
+  /** When the goal should be reached. */
+  until: IsoDate;
+  split: {
+    name: string;
+    /** Whole percents. All together are 100. */
+    share: number;
+    /** 0.125 is 12.5% a year, over the last 5 years. */
+    yearlyReturn: number;
+  }[];
+}
+
 const DAY = 86_400_000;
 const yearsBetween = (from: IsoDate, to: IsoDate) => (Date.parse(to) - Date.parse(from)) / DAY / 365.25;
 
@@ -61,6 +84,48 @@ export type GoalStatus = 'on_track' | 'close' | 'behind';
 export function goalStatus(projected: number, goal: number): GoalStatus {
   if (projected >= goal) return 'on_track';
   return projected >= goal * 0.9 ? 'close' : 'behind';
+}
+
+export interface Projection {
+  /** The average of the split. */
+  rate: number;
+  /** On the goal date, with the split's return. */
+  value: number;
+  /** Today's value and the payments, without any growth. */
+  paid: number;
+  /** With only the low long-term growth. */
+  careful: number;
+  status: GoalStatus;
+  /** How much is missing, or left over. */
+  difference: number;
+  /** What to invest each month to reach the goal. Undefined when no payments are left. */
+  needed: number | undefined;
+  /** The same numbers on the way, from today to the goal date. */
+  points: { value: number; paid: number; low: number; high: number }[];
+}
+
+/** Enough for a smooth line. */
+const STEPS = 60;
+
+/** Undefined when the goal date has passed, or when the split isn't complete. */
+export function projectionOf({ monthly, day, goal, until, split }: Omit<AutoInvest, 'currency'>, value: number, today: IsoDate): Projection | undefined {
+  const rate = averageReturn(split);
+  if (rate === undefined || until <= today) return undefined;
+  const plan: InvestmentPlan = { value, monthly, payments: paymentDates(day, today, until), today, until };
+  const at = (date: IsoDate, growth: number) => projectedValue({ ...plan, payments: plan.payments.filter((one) => one < date), until: date }, growth);
+  const [from, to] = [Date.parse(today), Date.parse(until)];
+  const dates = Array.from({ length: STEPS + 1 }, (_, i) => new Date(from + ((to - from) * i) / STEPS).toISOString().slice(0, 10));
+  const reached = projectedValue(plan, rate);
+  return {
+    rate,
+    value: reached,
+    paid: projectedValue(plan, 0),
+    careful: projectedValue(plan, LONG_TERM_GROWTH.low),
+    status: goalStatus(reached, goal),
+    difference: Math.abs(goal - reached),
+    needed: monthlyNeeded(plan, goal, rate),
+    points: dates.map((date) => ({ value: at(date, rate), paid: at(date, 0), low: at(date, LONG_TERM_GROWTH.low), high: at(date, LONG_TERM_GROWTH.high) })),
+  };
 }
 
 export interface Flow {

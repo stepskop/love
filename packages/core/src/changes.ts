@@ -1,5 +1,6 @@
 import type { ChangingAmount, Postponement } from './income';
-import { isMonth, type Schedule } from './months';
+import { LAST_DAY, type AutoInvest } from './investments';
+import { isDate, isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
 import type { PlanStart } from './plan';
 import type { SetupUse, TaxRules } from './taxes';
@@ -41,6 +42,7 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
   taxes: isTaxes,
   setupUses: isSetupUses,
   planStart: (value): value is PlanStart => isMonth(asRecord(value).month) && Number.isSafeInteger(asRecord(value).minor),
+  autoInvest: isAutoInvest,
 };
 
 const asRecord = (value: unknown): Record<string, unknown> =>
@@ -88,6 +90,13 @@ function isRule({ key, name, amount, per, collected, dueDay, dueMonth }: Record<
 
 function isSetupUses(value: unknown): value is SetupUse[] {
   return Array.isArray(value) && value.map(asRecord).every(({ from, setupId }) => isMonth(from) && isText(setupId));
+}
+
+function isAutoInvest(value: unknown): value is AutoInvest {
+  const { currency, monthly, day, goal, until, split } = asRecord(value);
+  if (!isText(currency) || !isBetween(monthly, 0, Number.MAX_SAFE_INTEGER) || !isBetween(goal, 0, Number.MAX_SAFE_INTEGER)) return false;
+  if (!isBetween(day, 1, LAST_DAY) || !isDate(until) || !Array.isArray(split)) return false;
+  return split.map(asRecord).every(({ name, share, yearlyReturn }) => isText(name) && isBetween(share, 1, 100) && typeof yearlyReturn === 'number' && yearlyReturn > -1);
 }
 
 /** Values can come from another version of the app, so an unknown field or a wrong shape is possible. */

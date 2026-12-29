@@ -1,4 +1,5 @@
 import type { ChangingAmount, Postponement } from './income';
+import type { AutoInvest } from './investments';
 import type { Month, Schedule } from './months';
 import type { PlanStart } from './plan';
 import type { SetupUse, TaxRules } from './taxes';
@@ -16,6 +17,7 @@ export interface FieldTypes {
   taxes: TaxRules;
   setupUses: SetupUse[];
   planStart: PlanStart;
+  autoInvest: AutoInvest;
 }
 
 /**
@@ -32,7 +34,7 @@ export const KINDS = {
   /** Its taxes are one value, so that a formula never comes without the name it uses. */
   tax_setup: { name: 'text', currency: 'text', taxes: 'taxes' },
   /** Only one, with SETTINGS_ID. */
-  settings: { taxSetups: 'setupUses', start: 'planStart' },
+  settings: { taxSetups: 'setupUses', start: 'planStart', autoInvest: 'autoInvest' },
 } as const satisfies Record<string, Record<string, keyof FieldTypes>>;
 
 /** The same on every device, so that they all edit the same object. */

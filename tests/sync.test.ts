@@ -891,6 +891,19 @@ test('the app and the server accept the same values', () => {
   for (const value of [1, 'x', [], {}, { month: '2027-01' }, { minor: 1 }, { month: '2027-13', minor: 1 }, { month: '2027-01', minor: 1.5 }, { month: '2027-01', minor: '1' }]) {
     expect(both('settings', 'start', value)).toEqual(['start', value, false, false]);
   }
+  const line = { name: 'World', share: 60, yearlyReturn: 0.085 };
+  const auto = (more: object) => ({ currency: 'EUR', monthly: 200_00, day: 5, goal: 100_000_00, until: '2040-02-29', split: [line], ...more });
+  const withLine = (more: object) => auto({ split: [line, { ...line, ...more }] });
+  for (const value of [auto({}), auto({ split: [] }), auto({ monthly: 0, goal: 0, day: 28 }), withLine({ share: 100, yearlyReturn: 0 }), withLine({ yearlyReturn: -0.5 }), withLine({ share: 1, yearlyReturn: 2 })]) {
+    expect(both('settings', 'autoInvest', value)).toEqual(['autoInvest', value, true, true]);
+  }
+  for (const value of [
+    1, 'x', [], {}, ...['currency', 'monthly', 'day', 'goal', 'until', 'split'].flatMap((field) => [undefined, null, 1.5, {}, true].map((wrong) => auto({ [field]: wrong }))),
+    auto({ day: 0 }), auto({ day: 29 }), auto({ monthly: -1 }), auto({ until: '2039-02-29' }), auto({ until: '2039-13-01' }), auto({ until: '2039-02' }), auto({ until: '2039-02-01T00:00' }), auto({ split: [1] }), auto({ split: [null] }),
+    withLine({ name: 1 }), withLine({ share: 0 }), withLine({ share: 101 }), withLine({ share: 1.5 }), withLine({ share: '5' }), withLine({ yearlyReturn: -1 }), withLine({ yearlyReturn: '0.1' }), withLine({ yearlyReturn: null }),
+  ]) {
+    expect(both('settings', 'autoInvest', value)).toEqual(['autoInvest', value, false, false]);
+  }
   for (const value of ['2027-01', '2027-13', '2027', 'all', 202701, {}, []]) expect(both('postponement', 'to', value)).toEqual(['to', value, value === '2027-01', value === '2027-01']);
   for (const value of ['all', 1, 2 ** 53 - 1, 0, -1, 1.5, 2 ** 53, '1', true, {}, []]) {
     const right = value === 'all' || value === 1 || value === 2 ** 53 - 1;
