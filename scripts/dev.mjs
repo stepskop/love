@@ -1,7 +1,7 @@
 // Starts Postgres, the server and the app together. Open http://localhost:8080.
 //
 // To test on a phone in the same Wi-Fi, pass this computer's address: pnpm dev --phone 192.168.1.20
-// The Expo app on the phone can't sign in yet, so it keeps its data on the phone. The browser there can.
+// The app on the phone can then connect to http://192.168.1.20:8080.
 import { join } from 'node:path';
 
 import { DEV_PORT, startPostgres } from './postgres.mjs';

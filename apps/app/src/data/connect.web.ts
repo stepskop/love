@@ -4,6 +4,7 @@ import { getRandomBytes } from 'expo-crypto';
 
 import { readBackup, toBackup } from './backup';
 import type { Connection, Opened, SignIn } from './connection';
+import { connectDesktop } from './desktop';
 import { pickFile, saveFile } from './files.web';
 import { RemoteStore } from './remote';
 import { answer, problemWith, ServerError, timeout } from './request';
@@ -15,11 +16,10 @@ const RESTORED_WITHIN_MS = 5 * 60_000;
 /**
  * The browser reads and saves on the server that the page came from. The session is in a cookie that
  * scripts can't read. `show` gets what to show, now and after every change. Call it once.
- *
- * The desktop app will use the web build too, but must work offline, so it needs a LocalStore here.
- * See "Desktop" in docs/architecture.md.
+ * The desktop app uses the same page, but keeps the data on the computer.
  */
-export function connect(show: (opened: Opened) => void): Connection {
+export async function connect(show: (opened: Opened) => void): Promise<Connection> {
+  if (window.loveDesktop) return connectDesktop(window.loveDesktop, LOOK_EVERY_MS, show);
   const api = createApi(window.location.origin);
   /** Tells the other tabs that someone signed in or out. */
   const tabs = new BroadcastChannel('love-session');
@@ -35,7 +35,7 @@ export function connect(show: (opened: Opened) => void): Connection {
       current = { email, store: new RemoteStore(api, { now: Date.now, randomBytes: getRandomBytes }, () => void open().catch(() => {})) };
     } else current.store.startAgain();
     void current.store.sync();
-    show({ kind: 'ready', ...current });
+    show({ kind: 'ready', whose: email, ...current });
   };
   const ask = async () => {
     try {
@@ -69,6 +69,7 @@ export function connect(show: (opened: Opened) => void): Connection {
   tabs.onmessage = () => void open().catch(() => {});
 
   return {
+    on: 'browser',
     open,
     signIn: (body: SignIn) => enter(async () => answer(await api.POST('/api/v1/session', { body, signal: timeout() }))),
     createAccount: (body: SignIn) => enter(async () => answer(await api.POST('/api/v1/account', { body, signal: timeout() }))),

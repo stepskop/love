@@ -61,15 +61,15 @@ export async function createApp({ store, accounts, web }: Options): Promise<Fast
     api.get('/server', everyone, async (): Promise<Answers['Server']> => ({ name: 'Love', signUp: await accounts.signUpFor() }));
     const start = (signIn: (input: unknown) => Promise<Session & { token: string }>) =>
       async (request: FastifyRequest, reply: FastifyReply): Promise<Answers['NewSession']> => {
-        const { email, token } = await signIn(request.body);
+        const { userId: id, email, token } = await signIn(request.body);
         // The apps keep the token themselves. In a browser no script should ever see it.
-        if ((request.body as Answers['SignIn']).device) return { email, token };
+        if ((request.body as Answers['SignIn']).device) return { id, email, token };
         setCookie(request, reply, token);
-        return { email };
+        return { id, email };
       };
     api.post('/account', everyone, start((input) => accounts.signUp(input)));
     api.post('/session', everyone, start((input) => accounts.signIn(input)));
-    api.get('/session', async ({ session }): Promise<Answers['Session']> => ({ email: session.email }));
+    api.get('/session', async ({ session }): Promise<Answers['Session']> => ({ id: session.userId, email: session.email }));
     api.delete('/session', async (request, reply) => {
       await accounts.signOut(tokenOf(request).token!);
       setCookie(request, reply, undefined);

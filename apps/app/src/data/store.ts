@@ -33,6 +33,8 @@ export type Status =
   | { kind: 'saved' }
   | { kind: 'waiting'; count: number }
   | { kind: 'synced' }
+  /** The server doesn't know any more who this is. The data is safe on this device. */
+  | { kind: 'signedOut' }
   /** The server answered, but not with success. The data is safe on this device. */
   | { kind: 'failed'; message: string }
   /** Only in the browser: everything is on the server. */

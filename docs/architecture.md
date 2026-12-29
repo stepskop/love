@@ -178,6 +178,9 @@ seq         given by the server, always increasing for the account
 - Run one copy of the server. Two copies of the same version would work, but two different versions would build the objects differently.
 - **Self-hosting is `docker compose up -d`**, which starts the server and Postgres. Backing up is one `pg_dump` command. Both are in `README.md`.
 - **A backup file is the list of changes** as JSON (`love-backup-….json`), so it needs no format of its own. Restoring adds the changes that are missing, and then saves new ones for everything that is different. So nothing is lost from the history, and other devices get it by a normal sync.
+- **Connecting a device** fetches everything first, asks, and then changes the device in one transaction. "Use this device's data" is a restore: it saves new changes on top of the server's, so the server never deletes anything.
+- A device remembers the account it synced with last. If it connects to that one again, it goes on where it stopped. For any other, every change counts as new.
+- When the server signs a device out, it keeps working and says so in Settings.
 - A value that is `null` was taken away. Only restoring makes one.
 - For development and tests, pnpm installs a real Postgres (`embedded-postgres`), so Docker isn't needed.
 - The web app and server share one address, so the browser has no cross-site problems.

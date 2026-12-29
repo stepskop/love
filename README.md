@@ -72,6 +72,6 @@ Without Docker, run `node dist/server.cjs` after `pnpm run build`, with these en
 
 1. Install Expo Go on the phone, and connect it to the same Wi-Fi as the computer.
 2. Run `pnpm dev --phone 192.168.1.20` with your computer's address. `ipconfig` shows it on Windows.
-3. Scan the code in the terminal. The app can't sign in yet, so it keeps its data on the phone. To see the web app instead, with the same data as on the computer, open `http://192.168.1.20:8080` in the phone's browser, and reload it after changes.
+3. Scan the code in the terminal. To sync it with the computer, choose "On this device and a server" and enter `http://192.168.1.20:8080`. To see the web app instead, open `http://192.168.1.20:8080` in the phone's browser, and reload it after changes.
 
 Everyone in that network can reach the server while this runs, so create your account first.

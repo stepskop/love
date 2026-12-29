@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { readAppearance, saveAppearance } from '../data/appearance';
 import { StoreProvider } from '../data/StoreProvider';
+import { StartPage } from '../features/account/ConnectFlow';
 import { SignInPage, SignInWindow } from '../features/account/SignIn';
 import { FormsProvider } from '../features/items/FormsProvider';
 import { MoreMenu } from '../features/navigation/MoreMenu';
@@ -33,9 +34,11 @@ function Inside() {
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <StoreProvider
         waiting={(error, tryAgain) => <Waiting error={error} tryAgain={tryAgain} />}
-        signIn={({ signUp, before }, connection) =>
-          before ? <SignInWindow signUp={signUp} email={before.email} connection={connection} /> : <SignInPage signUp={signUp} connection={connection} />
-        }
+        ask={(opened, connection) => {
+          if (connection.on === 'device') return <StartPage connection={connection} />;
+          if (opened.kind !== 'signIn') return null;
+          return opened.before ? <SignInWindow email={opened.before.email} connection={connection} /> : <SignInPage signUp={opened.signUp} connection={connection} />;
+        }}
       >
         <FormsProvider>
           <NavigationProvider>

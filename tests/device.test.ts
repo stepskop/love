@@ -1,0 +1,268 @@
+// A phone that connects to a server: signing in, the first sync, disconnecting and restoring a backup.
+import { randomBytes } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+
+import { createApi } from '@love/api-client';
+import { SETTINGS_ID, uuidv7, type Edit } from '@love/core';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+
+import type { Opened } from '../apps/app/src/data/connection';
+import { DeviceData } from '../apps/app/src/data/device';
+import { LocalStore } from '../apps/app/src/data/local';
+import { RemoteStore } from '../apps/app/src/data/remote';
+import { ACCOUNT, TestServer } from './server';
+
+const random = (count: number) => new Uint8Array(randomBytes(count));
+const newId = () => uuidv7(Date.now(), random(10));
+const clock = { now: Date.now, randomBytes: random };
+const expense = (name: string, id = newId()): Edit => ({ kind: 'spending_item', id, fields: { name } });
+
+class Phone {
+  shown: Opened | undefined;
+  token: string | null = null;
+  saved: { name: string; text: string } | undefined;
+  picked: string | undefined;
+  offline = false;
+  data!: DeviceData;
+  readonly #db = new DatabaseSync(':memory:');
+
+  static async start(): Promise<Phone> {
+    const phone = new Phone();
+    await phone.restart();
+    return phone;
+  }
+
+  async restart() {
+    const db = this.#db;
+    const local = await LocalStore.open(
+      {
+        exec: async (source) => db.exec(source),
+        run: async (source, values) => void db.prepare(source).run(...values),
+        all: async <Row>(source: string, values: (string | number | null)[]) => db.prepare(source).all(...values) as Row[],
+      },
+      clock,
+    );
+    this.data = new DeviceData(
+      {
+        local,
+        now: Date.now,
+        secret: { read: async () => this.token, write: async (token) => void (this.token = token), remove: async () => void (this.token = null) },
+        files: { save: async (name, text) => void (this.saved = { name, text }), pick: async () => this.picked },
+        send: async (request) => {
+          if (this.offline) throw new TypeError('fetch failed');
+          return fetch(request);
+        },
+      },
+      (opened) => (this.shown = opened),
+    );
+    await this.data.open();
+  }
+
+  get store() {
+    if (this.shown?.kind !== 'ready') throw new Error(`The phone shows ${this.shown?.kind}`);
+    return this.shown.store;
+  }
+
+  async names() {
+    return (await this.store.list('spending_item')).map(({ name }) => name).sort();
+  }
+
+  async sync() {
+    await this.store.sync();
+    await this.store.sync();
+  }
+
+  connect(create = false, server = home.url) {
+    return this.data.connect(server, ACCOUNT, create);
+  }
+}
+
+let home: TestServer;
+beforeEach(async () => {
+  home = await TestServer.start();
+});
+afterEach(() => home.remove());
+
+/** What a browser shows. */
+const browser = (server = home) =>
+  new RemoteStore(
+    createApi(server.url, (request) => {
+      request.headers.set('Authorization', server.signedIn.Authorization);
+      return fetch(request);
+    }),
+    clock,
+  );
+const onServer = async () => (await browser().list('spending_item')).map(({ name }) => name).sort();
+
+test('the first start asks where the data should be, and only once', async () => {
+  const phone = await Phone.start();
+  expect(phone.shown).toEqual({ kind: 'start' });
+  await phone.data.startHere();
+  await phone.store.save([expense('Rent')]);
+  expect(await phone.store.status()).toEqual({ kind: 'saved' });
+  await phone.restart();
+  expect(await phone.names()).toEqual(['Rent']);
+});
+
+test('creates the first account on a new server', async () => {
+  const empty = await TestServer.start({ account: false });
+  try {
+    const phone = await Phone.start();
+    expect(await phone.data.find(empty.url)).toBe('first');
+    expect(await phone.connect(true, empty.url)).toBeUndefined();
+    expect(phone.shown).toMatchObject({ kind: 'ready', email: ACCOUNT.email, server: empty.url });
+    expect(await phone.data.find(empty.url)).toBe('nobody');
+  } finally {
+    await empty.remove();
+  }
+});
+
+test('says what is wrong with an address or a password, and changes nothing', async () => {
+  const phone = await Phone.start();
+  await expect(phone.data.find('http://localhost:1')).rejects.toThrow('doesn’t answer');
+  await expect(phone.data.find(`${home.url}/nothing`)).rejects.toThrow('no Love server');
+  await expect(phone.data.connect(home.url, { ...ACCOUNT, password: 'wrong' }, false)).rejects.toThrow('The email or the password is wrong.');
+  expect(phone.shown).toEqual({ kind: 'start' });
+  expect(phone.token).toBeNull();
+});
+
+test('with data on one side only, nothing is asked', async () => {
+  const phone = await Phone.start();
+  await phone.data.startHere();
+  await phone.store.save([expense('Rent')]);
+  expect(await phone.connect()).toBeUndefined();
+  await phone.sync();
+  expect(await onServer()).toEqual(['Rent']);
+
+  const second = await Phone.start();
+  expect(await second.connect()).toBeUndefined();
+  expect(await second.names()).toEqual(['Rent']);
+  await second.sync();
+  expect(await second.store.status()).toEqual({ kind: 'synced' });
+});
+
+describe('when both places have data', () => {
+  const shared = newId();
+  /** The same item has a newer name on the phone. */
+  async function both() {
+    await browser().save([expense('Old name', shared), expense('Server'), { kind: 'settings', id: SETTINGS_ID, fields: { start: { month: '2027-01', minor: 5 } } }]);
+    const phone = await Phone.start();
+    await phone.data.startHere();
+    await phone.store.save([expense('New name', shared), expense('Phone')]);
+    const other = await Phone.start(); // Already syncs.
+    await other.connect();
+    const question = await phone.connect();
+    expect(question!.server).toBeLessThanOrEqual(question!.device);
+    expect(await phone.names()).toEqual(['New name', 'Phone']); // Nothing happened yet.
+    return { phone, other };
+  }
+
+  test.each([
+    ['combine', ['New name', 'Phone', 'Server'], 5],
+    ['server', ['Old name', 'Server'], 5],
+    ['device', ['New name', 'Phone'], undefined],
+  ] as const)('%s', async (how, expected, start) => {
+    const { phone, other } = await both();
+    await phone.data.choose(how);
+    await phone.sync();
+    await other.sync();
+    expect(await phone.names()).toEqual(expected);
+    expect(await onServer()).toEqual(expected);
+    expect(await other.names()).toEqual(expected);
+    for (const store of [phone.store, other.store, browser()]) {
+      expect((await store.list('settings'))[0]?.start?.minor).toBe(start);
+    }
+    // The backup from before brings the phone's data back, everywhere.
+    await (await phone.data.savedBackup())!.restore();
+    await phone.sync();
+    await other.sync();
+    expect(await phone.names()).toEqual(['New name', 'Phone']);
+    expect(await onServer()).toEqual(['New name', 'Phone']);
+    expect(await other.names()).toEqual(['New name', 'Phone']);
+  });
+
+  test('going back signs out again', async () => {
+    const { phone } = await both();
+    const sessions = async () => (await home.query('SELECT 1 FROM sessions')).length;
+    const before = await sessions();
+    phone.data.cancel();
+    await expect.poll(sessions).toBe(before - 1);
+    await expect(phone.data.choose('combine')).rejects.toThrow('Sign in again');
+    expect(phone.shown).toMatchObject({ kind: 'ready', server: undefined });
+  });
+});
+
+test('after disconnecting everything stays, and connecting again asks nothing', async () => {
+  const phone = await Phone.start();
+  await phone.connect();
+  await phone.store.save([expense('Rent')]);
+  await phone.sync();
+  await phone.data.disconnect();
+  expect(phone.token).toBeNull();
+  expect(phone.shown).toMatchObject({ kind: 'ready', server: undefined });
+  await phone.store.save([expense('Offline')]);
+  await browser().save([expense('Meanwhile')]);
+  expect(await phone.names()).toEqual(['Offline', 'Rent']);
+  await expect.poll(async () => (await home.query('SELECT 1 FROM sessions')).length).toBe(1); // Only the browser of the test.
+
+  expect(await phone.connect()).toBeUndefined();
+  await phone.sync();
+  expect(await phone.names()).toEqual(['Meanwhile', 'Offline', 'Rent']);
+  expect(await onServer()).toEqual(['Meanwhile', 'Offline', 'Rent']);
+});
+
+test('disconnecting works without a connection', async () => {
+  const phone = await Phone.start();
+  await phone.connect();
+  phone.offline = true;
+  await phone.data.disconnect();
+  expect(phone.shown).toMatchObject({ kind: 'ready', server: undefined });
+});
+
+test('moving to another server takes everything there', async () => {
+  const other = await TestServer.start();
+  try {
+    const phone = await Phone.start();
+    await phone.connect();
+    await phone.store.save([expense('Rent')]);
+    await phone.sync();
+    expect(await phone.connect(false, other.url)).toBeUndefined();
+    await phone.sync();
+    expect((await browser(other).list('spending_item')).map(({ name }) => name)).toEqual(['Rent']);
+  } finally {
+    await other.remove();
+  }
+});
+
+test('when the server signs the phone out, it says so, keeps working, and goes on after signing in', async () => {
+  const phone = await Phone.start();
+  await phone.connect();
+  await home.query('DELETE FROM sessions WHERE token_hash <> $1', [await import('node:crypto').then(({ createHash }) => createHash('sha256').update(home.token).digest())]);
+  await phone.store.save([expense('Rent')]);
+  await phone.sync();
+  expect(await phone.store.status()).toEqual({ kind: 'signedOut' });
+  await phone.restart();
+  await phone.sync();
+  expect(await phone.store.status()).toEqual({ kind: 'signedOut' });
+  expect(await phone.connect()).toBeUndefined();
+  await phone.sync();
+  expect(await phone.store.status()).toEqual({ kind: 'synced' });
+  expect(await onServer()).toEqual(['Rent']);
+});
+
+test('a backup file moves everything to a phone without a server', async () => {
+  const phone = await Phone.start();
+  await phone.data.startHere();
+  await phone.store.save([expense('Rent')]);
+  await phone.data.saveBackup();
+  expect(phone.saved!.name).toMatch(/^love-backup-/);
+  const second = await Phone.start();
+  await second.data.startHere();
+  await second.store.save([expense('Replaced')]);
+  expect(await second.data.pickBackup()).toBeUndefined();
+  second.picked = 'something else';
+  await expect(second.data.pickBackup()).rejects.toThrow('isn’t a backup of Love');
+  second.picked = phone.saved!.text;
+  await (await second.data.pickBackup())!.restore();
+  expect(await second.names()).toEqual(['Rent']);
+});

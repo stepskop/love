@@ -1,19 +1,21 @@
 import { getRandomBytes } from 'expo-crypto';
+import { File, Paths } from 'expo-file-system';
+import { deleteItemAsync, getItemAsync, setItemAsync } from 'expo-secure-store';
+import { shareAsync } from 'expo-sharing';
 import { openDatabaseAsync } from 'expo-sqlite';
+import { AppState } from 'react-native';
 
 import type { Connection, Opened } from './connection';
+import { DeviceData } from './device';
 import { LocalStore } from './local';
-import type { Store } from './store';
 
-/** Phones keep their data in SQLite. Choosing a server and signing in come next, see step 2.4 in docs/next-steps.md. Call it once. */
-export function connect(show: (opened: Opened) => void): Connection {
-  const notYet = () => Promise.reject(new Error('This doesn’t work on the phone yet.'));
-  return { open: async () => show({ kind: 'ready', store: await openStore() }), signIn: notYet, createAccount: notYet, signOut: notYet, saveBackup: notYet, pickBackup: notYet };
-}
+const SYNC_EVERY_MS = 10_000;
+const TOKEN = 'love-session';
 
-async function openStore(): Promise<Store> {
+/** Phones keep their data in SQLite. `show` gets what to show, now and after every change. Call it once. */
+export async function connect(show: (opened: Opened) => void): Promise<Connection> {
   const db = await openDatabaseAsync('love.db');
-  return LocalStore.open(
+  const local = await LocalStore.open(
     {
       exec: (source) => db.execAsync(source),
       run: async (source, values) => void (await db.runAsync(source, values)),
@@ -21,4 +23,29 @@ async function openStore(): Promise<Store> {
     },
     { now: Date.now, randomBytes: getRandomBytes },
   );
+  const secret = { read: () => getItemAsync(TOKEN), write: (token: string) => setItemAsync(TOKEN, token), remove: () => deleteItemAsync(TOKEN) };
+  const device = new DeviceData({ local, now: Date.now, secret, files: { save, pick } }, show);
+  const look = () => {
+    if (AppState.currentState === 'active') device.look();
+  };
+  setInterval(look, SYNC_EVERY_MS);
+  AppState.addEventListener('change', look);
+  return device;
+}
+
+/** Opens the phone's own sheet, where the person chooses a place for the file. */
+async function save(name: string, text: string) {
+  const file = new File(Paths.cache, name);
+  file.create({ overwrite: true });
+  try {
+    file.write(text);
+    await shareAsync(file.uri, { dialogTitle: name });
+  } finally {
+    file.delete();
+  }
+}
+
+async function pick(): Promise<string | undefined> {
+  const { canceled, result } = await File.pickFileAsync();
+  return canceled ? undefined : result.text();
 }

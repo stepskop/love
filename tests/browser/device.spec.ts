@@ -1,0 +1,119 @@
+// The screens for phones and the desktop app: where the data is, connecting to a server, and backups.
+import type { Page } from '@playwright/test';
+
+import type {} from '../../apps/app/src/data/desktop';
+import { ACCOUNT } from '../server';
+import { asDevice } from './desktop';
+import { addStream, click, expect, fill, sampleYear, seed, status, test } from './fixtures';
+
+const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+const go = (page: Page, name: string) => page.getByRole('link', { name }).click();
+const start = async (page: Page, choice: RegExp) => page.getByRole('button', { name: choice }).click();
+const year = new Date().getFullYear() + 1;
+
+test('starts without a server, connects later and combines both', async ({ tab: page, server, newBrowser }) => {
+  await seed(server, sampleYear(year));
+  await asDevice(page);
+  await page.goto(server.url);
+  await expect(title(page, 'Where should your data live?')).toBeVisible();
+  await start(page, /^Only on this device/);
+  await go(page, 'Incomes');
+  await addStream(page, 'From the phone');
+  await go(page, 'Settings');
+  await expect(status(page)).toHaveText('Only on this device');
+
+  await click(page, 'Connect to a server');
+  const address = page.getByLabel('Server address');
+  await expect(address).toBeFocused();
+  await address.fill('http://love.example.com');
+  await expect(page.getByRole('alert')).toContainText('Start with https://');
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+  await address.fill(server.url);
+  await expect(page.getByText('Works at home only.')).toBeVisible();
+  await fill(page, { Email: ACCOUNT.email, Password: 'wrong' });
+  await click(page, 'Sign in');
+  await expect(page.getByRole('alert')).toHaveText('The email or the password is wrong.');
+  await fill(page, { Password: ACCOUNT.password });
+  await click(page, 'Sign in');
+
+  await expect(title(page, 'Both places already have data')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Combine both' })).toBeChecked();
+  await expect(page.getByText('This device was last changed today.')).toBeVisible();
+  await click(page, 'Continue');
+  await expect(status(page)).toHaveText('Synced');
+  await expect(page.getByText(ACCOUNT.email)).toBeVisible();
+  await expect(page.getByText('From before you connected today')).toBeVisible();
+  await go(page, 'Incomes');
+  await expect(page.getByRole('heading', { name: 'From the phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Northwind' })).toBeVisible();
+
+  const other = await (await newBrowser()).newPage();
+  await other.goto(`${server.url}/income`);
+  await expect(other.getByRole('heading', { name: 'From the phone' })).toBeVisible();
+
+  // The backup from before is only what the phone had.
+  await go(page, 'Settings');
+  await click(page, 'Restore the backup from before you connected');
+  const question = page.getByRole('dialog', { name: 'Replace everything with this backup?' });
+  await expect(question).toContainText('on the server and your other devices too');
+  await question.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('The backup is restored.')).toBeVisible();
+  await go(page, 'Incomes');
+  await expect(page.getByRole('heading', { name: 'From the phone' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Northwind' })).toHaveCount(0);
+});
+
+test('starts with a server, keeps working when it is signed out, and disconnects', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  await asDevice(page);
+  await page.goto(`${server.url}/settings`);
+  await start(page, /^On this device and a server/);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await start(page, /^On this device and a server/);
+  await fill(page, { 'Server address': server.url, Email: ACCOUNT.email, Password: ACCOUNT.password });
+  await page.getByText('Works at home only.').waitFor();
+  await page.getByLabel('Password').press('Enter');
+  await expect(status(page)).toHaveText('Synced');
+
+  await server.query('DELETE FROM sessions');
+  await click(page, 'Sync now');
+  await expect(status(page)).toContainText('Sign in again to sync it.');
+  await go(page, 'Incomes');
+  await addStream(page, 'While signed out');
+  await go(page, 'Settings');
+  await click(page, 'Sign in again');
+  await expect(page.getByLabel('Server address')).toHaveValue(server.url);
+  await fill(page, { Password: ACCOUNT.password });
+  await click(page, 'Sign in');
+  await expect(status(page)).toHaveText('Synced');
+
+  await click(page, 'Disconnect');
+  const question = page.getByRole('dialog', { name: 'Stop syncing on this device?' });
+  await question.getByRole('button', { name: 'Stop syncing' }).click();
+  await expect(status(page)).toHaveText('Only on this device');
+  await page.reload();
+  await expect(status(page)).toHaveText('Only on this device');
+  await go(page, 'Incomes');
+  await expect(page.getByRole('heading', { name: 'While signed out' })).toBeVisible();
+});
+
+test('a device saves its backup as a file and restores it', async ({ tab: page, server }) => {
+  const device = await asDevice(page);
+  await page.goto(server.url);
+  await start(page, /^Only on this device/);
+  await go(page, 'Incomes');
+  await addStream(page, 'Kept');
+  await go(page, 'Settings');
+  await click(page, 'Save a backup');
+  await expect.poll(() => device.saved.length).toBe(1);
+  await go(page, 'Incomes');
+  await addStream(page, 'Added later');
+  device.pick(device.saved[0]!.text);
+  await go(page, 'Settings');
+  await click(page, 'Restore');
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('The backup is restored.')).toBeVisible();
+  await go(page, 'Incomes');
+  await expect(page.getByRole('heading', { name: 'Kept' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Added later' })).toHaveCount(0);
+});

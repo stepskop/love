@@ -30,7 +30,7 @@ describe('creating an account', () => {
   test('the first person can, and nobody after', async () => {
     expect(await about()).toEqual({ name: 'Love', signUp: 'first' });
     const made = await server.post('/account', { email: ' Me@Example.com ', password: ACCOUNT.password });
-    expect(await made.json()).toEqual({ email: ACCOUNT.email }); // No token, because no script in a browser should see it.
+    expect(await made.json()).toEqual({ id: expect.any(String), email: ACCOUNT.email }); // No token, because no script in a browser should see it.
     expect(made.headers.get('set-cookie')).toMatch(/^love_session=[\w-]{43}; Path=\/api; Max-Age=7776000; HttpOnly; SameSite=Strict$/);
     expect(await about()).toEqual({ name: 'Love', signUp: 'nobody' });
     const refused = await server.post('/account', OTHER);
@@ -92,7 +92,7 @@ describe('signing in', () => {
 
   test('works with a cookie in a browser and with a token in the apps', async () => {
     const browser = await server.post('/session', ACCOUNT);
-    expect(await (await get('/session', { Cookie: `other=1; ${cookieOf(browser)}` })).json()).toEqual({ email: ACCOUNT.email });
+    expect(await (await get('/session', { Cookie: `other=1; ${cookieOf(browser)}` })).json()).toMatchObject({ email: ACCOUNT.email });
     const device = await server.post('/session', { ...ACCOUNT, device: true });
     expect(device.headers.get('set-cookie')).toBeNull();
     expect((await get('/session', await bearer(device))).status).toBe(200);

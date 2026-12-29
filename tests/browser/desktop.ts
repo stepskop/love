@@ -1,0 +1,28 @@
+import { DatabaseSync } from 'node:sqlite';
+
+import type { Page } from '@playwright/test';
+
+type Values = (string | number | null)[];
+
+/** Gives the page what the desktop app will give it, so that it keeps its data itself, as on a phone. */
+export async function asDevice(page: Page) {
+  const db = new DatabaseSync(':memory:');
+  let token: string | null = null;
+  const saved: { name: string; text: string }[] = [];
+  let picked: string | undefined;
+  await page.exposeFunction('nodeExec', (source: string) => db.exec(source));
+  await page.exposeFunction('nodeRun', (source: string, values: Values) => void db.prepare(source).run(...values));
+  await page.exposeFunction('nodeAll', (source: string, values: Values) => db.prepare(source).all(...values));
+  await page.exposeFunction('nodeToken', (value?: string | null) => (value === undefined ? token : void (token = value)));
+  await page.exposeFunction('nodeSave', (name: string, text: string) => void saved.push({ name, text }));
+  await page.exposeFunction('nodePick', () => picked);
+  await page.addInitScript(() => {
+    const node = window as unknown as Record<string, (...values: unknown[]) => Promise<never>>;
+    window.loveDesktop = {
+      sql: { exec: (source) => node.nodeExec!(source), run: (source, values) => node.nodeRun!(source, values), all: (source, values) => node.nodeAll!(source, values) },
+      secret: { read: () => node.nodeToken!(), write: (token) => node.nodeToken!(token), remove: () => node.nodeToken!(null) },
+      files: { save: (name, text) => node.nodeSave!(name, text), pick: () => node.nodePick!() },
+    };
+  });
+  return { saved, pick: (text: string) => (picked = text) };
+}

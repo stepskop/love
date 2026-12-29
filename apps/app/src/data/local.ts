@@ -1,6 +1,7 @@
 import type { AcceptedChange, Change, StoredChange } from '@love/api-client';
 import {
   changedFields,
+  changesBackTo,
   DELETED,
   kinds,
   makeChanges,
@@ -16,6 +17,23 @@ import { MIGRATIONS } from './migrations';
 import type { Sql, SqlValue } from './sql';
 import type { Status, Store } from './store';
 import { NEWEST_FIRST, readFields, rebuild, refresh, TABLES, validChange } from './tables';
+
+/** The account that this device syncs with. */
+export interface Account {
+  server: string;
+  /** The id of the user on that server. */
+  id: string;
+  email: string;
+}
+
+/** What to do when the device and the server both have data. */
+export type FirstSync = 'combine' | 'server' | 'device';
+
+/** Saved before the data of a server came in, in case that wasn't what the person wanted. */
+export interface SavedBackup {
+  savedAt: number;
+  changes: Change[];
+}
 
 export interface Device {
   now: () => number;
@@ -122,6 +140,96 @@ export class LocalStore implements Store {
 
   async status(): Promise<Status> {
     return { kind: 'saved' };
+  }
+
+  // The next part is for backups, and for connecting to a server.
+
+  /** Every change, in the order it was saved. */
+  all(): Promise<Change[]> {
+    return this.#alone(() => this.#all());
+  }
+
+  /**
+   * Makes everything as it was in the backup. What happened since then stays in the history, and the
+   * way back is saved as new changes, so that it also reaches the other devices.
+   */
+  async restore(backup: Change[]): Promise<void> {
+    await this.#transaction(async () => {
+      const rows = JSON.stringify(backup.map((change) => ({ ...change, seq: undefined })));
+      await this.sql.run(`${INSERT} ON CONFLICT (id) DO NOTHING`, [rows]);
+      await this.#backTo(backup);
+    });
+    this.#changed();
+  }
+
+  /** Whether the person chose where the data should be, or began before there was a choice. */
+  async hasStarted(): Promise<boolean> {
+    return this.#alone(async () => (await this.#read('started')) !== undefined || (await this.sql.all('SELECT 1 FROM changes LIMIT 1', [])).length > 0);
+  }
+
+  setStarted(): Promise<void> {
+    return this.#alone(() => this.#write('started', 'yes'));
+  }
+
+  account(): Promise<Account | undefined> {
+    return this.#alone(async () => JSON.parse((await this.#read('account')) ?? 'null') ?? undefined);
+  }
+
+  /** The account whose changes are here. It stays after disconnecting, so that connecting again asks nothing. */
+  lastAccount(): Promise<Account | undefined> {
+    return this.#alone(async () => JSON.parse((await this.#read('last_account')) ?? 'null') ?? undefined);
+  }
+
+  savedBackup(): Promise<SavedBackup | undefined> {
+    return this.#alone(async () => JSON.parse((await this.#read('saved_backup')) ?? 'null') ?? undefined);
+  }
+
+  /**
+   * Connects to an account. Without `first` it is the one that this device synced with before, and
+   * syncing goes on. Otherwise `first.changes` is everything that the server has.
+   */
+  async connect(account: Account, first?: { how: FirstSync; changes: StoredChange[] }): Promise<void> {
+    await this.#transaction(async () => {
+      if (first) {
+        const mine = await this.#all();
+        if (mine.length > 0) await this.#write('saved_backup', JSON.stringify({ savedAt: this.device.now(), changes: mine } satisfies SavedBackup));
+        if (first.how === 'server') await this.sql.exec('DELETE FROM changes');
+        // The numbers are from another server, so for this one everything is new.
+        else await this.sql.exec('UPDATE changes SET seq = NULL');
+        await this.sql.run(`${INSERT} ON CONFLICT (id) DO UPDATE SET seq = excluded.seq, edited_at = excluded.edited_at`, [JSON.stringify(first.changes)]);
+        await this.#write('last_seq', String(first.changes.at(-1)?.seq ?? 0));
+        if (first.how === 'device') await this.#backTo(mine);
+        else await this.#refreshAll();
+      }
+      await this.#write('account', JSON.stringify(account));
+      await this.#write('last_account', JSON.stringify(account));
+      await this.#write('started', 'yes');
+    });
+    this.#changed();
+  }
+
+  /** Everything stays here and on the server. */
+  disconnect(): Promise<void> {
+    return this.#alone(() => this.sql.run(`DELETE FROM meta WHERE name = 'account'`, []));
+  }
+
+  async #backTo(backup: Change[]): Promise<void> {
+    const { now, randomBytes } = this.device;
+    const edits = changesBackTo(backup, await this.#all(), { deviceId: this.deviceId, now: now(), randomBytes });
+    await this.sql.run(INSERT, [JSON.stringify(edits.flat())]);
+    await this.#refreshAll();
+  }
+
+  async #refreshAll(): Promise<void> {
+    for (const kind of kinds) {
+      await this.sql.exec(`DELETE FROM ${kind}`);
+      await this.sql.exec(refresh(kind, 'all'));
+    }
+  }
+
+  async #all(): Promise<Change[]> {
+    const rows = await this.sql.all<Omit<Change, 'value'> & { value: string }>(`SELECT ${COLUMNS} FROM changes ORDER BY rowid`, []);
+    return rows.map((row) => ({ ...row, value: JSON.parse(row.value) as unknown }));
   }
 
   // The rest is for SyncedStore.
