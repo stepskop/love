@@ -171,6 +171,7 @@ test('deletes only the copy of a device that syncs, and warns about what wasn’
   await page.unroute('**/api/v1/changes*');
   await question.getByRole('button', { name: 'Sync now' }).click();
   await expect(question.getByRole('status')).toHaveCount(0);
+  await page.waitForTimeout(1_000); // Until it no longer counts as the second click.
   await question.getByRole('button', { name: 'Delete from this device' }).click();
   await expect(page.getByText('Your server still has it.')).toBeVisible();
 
