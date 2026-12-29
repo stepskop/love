@@ -2,7 +2,7 @@ import type { Holding } from '@love/connections';
 import type { AutoInvest } from '@love/core';
 import { expect, test } from 'vitest';
 
-import { addLine, inWhole, partsOf, percentOf, roundedUp, slicesOf, toAutoInvest, toAutoInvestDraft } from './investments';
+import { addLine, inWhole, partsOf, percentOf, roundedUp, slicesOf, toAutoInvest, toAutoInvestDraft, worthIn } from './investments';
 
 const holding = (name: string, value: number): Holding => ({ id: name, ticker: name, name, value, cost: value, gain: 0 });
 
@@ -52,6 +52,7 @@ test('says what is wrong', () => {
 test('new instruments and rounding', () => {
   expect(addLine(typed.split).at(-1)!.share).toBe('');
   expect(addLine(typed.split.slice(0, 1)).at(-1)!.share).toBe('25');
+  expect(addLine([{ name: '', share: '', yearlyReturn: '' }], { name: 'World', symbol: 'WRLD.DE' })).toHaveLength(1);
   expect(toAutoInvestDraft(undefined, { holdings: [holding('A', 4), holding('B', 3), holding('C', 2), holding('D', 1)] }, '2027-01', DAY).split.map(({ name }) => name)).toEqual(['A', 'B', 'C']);
   expect([roundedUp(101_00, 'EUR').minor, roundedUp(101_00, 'CZK').minor]).toEqual([110_00, 200_00]);
 });
@@ -60,4 +61,22 @@ test('a new plan starts now, and an older one without a first month at the start
   const first = (plan: AutoInvest | undefined, today: string) => toAutoInvestDraft(plan, { holdings: [] }, '2027-01', today).from;
   const { from: _, ...older } = toAutoInvest(typed, 'EUR', DAY).plan!;
   expect([first(undefined, DAY), first(undefined, '2027-04-02'), first(older, '2027-04-02'), first({ ...older, from: '2027-03' }, '2027-04-02')]).toEqual(['2027-01', '2027-04', '2027-01', '2027-03']);
+});
+
+test('without Trading 212, what is invested already is typed in', () => {
+  const draft = toAutoInvestDraft(undefined, undefined, '2027-01', DAY);
+  expect(draft).toMatchObject({ invested: '', split: [{ name: '' }] });
+  expect(toAutoInvestDraft(undefined, { holdings: [] }, '2027-01', DAY).invested).toBeUndefined();
+  const save = (invested?: string) => toAutoInvest({ ...typed, invested }, 'CZK', DAY);
+  expect([save('50 000').plan!.invested, save('').plan!.invested, save().plan!.invested]).toEqual([{ minor: 50_000_00, on: DAY }, { minor: 0, on: DAY }, undefined]);
+  expect([save('-1').problems.invested, save('x').problems.invested]).toEqual([expect.any(String), expect.any(String)]);
+  // The next form has the estimate for that day: with one payment of 200 Kč, before growth.
+  const later = toAutoInvestDraft({ ...save('50 000').plan!, from: '2027-01', split: [{ name: 'World', share: 100, yearlyReturn: 0 }] }, undefined, '2027-01', '2027-01-06');
+  expect(later.invested!.replace(/\s/g, '')).toBe('50200');
+});
+
+test('a plan in Kč can start from a portfolio in another currency, with a rate', () => {
+  const portfolio = { value: 100_00, currency: 'EUR' };
+  const rate = { currency: 'EUR', perUnit: 24.5, on: DAY };
+  expect([worthIn(portfolio, 'EUR'), worthIn(portfolio, 'CZK'), worthIn({ ...portfolio, rate }, 'CZK'), worthIn({ ...portfolio, rate }, 'USD')]).toEqual([100_00, undefined, 2_450_00, undefined]);
 });

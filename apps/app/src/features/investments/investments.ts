@@ -1,9 +1,9 @@
 import { symbolOf, type Holding, type Portfolio } from '@love/connections';
-import { formatAmount, isDate, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Month, type PlanStart, type Projection } from '@love/core';
+import { formatAmount, investedToday, isDate, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Month, type PlanStart, type Projection } from '@love/core';
 
 import type { Store } from '../../data/store';
 import type { ColorName } from '../../ui/colors';
-import { monthName, nameOf } from '../items/items';
+import { CURRENCY, monthName, nameOf } from '../items/items';
 import { returnText } from './returns';
 
 /** Shown without cents, which don't matter in a portfolio. */
@@ -16,6 +16,12 @@ export function percentOf(part: number, whole: number): string | undefined {
   if (whole <= 0) return undefined;
   const percent = Math.abs((part / whole) * 100).toFixed(1);
   return `${part < 0 && percent !== '0.0' ? '−' : ''}${percent}%`;
+}
+
+/** What a portfolio is worth in the currency of a plan. Undefined without a rate for it. */
+export function worthIn({ value, currency, rate }: Pick<Portfolio, 'value' | 'currency' | 'rate'>, wanted: string): number | undefined {
+  if (currency === wanted) return value;
+  return rate?.currency === currency && wanted === CURRENCY ? roundHalfAway(value * rate.perUnit) : undefined;
 }
 
 /** A projection isn't exact, so it is shown in thousands. */
@@ -68,6 +74,8 @@ const numberText = (rate: number) => (rate * 100).toFixed(1).replace('-', '−')
 
 /** What is typed in the form. Text stays text until it is saved. */
 export interface AutoInvestDraft {
+  /** What is invested today. Missing when it comes from Trading 212. */
+  invested?: string;
   monthly: string;
   day: string;
   /** The first month. */
@@ -87,6 +95,7 @@ export interface AutoInvestDraft {
 }
 
 export interface AutoInvestProblems {
+  invested?: string;
   monthly?: string;
   day?: string;
   from?: string;
@@ -108,17 +117,20 @@ const LATEST_YEARS = 60;
 
 /**
  * A new one starts now, with the names of the largest holdings. How they are split has to be typed in,
- * because Trading 212 doesn't say. `first` is the first month that free money is counted from, which is
+ * because Trading 212 doesn't say. Without a portfolio, what is invested already is typed in too. `first` is the first month that free money is counted from, which is
  * also what an older plan without a first month starts from.
  */
-export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pick<Portfolio, 'holdings'>, first: Month, today: IsoDate): AutoInvestDraft {
+export function toAutoInvestDraft(plan: AutoInvest | undefined, portfolio: Pick<Portfolio, 'holdings'> | undefined, first: Month, today: IsoDate): AutoInvestDraft {
+  const holdings = portfolio?.holdings ?? [];
   if (!plan) {
     const names = holdings.slice(0, SUGGESTED).map(({ id, name }) => ({ ...EMPTY_LINE, name, ...withSymbol(symbolOf(id)) }));
     const now = today.slice(0, 7);
-    return { monthly: '', day: '', from: now > first ? now : first, goal: '', until: '', split: names.length > 0 ? names : [EMPTY_LINE] };
+    return { ...(!portfolio && { invested: '' }), monthly: '', day: '', from: now > first ? now : first, goal: '', until: '', split: names.length > 0 ? names : [EMPTY_LINE] };
   }
   const { currency, monthly, day, from = first, goal, until, split } = plan;
+  const already = inWhole(investedToday(plan, today), currency);
   return {
+    ...(!portfolio && { invested: already.minor === 0 ? '' : formatAmount(already) }),
     monthly: formatAmount({ minor: monthly, currency }),
     day: String(day),
     from,
@@ -134,10 +146,11 @@ export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pi
 
 const withSymbol = (symbol: string | undefined) => (symbol === undefined ? {} : { symbol });
 
-/** One more instrument, with what is left of the 100%. */
+/** One more instrument, with what is left of the 100%. A found one takes the place of a line where nothing is typed. */
 export function addLine(split: AutoInvestDraft['split'], picked: { name?: string; symbol?: string } = {}): AutoInvestDraft['split'] {
   const left = 100 - totalOf(split);
-  return [...split, { ...EMPTY_LINE, ...picked, share: left > 0 && left < 100 ? String(left) : '' }];
+  const others = picked.name === undefined ? split : split.filter(({ name, share, yearlyReturn }) => (name + share + yearlyReturn).trim() !== '');
+  return [...others, { ...EMPTY_LINE, ...picked, share: left > 0 && left < 100 ? String(left) : '' }];
 }
 
 export const totalOf = (split: AutoInvestDraft['split']) => split.reduce((sum, { share }) => sum + (readWhole(share) ?? 0), 0);
@@ -154,6 +167,8 @@ function readReturn(text: string): number | undefined {
 /** What to save, or what is wrong. */
 export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: IsoDate): { plan?: AutoInvest; problems: AutoInvestProblems } {
   const monthly = parseMoney(draft.monthly, currency)?.minor;
+  // Nothing typed is nothing invested.
+  const invested = draft.invested === undefined || draft.invested.trim() === '' ? 0 : parseMoney(draft.invested, currency)?.minor;
   const goal = parseMoney(draft.goal, currency)?.minor;
   const day = readWhole(draft.day);
   const until = isDate(draft.until) ? draft.until : undefined;
@@ -161,6 +176,7 @@ export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: Is
   const total = totalOf(draft.split);
   const latest = Number(today.slice(0, 4)) + LATEST_YEARS;
   const problems: AutoInvestProblems = {
+    ...((invested === undefined || invested < 0) && { invested: 'Enter an amount, such as 50 000, or leave it empty' }),
     ...((monthly === undefined || monthly < 0) && { monthly: 'Enter an amount, such as 200' }),
     ...((goal === undefined || goal <= 0) && { goal: 'Enter an amount, such as 100 000' }),
     ...((day === undefined || day < 1 || day > LAST_DAY) && { day: `Enter a day from 1 to ${LAST_DAY}` }),
@@ -179,7 +195,7 @@ export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: Is
   };
   const { split: lines, ...others } = problems;
   if (Object.keys(others).length > 0 || lines.some((line) => Object.keys(line).length > 0)) return { problems };
-  return { plan: { currency, monthly: monthly!, day: day!, from: draft.from, goal: goal!, until: until!, split: split as AutoInvest['split'] }, problems };
+  return { plan: { currency, monthly: monthly!, day: day!, from: draft.from, ...(draft.invested !== undefined && { invested: { minor: invested!, on: today } }), goal: goal!, until: until!, split: split as AutoInvest['split'] }, problems };
 }
 
 /** How far the projection is from the goal. */

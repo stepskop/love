@@ -1,10 +1,11 @@
-import { planYear, SETTINGS_ID, uuidv7, yearOf, type Month, type PlanStart } from '@love/core';
+import { investedToday, planYear, SETTINGS_ID, uuidv7, yearOf, type Month, type PlanStart } from '@love/core';
 import { getRandomBytes } from 'expo-crypto';
 import { useMemo, useRef, useState } from 'react';
 
 import { connectedTo, useApps } from '../../data/AppsProvider';
 import { useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
+import { worthIn } from '../investments/investments';
 import { withReturns } from '../investments/returns';
 import { useFormsContext } from '../items/FormsProvider';
 import { withRate, type PlanData } from '../plan/plan';
@@ -25,8 +26,15 @@ export function useOverview(saved: PlanData) {
     const plan = withRate(saved, portfolio);
     return { ...plan, ...(plan.autoInvest && { autoInvest: withReturns(plan.autoInvest, returns) }) };
   }, [saved, portfolio, returns]);
-  const { add, change, remove, ...messages } = useSpending();
   const day = today();
+  const worth = useMemo(() => {
+    const plan = data.autoInvest;
+    if (!plan) return portfolio;
+    const value = portfolio ? worthIn(portfolio, plan.currency) : apps && plan.invested && investedToday(plan, day);
+    // In the currency of the plan, because the payments are too.
+    return value === undefined ? portfolio : { value, currency: plan.currency };
+  }, [data, portfolio, apps, day]);
+  const { add, change, remove, ...messages } = useSpending();
   const now = day.slice(0, 7);
   const year = planYear(day);
   const [range, setRange] = useState<RangeName>('year');
@@ -82,7 +90,7 @@ export function useOverview(saved: PlanData) {
     once: period && overview.shown ? onceIn(data.spending, period.period, overview.shown) : [],
     portfolio,
     /** At the end of what is shown. */
-    invested: period && investedIn(data, portfolio, period.period, overview.shown, day),
+    invested: period && investedIn(data, worth, period.period, overview.shown, day),
     editing,
     saved: justSaved,
     onEdit: (next: Editing) => leaving(() => edit(next)),

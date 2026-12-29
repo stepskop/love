@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { connectedTo, useApps, useKeptFresh } from '../../data/AppsProvider';
+import { connectedTo, useApps, useKeptFresh, useKeptReturns } from '../../data/AppsProvider';
 import { useData } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
@@ -11,21 +11,24 @@ import { ConnectTrading212 } from '../apps/ConnectTrading212';
 import { nameOf } from '../items/items';
 import { Page } from '../navigation/Page';
 import { AutoInvestCards } from './AutoInvest';
-import { readAutoInvest } from './investments';
+import { readAutoInvest, worthIn } from './investments';
 import { DistributionCard, ValueCard } from './PortfolioCards';
-import { calculatedIn } from './returns';
+import { calculatedIn, missingFrom } from './returns';
 
-/** The portfolio from Trading 212, in the currency of the account. */
+/** The portfolio from Trading 212, in the currency of the account, and the invest plan, which doesn't need it. */
 export function InvestmentsPage() {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { now, error, refreshing, problem, refresh } = useApps();
+  const { now, error, refreshing, problem, refresh, refreshReturns } = useApps();
   const connected = connectedTo('trading212', now);
   const { data, error: unread } = useData(readAutoInvest);
-  const plan = data?.plan?.currency === connected?.data.currency ? data?.plan : undefined;
+  const plan = data?.plan && (!connected || worthIn(connected.data, data.plan.currency) !== undefined) ? data.plan : undefined;
   const instruments = plan && { currency: plan.currency, symbols: calculatedIn(plan) };
   // It has to know the plan first, to get its returns too.
-  useKeptFresh('trading212', useIsFocused() && (data !== undefined || unread !== undefined), instruments);
+  const shown = useIsFocused();
+  const missing = instruments !== undefined && missingFrom(now?.returns, instruments.symbols, instruments.currency).length > 0;
+  useKeptReturns(shown && now !== undefined && !connected, instruments, missing);
+  useKeptFresh('trading212', shown && (data !== undefined || unread !== undefined), instruments);
   if (!now) {
     return (
       <Page title="Investments">
@@ -33,7 +36,15 @@ export function InvestmentsPage() {
       </Page>
     );
   }
-  if (!connected) return <NotConnected cannot={now.cannotConnect} />;
+  if (!connected) {
+    const asking = refreshing !== undefined;
+    return (
+      <Page title="Investments" beside={instruments && missing ? <Button label={asking ? 'Refreshing…' : 'Refresh'} disabled={asking} onPress={() => void refreshReturns(instruments)} /> : undefined}>
+        <AutoInvestCards />
+        <NotConnected cannot={now.cannotConnect} />
+      </Page>
+    );
+  }
 
   const { data: portfolio, refreshedAt, requests, lastRequests } = connected;
   const busy = refreshing === 'trading212';
@@ -85,13 +96,13 @@ export function InvestmentsPage() {
 function NotConnected({ cannot }: { cannot?: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Page title="Investments">
+    <>
       <Card title="See your Trading 212 portfolio">
         <Text color="inkSoft">What it is worth, what it earned, and how it is divided. Love only reads it, and never buys or sells.</Text>
-        {cannot === undefined ? <Button label="Connect Trading 212" look="main" onPress={() => setOpen(true)} /> : <Text>{cannot}</Text>}
+        {cannot === undefined ? <Button label="Connect Trading 212" onPress={() => setOpen(true)} /> : <Text>{cannot}</Text>}
       </Card>
       {open && <ConnectTrading212 onClose={() => setOpen(false)} />}
-    </Page>
+    </>
   );
 }
 

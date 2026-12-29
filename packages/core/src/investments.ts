@@ -11,9 +11,9 @@ export const HIGHEST_PLANNED_RETURN = 0.2;
 /** Payments are on a day that every month has. */
 export const LAST_DAY = 28;
 
-/** The regular investing that the person set up at the broker, as they typed it in. One value, because its parts only make sense together. */
+/** The invest plan: regular investing as the person typed it in, with or without a connected broker. One value, because its parts only make sense together. */
 export interface AutoInvest {
-  /** The one of the account. */
+  /** The one of the account, or the main one without an account. */
   currency: string;
   /** In the smallest unit. */
   monthly: number;
@@ -23,6 +23,8 @@ export interface AutoInvest {
   from?: Month;
   /** Months with another amount. No two start in the same month. */
   overrides?: Override[];
+  /** What was invested on a day, typed in because no broker was connected. It isn't used while one is. */
+  invested?: { minor: number; on: IsoDate };
   goal: number;
   /** When the goal should be reached. */
   until: IsoDate;
@@ -193,10 +195,22 @@ export function investedAt(auto: AutoInvest | undefined, value: number, today: I
   return { value: projectedValue(plan, rate), paid: projectedValue(plan, 0) };
 }
 
+const dayAfter = (date: IsoDate): IsoDate => new Date(Date.parse(date) + DAY).toISOString().slice(0, 10);
+
+/** What the typed amount should be worth today, if everything went as planned since. */
+export function investedToday(auto: Omit<AutoInvest, 'currency' | 'goal'>, today: IsoDate): number {
+  const { invested, until, split } = auto;
+  if (!invested) return 0;
+  const { minor, on } = invested;
+  if (on >= today) return minor;
+  const end = dayAfter(today);
+  return projectedValue({ value: minor, payments: paymentsOf(auto, on, end < until ? end : until), today: on, until: today }, averageReturn(split) ?? 0);
+}
+
 /** The month of the last payment before the goal date. */
 export const lastPaymentIn = ({ day, until }: Pick<AutoInvest, 'day' | 'until'>): Month => (Number(until.slice(8)) > day ? until.slice(0, 7) : addMonths(until.slice(0, 7), -1));
 
-/** AutoInvest as a part of the plan, with one item for each time that the amount stays the same. It ends at the goal date, like the projection. */
+/** The invest plan as a part of the plan, with one item for each time that the amount stays the same. It ends at the goal date, like the projection. */
 export function investingOf(auto: AutoInvest, from: Month): Investing[] {
   const parts: { minor: number; from: Month; to: Month }[] = [];
   for (const month of monthsBetween(from, lastPaymentIn(auto))) {
@@ -207,7 +221,7 @@ export function investingOf(auto: AutoInvest, from: Month): Investing[] {
   }
   return parts
     .filter(({ minor }) => minor > 0)
-    .map(({ minor, from, to }) => ({ id: `auto-${from}`, name: 'AutoInvest', amount: { minor, currency: auto.currency }, schedule: { kind: 'repeat', every: 1, from, to } }));
+    .map(({ minor, from, to }) => ({ id: `auto-${from}`, name: 'Invest plan', amount: { minor, currency: auto.currency }, schedule: { kind: 'repeat', every: 1, from, to } }));
 }
 
 export interface OverrideEffect {

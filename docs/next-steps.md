@@ -30,7 +30,7 @@ It is done when all of these work and are covered by tests where possible:
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
 3. Incomes, Expenses, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices.
 4. Real accounts, first start, sign-in, first sync, backup and restore. **Built.** Try it on a real phone. "Hosted for you" is hidden until there is such a server (`EXPO_PUBLIC_HOSTED_URL`). The finished phone app will also need permission for `http://` in the home network, which Expo Go already has.
-5. Trading 212 and Investments. Fakturoid and Invoices. **Built:** connected apps, the portfolio from Trading 212, and AutoInvest with its projection and overrides, and what the Overview shows of them. Fakturoid and Invoices come later, as the owner decided in December 2026. They are written, in a draft pull request, but not in the navigation.
+5. Trading 212 and Investments. Fakturoid and Invoices. **Built:** connected apps, the portfolio from Trading 212, and the invest plan with its projection and overrides, which also works without Trading 212, and what the Overview shows of them. Fakturoid and Invoices come later, as the owner decided in December 2026. They are written, in a draft pull request, but not in the navigation.
 6. Desktop app, then widgets. **The Mac app is built,** for the Mac that builds it. A `.dmg` for others comes when it is shared.
 
 ## Not designed yet
@@ -66,8 +66,8 @@ Ask before inventing these. Incomes and Expenses needed some of them, so they ha
 The calculations use the assumption written in *italics* until the owner decides.
 
 1. **Starting balance.** Free money starts at 0 Kč on 1 January in the design. Can people enter what they already have? *Yes, on the Overview, with the month it is from. While it isn’t filled in, free money starts from 0 Kč in January of the planned year, so it starts again when the year changes.*
-2. **Exchange rate.** Where does the Kč per euro rate come from, and how often does it change? The design uses a fixed 24.47. *One rate for each currency, used for every month of the plan. Until this is decided, incomes can only be in Kč.* For the portfolio and AutoInvest it is the daily rate of the Czech National Bank, fetched with Refresh. The last one is kept when there is no new one. The owner hasn't confirmed it. The source is in one place, `packages/connections/src/rates.ts`.
-   - **From which month does investing count?** *From the first month in AutoInvest, chosen by the owner.*
+2. **Exchange rate.** Where does the Kč per euro rate come from, and how often does it change? The design uses a fixed 24.47. *One rate for each currency, used for every month of the plan. Until this is decided, incomes can only be in Kč.* For the portfolio and an invest plan in another currency it is the daily rate of the Czech National Bank, fetched with Refresh. The last one is kept when there is no new one. The owner hasn't confirmed it. The source is in one place, `packages/connections/src/rates.ts`.
+   - **From which month does investing count?** *From the first month in the invest plan, chosen by the owner.*
 3. **5-year returns.** *Calculated from Yahoo Finance prices, chosen by the owner, or typed in. An average above 20% counts as 20%, as in the design.*
 4. **Language.** The design is in English with Czech tax names. Will there be a Czech version?
 5. **Years.** The design plans 2027. How does someone move to a new year, and does the old plan stay? *There is one plan without an end. Items have a first and last month, so old years stay as they were. New tax rates are a new setup from January. The app shows the current year, and in December the next one.*
