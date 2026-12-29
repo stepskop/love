@@ -65,8 +65,8 @@ export function goAwayOnWeb(view: unknown, { sheet, veil }: { sheet: unknown; ve
     return one.animate([{ transform, opacity }, last], timing);
   };
   play(veil, { opacity: 0 });
-  play(sheet, away);
-  setTimeout(() => over.remove(), MOVE_MS);
+  // Not after a fixed time, because a busy phone starts later, and would then show nothing of it.
+  play(sheet, away).onfinish = () => requestAnimationFrame(() => over.remove());
 }
 
 let browserMoved = -Infinity;

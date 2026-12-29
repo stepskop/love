@@ -233,7 +233,12 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
     await page.mouse.down();
     await page.mouse.move(195, top + 12 + 40); // All at once, as on a slow phone.
     await page.mouse.move(195, top + 12 + by, { steps: 6 });
-    await expect.poll(async () => (await head.boundingBox())!.y - before).toBeCloseTo(by, 0); // It stays under the finger.
+    // It stays under the finger. Moves in the same millisecond are left out, and a finger always moves again.
+    const under = async () => {
+      await page.mouse.move(195, top + 12 + by);
+      return (await head.boundingBox())!.y - before;
+    };
+    await expect.poll(under).toBeCloseTo(by, 0);
     await page.waitForTimeout(100); // It was fast, but then it stopped.
     await page.mouse.up();
   };
