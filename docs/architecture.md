@@ -179,7 +179,10 @@ seq         given by the server, always increasing for the account
 - **Self-hosting is `docker compose up -d`**, which starts the server and Postgres. Backing up is one `pg_dump` command. Both are in `README.md`.
 - For development and tests, pnpm installs a real Postgres (`embedded-postgres`), so Docker isn't needed.
 - The web app and server share one address, so the browser has no cross-site problems.
-- Passwords hashed with Argon2id. Sessions in secure, HTTP-only cookies on the web, and in the phone's secure storage in the apps. Limit sign-in attempts.
+- Passwords hashed with Argon2id. Sessions in secure, HTTP-only cookies on the web, and in the phone's secure storage in the apps. The database has only a hash of each session, and one that nobody used for 90 days ends.
+- After ten wrong passwords for an email, wait 15 minutes. It counts by email and not by address, because behind a proxy everyone can have the same one.
+- A browser gets the session only as a cookie, never in the answer, so no script can read it. The apps ask for it with `device: true` and send it as `Authorization: Bearer`.
+- Before accounts there was one shared user. The first account takes over its data.
 - Access keys for outside services are encrypted in the database with a key kept outside it. The app can never read them back.
 
 Without a server, the phone and desktop apps can call the services directly and keep the keys in secure storage. A browser may be blocked from doing so. Test this early.

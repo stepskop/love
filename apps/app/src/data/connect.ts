@@ -1,17 +1,19 @@
-import { createApi } from '@love/api-client';
 import { getRandomBytes } from 'expo-crypto';
 import { openDatabaseAsync } from 'expo-sqlite';
 
+import type { Connection, Opened } from './connection';
 import { LocalStore } from './local';
 import type { Store } from './store';
-import { SyncedStore } from './synced';
 
-const SYNC_EVERY_MS = 10_000;
+/** Phones keep their data in SQLite. Choosing a server and signing in come next, see step 2.4 in docs/next-steps.md. Call it once. */
+export function connect(show: (opened: Opened) => void): Connection {
+  const notYet = () => Promise.reject(new Error('Signing in on the phone doesn’t work yet.'));
+  return { open: async () => show({ kind: 'ready', store: await openStore() }), signIn: notYet, createAccount: notYet, signOut: notYet };
+}
 
-/** Phones keep their data in SQLite, and sync it if there is a server. Call it once. */
-export async function connect(): Promise<Store> {
+async function openStore(): Promise<Store> {
   const db = await openDatabaseAsync('love.db');
-  const local = await LocalStore.open(
+  return LocalStore.open(
     {
       exec: (source) => db.execAsync(source),
       run: async (source, values) => void (await db.runAsync(source, values)),
@@ -19,10 +21,4 @@ export async function connect(): Promise<Store> {
     },
     { now: Date.now, randomBytes: getRandomBytes },
   );
-  const serverUrl = process.env.EXPO_PUBLIC_SERVER_URL;
-  if (!serverUrl) return local;
-  const store = new SyncedStore(local, createApi(serverUrl));
-  void store.sync();
-  setInterval(() => void store.sync(), SYNC_EVERY_MS);
-  return store;
 }

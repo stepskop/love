@@ -10,7 +10,9 @@ interface Fixtures {
   /** Off by default. These tests fill in and save a form before it has unfolded, which no person can, and then miss a button that moves. */
   motion: boolean;
   server: TestServer;
-  /** Starts a separate browser with its own data, like another computer. */
+  /** Off for the tests about signing in. */
+  signedIn: boolean;
+  /** Starts a separate browser that is signed in, like another computer. */
   newBrowser: () => Promise<BrowserContext>;
   /** A tab in one such browser. */
   tab: Page;
@@ -19,17 +21,20 @@ interface Fixtures {
 export const test = base.extend<Fixtures>({
   motion: [false, { option: true }],
 
-  server: async ({}, use) => {
-    const server = await TestServer.start();
+  signedIn: [true, { option: true }],
+
+  server: async ({ signedIn }, use) => {
+    const server = await TestServer.start({ account: signedIn });
     await use(server);
     await server.remove();
   },
 
-  newBrowser: async ({ browser, motion }, use, info) => {
+  newBrowser: async ({ browser, motion, server, signedIn }, use, info) => {
     const started: BrowserContext[] = [];
     await use(async () => {
       const context = await browser.newContext({ reducedMotion: motion ? 'no-preference' : 'reduce' });
       started.push(context);
+      if (signedIn) await signIn(context, server);
       return context;
     });
     for (const context of started) {
@@ -46,6 +51,10 @@ export const test = base.extend<Fixtures>({
   tab: async ({ newBrowser }, use) => use(await (await newBrowser()).newPage()),
 });
 export { expect };
+
+/** Signs a browser in without the form. */
+export const signIn = (context: BrowserContext, server: TestServer) =>
+  context.addCookies([{ name: 'love_session', value: server.token, url: server.url, httpOnly: true, sameSite: 'Strict' }]);
 
 /** Opens the Income screen and waits until it shows the data. */
 export async function open(page: Page, server: TestServer) {
@@ -110,11 +119,7 @@ export const answer = async (page: Page, choice: 'Save' | 'Discard changes' | 'K
 
 /** Saves straight to the server, for tests that need a lot of data and are about something else. */
 export async function seed(server: TestServer, edits: Edit[]) {
-  const response = await fetch(`${server.url}/api/v1/edits`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ editId: uuidv7(Date.now(), randomBytes(10)), edits }),
-  });
+  const response = await server.post('/edits', { editId: uuidv7(Date.now(), randomBytes(10)), edits }, server.signedIn);
   if (!response.ok) throw new Error(`Not saved: ${response.status} ${await response.text()}`);
 }
 

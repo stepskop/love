@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 
-import { expect, row, sampleYear, seed, test } from './fixtures';
+import { expect, row, sampleYear, seed, signIn, test } from './fixtures';
 
 const now = new Date();
 const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
@@ -47,6 +47,7 @@ test('what can be pressed changes under the mouse, and changes back', async ({ t
 test('a finger leaves nothing behind', async ({ browser, server }) => {
   await seed(server, sampleYear(year));
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  await signIn(context, server);
   const page = await context.newPage();
   await page.goto(`${server.url}/income`);
   await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });

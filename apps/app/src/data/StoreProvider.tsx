@@ -1,18 +1,54 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { connect } from './connect';
+import type { Connection, Opened } from './connection';
 import type { Status, Store } from './store';
 
 const Context = createContext<Store | undefined>(undefined);
+const AccountContext = createContext<{ email?: string; signOut(): Promise<void> } | undefined>(undefined);
 
-/** Opens the data once for the whole app. `children` are shown when it is ready. */
-export function StoreProvider({ children, waiting }: { children: ReactNode; waiting(error?: string): ReactNode }) {
-  const [store, setStore] = useState<Store>();
+interface StoreProviderProps {
+  /** The app. Shown when the data is ready. */
+  children: ReactNode;
+  waiting(error: string | undefined, tryAgain: () => void): ReactNode;
+  signIn(opened: Extract<Opened, { kind: 'signIn' }>, connection: Connection): ReactNode;
+}
+
+/** Opens the data once for the whole app, and asks for a sign-in when that is needed. */
+export function StoreProvider({ children, waiting, signIn }: StoreProviderProps) {
+  const [connection, setConnection] = useState<Connection>();
+  const [opened, setOpened] = useState<Opened>();
   const [error, setError] = useState<string>();
-  useEffect(() => {
-    connect().then(setStore, (reason) => setError(messageOf(reason)));
+  const open = useCallback((connection?: Connection) => {
+    setError(undefined);
+    connection?.open().catch((reason) => setError(messageOf(reason)));
   }, []);
-  return store ? <Context.Provider value={store}>{children}</Context.Provider> : waiting(error);
+  useEffect(() => {
+    const made = connect(setOpened);
+    setConnection(made);
+    open(made);
+  }, []);
+  if (!connection || !opened) return waiting(error, () => open(connection));
+  const shown = opened.kind === 'ready' ? opened : opened.before;
+  return (
+    <>
+      {shown && (
+        <Context.Provider value={shown.store}>
+          <AccountContext.Provider value={{ email: shown.email, signOut: connection.signOut }}>
+            {/* Nothing of one person stays on the screen for the next one. */}
+            <Fragment key={shown.email}>{children}</Fragment>
+          </AccountContext.Provider>
+        </Context.Provider>
+      )}
+      {opened.kind === 'signIn' && signIn(opened, connection)}
+    </>
+  );
+}
+
+export function useAccount() {
+  const account = useContext(AccountContext);
+  if (!account) throw new Error('Put a StoreProvider around the app');
+  return account;
 }
 
 export function useStore(): Store {

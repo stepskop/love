@@ -10,12 +10,14 @@ export interface FieldProps extends LabelledProps {
   value: string;
   onChangeText(value: string): void;
   /** `amount` opens the number keyboard, `signed` one that also has a minus, `formula` uses the formula font. Put the unit in the label: "Goal, €". */
-  kind?: 'text' | 'amount' | 'signed' | 'formula' | 'password';
+  kind?: 'text' | 'amount' | 'signed' | 'formula' | 'email' | 'password';
   /** Numbers are aligned right in lists and left in forms. */
   align?: 'left' | 'right';
   placeholder?: string;
   disabled?: boolean;
   autoFocus?: boolean;
+  /** What a password manager can fill in or save. */
+  autoComplete?: 'email' | 'current-password' | 'new-password';
   onSubmit?(): void;
 }
 
@@ -27,11 +29,12 @@ const KIND: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
   signed: { ...NO_CORRECTIONS, ...Platform.select<TextInputProps>({ ios: { keyboardType: 'numbers-and-punctuation' }, android: { keyboardType: 'numeric' } }) },
   // Without this the phone turns "base" into "Base", which is another name.
   formula: NO_CORRECTIONS,
+  email: { ...NO_CORRECTIONS, inputMode: 'email' },
   password: { ...NO_CORRECTIONS, secureTextEntry: true },
 };
 
 export function Field(props: FieldProps) {
-  const { label, hint, error, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, autoFocus, onSubmit } = props;
+  const { label, hint, error, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, autoFocus, autoComplete, onSubmit } = props;
   const id = useId();
   const theme = useTheme();
   const styles = useStyles();
@@ -49,6 +52,7 @@ export function Field(props: FieldProps) {
         onSubmitEditing={onSubmit}
         editable={!disabled}
         autoFocus={autoFocus}
+        autoComplete={autoComplete}
         placeholder={placeholder}
         placeholderTextColor={theme.colors.inkMuted}
         keyboardAppearance={theme.mode}

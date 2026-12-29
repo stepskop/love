@@ -19,7 +19,6 @@ import { SyncedStore } from '../apps/app/src/data/synced';
 import { Store as ServerStore } from '../server/src/store';
 import { TestServer } from './server';
 
-const TEST_USER = '00000000-0000-7000-8000-000000000001';
 const YEAR = 365 * 24 * 60 * 60 * 1000;
 const crowns = (whole: number) => ({ minor: whole * 100 });
 
@@ -36,6 +35,10 @@ const answerLost: Network = async (_, send) => {
 const online: Network = (_, send) => send();
 
 let server: TestServer;
+const signedIn = (request: Request) => {
+  request.headers.set('Authorization', server.signedIn.Authorization);
+  return fetch(request);
+};
 let folder: string;
 beforeEach(async () => {
   server = await TestServer.start();
@@ -68,7 +71,7 @@ class Device {
       now: () => this.clock(),
       randomBytes: (count) => new Uint8Array(randomBytes(count)),
     });
-    const api = createApi(server.url, (request) => this.network(request, () => fetch(request)));
+    const api = createApi(server.url, (request) => this.network(request, () => signedIn(request)));
     this.store = new SyncedStore(local, api);
   }
 
@@ -127,7 +130,7 @@ const toSql = (db: DatabaseSync): Sql => ({
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 3));
 
-const onServer = async () => (await (await fetch(`${server.url}/api/v1/changes`)).json()).changes as { id: string; seq: number }[];
+const onServer = async () => (await (await fetch(`${server.url}/api/v1/changes`, { headers: server.signedIn })).json()).changes as { id: string; seq: number }[];
 
 /** Two devices that both have the same item. */
 async function twoDevices() {
@@ -157,7 +160,7 @@ async function expectServerAgrees(device: Device) {
 
 /** The store that the web app uses. */
 function openBrowser(network: Network = online) {
-  const api = createApi(server.url, (request) => network(request, () => fetch(request)));
+  const api = createApi(server.url, (request) => network(request, () => signedIn(request)));
   return new RemoteStore(api, { now: Date.now, randomBytes: random });
 }
 
@@ -438,7 +441,7 @@ describe('updating the app', () => {
     expect(await store.list('income_item')).toEqual([{ id: item, name: 'From elsewhere', amount: { minor: 100 } }]);
     const waiting = await store.waiting();
     expect(waiting.map((c) => [c.editId, c.field])).toEqual([['one', 'name'], ['one', 'amount']]);
-    await new SyncedStore(store, createApi(server.url)).sync();
+    await new SyncedStore(store, createApi(server.url, signedIn)).sync();
     await a.sync();
     expect((await a.item(item)).name).toBe('Bonus');
   });
@@ -467,7 +470,7 @@ describe('updating the app', () => {
       other('not_known_yet', 'name', 'x', 1), other('income_item', 'color', 'red', 2),
       other('income_item', 'amount', { minor: 1.5 }, 3), other('income_item', 'name', null, 4),
     ];
-    const response = await fetch(`${server.url}/api/v1/changes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) });
+    const response = await server.post('/changes', { changes }, server.signedIn);
     expect(response.status).toBe(200);
     const before = await a.item(id);
     await a.sync();
@@ -660,9 +663,9 @@ describe('the server', () => {
     const store = await ServerStore.open(server.databaseUrl, { now: Date.now, randomBytes: random });
     try {
       const changes = ['a', 'b', 'b', 'b', 'c'].map((editId) => ({ ...valid(), editId }));
-      await store.append(TEST_USER, changes);
+      await store.append(server.userId, changes);
       const page = async (after: number, limit: number) => {
-        const { changes, hasMore } = await store.after(TEST_USER, after, limit);
+        const { changes, hasMore } = await store.after(server.userId, after, limit);
         return [changes.map((change) => change.editId).join(''), hasMore];
       };
       expect(await page(0, 3)).toEqual(['a', true]); // b would be cut, so only a.
@@ -675,23 +678,22 @@ describe('the server', () => {
   });
 
   test('keeps the users apart', async () => {
-    const other = randomUUID();
     const clock = { now: Date.now, randomBytes: random };
     const store = await ServerStore.open(server.databaseUrl, clock);
     try {
-      await store.addUser(other);
+      const { id: other } = (await store.addAccount({ email: 'other@example.com', password: '', onlyFirst: false })) as { id: string };
       const [a, id] = [await Device.start(), newId()];
       // The same object and change ids for both, to be sure that the user is a part of every key.
       await a.store.save([{ kind: 'income_item', id, fields: { name: 'Mine' } }]);
       await a.sync();
-      const mine = (await store.after(TEST_USER, 0, 10)).changes;
+      const mine = (await store.after(server.userId, 0, 10)).changes;
       await store.append(other, mine.map((change) => ({ ...change, value: 'Theirs' })));
       expect(await store.list(other, 'income_item', false)).toEqual([{ id, fields: { name: 'Theirs' } }]);
-      expect(await store.list(TEST_USER, 'income_item', false)).toEqual([{ id, fields: { name: 'Mine' } }]);
+      expect(await store.list(server.userId, 'income_item', false)).toEqual([{ id, fields: { name: 'Mine' } }]);
       await store.save(other, newId(), [{ kind: 'income_item', id, deleted: true }]);
-      expect(await store.lastSeq(TEST_USER)).toBe(1);
-      expect(await store.history(TEST_USER, 'income_item', id)).toEqual([]);
-      expect((await store.after(TEST_USER, 0, 10)).changes).toEqual(mine);
+      expect(await store.lastSeq(server.userId)).toBe(1);
+      expect(await store.history(server.userId, 'income_item', id)).toEqual([]);
+      expect((await store.after(server.userId, 0, 10)).changes).toEqual(mine);
       await expect(store.save(randomUUID(), newId(), [{ kind: 'income_item', id, deleted: true }])).rejects.toThrow('no such user');
     } finally {
       await store.close();
@@ -712,9 +714,7 @@ describe('the server', () => {
     ['negative time', { editedAt: -1 }],
     ['long field name', { field: 'x'.repeat(65) }],
   ])('refuses a change with a wrong shape: %s', async (_, wrong) => {
-    const send = (changes: unknown) => fetch(`${server.url}/api/v1/changes`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }),
-    });
+    const send = (changes: unknown) => server.post('/changes', { changes }, server.signedIn);
     const answer = await send([valid(), { ...valid(), ...wrong }]);
     expect(answer.status).toBe(400);
     expect((await answer.json()).message).toMatch(/^Change 2: /);
@@ -725,9 +725,7 @@ describe('the server', () => {
 
   test('refuses changes from another website, and serves the app', async () => {
     const send = (headers: Record<string, string>) =>
-      fetch(`${server.url}/api/v1/edits`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ editId: newId(), edits: [] }),
-      }).then((answer) => answer.status);
+      server.post('/edits', { editId: newId(), edits: [] }, { ...server.signedIn, ...headers }).then((answer) => answer.status);
     expect(await send({ 'Sec-Fetch-Site': 'cross-site' })).toBe(403);
     expect(await send({ Origin: 'https://example.com' })).toBe(403);
     expect(await send({ Origin: server.url })).toBe(200);

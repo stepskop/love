@@ -4,11 +4,12 @@ import { View } from 'react-native';
 
 import { readAppearance, saveAppearance } from '../data/appearance';
 import { StoreProvider } from '../data/StoreProvider';
+import { SignInPage, SignInWindow } from '../features/account/SignIn';
 import { FormsProvider } from '../features/items/FormsProvider';
 import { MoreMenu } from '../features/navigation/MoreMenu';
 import { Connect, NavigationProvider } from '../features/navigation/NavigationProvider';
 import { TabBar } from '../features/navigation/TabBar';
-import { space, Text, ThemeProvider, useTheme } from '../ui';
+import { Button, space, Text, ThemeProvider, useTheme } from '../ui';
 import { useAppFonts } from '../ui/fonts';
 
 /** A screen that isn't here is never shown. */
@@ -30,7 +31,12 @@ function Inside() {
   return (
     <>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      <StoreProvider waiting={(error) => <Waiting text={error ?? 'Opening your data…'} />}>
+      <StoreProvider
+        waiting={(error, tryAgain) => <Waiting error={error} tryAgain={tryAgain} />}
+        signIn={({ signUp, before }, connection) =>
+          before ? <SignInWindow signUp={signUp} email={before.email} connection={connection} /> : <SignInPage signUp={signUp} connection={connection} />
+        }
+      >
         <FormsProvider>
           <NavigationProvider>
             <Tabs
@@ -55,11 +61,16 @@ function Inside() {
   );
 }
 
-function Waiting({ text }: { text: string }) {
+function Waiting({ error, tryAgain }: { error: string | undefined; tryAgain(): void }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: space[16], backgroundColor: colors.page }}>
-      <Text role="status">{text}</Text>
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space[16], padding: space[16], backgroundColor: colors.page }}>
+      <Text role="status">{error ?? 'Opening your data…'}</Text>
+      {error !== undefined && (
+        <View>
+          <Button label="Try again" onPress={tryAgain} />
+        </View>
+      )}
     </View>
   );
 }

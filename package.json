@@ -7,13 +7,14 @@
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
     "generate": "node scripts/generate.mjs",
+    "reset-password": "node scripts/reset-password.mjs",
     "typecheck": "pnpm -r run typecheck",
     "test": "node scripts/test.mjs",
     "test:sync": "vitest run",
     "test:browser": "playwright test"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.7"
   },
   "devDependencies": {
     "@love/api-client": "workspace:*",

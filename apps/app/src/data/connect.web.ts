@@ -1,25 +1,88 @@
 import { createApi } from '@love/api-client';
 import { getRandomBytes } from 'expo-crypto';
 
+import type { Connection, Opened, SignIn } from './connection';
 import { RemoteStore } from './remote';
-import type { Store } from './store';
+import { answer, problemWith, ServerError, timeout } from './request';
 
 const LOOK_EVERY_MS = 10_000;
 
 /**
- * The browser reads and saves on the server that the page came from. Call it once.
+ * The browser reads and saves on the server that the page came from. The session is in a cookie that
+ * scripts can't read. `show` gets what to show, now and after every change. Call it once.
  *
  * The desktop app will use the web build too, but must work offline, so it needs a LocalStore here.
  * See "Desktop" in docs/architecture.md.
  */
-export async function connect(): Promise<Store> {
-  const store = new RemoteStore(createApi(window.location.origin), { now: Date.now, randomBytes: getRandomBytes });
-  const look = () => {
-    if (document.visibilityState === 'visible') void store.sync();
+export function connect(show: (opened: Opened) => void): Connection {
+  const api = createApi(window.location.origin);
+  /** Tells the other tabs that someone signed in or out. */
+  const tabs = new BroadcastChannel('love-session');
+  let current: { store: RemoteStore; email: string } | undefined;
+  let signedIn = false;
+  let answered = false;
+  let opening: Promise<void> | undefined;
+
+  const ready = (email: string) => {
+    signedIn = answered = true;
+    // Another person gets nothing of what the one before had open.
+    if (current?.email !== email) {
+      current = { email, store: new RemoteStore(api, { now: Date.now, randomBytes: getRandomBytes }, () => void open().catch(() => {})) };
+    } else current.store.startAgain();
+    void current.store.sync();
+    show({ kind: 'ready', ...current });
   };
-  look();
+  const ask = async () => {
+    try {
+      ready(answer(await api.GET('/api/v1/session', { signal: timeout() })).email);
+    } catch (error) {
+      if (!(error instanceof ServerError) || error.status !== 401) throw error;
+      const { signUp } = answer(await api.GET('/api/v1/server', { signal: timeout() }));
+      signedIn = false;
+      answered = true;
+      show({ kind: 'signIn', signUp, before: current });
+    }
+  };
+  /** Many requests can fail at once when a session ends, and they ask only once. */
+  const open = () => (opening ??= explained(ask).finally(() => (opening = undefined)));
+  const enter = (request: () => Promise<{ email: string }>) =>
+    explained(async () => {
+      const { email } = await request();
+      tabs.postMessage('changed');
+      ready(email);
+    });
+
+  const look = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (signedIn) void current?.store.sync();
+    // Nothing could be opened yet. Maybe the server is back.
+    else if (!answered) void open().catch(() => {});
+  };
   setInterval(look, LOOK_EVERY_MS);
   document.addEventListener('visibilitychange', look);
   window.addEventListener('online', look);
-  return store;
+  tabs.onmessage = () => void open().catch(() => {});
+
+  return {
+    open,
+    signIn: (body: SignIn) => enter(async () => answer(await api.POST('/api/v1/session', { body, signal: timeout() }))),
+    createAccount: (body: SignIn) => enter(async () => answer(await api.POST('/api/v1/account', { body, signal: timeout() }))),
+    signOut: () =>
+      explained(async () => {
+        const { error, response } = await api.DELETE('/api/v1/session', { signal: timeout() });
+        if (!response.ok && response.status !== 401) answer({ error, response });
+        current = undefined;
+        tabs.postMessage('changed');
+        await ask();
+      }),
+  };
+}
+
+/** Runs it, and fails with a message for the person. */
+async function explained(work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    throw new Error(problemWith(error), { cause: error });
+  }
 }

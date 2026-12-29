@@ -2,21 +2,32 @@
 import { randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 
+import { Accounts } from './accounts';
 import { createApp } from './app';
+import { askPassword } from './password';
 import { Store } from './store';
 
-const TEST_USER = '00000000-0000-7000-8000-000000000001';
 const STOP_WITHIN_MS = 3_000;
 
 async function main() {
-  const { DATABASE_URL, HOST = '127.0.0.1', PORT = '8080', EXPO_ADDRESS } = process.env;
+  const { DATABASE_URL, HOST = '127.0.0.1', PORT = '8080', SIGN_UP, EXPO_ADDRESS } = process.env;
   if (!DATABASE_URL) throw new Error('Set DATABASE_URL, such as postgres://love:password@localhost:5432/love');
 
   const store = await Store.open(DATABASE_URL, { now: Date.now, randomBytes });
-  await store.addUser(TEST_USER);
+  const accounts = new Accounts(store, SIGN_UP === 'open');
+
+  const [command, email] = process.argv.slice(2);
+  if (command !== undefined) {
+    if (command !== 'reset-password' || !email) throw new Error('Only this command exists: reset-password me@example.com');
+    await accounts.resetPassword(email, await askPassword(`New password for ${email}: `));
+    await store.close();
+    console.log('The password is changed. Sign in again on every device.');
+    return;
+  }
+
   // The build puts the web app next to this program.
   const web = EXPO_ADDRESS ? { address: EXPO_ADDRESS } : { folder: join(dirname(resolve(process.argv[1]!)), 'web') };
-  const app = await createApp({ store, userId: TEST_USER, web });
+  const app = await createApp({ store, accounts, web });
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, async () => {
@@ -29,7 +40,7 @@ async function main() {
   }
   await app.listen({ host: HOST, port: Number(PORT) });
   console.log(`Love is running on http://${HOST}:${PORT}`);
-  console.log('There is no sign-in yet. Anyone who can reach this address can read and change the data.');
+  if (!(await store.hasAccounts())) console.log('It has no account yet. Open it and create yours, before someone else who can reach it does.');
 }
 
 main().catch((error: unknown) => {
