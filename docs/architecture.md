@@ -10,7 +10,7 @@
 - The browser works online only, through the server, and keeps no data.
 - Postgres on the server, SQLite on phones and desktop.
 - The server may read the data. No end-to-end encryption.
-- Outside services are called on request and counted.
+- Outside services are called on request, or while a screen that shows them is open, and counted.
 - Shared files by default, with as few platform-specific files as possible.
 - How data is saved and synced: a typed `Store` with the current objects, and a synced list of changes underneath.
 - The name Love, the final screens and the design system.
@@ -210,6 +210,7 @@ Check the current official documentation before building either one.
 **Trading 212, public API**
 
 - Used: account summary (including currency), positions, and the history of deposits and dividends. A refresh is 4 requests, and more only when the history has several new pages.
+- Investments refreshes every 5 minutes while it is on the screen (`useKeptFresh`), so at most about 60 requests an hour, with the rate. It looks first whether another device has refreshed. It stops in the background, and the server never refreshes by itself.
 - The history is fetched once. Later refreshes stop at the first entry that is known.
 - Each address has its own rate limit. The slowest is one account summary in 5 seconds, so a refresh right after another one does nothing.
 - Only real accounts work, not practice ones.
