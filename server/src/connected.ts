@@ -24,7 +24,7 @@ export class ConnectedServices {
     if (!one) {
       one = new Connections(this.services, this.#shelf(userId), {
         // A redirect could take the key to another address.
-        send: (url, headers) => fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(ANSWER_WITHIN_MS) }),
+        send: (url, headers, body) => fetch(url, { headers, ...(body !== undefined && { method: 'POST', body }), redirect: 'error', signal: AbortSignal.timeout(ANSWER_WITHIN_MS) }),
         now: Date.now,
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       }, this.rates);

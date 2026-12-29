@@ -28,9 +28,9 @@ It is done when all of these work and are covered by tests where possible:
 
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
-3. Incomes, Expenses, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices.
+3. Incomes, Expenses, Taxes and Overview, since they need no outside service. **Built.**
 4. Real accounts, first start, sign-in, first sync, backup and restore. **Built.** Try it on a real phone. "Hosted for you" is hidden until there is such a server (`EXPO_PUBLIC_HOSTED_URL`). The finished phone app will also need permission for `http://` in the home network, which Expo Go already has.
-5. Trading 212 and Investments. Fakturoid and Invoices. **Built:** connected apps, the portfolio from Trading 212, and AutoInvest with its projection, and what the Overview shows of them. Next is Fakturoid.
+5. Trading 212 and Investments. Fakturoid and Invoices. **Built:** connected apps, the portfolio from Trading 212, AutoInvest with its projection, Invoices with Fakturoid, and what the Overview shows of them. Neither service was tried with a real account yet.
 6. Desktop app, then widgets.
 
 ## Not designed yet
@@ -57,6 +57,9 @@ Ask before inventing these. Incomes and Expenses needed some of them, so they ha
 - A forgotten password. *A command on the server, `reset-password`.* The owner chose it in December 2026.
 - Signing in in a browser. *The same card without the choice of a server.*
 - Connecting Trading 212. *A form with the key and its secret, from Investments or Settings.*
+- Connecting Fakturoid. *A form with the Client ID, Client Secret and a contact email, from Invoices or Settings.*
+- A client with another name than the income. *“Fill in from” in the new invoice, remembered.*
+- Emailing an invoice to the client. *Not from Love. A link opens it in Fakturoid.*
 - The goal date. *Typed in as 8.4.2038.*
 - Widgets
 
@@ -70,8 +73,8 @@ The calculations use the assumption written in *italics* until the owner decides
 3. **5-year returns.** Which price source? The design uses typed-in example values. *The return is passed in, and an average above 20% counts as 20%, as in the design.* People type it in for each instrument. The owner hasn't confirmed it.
 4. **Language.** The design is in English with Czech tax names. Will there be a Czech version?
 5. **Years.** The design plans 2027. How does someone move to a new year, and does the old plan stay? *There is one plan without an end. Items have a first and last month, so old years stay as they were. New tax rates are a new setup from January. The app shows the current year, and in December the next one.*
-6. **Actual versus planned.** Does an invoice paid late, or for a different amount, change free money? *No. Free money comes only from the plan.*
-7. **VAT.** Not covered anywhere yet. *All amounts are without VAT.*
+6. **Actual versus planned.** Does an invoice paid late, or for a different amount, change free money? *No. Free money comes only from the plan. An unpaid invoice only shows in “Coming up”, with its due date.*
+7. **VAT.** Not covered anywhere yet. *All amounts are without VAT, and Love doesn’t issue invoices for accounts that pay it.*
 8. **Insurance paid during the year.** With paušální výdaje, the design pays all insurance in the following year. In reality a minimum is paid every month, at least 8 769 Kč in 2027, and only the rest in the following year. *As in the design, so free money looks too high in the first year.*
 9. **Yearly expenses.** The design has "a year" without a month. *It is paid in one month, the one in “From”.*
 10. **Limit of paušální daň.** 1 500 000 Kč with the lowest payment is only for people with at least 75% of income from work with 80% or 60% expenses. For others the limit is 1 000 000 Kč, or 1 500 000 Kč with a payment of 16 745 Kč. *The template keeps 1 500 000 Kč and 9 661 Kč, as in the design.*

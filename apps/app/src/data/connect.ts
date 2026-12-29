@@ -24,7 +24,7 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
     { now: Date.now, randomBytes: getRandomBytes },
   );
   const secret = { read: getItemAsync, write: setItemAsync, remove: deleteItemAsync };
-  const sendOut = (url: string, headers: Record<string, string>) => fetch(url, { headers, signal: timeout() });
+  const sendOut = (url: string, headers: Record<string, string>, body?: string) => fetch(url, { headers, ...(body !== undefined && { method: 'POST', body }), signal: timeout() });
   const device = new DeviceData({ local, now: Date.now, secret, files: { save, pick }, sendOut }, show);
   const look = () => {
     if (AppState.currentState === 'active') device.look();

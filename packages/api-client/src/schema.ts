@@ -234,6 +234,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/fakturoid/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issues an invoice in Fakturoid, which is a real document
+         * @description Only when the person confirmed it, and never again by itself. With the `id` of an invoice that was issued already, it issues nothing and answers in the same way. 422 says what is wrong.
+         */
+        post: operations["issueInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -337,9 +357,9 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        ServiceId: "trading212";
+        ServiceId: "trading212" | "fakturoid";
         ConnectKeys: {
-            /** @description For Trading 212: `key` and `secret` */
+            /** @description For Trading 212: `key` and `secret`. For Fakturoid: `id`, `secret` and `email` */
             keys: {
                 [key: string]: string;
             };
@@ -349,8 +369,16 @@ export interface components {
             canConnect: boolean;
             connections: components["schemas"]["Connection"][];
         };
-        Connection: {
-            service: components["schemas"]["ServiceId"];
+        Connection: (components["schemas"]["Refreshed"] & {
+            /** @enum {string} */
+            service: "trading212";
+            data: components["schemas"]["Portfolio"];
+        }) | (components["schemas"]["Refreshed"] & {
+            /** @enum {string} */
+            service: "fakturoid";
+            data: components["schemas"]["Invoicing"];
+        });
+        Refreshed: {
             /** @description Milliseconds since 1970 */
             refreshedAt: number;
             /** @description Milliseconds since 1970 */
@@ -359,7 +387,57 @@ export interface components {
             requests: number;
             /** @description In the last refresh */
             lastRequests: number;
-            data: components["schemas"]["Portfolio"];
+        };
+        /** @description From Fakturoid */
+        Invoicing: {
+            /** @description The name on the invoices */
+            account: string;
+            /** @description Why Love can’t issue invoices for this account, for the person */
+            cannotIssue?: string;
+            clients: {
+                id: string;
+                name: string;
+                dueInDays: number;
+            }[];
+            /** @description The newest first */
+            invoices: components["schemas"]["Invoice"][];
+        };
+        Invoice: {
+            id: string;
+            /** @example 2027-0003 */
+            number: string;
+            clientId: string;
+            client: string;
+            /** @example 2027-01-31 */
+            issuedOn: string;
+            /** @example 2027-02-14 */
+            dueOn: string;
+            /** @description In the smallest unit, negative for a credit note */
+            minor: number;
+            currency: string;
+            /**
+             * @description `issued` wasn’t sent to the client yet. Late ones are found by `dueOn`.
+             * @enum {string}
+             */
+            status: "issued" | "sent" | "paid" | "cancelled" | "uncollectible";
+            /** @description The `id` it was issued with, if that was in Love */
+            loveId?: string;
+            /** @description Where to open it */
+            url?: string;
+        };
+        NewInvoice: {
+            /** @description UUID, made once for each invoice */
+            id: string;
+            clientId: string;
+            /** @example 2027-01-31 */
+            issuedOn: string;
+            /** @example 2027-02-14 */
+            dueOn: string;
+            lines: {
+                name: string;
+                /** @description In haléře, negative for a deduction */
+                minor: number;
+            }[];
         };
         /** @description From Trading 212. Amounts are in the smallest unit of the account's currency. `gain` is missing when something was deposited in another currency. */
         Portfolio: {
@@ -753,6 +831,23 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: components["responses"]["Connections"];
+            default: components["responses"]["Error"];
+        };
+    };
+    issueInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInvoice"];
+            };
+        };
         responses: {
             200: components["responses"]["Connections"];
             default: components["responses"]["Error"];

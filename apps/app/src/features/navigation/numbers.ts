@@ -1,8 +1,10 @@
-import type { Portfolio } from '@love/connections';
+import type { Invoicing, Portfolio } from '@love/connections';
 import { formatMoney, type IsoDate, type Money } from '@love/core';
 
 import { inWhole } from '../investments/investments';
-import { CURRENCY, shortName, whole } from '../items/items';
+import { filtered, waitingText } from '../invoices/invoices';
+import { shortDate } from '../items/dates';
+import { CURRENCY, whole } from '../items/items';
 import { chosenPeriod, overviewOf, spanOf } from '../overview/overview';
 import { attempt, yearOfSpending, type PlanData } from '../plan/plan';
 import { isTaxed, nextPayments } from '../taxes/taxes';
@@ -16,12 +18,20 @@ export interface Numbers {
   portfolio?: Money;
   /** "9 661 Kč due 20 Jan" */
   taxes: string;
+  /** "21 000 Kč waiting, 6 000 Kč overdue" */
+  invoices: string;
+  /** How many invoices are overdue. */
+  overdue: number;
 }
 
-export const NO_NUMBERS: Numbers = { taxes: 'Your yearly limit and next payments' };
+export const NO_NUMBERS: Numbers = { taxes: 'Your yearly limit and next payments', invoices: 'What is waiting and what is late', overdue: 0 };
+
+/** The part that comes from Fakturoid. */
+export const invoiceNumbers = (invoicing: Pick<Invoicing, 'invoices'> | undefined, today: IsoDate): Pick<Numbers, 'invoices' | 'overdue'> =>
+  invoicing ? { invoices: waitingText(invoicing.invoices, today), overdue: filtered(invoicing.invoices, 'overdue', today).length } : { invoices: NO_NUMBERS.invoices, overdue: 0 };
 
 /** The same numbers as the screens show when they are opened. */
-export function numbersOf(data: PlanData, year: number, today: IsoDate, portfolio?: Pick<Portfolio, 'value' | 'currency' | 'rate'>): Numbers {
+export function numbersOf(data: PlanData, year: number, today: IsoDate, portfolio?: Pick<Portfolio, 'value' | 'currency' | 'rate'>): Omit<Numbers, 'invoices' | 'overdue'> {
   const hasSpending = data.spending.length > 0;
   const hasIncome = data.streams.some(({ items }) => items.length > 0);
   const now = today.slice(0, 7);
@@ -42,8 +52,6 @@ function taxesOf(data: PlanData, today: IsoDate): string {
   const [first] = payments;
   if (!first) return 'Nothing to pay';
   const minor = payments.filter(({ dueOn }) => dueOn === first.dueOn).reduce((sum, { amount }) => sum + amount.minor, 0);
-  const { dueOn } = first;
   // Without the year, a payment that is far away would look close.
-  const later = dueOn.slice(0, 4) === today.slice(0, 4) ? '' : ` ${dueOn.slice(0, 4)}`;
-  return `${formatMoney({ minor, currency: CURRENCY })} due ${Number(dueOn.slice(8))} ${shortName(dueOn.slice(0, 7))}${later}`;
+  return `${formatMoney({ minor, currency: CURRENCY })} due ${shortDate(first.dueOn, Number(today.slice(0, 4)))}`;
 }

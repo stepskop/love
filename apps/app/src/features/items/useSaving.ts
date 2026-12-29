@@ -10,6 +10,8 @@ interface Saving {
   save: (() => Promise<void>) | undefined;
   /** Save was pressed while something is wrong. */
   onWrong?(): void;
+  /** What it means when `save` fails. What went wrong comes after it. */
+  failed?: string;
   /** After saving, removing and Cancel. `saved` is false when the changes are thrown away. */
   onClose(saved: boolean): void;
 }
@@ -18,7 +20,7 @@ interface Saving {
  * How every form saves, removes and closes. While something isn't saved, leaving the form in any way
  * asks first. Closing the browser tab does too, with the browser's own question.
  */
-export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
+export function useSaving({ unsaved, save, failed: notSaved = 'This was not saved.', onWrong, onClose }: Saving) {
   const { add, leave } = useFormsContext();
   const navigation = useNavigation();
   const [busy, setBusy] = useState(false);
@@ -42,7 +44,7 @@ export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
       setProblem(undefined);
       return true;
     } catch (error) {
-      setProblem(`${failed} ${messageOf(error)}`);
+      setProblem(`${failed} ${messageOf(error)}`.trim());
       return false;
     } finally {
       running.current = false;
@@ -57,7 +59,7 @@ export function useSaving({ unsaved, save, onWrong, onClose }: Saving) {
       setMistakes((count) => count + 1);
       return false;
     }
-    const saved = await run(save, 'This was not saved.');
+    const saved = await run(save, notSaved);
     if (saved) setTried(false);
     return saved;
   };

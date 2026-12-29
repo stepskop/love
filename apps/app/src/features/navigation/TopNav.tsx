@@ -4,6 +4,7 @@ import { useRef, type ComponentRef, type RefObject } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import { Icon, Logo, makeStyles, Press, radius, size, SlidingColor, space, Text, useTheme } from '../../ui';
+import { colorsFor, DEFAULT_ACCENT } from '../../ui/colors';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
@@ -36,7 +37,7 @@ export function TopNav() {
       <View role="navigation" aria-label="Main" style={[styles.tiles, !atSettings && styles.over]}>
         <Tile place={OVERVIEW} number={numbers.freeMoney} nav={nav} />
         <Tile place={INCOME} nav={nav} />
-        <Tile place={INVOICES} nav={nav} />
+        <Tile place={INVOICES} late={numbers.overdue > 0 ? `${numbers.overdue} overdue` : undefined} nav={nav} />
         <Tile place={TAXES} nav={nav} />
         <Tile place={SPENDING} number={numbers.spending} nav={nav} />
         <Tile place={INVESTMENTS} number={numbers.portfolio} nav={nav} />
@@ -45,12 +46,14 @@ export function TopNav() {
   );
 }
 
-function Tile({ place, number, nav }: { place: Place; number?: Money; nav: RefObject<ComponentRef<typeof View> | null> }) {
+function Tile({ place, number, late, nav }: { place: Place; number?: Money; late?: string; nav: RefObject<ComponentRef<typeof View> | null> }) {
   const styles = useStyles();
   const path = usePathname();
   const { jump, color } = useNavigationContext();
   const here = isAt(path, place);
-  const { scale } = useTheme();
+  const { scale, mode } = useTheme();
+  // The color of the place that is open is as dark as the other mode is light.
+  const lateColor = colorsFor(here ? (mode === 'dark' ? 'light' : 'dark') : mode, DEFAULT_ACCENT).loss;
   const oneRow = useWindowDimensions().width / scale >= ONE_ROW_FROM;
   return (
     <View style={[oneRow ? styles.sixth : styles.third, here && styles.over]}>
@@ -65,6 +68,11 @@ function Tile({ place, number, nav }: { place: Place; number?: Money; nav: RefOb
             {number && (
               <Text type="subheading" role="none" color={here ? 'onInk' : 'ink'} numberOfLines={1} adjustsFontSizeToFit>
                 {formatMoney(number)}
+              </Text>
+            )}
+            {late !== undefined && (
+              <Text type="bodyStrong" numberOfLines={1} adjustsFontSizeToFit style={{ color: lateColor }}>
+                {late}
               </Text>
             )}
           </View>

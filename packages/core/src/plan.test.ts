@@ -267,5 +267,20 @@ describe('coming up', () => {
     expect(comingUp(two, '2027-01-01', 1)).toEqual([{ kind: 'income', month: '2027-01', minor: month(two, '2027-01').toBank }]);
   });
 
+  test('an invoice takes the place of what was planned to be on it', () => {
+    const czk = (minor: number) => ({ minor, currency: 'CZK' });
+    const invoice = { id: 'a', streamId: 'northwind', month: '2027-01', dueOn: '2027-01-18', amount: czk(123_000_00), paid: false };
+    const late = { id: 'b', month: '2026-12', dueOn: '2027-01-01', amount: czk(6_000_00), paid: false };
+    expect(comingUp(sample(), '2027-01-04', 4, [invoice, late])).toEqual([
+      { kind: 'income', month: '2027-01', streamId: 'lumen', minor: 22_000_00 },
+      { kind: 'invoice', dueOn: '2027-01-01', invoiceId: 'b', minor: 6_000_00 },
+      { kind: 'invoice', dueOn: '2027-01-18', invoiceId: 'a', minor: 123_000_00 },
+      { kind: 'tax', dueOn: '2027-01-20', setupId: 'flat', name: 'Monthly payment', minor: -9_661_00 },
+    ]);
+    // Once it is paid, that money isn't coming any more.
+    const paid = comingUp(sample(), '2027-01-04', 2, [{ ...invoice, paid: true }]);
+    expect(paid.map(({ kind }) => kind)).toEqual(['income', 'tax']);
+  });
+
   test('nothing without a plan', () => expect(comingUp(bare({}), '2027-01-01', 3)).toEqual([]));
 });

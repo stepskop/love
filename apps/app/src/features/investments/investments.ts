@@ -1,8 +1,9 @@
 import type { Holding, Portfolio } from '@love/connections';
-import { formatAmount, isDate, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Projection } from '@love/core';
+import { formatAmount, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Projection } from '@love/core';
 
 import type { Store } from '../../data/store';
 import type { ColorName } from '../../ui/colors';
+import { readDate, typedDate } from '../items/dates';
 import { monthName, nameOf } from '../items/items';
 
 /** Shown without cents, which don't matter in a portfolio. */
@@ -97,12 +98,11 @@ export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pi
     return { monthly: '', day: '', goal: '', until: '', split: names.length > 0 ? names : [EMPTY_LINE] };
   }
   const { currency, monthly, day, goal, until, split } = plan;
-  const [year, month, date] = until.split('-').map(Number);
   return {
     monthly: formatAmount({ minor: monthly, currency }),
     day: String(day),
     goal: formatAmount({ minor: goal, currency }),
-    until: `${date}.${month}.${year}`,
+    until: typedDate(until),
     split: split.map(({ name, share, yearlyReturn }) => ({ name, share: String(share), yearlyReturn: String(Math.round(yearlyReturn * 10_000) / 100).replace('-', '−') })),
   };
 }
@@ -122,13 +122,6 @@ function readReturn(text: string): number | undefined {
   const rate = match ? (Number(match[2]!.replace(',', '.')) / 100) * (match[1] ? -1 : 1) : undefined;
   // It can't lose more than everything.
   return rate !== undefined && rate > -1 ? rate : undefined;
-}
-
-/** "8.4.2038", also with other signs between the numbers. */
-export function readDate(text: string): IsoDate | undefined {
-  const match = /^(\d{1,2})[. /-]+(\d{1,2})[. /-]+(\d{4})$/.exec(text.trim());
-  const date = match && `${match[3]}-${match[2]!.padStart(2, '0')}-${match[1]!.padStart(2, '0')}`;
-  return isDate(date) ? date : undefined;
 }
 
 /** What to save, or what is wrong. */

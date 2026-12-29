@@ -18,8 +18,8 @@ export interface DeviceParts {
   files: { save(name: string, text: string): Promise<void>; pick(): Promise<string | undefined> };
   /** To the Love server. */
   send?(request: Request): Promise<Response>;
-  /** To an outside service, such as Trading 212. Missing where only a server can ask them. */
-  sendOut?(url: string, headers: Record<string, string>): Promise<Response>;
+  /** To an outside service, such as Trading 212. With a `body` it is a POST. Missing where only a server can ask them. */
+  sendOut?(url: string, headers: Record<string, string>, body?: string): Promise<Response>;
 }
 
 const TOKEN = 'love-session';

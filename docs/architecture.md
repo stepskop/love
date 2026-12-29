@@ -167,7 +167,7 @@ seq         given by the server, always increasing for the account
 ### Never synced
 
 - Totals and anything else that can be calculated.
-- Data from Trading 212 and Fakturoid is fetched by the server when there is one, saved there and read-only for devices.
+- Data from Trading 212 and Fakturoid is fetched by the server when there is one, saved there and read-only for devices. What Fakturoid can't know is synced: which items of an invoice reach the bank (`invoice`, with the same id that Fakturoid keeps as `custom_id`), and which client an income belongs to (`fakturoidClient`).
 - App lock and hidden amounts belong to one device.
 
 ## Server
@@ -193,11 +193,11 @@ seq         given by the server, always increasing for the account
 
 ## Connected apps
 
-- **`packages/connections` has everything about outside services**, for the server and for a phone without one. A service says which keys it needs, how to refresh, and what the app may show. To add one, such as Fakturoid, write a `Service` and add it in `services.ts`, `ServiceId` in `api/openapi.yaml`, and its form in the app.
+- **`packages/connections` has everything about outside services**, for the server and for a phone without one. A service says which keys it needs, how to refresh, and what the app may show. To add one, write a `Service` and add it in `services.ts`, `ServiceId` in `api/openapi.yaml`, and its form in the app.
 - `Connections` runs one thing at a time for a person, counts every request before it is sent, and saves nothing when a refresh fails. Only the counts by month (in UTC) stay after disconnecting.
 - **With a server,** it keeps the keys and asks the services. Devices keep its last answer, so the portfolio is there offline too.
 - **Without a server,** a phone asks the services itself. The keys are in secure storage and the portfolio is in its own database. They are never synced and not in a backup. If the phone connects to a server later, they stay on the phone, and the server needs its own connection.
-- **Browsers can't ask Trading 212,** because it refuses requests from other websites. The desktop app has to send them from Tauri (`sendOut`). Until then, a computer without a server says that it needs one.
+- **Browsers can't ask these services,** because Trading 212 refuses requests from other websites, and keys don't belong in a page. The desktop app has to send them from Tauri (`sendOut`). Until then, a computer without a server says that it needs one.
 - A problem with a service is answered with 422, never 401, which would sign the person out of Love.
 
 ## Outside services
@@ -223,9 +223,14 @@ Check the current official documentation before building either one.
 
 **Fakturoid**
 
-- Used: clients, invoices, creating an invoice.
-- The plans considered allow 1 500 requests a month. Make the limit a setting, and count every request in the app.
-- Create an invoice only after confirmation. If the answer is lost, look for the invoice before offering to try again.
+- API v3. Used: the account, clients, invoices, creating an invoice. It needs the Client ID and Client Secret of the user, and a contact email for the `User-Agent`, without which Fakturoid refuses every request.
+- The plans considered allow 1 500 requests a month. The limit is a setting (`fakturoidRequests`), and every request is counted.
+- A refresh is 4 requests (token, account, clients, invoices), and one more for each further 40 clients or invoices. The first one asks for the user too. It reads everything again, because Fakturoid doesn't tell what was deleted.
+- The token isn't saved, so issuing is 2 requests.
+- **An invoice is never issued twice.** The form makes an id when it opens, sent as `custom_id`. The id is saved before the invoice is sent, and one that was tried is looked up by it before anything is sent again. Nothing is repeated without the user pressing the button. If the answer of Love's own server is lost, the app does the same.
+- Invoices are sent in CZK with VAT 0. Accounts that pay VAT are refused.
+- These keys are meant for one's own account, which fits a server at home. **A hosted server for others would need Fakturoid's sign-in (authorization code) instead.**
+- Checked with a made-up Fakturoid, written from its documentation and official clients. **Not tried with a real account yet.** Never use a real account in tests, because an issued invoice is a real document.
 
 ## Calculations in `packages/core`
 

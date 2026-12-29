@@ -36,7 +36,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January, and there is nothing in the past yet. The chart then keeps its place, with the months and a message when the plan starts, but without bars. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
 - **Investing** is the monthly amount of AutoInvest at the last known exchange rate, the same one for every month. It counts from the start of the plan to the goal date. Without a rate it isn't counted, and the screen says so.
 - **Total invested** is what the portfolio could be worth at the end of the chosen month or year, with the average return of AutoInvest. Its growth is only what is gained from today on. It isn't shown for months that have passed, because their value isn't known.
-- **Not here yet:** Coming up shows planned money by income and month, because due dates come with Invoices.
+- **Coming up** has the unpaid invoices by due date, late ones first. An invoice takes the place of what was planned for that income in the month of the invoice. Money without an invoice has only a month. None of this changes free money, which comes only from the plan.
 - Without taxes, the main number says "After expenses", and the card of the limit says that no taxes are taken off, with a link to set them up.
 - Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.
 
@@ -59,11 +59,18 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 
 ## Invoices
 
-- List with filters All, Unpaid, Overdue, Paid. Two amounts per invoice: on the invoice, and reaches the bank.
-- Totals for waiting and overdue. The count of Fakturoid requests this month and when the data was last refreshed.
-- **New invoice** is filled in from that month's income for the chosen client, and can be changed: client, issue date, due date, items with "Reaches my bank".
-- Issuing asks for confirmation first, then creates the invoice in Fakturoid.
+- Before Fakturoid is connected, the screen only explains it, with "Connect Fakturoid".
+- List with filters All, Unpaid, Overdue, Paid. Two amounts per invoice: on the invoice, and reaches the bank. Fakturoid knows only the first one, so the second is known for invoices issued in Love. Others have a "–".
+- **Issued** isn't the same as **Sent**: Love doesn't email an invoice to the client. After issuing, it says so, with a link to the invoice in Fakturoid.
+- Totals for waiting and overdue, each currency on its own. Credit notes are in the list but not in the totals. Proformas and tax documents are left out.
+- The count of Fakturoid requests this month out of what the plan allows, and when the data was last refreshed.
+- **New invoice** is filled in from the income of the month it is issued in, for the chosen client, and can be changed: client, issue date, due date, items with "Reaches my bank". The due date comes from the client in Fakturoid, or from the account. Postponing doesn't change what is on an invoice.
+- A client belongs to the income with the same name. If there is none, "Fill in from" asks which one, and remembers it.
+- If the client already has an invoice from that month, the form says so.
+- Closing the form asks nothing, because what was typed is still there when it opens again.
+- Issuing asks for confirmation first, then creates the invoice in Fakturoid. If the answer is lost, it says that it isn't known. Trying again looks for the invoice first, so there is never a second one.
 - An invoice item can exist only on the invoice, without being income that arrives.
+- **Only without VAT and in Kč.** For an account that pays VAT, Love shows the invoices but can't issue them.
 
 ## Taxes
 
@@ -146,7 +153,7 @@ Two separate parts:
 - **Data:** sync status, sync now, disconnect. A browser shows whether it is connected, who is signed in, and "Sign out".
 - **Backup:** one file with everything, also what was replaced or deleted. Restoring it replaces everything in the account that is signed in, so it can also move the data to another account, server or computer. It asks first. On a device that syncs, it also replaces the data on the server and the other devices.
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
-- **Connected apps:** Trading 212 and Fakturoid, connect and disconnect. Connecting tries the key first and keeps it only if it works. Disconnecting asks, and forgets the key and what was fetched. Fakturoid is listed once it is built.
+- **Connected apps:** Trading 212 and Fakturoid, connect and disconnect. Connecting tries the key first and keeps it only if it works. Disconnecting asks, and forgets the key and what was fetched. The number of Fakturoid requests a month is 1 500 until it is changed, and syncs.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.
 
 ## Home screen widgets, later

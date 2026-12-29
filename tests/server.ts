@@ -7,6 +7,7 @@ import { join } from 'node:path';
 
 import pg from 'pg';
 
+import { FakturoidServer } from './fakturoid';
 import { FakeTrading212 } from './trading212';
 
 const SERVER = join(import.meta.dirname, '../dist/server.cjs');
@@ -26,11 +27,12 @@ export class TestServer {
   private constructor(
     readonly port: number,
     readonly trading212: FakeTrading212,
+    readonly fakturoid: FakturoidServer,
   ) {}
 
   /** With one account, unless `account` is false. */
   static async start({ account = true } = {}): Promise<TestServer> {
-    const server = new TestServer(await freePort(), await FakeTrading212.start());
+    const server = new TestServer(await freePort(), await FakeTrading212.start(), await FakturoidServer.start());
     await admin(`CREATE DATABASE ${server.#name}`);
     await server.start();
     if (account) {
@@ -61,7 +63,7 @@ export class TestServer {
 
   async start(env: Record<string, string> = {}) {
     const child = spawn(process.execPath, [SERVER], {
-      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port), KEY_FILE: this.keyFile, TRADING_212_ADDRESS: this.trading212.url, CNB_ADDRESS: this.trading212.url, ...env },
+      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port), KEY_FILE: this.keyFile, TRADING_212_ADDRESS: this.trading212.url, FAKTUROID_ADDRESS: this.fakturoid.url, CNB_ADDRESS: this.trading212.url, ...env },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     this.#process = child;
@@ -84,6 +86,7 @@ export class TestServer {
   async remove() {
     await this.stop();
     this.trading212.stop();
+    this.fakturoid.stop();
     await rm(this.keyFile, { force: true });
     await admin(`DROP DATABASE ${this.#name} WITH (FORCE)`);
   }

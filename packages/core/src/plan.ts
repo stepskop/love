@@ -331,29 +331,52 @@ export function calculateTaxYear(plan: Plan, year: number, use: TaxesInUse): Tax
 export type ComingUp =
   /** From one stream in one month. There is no day, because the plan doesn't know it. */
   | { kind: 'income'; month: Month; /** Missing when it is from several streams. */ streamId?: string; minor: number }
-  | { kind: 'tax'; dueOn: IsoDate; setupId: string; name: string; minor: number };
+  | { kind: 'tax'; dueOn: IsoDate; setupId: string; name: string; minor: number }
+  | { kind: 'invoice'; dueOn: IsoDate; invoiceId: string; minor: number };
 
-/** The first `count` things from today on, in the plan's currency. What arrives in a month is before its taxes. */
-export function comingUp(plan: Plan, today: IsoDate, count: number): ComingUp[] {
+/** A real invoice. It takes the place of what was planned to be on it. */
+export interface PlannedInvoice {
+  id: string;
+  /** Missing when it isn't known which income it belongs to. */
+  streamId?: string;
+  /** The month of the income on it. */
+  month: Month;
+  dueOn: IsoDate;
+  /** What reaches the bank. */
+  amount: Money;
+  /** Paid ones only take the place of the plan. */
+  paid: boolean;
+}
+
+/**
+ * The first `count` things from today on, in the plan's currency. What arrives in a month is before its taxes.
+ * Unpaid invoices are first when they are late. They say when money comes, and never change how much is planned.
+ */
+export function comingUp(plan: Plan, today: IsoDate, count: number, invoices: readonly PlannedInvoice[] = []): ComingUp[] {
+  const invoiced = new Set(invoices.map(({ streamId, month }) => `${streamId} ${month}`));
+  const unpaid = invoices.flatMap(({ id, paid, dueOn, amount }): ComingUp[] => (paid ? [] : [{ kind: 'invoice', dueOn, invoiceId: id, minor: convert(plan, amount, plan.currency) }]));
   const now = today.slice(0, 7);
   const last = addMonths(now, 12);
   const { months, taxes } = calculatePlan({ ...plan, start: now }, last);
   const payments = paymentsUntil({ ...plan, start: now }, yearOf(last)).filter(({ reachesBank }) => reachesBank);
-  return months
-    .flatMap(({ period: month, withheld, toBank }): ComingUp[] => {
-      const byStream = new Map<string, number>();
-      for (const { streamId, paidIn, amount } of payments) {
-        if (paidIn === month) byStream.set(streamId, (byStream.get(streamId) ?? 0) + convert(plan, amount, plan.currency));
-      }
-      // What an employer takes is known for the whole month, not for each stream.
-      const [only, ...others] = byStream.keys();
-      const income: ComingUp[] =
-        withheld === 0
-          ? [...byStream].map(([streamId, minor]) => ({ kind: 'income', month, streamId, minor }))
-          : [{ kind: 'income', month, ...(others.length === 0 && only !== undefined && { streamId: only }), minor: toBank }];
-      const due = taxes.filter(({ dueOn, collected }) => collected === 'by_you' && dueOn.startsWith(month) && dueOn >= today);
-      return [...income, ...due.map(({ dueOn, setupId, name, amount }): ComingUp => ({ kind: 'tax', dueOn, setupId, name, minor: -convert(plan, amount, plan.currency) }))];
-    })
+  const planned = months.flatMap(({ period: month, withheld, toBank }): ComingUp[] => {
+    const byStream = new Map<string, number>();
+    for (const { streamId, invoicedIn, paidIn, amount } of payments) {
+      if (paidIn === month && !(withheld === 0 && invoiced.has(`${streamId} ${invoicedIn}`))) byStream.set(streamId, (byStream.get(streamId) ?? 0) + convert(plan, amount, plan.currency));
+    }
+    // What an employer takes is known for the whole month, not for each stream.
+    const [only, ...others] = byStream.keys();
+    const income: ComingUp[] =
+      withheld === 0
+        ? [...byStream].map(([streamId, minor]) => ({ kind: 'income', month, streamId, minor }))
+        : [{ kind: 'income', month, ...(others.length === 0 && only !== undefined && { streamId: only }), minor: toBank }];
+    const due = taxes.filter(({ dueOn, collected }) => collected === 'by_you' && dueOn.startsWith(month) && dueOn >= today);
+    return [...income, ...due.map(({ dueOn, setupId, name, amount }): ComingUp => ({ kind: 'tax', dueOn, setupId, name, minor: -convert(plan, amount, plan.currency) }))];
+  });
+  // Income has no day, so it is at the beginning of its month.
+  const when = (one: ComingUp) => (one.kind === 'income' ? one.month : one.dueOn);
+  return [...unpaid, ...planned]
     .filter(({ minor }) => minor !== 0)
+    .sort((a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0))
     .slice(0, count);
 }

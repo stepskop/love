@@ -23,7 +23,7 @@ test('the year has the invoices for its months, and the money that arrives in th
 test('an item from a newer version is named, not dropped in silence', () => {
   const stored = { ...pay, streamId: 's' } as Stored<'income_item'>;
   const items = [stored, { ...stored, id: 'newer', name: 'Newer', amount: undefined }, { ...stored, id: 'other', streamId: 'removed' }];
-  const [stream] = toStreams([{ id: 's', name: 'Northwind', currency: 'CZK', paidAfter: undefined }], items);
+  const [stream] = toStreams([{ id: 's', name: 'Northwind', currency: 'CZK', paidAfter: undefined, fakturoidClient: undefined }], items);
   expect(stream!.items).toEqual([pay]);
   expect(stream!.unreadable).toEqual([{ id: 'newer', name: 'Newer' }]);
   expect(yearTotals([stream!], YEAR)).toMatchObject({ invoiced: 1_200_000_00, toBank: 1_200_000_00 });

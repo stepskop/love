@@ -46,7 +46,7 @@ test('connects Trading 212, shows the portfolio, refreshes and disconnects', asy
   await expect(page.getByText('Your server keeps the access keys and does the refreshing.')).toBeVisible();
   await click(page, 'Disconnect Trading 212');
   await page.getByRole('dialog', { name: 'Disconnect Trading 212?' }).getByRole('button', { name: 'Disconnect' }).click();
-  await expect(page.getByText('Not connected')).toBeVisible();
+  await expect(page.getByLabel('Connect Trading 212', { exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main' })).not.toContainText('245');
 });
 

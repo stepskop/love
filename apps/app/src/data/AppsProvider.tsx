@@ -1,4 +1,4 @@
-import type { Connected, Keys, ServiceId } from '@love/connections';
+import type { Connected, Invoice, Keys, NewInvoice, ServiceId } from '@love/connections';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
@@ -19,6 +19,8 @@ export interface Apps {
   /** Fails with a message for the person. */
   connect(service: ServiceId, keys: Keys): Promise<void>;
   disconnect(service: ServiceId): Promise<void>;
+  /** Issues it in Fakturoid. Fails with a message for the person. */
+  issue(invoice: NewInvoice): Promise<Invoice>;
 }
 
 const Context = createContext<Apps | undefined>(undefined);
@@ -92,6 +94,17 @@ export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
       disconnect: async (service) => {
         await show(apps.disconnect(service));
         setProblem(undefined);
+      },
+      issue: async (invoice) => {
+        const issuing = apps.issue(invoice);
+        try {
+          await show(issuing);
+        } catch (reason) {
+          // The failed requests count too.
+          await show(apps.list()).catch(() => {});
+          throw reason;
+        }
+        return connectedTo('fakturoid', await issuing)!.data.invoices.find(({ loveId }) => loveId === invoice.id)!;
       },
     }),
     [apps, now, error, refreshing, problem],

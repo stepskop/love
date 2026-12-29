@@ -61,3 +61,6 @@ export function inThousands(minor: number): string {
 
 /** Whole units, for averages and comparisons, where decimals say nothing. */
 export const whole = (minor: number) => ({ minor: roundHalfAway(minor / 100) * 100, currency: CURRENCY });
+
+/** "1 500" */
+export const formatCount = (count: number) => String(count).replace(/\B(?=(\d{3})+$)/g, '\u00a0');

@@ -114,16 +114,19 @@ export async function createApp({ store, accounts, services, web }: Options): Pr
     // Outside services, such as Trading 212. The keys come in and never go out.
     const connected = async (userId: string): Promise<Answers['ConnectionList']> => ({ canConnect: services.canConnect, connections: await services.of(userId).list() });
     /** Then answers with all of them, so that nobody has to ask again. */
+    const after = async (userId: string, change: Promise<void>): Promise<Answers['ConnectionList']> => {
+      try {
+        await change;
+      } catch (error) {
+        if (error instanceof ServiceError) throw Object.assign(new BadRequest(error.message), { statusCode: 422 });
+        throw error;
+      }
+      return connected(userId);
+    };
     const changing = (change: (userId: string, service: ServiceId, body: unknown) => Promise<void>) =>
-      async ({ session, params, body }: FastifyRequest<{ Params: { service: string } }>): Promise<Answers['ConnectionList']> => {
+      async ({ session, params, body }: FastifyRequest<{ Params: { service: string } }>) => {
         if (!isServiceId(params.service)) throw new BadRequest('This server doesn’t know that service. Update the server.');
-        try {
-          await change(session.userId, params.service, body);
-        } catch (error) {
-          if (error instanceof ServiceError) throw Object.assign(new BadRequest(error.message), { statusCode: 422 });
-          throw error;
-        }
-        return connected(session.userId);
+        return after(session.userId, change(session.userId, params.service, body));
       };
     api.get('/connections', async ({ session }) => connected(session.userId));
     api.put('/connections/:service', { bodyLimit: 10 * 1024 }, changing(async (userId, service, body) => {
@@ -131,6 +134,7 @@ export async function createApp({ store, accounts, services, web }: Options): Pr
       await services.of(userId).connect(service, (body as Partial<Answers['ConnectKeys']> | null)?.keys);
     }));
     api.post('/connections/:service/refresh', changing((userId, service) => services.of(userId).refresh(service)));
+    api.post('/connections/fakturoid/invoices', async ({ session, body }) => after(session.userId, services.of(session.userId).issue(body)));
     api.delete('/connections/:service', changing((userId, service) => services.of(userId).disconnect(service)));
   }, { prefix: '/api/v1' });
 

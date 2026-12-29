@@ -2,6 +2,7 @@ export * from './changes';
 export * from './formula';
 export * from './income';
 export * from './investments';
+export * from './invoices';
 export * from './money';
 export * from './months';
 export * from './objects';

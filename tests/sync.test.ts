@@ -904,6 +904,15 @@ test('the app and the server accept the same values', () => {
   ]) {
     expect(both('settings', 'autoInvest', value)).toEqual(['autoInvest', value, false, false]);
   }
+  const item = { name: 'Pay', minor: 100, reachesBank: true };
+  for (const value of [[], [item], [item, { ...item, minor: -5, reachesBank: false }]]) expect(both('invoice', 'items', value)).toEqual(['items', value, true, true]);
+  for (const value of [1, 'x', {}, item, [1], [null], [[]], [{}], ...['name', 'minor', 'reachesBank'].flatMap((field) => [undefined, null, 1.5, []].map((wrong) => [item, { ...item, [field]: wrong }]))]) {
+    expect(both('invoice', 'items', value)).toEqual(['items', value, false, false]);
+  }
+  for (const value of [1, 1500, 0, -1, 1.5, '5', null, true, []]) {
+    const right = value === null || value === 1 || value === 1500;
+    expect(both('settings', 'fakturoidRequests', value)).toEqual(['fakturoidRequests', value, right, right]);
+  }
   for (const value of ['2027-01', '2027-13', '2027', 'all', 202701, {}, []]) expect(both('postponement', 'to', value)).toEqual(['to', value, value === '2027-01', value === '2027-01']);
   for (const value of ['all', 1, 2 ** 53 - 1, 0, -1, 1.5, 2 ** 53, '1', true, {}, []]) {
     const right = value === 'all' || value === 1 || value === 2 ** 53 - 1;

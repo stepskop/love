@@ -68,7 +68,7 @@ function setUp() {
       clock.now += ms;
     },
   }, { id: 'bank', get: async () => undefined });
-  return { outside, clock, rows, connections, shown: async () => (await connections.list())[0] };
+  return { outside, clock, rows, connections, shown: async () => (await connections.list()).find((one) => one.service === 'trading212') };
 }
 
 describe('connecting', () => {

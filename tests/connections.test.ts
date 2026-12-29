@@ -1,8 +1,9 @@
-// Connected apps on the real server, with a made-up Trading 212.
+// Connected apps on the real server, with a made-up Trading 212 and Fakturoid.
 import { readFile, stat, writeFile } from 'node:fs/promises';
 
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
+import { FAKTUROID_KEYS } from './fakturoid';
 import { ACCOUNT, TestServer } from './server';
 import { TRADING_212_KEYS } from './trading212';
 
@@ -119,4 +120,41 @@ test('without a place for its key, the server takes no keys', async () => {
   expect(await ask('GET')).toMatchObject({ canConnect: false });
   expect(await connect()).toMatchObject({ status: 422, message: expect.stringContaining('KEY_FILE') });
   expect(server.trading212.asked).toEqual([]);
+});
+
+describe('Fakturoid', () => {
+  const invoice = { id: '01941f29-7c00-7000-8000-000000000001', clientId: '11', issuedOn: '2027-01-04', dueOn: '2027-01-18', lines: [{ name: 'Base pay', minor: 95_000_00 }] };
+  const issue = (body: unknown = invoice, headers?: Record<string, string>) => ask('POST', '/fakturoid/invoices', body, headers);
+
+  test('connects beside Trading 212, and issues an invoice once', async () => {
+    await connect();
+    expect(await ask('PUT', '/fakturoid', { keys: FAKTUROID_KEYS })).toMatchObject({
+      status: 200,
+      connections: [{ service: 'fakturoid', requests: 5, data: { account: 'Made Up', invoices: [] } }, { service: 'trading212', requests: 4 }],
+    });
+    // Together, and once more: still one real invoice.
+    const [first, second] = await Promise.all([issue(), issue()]);
+    expect([first.status, second.status, (await issue()).status]).toEqual([200, 200, 200]);
+    expect(server.fakturoid.created).toHaveLength(1);
+    expect(await ask('GET')).toMatchObject({ connections: [{ requests: 7, data: { invoices: [{ number: '2027-0001', minor: 95_000_00, status: 'issued', loveId: invoice.id }] } }, {}] });
+  });
+
+  test('looks for an invoice whose answer was lost, also after the server restarted', async () => {
+    await ask('PUT', '/fakturoid', { keys: FAKTUROID_KEYS });
+    server.fakturoid.loses = (asked) => (asked.includes('oauth') ? undefined : 0);
+    expect(await issue()).toMatchObject({ status: 422, message: expect.stringContaining('isn’t known whether the invoice was issued') });
+    await server.stop();
+    await server.start();
+    server.fakturoid.loses = undefined;
+    expect(await issue()).toMatchObject({ status: 200, connections: [{ data: { invoices: [{ number: '2027-0001' }] } }] });
+    expect(server.fakturoid.created).toHaveLength(1);
+  });
+
+  test('refuses what isn’t an invoice, and one of somebody who isn’t connected', async () => {
+    expect(await issue()).toMatchObject({ status: 422, message: 'Fakturoid isn’t connected. Connect it in Settings.' });
+    await ask('PUT', '/fakturoid', { keys: FAKTUROID_KEYS });
+    expect(await issue({ ...invoice, lines: [] })).toMatchObject({ status: 422, message: expect.stringContaining('isn’t complete') });
+    expect((await issue(invoice, {})).status).toBe(401);
+    expect(server.fakturoid.created).toEqual([]);
+  });
 });

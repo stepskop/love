@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi } from '@love/api-client';
-import { CZECH_NATIONAL_BANK, TRADING_212 } from '@love/connections';
+import { CZECH_NATIONAL_BANK, FAKTUROID, TRADING_212 } from '@love/connections';
 import { SETTINGS_ID, uuidv7, type Edit } from '@love/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
@@ -11,6 +11,7 @@ import type { Opened } from '../apps/app/src/data/connection';
 import { DeviceData } from '../apps/app/src/data/device';
 import { LocalStore } from '../apps/app/src/data/local';
 import { RemoteStore } from '../apps/app/src/data/remote';
+import { FAKTUROID_KEYS } from './fakturoid';
 import { ACCOUNT, TestServer } from './server';
 import { TRADING_212_KEYS } from './trading212';
 
@@ -25,6 +26,8 @@ class Phone {
   saved: { name: string; text: string } | undefined;
   picked: string | undefined;
   offline = false;
+  /** The server gets the request, and its answer never comes. */
+  losesAnswer: ((path: string) => boolean) | undefined;
   data!: DeviceData;
   readonly #db = new DatabaseSync(':memory:');
 
@@ -56,11 +59,13 @@ class Phone {
         files: { save: async (name, text) => void (this.saved = { name, text }), pick: async () => this.picked },
         send: async (request) => {
           if (this.offline) throw new TypeError('fetch failed');
-          return fetch(request);
+          const answer = await fetch(request);
+          if (this.losesAnswer?.(new URL(request.url).pathname)) throw new TypeError('fetch failed');
+          return answer;
         },
-        sendOut: async (url, headers) => {
+        sendOut: async (url, headers, body) => {
           if (this.offline) throw new TypeError('fetch failed');
-          return fetch(url.replace(TRADING_212, home.trading212.url).replace(CZECH_NATIONAL_BANK, home.trading212.url), { headers });
+          return fetch(url.replace(TRADING_212, home.trading212.url).replace(CZECH_NATIONAL_BANK, home.trading212.url).replace(FAKTUROID, home.fakturoid.url), { headers, ...(body !== undefined && { method: 'POST', body }) });
         },
       },
       (opened) => (this.shown = opened),
@@ -284,7 +289,7 @@ test('a backup file moves everything to a phone without a server', async () => {
 });
 
 describe('connected apps', () => {
-  const values = async (phone: Phone) => (await phone.apps.list()).connections.map(({ data }) => data.value);
+  const values = async (phone: Phone) => (await phone.apps.list()).connections.map((one) => (one.service === 'trading212' ? one.data.value : undefined));
 
   test('without a server, the phone keeps the key and asks Trading 212 itself', async () => {
     const phone = await Phone.start();
@@ -327,5 +332,45 @@ describe('connected apps', () => {
     } finally {
       await other.remove();
     }
+  });
+
+  const invoice = { id: '01941f29-7c00-7000-8000-000000000001', clientId: '11', issuedOn: '2027-01-04', dueOn: '2027-01-18', lines: [{ name: 'Base pay', minor: 95_000_00 }] };
+  const issued = [{ data: { invoices: [{ number: '2027-0001', loveId: invoice.id }] } }];
+
+  test('without a server, the phone issues an invoice itself, only once', async () => {
+    const phone = await Phone.start();
+    await phone.data.startHere();
+    await phone.apps.connect('fakturoid', FAKTUROID_KEYS);
+    home.fakturoid.loses = (asked) => (asked.includes('oauth') ? undefined : 0);
+    await expect(phone.apps.issue(invoice)).rejects.toThrow('isn’t known whether the invoice was issued');
+    home.fakturoid.loses = undefined;
+    await phone.restart();
+    expect(await phone.apps.issue(invoice)).toMatchObject({ connections: issued });
+    expect(home.fakturoid.created).toHaveLength(1);
+    phone.offline = true;
+    await phone.restart();
+    expect(await phone.apps.list()).toMatchObject({ connections: issued });
+  });
+
+  test('when the server’s answer to issuing is lost, the phone looks for the invoice', async () => {
+    const phone = await Phone.start();
+    await phone.connect();
+    await phone.apps.connect('fakturoid', FAKTUROID_KEYS);
+    phone.losesAnswer = (path) => path.endsWith('/invoices');
+    expect(await phone.apps.issue(invoice)).toMatchObject({ connections: issued });
+    const next = { ...invoice, id: '01941f29-7c00-7000-8000-000000000002' };
+    phone.losesAnswer = () => true;
+    await expect(phone.apps.issue(next)).rejects.toThrow('it isn’t known whether the invoice was issued');
+    phone.losesAnswer = undefined;
+    await phone.apps.issue(next);
+    expect(home.fakturoid.created).toHaveLength(2);
+
+    // Offline, nothing waits to be issued later.
+    phone.offline = true;
+    await expect(phone.apps.issue({ ...invoice, id: '01941f29-7c00-7000-8000-000000000003' })).rejects.toThrow('Try again when you’re online');
+    phone.offline = false;
+    await phone.restart();
+    await phone.sync();
+    expect(home.fakturoid.created).toHaveLength(2);
   });
 });

@@ -1,7 +1,8 @@
 import type { Holding } from '@love/connections';
 import { expect, test } from 'vitest';
 
-import { addLine, inWhole, partsOf, percentOf, readDate, roundedUp, slicesOf, toAutoInvest, toAutoInvestDraft } from './investments';
+import { addLine, inWhole, partsOf, percentOf, roundedUp, slicesOf, toAutoInvest, toAutoInvestDraft } from './investments';
+import { readDate } from '../items/dates';
 
 const holding = (name: string, value: number): Holding => ({ id: name, ticker: name, name, value, cost: value, gain: 0 });
 

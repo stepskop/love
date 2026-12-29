@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reani
 
 import { Icon, makeStyles, movedByBrowser, Press, radius, space, Text, useSheet } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
-import { isAt, pressed, type Place } from './places';
+import { INVOICES, isAt, pressed, type Place } from './places';
 import { IN_MENU } from './TabBar';
 
 const ON_WEB = Platform.OS === 'web';
@@ -23,7 +23,7 @@ export function MoreMenu() {
   const veil = useAnimatedStyle(() => ({ opacity: 1 - down.value }));
   if (!there) return null;
 
-  const details: Record<string, string> = { Invoices: 'What is waiting and what is late', Taxes: numbers.taxes, Settings: 'Sync, appearance, connected apps' };
+  const details: Record<string, string> = { Invoices: numbers.invoices, Taxes: numbers.taxes, Settings: 'Sync, appearance, connected apps' };
   const row = (place: Place, last: boolean) => {
     const go = pressed(place, path, jump);
     return (
@@ -43,7 +43,7 @@ export function MoreMenu() {
             <Text type="subheading" role="none">
               {place.name}
             </Text>
-            <Text type="small" color="inkMuted">
+            <Text type="small" color={place === INVOICES && numbers.overdue > 0 ? 'loss' : 'inkMuted'}>
               {details[place.name]}
             </Text>
           </View>
