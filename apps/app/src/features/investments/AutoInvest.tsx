@@ -1,5 +1,5 @@
 import type { Portfolio } from '@love/connections';
-import { averageReturn, formatMoney, LONG_TERM_GROWTH, projectionOf, SETTINGS_ID, type AutoInvest, type Edit } from '@love/core';
+import { averageReturn, formatMoney, investedToday, LONG_TERM_GROWTH, projectionOf, SETTINGS_ID, type AutoInvest, type Edit } from '@love/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -8,12 +8,12 @@ import { useData, useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { Amount, Button, Card, ListRow, makeStyles, radius, Saved, space, Text, useTheme } from '../../ui';
 import { useFormsContext } from '../items/FormsProvider';
-import { monthName } from '../items/items';
+import { CURRENCY, monthName } from '../items/items';
 import { Messages } from '../items/Messages';
 import { useRemoval } from '../items/useRemoval';
 import { AutoInvestForm } from './AutoInvestForm';
 import { GrowthChart, Key } from './GrowthChart';
-import { dateName, inThousands, monthOfDate, rateText, readAutoInvest, roundedUp, statusText } from './investments';
+import { dateName, inThousands, inWhole, monthOfDate, rateText, readAutoInvest, roundedUp, statusText, worthIn } from './investments';
 import { OverrideList } from './OverrideList';
 import { firstCounted } from './overrides';
 import { returnsNote, withReturns } from './returns';
@@ -22,8 +22,8 @@ const toEdit = (autoInvest: AutoInvest): Edit => ({ kind: 'settings', id: SETTIN
 
 const range = `${rateText(LONG_TERM_GROWTH.low)} to ${rateText(LONG_TERM_GROWTH.high)}`;
 
-/** What the person invests every month, and where that could lead. */
-export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
+/** What the person invests every month, and where that could lead. Without a portfolio it starts from what they typed. */
+export function AutoInvestCards({ portfolio }: { portfolio?: Portfolio }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const store = useStore();
@@ -34,19 +34,22 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
   const { removeWith, forget, ...messages } = useRemoval();
   if (!data) return error === undefined ? null : <Text role="alert" color="loss">{error}</Text>;
 
-  // Its amounts would mean something else in another currency.
-  const plan = data.plan?.currency === portfolio.currency ? withReturns(data.plan, now?.returns) : undefined;
+  const saved = data.plan && withReturns(data.plan, now?.returns);
+  const value = saved && (portfolio ? worthIn(portfolio, saved.currency) : investedToday(saved, today()));
+  // Without a rate, it can't start from the portfolio.
+  const plan = value === undefined ? undefined : saved;
   const first = firstCounted(data.start, today());
   const edit = () => leave(() => setOpen(true));
   const save = async (autoInvest: AutoInvest) => {
     await store.save([toEdit(autoInvest)]);
-    // Everything of AutoInvest is one value, so undoing would undo this too.
+    // Everything of the plan is one value, so undoing would undo this too.
     forget();
   };
   const form = open && (
     <AutoInvestForm
       plan={plan}
       portfolio={portfolio}
+      currency={plan?.currency ?? portfolio?.currency ?? CURRENCY}
       first={first}
       onSave={async (autoInvest) => {
         await save(autoInvest);
@@ -55,30 +58,31 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
       onClose={() => setOpen(false)}
     />
   );
-  if (!plan) {
+  if (!plan || value === undefined) {
     return (
-      <Card title="AutoInvest">
+      <Card title="Invest plan">
         <Text color="inkSoft">
-          Add what you invest every month and your goal, to see where it could lead. Trading 212 doesn’t share its AutoInvest settings, so you type them in.
-          {data.plan && ` What you had is in ${data.plan.currency}, and your account is in ${portfolio.currency}.`}
+          Add what you invest every month and your goal, to see where it could lead.
+          {portfolio && ' Trading 212 doesn’t share its AutoInvest settings, so you type them in.'}
+          {data.plan && portfolio && ` What you had is in ${data.plan.currency}, and your account is in ${portfolio.currency}.`}
         </Text>
-        <Button label="Set up AutoInvest" look="main" onPress={edit} />
+        <Button label="Set up invest plan" look="main" onPress={edit} />
         {form}
       </Card>
     );
   }
   const overrides = (
-    <OverrideList plan={plan} first={first} value={portfolio.value} onSave={save} onRemove={(name, next) => removeWith(name, [toEdit(next)], [toEdit(plan)])} />
+    <OverrideList plan={plan} first={first} value={value} onSave={save} onRemove={(name, next) => removeWith(name, [toEdit(next)], [toEdit(plan)])} />
   );
   if (!wide) {
     return (
       <>
         <Messages {...messages} />
         <Card>
-          <Growth plan={plan} portfolio={portfolio} />
+          <Growth plan={plan} value={value} />
         </Card>
         <Card>
-          <Plan plan={plan} onEdit={edit} />
+          <Plan plan={plan} already={portfolio ? undefined : value} onEdit={edit} />
           {overrides}
         </Card>
         {form}
@@ -91,10 +95,10 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
       <Card>
         <View style={styles.columns}>
           <View style={styles.plan}>
-            <Plan plan={plan} onEdit={edit} />
+            <Plan plan={plan} already={portfolio ? undefined : value} onEdit={edit} />
           </View>
           <View style={styles.growth}>
-            <Growth plan={plan} portfolio={portfolio} />
+            <Growth plan={plan} value={value} />
           </View>
         </View>
         {overrides}
@@ -104,8 +108,8 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
   );
 }
 
-function Plan({ plan, onEdit }: { plan: AutoInvest; onEdit(): void }) {
-  const { currency, monthly, day, from, goal, until, split } = plan;
+function Plan({ plan, already, onEdit }: { plan: AutoInvest; already?: number; onEdit(): void }) {
+  const { currency, monthly, day, from, goal, until, split, invested } = plan;
   const { now, refreshing } = useApps();
   const note = returnsNote(plan, now?.returns, refreshing !== undefined, today().slice(0, 7));
   const styles = useStyles();
@@ -114,10 +118,10 @@ function Plan({ plan, onEdit }: { plan: AutoInvest; onEdit(): void }) {
     <>
       <View style={styles.title}>
         <View style={styles.name}>
-          <Text type="heading">AutoInvest</Text>
+          <Text type="heading">Invest plan</Text>
         </View>
         {saved === 'autoInvest' && <Saved />}
-        <Button label="Edit" fullLabel="Edit AutoInvest" onPress={onEdit} />
+        <Button label="Edit" fullLabel="Edit invest plan" onPress={onEdit} />
       </View>
       <View>
         <ListRow name="Every month">
@@ -125,6 +129,11 @@ function Plan({ plan, onEdit }: { plan: AutoInvest; onEdit(): void }) {
         </ListRow>
         <ListRow name="Day of the month">{String(day)}</ListRow>
         {from !== undefined && <ListRow name="First month">{monthName(from)}</ListRow>}
+        {already !== undefined && (
+          <ListRow name="Already invested" detail={invested && invested.on < today() ? `Estimated from ${dateName(invested.on)}` : undefined}>
+            <Amount money={inWhole(already, currency)} />
+          </ListRow>
+        )}
         <ListRow name="Goal">
           <Amount money={{ minor: goal, currency }} />
         </ListRow>
@@ -180,13 +189,13 @@ export function AverageReturn({ rate }: { rate: number | undefined }) {
   );
 }
 
-function Growth({ plan, portfolio: { value } }: { plan: AutoInvest; portfolio: Portfolio }) {
+function Growth({ plan, value }: { plan: AutoInvest; value: number }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const day = today();
   const projection = useMemo(() => projectionOf(plan, value, day), [plan, value, day]);
   const { currency, goal, until } = plan;
-  if (!projection) return <Text role="alert">{until <= day ? 'Your goal date has passed. Edit AutoInvest and choose a new one.' : 'The split has to be 100% in total. Edit AutoInvest to fix it.'}</Text>;
+  if (!projection) return <Text role="alert">{until <= day ? 'Your goal date has passed. Edit your invest plan and choose a new one.' : 'The split has to be 100% in total. Edit your invest plan to fix it.'}</Text>;
   const thousands = (minor: number) => formatMoney(inThousands(minor, currency));
   const status = statusText(projection, currency, formatMoney);
   const end = monthOfDate(until);

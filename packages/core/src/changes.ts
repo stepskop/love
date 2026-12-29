@@ -100,10 +100,14 @@ function isOverrides(value: unknown): value is Override[] {
 }
 
 function isAutoInvest(value: unknown): value is AutoInvest {
-  const { currency, monthly, day, from, overrides, goal, until, split } = asRecord(value);
+  const { currency, monthly, day, from, overrides, invested, goal, until, split } = asRecord(value);
   if (!isText(currency) || !isBetween(monthly, 0, Number.MAX_SAFE_INTEGER) || !isBetween(goal, 0, Number.MAX_SAFE_INTEGER)) return false;
   if (!isBetween(day, 1, LAST_DAY) || !isDate(until) || !Array.isArray(split)) return false;
   if ((from !== undefined && !isMonth(from)) || (overrides !== undefined && !isOverrides(overrides))) return false;
+  if (invested !== undefined) {
+    const { minor, on } = asRecord(invested);
+    if (!isBetween(minor, 0, Number.MAX_SAFE_INTEGER) || !isDate(on)) return false;
+  }
   return split.map(asRecord).every(
     ({ name, share, yearlyReturn, symbol, typed }) =>
       isText(name) && isBetween(share, 1, 100) && typeof yearlyReturn === 'number' && yearlyReturn > -1 && (symbol === undefined || isText(symbol)) && (typed === undefined || typeof typed === 'boolean'),

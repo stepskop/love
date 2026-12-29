@@ -36,8 +36,8 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - Warnings: free money below zero ("Your free money runs out. Cut expenses, or pause investing."), or a month where more goes out than comes in.
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
 - Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January, and there is nothing in the past yet. The chart then keeps its place, with the months and a message when the plan starts, but without bars. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
-- **Investing** is the monthly amount of AutoInvest at the last known exchange rate, the same one for every month. It counts from its first month to the goal date, and overrides change it. A month with an override says so, with a link to edit it. Without a rate it isn't counted, and the screen says so.
-- **Total invested** is what the portfolio could be worth at the end of the chosen month or year, with the average return of AutoInvest. Its growth is only what is gained from today on. It isn't shown for months that have passed, because their value isn't known.
+- **Investing** is the monthly amount of the invest plan at the last known exchange rate, the same one for every month. It counts from its first month to the goal date, and overrides change it. A month with an override says so, with a link to edit it. Without a rate it isn't counted, and the screen says so.
+- **Total invested** is what the portfolio could be worth at the end of the chosen month or year, with the average return of the invest plan. Without Trading 212 it starts from the amount that was typed in. Its growth is only what is gained from today on. It isn't shown for months that have passed, because their value isn't known.
 - **Not here yet:** Coming up shows planned money by income and month, because due dates come with Invoices.
 - Without taxes, the main number says "After expenses", and the card of the limit says that no taxes are taken off, with a link to set them up.
 - Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.
@@ -123,11 +123,14 @@ Two separate parts:
    - Deposited is without what was withdrawn. The total return is the value without what was deposited. If some of it was in another currency, the return isn't shown.
    - The three largest holdings have their own color, and the others share one. Amounts are in whole units of the currency.
    - It is fetched when connecting, with "Refresh", and by itself while this screen is open: right away when the last update is over 5 minutes old, and then every 5 minutes. A failed one is tried again after 5 minutes. Other screens show the last portfolio. The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays.
-2. **AutoInvest, typed in by the user:** amount per month, day (1 to 28), first month, goal, goal date (picked in a calendar), and instruments with a split that must add up to 100% before saving.
-   - The API does not give AutoInvest settings, so the app never claims to read them.
+2. **Invest plan, typed in by the user:** amount per month, day (1 to 28), first month, goal, goal date (picked in a calendar), and instruments with a split that must add up to 100% before saving.
+   - The owner named it “Invest plan” in December 2026, and wanted it to work without Trading 212. Before, it was “AutoInvest”, and the code still says so. The API does not give the AutoInvest settings of Trading 212, so the app never claims to read them.
    - A new one starts with the three largest holdings and their returns, and nothing else is filled in.
    - An instrument is added from the portfolio, by searching Yahoo Finance for a name, ticker or ISIN, or by typing its name and return.
-   - It is shown once Trading 212 is connected, because the projection starts at the portfolio's value. If the account's currency changes, it has to be typed in again.
+   - **With Trading 212 connected,** the projection starts at the portfolio's value, and a new plan is in the account's currency.
+   - **Without it,** a new plan is in Kč, and the user types what is invested already. After that day it is an estimate: it grows with the plan, as if every payment was made. The form shows the estimate, and saving it starts from that day again.
+   - **When Trading 212 is connected later,** the plan stays in Kč and starts at the portfolio's value at the last exchange rate. The typed amount isn't used then, but is kept for when it is disconnected. Only if there is no rate between the two currencies, the plan has to be typed in again.
+   - Without Trading 212, its returns are updated when Investments is opened, at most once a month for each instrument. A Refresh button appears only if that fails.
    - **Nothing is counted as invested before the first month.** A new plan starts in the current month. An older one without a first month counts from the start of the plan. The owner chose this in December 2026, over counting the real deposits from Trading 212.
    - **An override** is another amount in some months, or a pause. It has a first month and a last one, or no end. If two share a month, the one that starts later is used, so two can't start in the same month. It also counts before the first month. Before it is saved, it shows how free money and the projected value change.
    - It is **not** built around Trading 212 pies. That idea was dropped.
@@ -139,7 +142,7 @@ Two separate parts:
 - Status: on track, close (at least 90% of the goal), or behind by how much. Also the monthly amount needed, which with overrides is for the months without one, and the result at only 7.5% a year.
 - Always state that past returns don't predict future ones, and that inflation and tax are not included.
 - It is calculated with the exact dates, and shown in thousands. The amount needed is rounded up to 10, or 100 for Kč.
-- **5-year returns are calculated from Yahoo Finance prices,** which the owner chose in December 2026. They are the average for one year, in the account's currency and with dividends, for the 5 years to the end of the last whole month. So they change once a month.
+- **5-year returns are calculated from Yahoo Finance prices,** which the owner chose in December 2026. They are the average for one year, in the currency of the plan and with dividends, for the 5 years to the end of the last whole month. So they change once a month.
 - A typed return always wins, and says "Typed by you". The form offers the calculated one again.
 - An instrument with less than 5 years of prices, or with none, needs a typed return. It is never calculated from a shorter time.
 - If Yahoo Finance doesn't answer, the last returns stay and the page says until when they are.

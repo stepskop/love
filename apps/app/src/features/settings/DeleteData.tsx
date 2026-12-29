@@ -187,7 +187,7 @@ export function DeleteData({ connection }: { connection: Connection }) {
 const WHERE = 'Where do you want to delete your data?';
 
 function wordsFor(from: From, inBrowser: boolean, olderBackup: boolean): { title: string; text: string; more?: string; yes: string } {
-  const all = `This deletes your incomes, expenses, taxes and AutoInvest, ${olderBackup ? 'the connected apps with their keys, and the backup from before you connected' : 'and the connected apps with their keys'}. It can’t be undone.`;
+  const all = `This deletes your incomes, expenses, taxes and invest plan, ${olderBackup ? 'the connected apps with their keys, and the backup from before you connected' : 'and the connected apps with their keys'}. It can’t be undone.`;
   switch (from) {
     case 'everything':
       return {
@@ -206,7 +206,7 @@ function wordsFor(from: From, inBrowser: boolean, olderBackup: boolean): { title
     case 'server':
       return {
         title: 'Delete your data from the server?',
-        text: 'This deletes your incomes, expenses, taxes and AutoInvest there, and the connected apps with their keys. It can’t be undone.',
+        text: 'This deletes your incomes, expenses, taxes and invest plan there, and the connected apps with their keys. It can’t be undone.',
         more: inBrowser
           ? 'Phones and computers with the Love app keep their copies and are signed out. Your account stays, so you can sign in and start again.'
           : 'This device and your other devices keep their copies, but they are signed out and stop syncing. Your account stays, so you can connect again.',

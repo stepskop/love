@@ -17,7 +17,7 @@ export interface Apps {
   error?: string;
   keptOn: ConnectedApps['keptOn'];
   /** The service that is being asked now. */
-  refreshing?: ServiceId;
+  refreshing?: ServiceId | 'yahoo';
   /** Why the last refresh didn't work. */
   problem?: { service: ServiceId; message: string };
   /** Never fails, `problem` says what went wrong. */
@@ -25,12 +25,14 @@ export interface Apps {
   /** For a refresh that nobody pressed. Asks the service only when no other device has refreshed since `seen`. */
   refreshOld(service: ServiceId, seen: number, instruments?: Instruments): Promise<void>;
   /** When this app last tried, also when it failed. */
-  triedAt(service: ServiceId): number;
+  triedAt(service: ServiceId | 'yahoo'): number;
   /** Fails with a message for the person. */
   connect(service: ServiceId, keys: Keys): Promise<void>;
   disconnect(service: ServiceId): Promise<void>;
   /** Gets the 5-year returns that are missing or old. Fails without a connection. */
   updateReturns(instruments: Instruments): Promise<void>;
+  /** The same for a page, which says itself what is missing. Never fails. */
+  refreshReturns(instruments: Instruments): Promise<void>;
   /** Asks Yahoo Finance. Fails with a message for the person. */
   search(text: string): Promise<FoundInstrument[]>;
 }
@@ -52,12 +54,12 @@ interface AppsProviderProps {
 export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
   const [now, setNow] = useState<AppsNow>();
   const [error, setError] = useState<string>();
-  const [refreshing, setRefreshing] = useState<ServiceId>();
+  const [refreshing, setRefreshing] = useState<Apps['refreshing']>();
   const [problem, setProblem] = useState<Apps['problem']>();
   const current = useRef(apps);
   /** Answers can come in another order than they were asked for. Only the newest counts. */
   const asked = useRef(0);
-  const tried = useRef<Partial<Record<ServiceId, number>>>({});
+  const tried = useRef<Partial<Record<ServiceId | 'yahoo', number>>>({});
   const busy = useRef(false);
 
   const show = async (ask: Promise<AppsNow>): Promise<AppsNow> => {
@@ -77,6 +79,13 @@ export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
   };
   const updateReturns = async ({ currency, symbols }: Instruments) => {
     if (symbols.length > 0) await showChange(apps.updateReturns(currency, symbols));
+  };
+  const refreshReturns = async (instruments: Instruments) => {
+    tried.current.yahoo = Date.now();
+    setRefreshing('yahoo');
+    // Nothing changes when it fails.
+    await updateReturns(instruments).catch(() => {});
+    setRefreshing(undefined);
   };
   const refresh = async (service: ServiceId, instruments?: Instruments, seen?: number) => {
     tried.current[service] = Date.now();
@@ -147,6 +156,7 @@ export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
         setProblem(undefined);
       },
       updateReturns,
+      refreshReturns,
       search: (text) => apps.search(text),
     }),
     [apps, opened, now, error, refreshing, problem],
@@ -178,6 +188,15 @@ export function useKeptFresh(service: ServiceId, shown: boolean, instruments?: I
     const timer = setTimeout(() => void refreshOld(service, refreshedAt, latest.current), Math.max(0, FRESH_FOR_MS - age));
     return () => clearTimeout(timer);
   }, [service, shown, active, refreshedAt, refreshing, refreshOld, triedAt]);
+}
+
+/** Gets missing or old returns when a page opens that has no service to refresh. */
+export function useKeptReturns(shown: boolean, instruments: Instruments | undefined, missing: boolean): void {
+  const { refreshing, refreshReturns, triedAt } = useApps();
+  useEffect(() => {
+    if (!shown || !instruments || !missing || refreshing || Date.now() - triedAt('yahoo') < FRESH_FOR_MS) return;
+    void refreshReturns(instruments);
+  }, [shown, missing, refreshing]);
 }
 
 export const connectedTo = <Id extends ServiceId>(service: Id, now: AppsNow | undefined) =>

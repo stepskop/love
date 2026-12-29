@@ -168,7 +168,7 @@ seq         given by the server, always increasing for the account
 - The rule is written twice: in TypeScript in `packages/core/src/changes.ts`, used by the server, and in SQL in `data/tables.ts`, because a phone's first sync would be slow otherwise. A test makes random edits on several devices and in the browser, and checks that all of them end up the same.
 - Keep the older value in the history, so it can be restored.
 - **Deleting** marks an item as deleted. A deleted item stays deleted, even if another device edited it offline. It can be restored by the user.
-- **Some values belong together and sync as one field:** an amount with its later changes, a schedule, everything of AutoInvest, and money with its currency.
+- **Some values belong together and sync as one field:** an amount with its later changes, a schedule, everything of the invest plan (`autoInvest` in the code), and money with its currency.
 - Order lists with a sortable position on each item, not by syncing a whole list.
 
 ### Never synced
@@ -224,7 +224,7 @@ Check the current official documentation before building either one.
 - Each address has its own rate limit. The slowest is one account summary in 5 seconds, so a refresh right after another one does nothing.
 - Only real accounts work, not practice ones.
 - Checked with a made-up Trading 212 and its published description, not with a real account yet.
-- Not available: AutoInvest settings and past prices.
+- Not available: its AutoInvest settings and past prices.
 - Ask for a read-only key.
 
 **Czech National Bank, daily rates**
@@ -240,7 +240,7 @@ Check the current official documentation before building either one.
 - `Returns` in `packages/connections/src/returns.ts` asks for the monthly prices of each instrument, and of its currency when the account has another one. The return is saved, so each is asked for once a month. Only whole months count.
 - A monthly price has the time of the start of its month, but it is the price at the end. The current month comes twice, and isn't used.
 - Requests are counted under `yahoo`. It gets symbols and searches, never amounts.
-- On the server the returns are in `instrument_returns`, and on a phone without one in its own database. They aren't synced or in a backup. **AutoInvest has the return from when it was saved,** for devices that can't get a newer one.
+- On the server the returns are in `instrument_returns`, and on a phone without one in its own database. They aren't synced or in a backup. **The invest plan has the return from when it was saved,** for devices that can't get a newer one.
 - The symbol of a holding comes from its Trading 212 ticker: `SXR8d_EQ` is `SXR8.DE`. The letters of the exchanges are in `symbolOf`. An unknown one has to be searched for.
 
 **Fakturoid**
@@ -255,7 +255,7 @@ Check the current official documentation before building either one.
 - `calculateTaxYear(plan, year, setup)` is for the yearly limit and for comparing setups.
 - `investments.ts` has the projection, the monthly amount needed and the status of the goal.
 - **Formulas work in whole units and in decimals, everything else in integers of the smallest unit.** `toMinor` in `formula.ts` turns one into the other, once.
-- A schedule has months and no days. Only taxes and AutoInvest have a day.
+- A schedule has months and no days. Only taxes and the invest plan have a day.
 - **If something can't be calculated, the calculation stops** with an error that says which item to fix. It never leaves the item out, because the total would be wrong without anyone noticing.
 - Nothing of this is saved or synced yet. `KINDS` gets the real objects together with the screens.
 

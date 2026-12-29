@@ -96,12 +96,12 @@ test('Investments refreshes by itself when the last update is over 5 minutes old
   await expect(failed).toBeHidden();
 });
 
-test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page, server, newBrowser }) => {
+test('the invest plan is typed in, and shows where it could lead', async ({ tab: page, server, newBrowser }) => {
   await page.goto(`${server.url}/investments`);
   await click(page, 'Connect Trading 212');
   await connectWith(page);
-  await click(page, 'Set up AutoInvest');
-  const window = form(page, 'AutoInvest');
+  await click(page, 'Set up invest plan');
+  const window = form(page, 'Invest plan');
   await expect(window.getByText('World shares', { exact: true })).toBeVisible();
   await fill(page, { 'Every month, €': '200', 'Day of the month': '5', 'Goal, €': '100 000', 'Goal date': '2050-04-08' });
   await fill(page, { 'Split of World shares, %': '70', '5-year return of World shares, %': '9', 'Split of Europe shares, %': '20', '5-year return of Europe shares, %': '6' });
@@ -122,18 +122,68 @@ test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page
   const other = await (await newBrowser()).newPage();
   await other.goto(`${server.url}/investments`);
   await expect(other.getByText('8 April 2050')).toBeVisible();
-  await click(page, 'Edit AutoInvest');
+  await click(page, 'Edit invest plan');
   await fill(page, { 'Goal, €': '900 000' });
   await click(page, 'Save');
   await expect(page.getByText(/^Behind by €\d+\s000$/)).toBeVisible();
+});
+
+test('an invest plan works without Trading 212, and starts from the portfolio once it is connected', async ({ tab: page, server }) => {
+  const year = new Date().getFullYear() + 1;
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/investments`);
+  await expect(page.getByRole('button', { name: 'Connect Trading 212' })).toBeVisible();
+  await click(page, 'Set up invest plan');
+  const window = form(page, 'Invest plan');
+  await fill(page, { 'Every month, Kč': '2 000', 'Day of the month': '5', 'Already invested, Kč': '50 000', 'Goal, Kč': '1 000 000', 'Goal date': '2050-04-08' });
+  await click(page, 'Add instrument');
+  await expect(window.getByText('In your portfolio')).toHaveCount(0);
+  const search = page.getByRole('group', { name: 'Add instrument' }).getByRole('textbox');
+  await search.fill('tech');
+  await search.press('Enter');
+  await click(page, 'Add Tech Shares UCITS ETF EUR (Acc), TECH, XETRA');
+  await fill(page, { 'Split of Tech Shares, %': '100' });
+  await expect(window.getByText('TECH, calculated')).toBeVisible();
+  await click(page, 'Save');
+  await expect(window).toBeHidden();
+  await expect(page.getByText('Already invested')).toBeVisible();
+  await expect(page.getByText('50\u00a0000\u00a0Kč', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Grows to .* by April 2050/ })).toBeVisible();
+  await expect(page.getByText(/^Calculated from Yahoo Finance prices to the end of \w+ \d{4}, in CZK/)).toBeVisible();
+
+  await page.getByRole('link', { name: /Overview/ }).first().click();
+  await page.getByRole('button', { name: /^January.*free money/ }).first().click();
+  await expect(page.getByText('Sent to your investments').locator('..')).toContainText('−2\u00a0000\u00a0Kč');
+  await expect(page.getByText('Total invested')).toBeVisible();
+  await page.getByRole('link', { name: /Investments/ }).first().click();
+
+  // A month later, opening the page asks for new returns by itself. Refresh is only there when that fails.
+  await server.query(`UPDATE instrument_returns SET saved = replace(saved::text, '"asked":"20', '"asked":"19')::json`);
+  server.trading212.yahooWorks = false;
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Yahoo Finance didn’t answer');
+  server.trading212.yahooWorks = true;
+  await click(page, 'Refresh');
+  await expect(page.getByText(/^Calculated from Yahoo Finance prices/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refresh' })).toHaveCount(0);
+
+  // The plan stays, and starts from the portfolio of 10 000 € at 24.50.
+  await click(page, 'Connect Trading 212');
+  await connectWith(page);
+  await expect(page.getByText('Distribution')).toBeVisible();
+  await expect(page.getByText('Already invested')).toHaveCount(0);
+  await expect(page.getByRole('img', { name: /^Grows to .* by April 2050/ })).toBeVisible();
+  await click(page, 'Edit invest plan');
+  await expect(page.getByLabel('Every month, Kč')).toBeVisible();
+  await expect(page.getByLabel('Already invested, Kč')).toHaveCount(0);
 });
 
 test('returns are calculated, and can be typed instead', async ({ tab: page, server }) => {
   await page.goto(`${server.url}/investments`);
   await click(page, 'Connect Trading 212');
   await connectWith(page);
-  await click(page, 'Set up AutoInvest');
-  const window = form(page, 'AutoInvest');
+  await click(page, 'Set up invest plan');
+  const window = form(page, 'Invest plan');
   await expect(window.getByText('WRLD, calculated')).toBeVisible();
   await expect(page.getByLabel('5-year return of World shares, %')).toHaveValue('10');
   await click(page, 'Remove Gold');
@@ -212,7 +262,7 @@ test('the Overview takes investing off free money, and shows the portfolio in K�
   await expect(page.getByRole('heading', { name: 'Investments', level: 1 })).toBeVisible();
 });
 
-test('overrides pause AutoInvest or change its amount, also on the Overview', async ({ tab: page, server }) => {
+test('overrides pause the invest plan or change its amount, also on the Overview', async ({ tab: page, server }) => {
   const year = new Date().getFullYear() + 1;
   await seed(server, [
     ...sampleYear(year),
@@ -260,8 +310,8 @@ test('overrides pause AutoInvest or change its amount, also on the Overview', as
   await expect(investing).toContainText(`${euro('500')} instead of ${euro('200')}`);
   await click(page, 'Edit override');
 
-  // Editing AutoInvest keeps the overrides, and removing one can be undone.
-  await click(page, 'Edit AutoInvest');
+  // Editing the plan keeps the overrides, and removing one can be undone.
+  await click(page, 'Edit invest plan');
   await fill(page, { 'Every month, €': '300' });
   await click(page, 'Save');
   await expect(row(page, `From July ${year}, no end`)).toContainText(`${euro('200')} more than usual`);

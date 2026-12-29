@@ -1,7 +1,7 @@
 import { addMonths } from '@love/core';
 
 const HOUR = 3600;
-/** Yearly growth of made-up instruments. The euro doesn't change against the dollar. */
+/** Yearly growth of made-up instruments. The euro doesn't change against the dollar and the koruna. */
 const GROWTH: Record<string, { rate: number; name?: string; first?: string; currency?: string }> = {
   'WRLD.DE': { rate: 0.1, name: 'World Shares UCITS ETF EUR (Acc)' },
   'EURP.DE': { rate: 0.06, name: 'Europe Shares UCITS ETF' },
@@ -9,6 +9,7 @@ const GROWTH: Record<string, { rate: number; name?: string; first?: string; curr
   'TECH.DE': { rate: 0.15, name: 'Tech Shares UCITS ETF EUR (Acc)' },
   'YONG.MI': { rate: 0.2, name: 'Young Tech UCITS ETF', first: 'young' },
   'EURUSD=X': { rate: 0, currency: 'USD' },
+  'EURCZK=X': { rate: 0, currency: 'CZK' },
 };
 
 /** Answers like Yahoo Finance: prices that grow by the same part every year. */
