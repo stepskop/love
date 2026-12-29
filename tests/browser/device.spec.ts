@@ -117,3 +117,64 @@ test('a device saves its backup as a file and restores it', async ({ tab: page, 
   await expect(page.getByRole('heading', { name: 'Kept' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Added later' })).toHaveCount(0);
 });
+
+test('deletes everything on the device, after a backup, and starts again', async ({ tab: page, server }) => {
+  const device = await asDevice(page);
+  await page.goto(server.url);
+  await start(page, /^Only on this device/);
+  await go(page, 'Incomes');
+  await addStream(page, 'Deleted');
+  await go(page, 'Settings');
+  await click(page, 'Delete data');
+  const question = page.getByRole('dialog', { name: 'Delete everything on this device?' });
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await click(page, 'Delete data');
+  // A second click must not delete anything.
+  await question.getByRole('button', { name: 'Save a backup first' }).dblclick();
+  await expect(question.getByRole('status')).toHaveText('Check that the backup file is where you saved it.');
+  await expect(question.getByRole('button', { name: 'Save it again' })).toBeEnabled();
+  expect(device.saved.length).toBeGreaterThan(0);
+  await question.getByRole('button', { name: 'Delete everything' }).click();
+
+  await expect(title(page, 'Where should your data live?')).toBeVisible();
+  await expect(page.getByText('Everything on this device is deleted.')).toBeVisible();
+  await page.reload();
+  await start(page, /^Only on this device/);
+  await expect(page).toHaveURL(`${server.url}/`);
+  await go(page, 'Incomes');
+  await expect(page.getByRole('heading', { level: 1, name: 'Incomes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Deleted' })).toHaveCount(0);
+});
+
+test('deletes only the copy of a device that syncs, and warns about what wasn’t sent', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  await asDevice(page);
+  await page.goto(server.url);
+  await start(page, /^On this device and a server/);
+  await fill(page, { 'Server address': server.url, Email: ACCOUNT.email, Password: ACCOUNT.password });
+  await page.getByText('Works at home only.').waitFor();
+  await page.getByLabel('Password').press('Enter');
+  await go(page, 'Incomes');
+  await page.route('**/api/v1/changes*', (route) => route.abort());
+  await addStream(page, 'Not sent yet');
+  await go(page, 'Settings');
+  await click(page, 'Delete from this device');
+  const question = page.getByRole('dialog', { name: 'Delete your data from this device?' });
+  await expect(question.getByRole('status')).toContainText('sent to the server yet');
+  await expect(question.getByRole('button', { name: 'Delete anyway' })).toBeVisible();
+  await question.getByRole('button', { name: 'Sync now' }).click();
+  await expect(question.getByRole('alert')).toContainText('There is no connection to the server.');
+  await page.unroute('**/api/v1/changes*');
+  await question.getByRole('button', { name: 'Sync now' }).click();
+  await expect(question.getByRole('status')).toHaveCount(0);
+  await question.getByRole('button', { name: 'Delete from this device' }).click();
+  await expect(page.getByText('Your server still has it.')).toBeVisible();
+
+  await start(page, /^On this device and a server/);
+  await fill(page, { 'Server address': server.url, Email: ACCOUNT.email, Password: ACCOUNT.password });
+  await page.getByText('Works at home only.').waitFor();
+  await page.getByLabel('Password').press('Enter');
+  await go(page, 'Incomes');
+  await expect(page.getByRole('heading', { name: 'Not sent yet' })).toBeVisible();
+});

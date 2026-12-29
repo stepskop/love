@@ -36,12 +36,12 @@ interface Pending {
 export class DeviceData implements DeviceConnection {
   readonly on = 'device';
   #synced: SyncedStore | undefined;
-  readonly #ownApps: DeviceApps;
+  #ownApps: DeviceApps;
   /** Signed in, but the person still has to say what happens with the data. */
   #pending: Pending | undefined;
 
   constructor(
-    private readonly parts: DeviceParts,
+    private parts: DeviceParts,
     private readonly show: (opened: Opened) => void,
   ) {
     this.#ownApps = new DeviceApps(parts, parts.sendOut);
@@ -126,6 +126,31 @@ export class DeviceData implements DeviceConnection {
     await secret.remove(TOKEN);
     if (account && token) this.#signOut({ account, token });
     await this.#open();
+  }
+
+  unsent(): Promise<number> {
+    return this.parts.local.countWaiting();
+  }
+
+  async deleteData(): Promise<void> {
+    this.cancel();
+    const { local, secret } = this.parts;
+    const account = await local.account();
+    const token = await secret.read(TOKEN);
+    this.#synced?.stop();
+    try {
+      // The secrets go first. If this is interrupted, the data is still there and it can be done again.
+      await this.#ownApps.deleteKeys();
+      await secret.remove(TOKEN);
+      this.parts = { ...this.parts, local: await local.deleteEverything() };
+    } catch (error) {
+      await this.#open();
+      throw error;
+    }
+    this.#synced = undefined;
+    this.#ownApps = new DeviceApps(this.parts, this.parts.sendOut);
+    if (account && token) this.#signOut({ account, token });
+    this.show({ kind: 'start', deleted: account ? 'here' : 'everything' });
   }
 
   async saveBackup(): Promise<void> {

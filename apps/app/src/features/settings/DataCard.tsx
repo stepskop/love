@@ -8,6 +8,7 @@ import { Button, Card, makeStyles, space, Text } from '../../ui';
 import { ConnectWindow } from '../account/ConnectFlow';
 import { dayOf } from '../account/days';
 import { useFormsContext } from '../items/FormsProvider';
+import { DeleteData } from './DeleteData';
 import { Lines, Problem, Question, useAction } from './parts';
 
 /** Where the data is, and what can be done with all of it. */
@@ -63,6 +64,7 @@ function OnDevice({ connection }: { connection: DeviceConnection }) {
       </View>
       <Problem text={error} />
       <Backups connection={connection} synced={server !== undefined} />
+      <DeleteData connection={connection} />
       {open === 'connect' && (
         <ConnectWindow connection={connection} known={server ? { server, email: email! } : undefined} onBack={() => setOpen(undefined)} onDone={() => setOpen(undefined)} />
       )}
@@ -101,7 +103,7 @@ function Backups({ connection, synced }: { connection: Connection; synced: boole
     <View style={styles.backups}>
       <View>
         <Text type="bodyStrong">Backup</Text>
-        <Text color="inkMuted">One file with everything. You choose where to keep it.</Text>
+        <Text color="inkMuted">One file with everything you entered. You choose where to keep it.</Text>
       </View>
       <View style={styles.buttons}>
         <Button label="Save a backup" disabled={busy} onPress={() => void run(() => connection.saveBackup(), 'The backup wasn’t saved.')} />
