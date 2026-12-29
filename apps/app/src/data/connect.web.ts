@@ -1,11 +1,16 @@
 import { createApi } from '@love/api-client';
+import type { Change } from '@love/core';
 import { getRandomBytes } from 'expo-crypto';
 
+import { readBackup, toBackup } from './backup';
 import type { Connection, Opened, SignIn } from './connection';
+import { pickFile, saveFile } from './files.web';
 import { RemoteStore } from './remote';
 import { answer, problemWith, ServerError, timeout } from './request';
 
 const LOOK_EVERY_MS = 10_000;
+/** The server gets everything in one request. */
+const RESTORED_WITHIN_MS = 5 * 60_000;
 
 /**
  * The browser reads and saves on the server that the page came from. The session is in a cookie that
@@ -75,6 +80,31 @@ export function connect(show: (opened: Opened) => void): Connection {
         tabs.postMessage('changed');
         await ask();
       }),
+    saveBackup: () =>
+      explained(async () => {
+        const all: Change[] = [];
+        for (let after = 0; ; ) {
+          const { changes, hasMore } = answer(await api.GET('/api/v1/changes', { params: { query: { after } }, signal: timeout() }));
+          all.push(...changes.map(({ seq, ...change }) => change));
+          if (!hasMore || changes.length === 0) break;
+          after = changes.at(-1)!.seq;
+        }
+        const { name, text } = toBackup(all, Date.now());
+        saveFile(name, text);
+      }),
+    pickBackup: async () => {
+      const text = await pickFile();
+      if (text === undefined) return undefined;
+      const { savedAt, changes } = readBackup(text);
+      return {
+        savedAt,
+        restore: () =>
+          explained(async () => {
+            answer(await api.POST('/api/v1/backup', { body: { changes }, signal: timeout(RESTORED_WITHIN_MS) }));
+            await current?.store.sync();
+          }),
+      };
+    },
   };
 }
 

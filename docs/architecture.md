@@ -177,6 +177,8 @@ seq         given by the server, always increasing for the account
 - Saves of one user run one at a time, by locking that user's row. This keeps `seq` in order. Different users don't wait for each other.
 - Run one copy of the server. Two copies of the same version would work, but two different versions would build the objects differently.
 - **Self-hosting is `docker compose up -d`**, which starts the server and Postgres. Backing up is one `pg_dump` command. Both are in `README.md`.
+- **A backup file is the list of changes** as JSON (`love-backup-….json`), so it needs no format of its own. Restoring adds the changes that are missing, and then saves new ones for everything that is different. So nothing is lost from the history, and other devices get it by a normal sync.
+- A value that is `null` was taken away. Only restoring makes one.
 - For development and tests, pnpm installs a real Postgres (`embedded-postgres`), so Docker isn't needed.
 - The web app and server share one address, so the browser has no cross-site problems.
 - Passwords hashed with Argon2id. Sessions in secure, HTTP-only cookies on the web, and in the phone's secure storage in the apps. The database has only a hash of each session, and one that nobody used for 90 days ends.

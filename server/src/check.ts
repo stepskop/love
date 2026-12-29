@@ -27,6 +27,13 @@ export function checkChanges(body: unknown): Change[] {
   return changes.map((change, i) => checkChange(change, `Change ${i + 1}`));
 }
 
+/** A whole backup, which can have any number of changes. */
+export function checkBackup(body: unknown): Change[] {
+  const { changes } = record(body, 'The request');
+  if (!Array.isArray(changes) || changes.length === 0) throw new BadRequest('changes must be a list');
+  return changes.map((change, i) => checkChange(change, `Change ${i + 1}`));
+}
+
 /**
  * Looks at the size and shape only. A device can have a newer version of the app than the server,
  * so an unknown kind or field is saved, and shown once the server is updated.

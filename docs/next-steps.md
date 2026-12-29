@@ -29,7 +29,7 @@ It is done when all of these work and are covered by tests where possible:
 1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
 3. Incomes, Expenses, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices and Investments.
-4. Real accounts, first start, sign-in, first sync, backup and restore. Accounts and signing in in a browser are done. The phone and backups are next. Until then the phone app keeps its data on the phone and can't sync.
+4. Real accounts, first start, sign-in, first sync, backup and restore. Accounts and signing in in a browser are done, and backups in a browser. The phone is next. Until then the phone app keeps its data on the phone and can't sync.
 5. Trading 212 and Investments. Fakturoid and Invoices.
 6. Desktop app, then widgets.
 

@@ -136,7 +136,8 @@ Two separate parts:
 - **A forgotten password:** the person who runs the server sets a new one with a command. That signs out every device.
 - **When a session ends while the app is open,** the sign-in covers the app, and what was typed is still there after it.
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first.
-- **Data:** sync status, sync now, disconnect. Save a backup to one file, and restore it. A browser shows whether it is connected, who is signed in, and "Sign out".
+- **Data:** sync status, sync now, disconnect. A browser shows whether it is connected, who is signed in, and "Sign out".
+- **Backup:** one file with everything, also what was replaced or deleted. Restoring it replaces everything in the account that is signed in, so it can also move the data to another account, server or computer. It asks first.
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.

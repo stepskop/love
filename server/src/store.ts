@@ -2,6 +2,7 @@ import type { AcceptedChange, StoredChange } from '@love/api-client';
 import {
   applyChange,
   changedFields,
+  changesBackTo,
   DELETED,
   isKind,
   KINDS,
@@ -189,7 +190,8 @@ export class Store {
       'SELECT id, data AS fields FROM objects WHERE user_id = $1 AND kind = $2 AND deleted = $3 ORDER BY id',
       [userId, kind, deleted],
     );
-    return rows;
+    // A value that was taken away is null here, and missing for the app.
+    return rows.map(({ id, fields }) => ({ id, fields: Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null)) }));
   }
 
   async history<K extends Kind>(userId: string, kind: K, id: string): Promise<OlderValue<K>[]> {
@@ -214,6 +216,25 @@ export class Store {
         { editId, deviceId: 'browser', now, randomBytes: this.clock.randomBytes },
       );
       await this.#insert(client, userId, changes.map((change, i) => ({ ...change, seq: lastSeq + i + 1 })), now);
+    });
+  }
+
+  /**
+   * Makes everything as it was in the backup, which can be from another account or server. The way
+   * back is saved as new changes, so it also reaches the devices.
+   */
+  restore(userId: string, backup: Change[]): Promise<void> {
+    return this.#write(userId, async (client, lastSeq) => {
+      const now = this.clock.now();
+      const add = async (changes: Change[]) => {
+        await this.#insert(client, userId, changes.map((change, i) => ({ ...change, editedAt: Math.min(change.editedAt, now), seq: lastSeq + i + 1 })), now);
+        lastSeq += changes.length;
+      };
+      const all = async () => (await client.query<Change>(`SELECT ${COLUMNS} FROM changes WHERE user_id = $1 ORDER BY seq`, [userId])).rows;
+      const known = new Set((await all()).map(({ id }) => id));
+      const missing = new Map(backup.filter(({ id }) => !known.has(id)).map((change) => [change.id, change]));
+      await add([...missing.values()]);
+      for (const edit of changesBackTo(backup, await all(), { deviceId: 'browser', now, randomBytes: this.clock.randomBytes })) await add(edit);
     });
   }
 

@@ -94,7 +94,8 @@ function isSetupUses(value: unknown): value is SetupUse[] {
 export function isValid(kind: Kind, field: string, value: unknown): boolean {
   if (field === DELETED) return typeof value === 'boolean';
   const fields: Record<string, keyof FieldTypes> = KINDS[kind];
-  return Object.hasOwn(fields, field) && RIGHT_SHAPE[fields[field]!](value);
+  // null takes a value away, so that an object can go back to not having it.
+  return Object.hasOwn(fields, field) && (value === null || RIGHT_SHAPE[fields[field]!](value));
 }
 
 /** The one conflict rule: the newer edit wins, and the change id breaks a tie. */
@@ -132,7 +133,7 @@ export function olderValues<K extends Kind>(kind: K, changes: Change[]): OlderVa
   return changes
     .filter(({ field, value }) => field !== DELETED && isValid(kind, field, value))
     .sort((a, b) => (isNewer(a, b) ? -1 : 1))
-    .filter(({ field }) => seen.has(field) || !seen.add(field))
+    .filter(({ field, value }) => (seen.has(field) || !seen.add(field)) && value !== null)
     .map(({ field, value, editedAt }) => ({ field, value, editedAt }) as OlderValue<K>);
 }
 
@@ -153,6 +154,13 @@ export function changedFields(edits: Edit[]): Unsaved[] {
   return changed;
 }
 
+interface Origin {
+  editId: string;
+  deviceId: string;
+  now: number;
+  randomBytes: (count: number) => Uint8Array;
+}
+
 /**
  * Makes the changes to save. replaced has the time of the current value of each field, if it has one.
  *
@@ -162,7 +170,7 @@ export function changedFields(edits: Edit[]): Unsaved[] {
 export function makeChanges(
   fields: Unsaved[],
   replaced: (number | undefined)[],
-  from: { editId: string; deviceId: string; now: number; randomBytes: (count: number) => Uint8Array },
+  from: Origin,
 ): Change[] {
   return fields.map((field, i) => {
     const editedAt = Math.max(from.now, (replaced[i] ?? 0) + 1);
@@ -170,6 +178,75 @@ export function makeChanges(
     // same moment, because this clock was ahead, the ids still put them in the right order.
     return { id: uuidv7(editedAt, from.randomBytes(10)), editId: from.editId, ...field, editedAt, deviceId: from.deviceId };
   });
+}
+
+/** The objects that these changes make, also the deleted ones. */
+export function objectsFrom(changes: Change[]): Snapshot {
+  const objects: Snapshot = new Map(kinds.map((kind) => [kind, new Map()]));
+  const current = new Map<string, Current>();
+  for (const change of changes) {
+    if (!isKind(change.entity)) continue;
+    const key = `${change.entity} ${change.entityId}`;
+    const before = current.get(key) ?? { values: {}, versions: {} };
+    const after = applyChange(change.entity, before, change);
+    if (after === before) continue;
+    current.set(key, after);
+    const { [DELETED]: deleted = false, ...values } = after.values;
+    objects.get(change.entity)!.set(change.entityId, { deleted: deleted as boolean, values });
+  }
+  return objects;
+}
+
+/** Every object of each kind, by its id. */
+export type Snapshot = Map<Kind, Map<string, { deleted: boolean; values: Record<string, unknown> }>>;
+
+/** What has to change to get from one to the other, one list for each object. A value that is only in `from` becomes null. */
+function difference(from: Snapshot, to: Snapshot): Unsaved[][] {
+  const lists: Unsaved[][] = [];
+  for (const kind of kinds) {
+    const [before, after] = [from.get(kind), to.get(kind)];
+    for (const entityId of new Set([...(before?.keys() ?? []), ...(after?.keys() ?? [])])) {
+      const [old, wanted] = [before?.get(entityId), after?.get(entityId)];
+      // An object that isn't wanted keeps its values, in case somebody wants it back.
+      const fields = wanted ? Object.keys(KINDS[kind]) : [];
+      const changed = fields.filter((field) => JSON.stringify(old?.values[field] ?? null) !== JSON.stringify(wanted?.values[field] ?? null));
+      const list: Unsaved[] = changed.map((field) => ({ entity: kind, entityId, field, value: wanted!.values[field] ?? null }));
+      if ((old?.deleted ?? false) !== (wanted?.deleted ?? true)) list.push({ entity: kind, entityId, field: DELETED, value: wanted?.deleted ?? true });
+      if (list.length > 0) lists.push(list);
+    }
+  }
+  return lists;
+}
+
+/**
+ * The changes that turn everything back to how a backup had it. `all` is every change there is now,
+ * with the ones of the backup. The newer values stay in the history. One list for each edit.
+ */
+export function changesBackTo(backup: Change[], all: Change[], from: Pick<Origin, 'deviceId' | 'now' | 'randomBytes'>): Change[][] {
+  const edits: Unsaved[][] = [];
+  for (const list of difference(objectsFrom(all), objectsFrom(backup))) {
+    const last = edits.at(-1);
+    if (last && last.length + list.length <= MOST_AT_ONCE) last.push(...list);
+    else edits.push([...list]);
+  }
+  const nameOf = ({ entity, entityId, field }: Unsaved) => `${entity} ${entityId} ${field}`;
+  const latest = new Map<string, number>();
+  for (const change of all) latest.set(nameOf(change), Math.max(change.editedAt, latest.get(nameOf(change)) ?? 0));
+  return edits.map((edit) => makeChanges(edit, edit.map((one) => latest.get(nameOf(one))), { ...from, editId: uuidv7(from.now, from.randomBytes(10)) }));
+}
+
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const isShortText = (value: unknown): value is string => isText(value) && value !== '' && value.length <= 64 && isStorable(value);
+
+/** Whether this can be saved here and on the server, no matter what it means. For changes from a file. */
+export function isChange(input: unknown): input is Change {
+  const { id, editId, entity, entityId, field, value, editedAt, deviceId } = asRecord(input);
+  return (
+    [id, entityId].every((one) => isText(one) && UUID_V7.test(one)) &&
+    [editId, entity, field, deviceId].every(isShortText) &&
+    Number.isSafeInteger(editedAt) && (editedAt as number) > 0 &&
+    value !== undefined && isStorable(value) && jsonBytes(value) <= LARGEST_VALUE
+  );
 }
 
 /** Postgres can't store a zero character, or half of a character that has two parts. */

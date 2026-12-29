@@ -24,4 +24,15 @@ export interface Connection {
   signIn(input: SignIn): Promise<void>;
   createAccount(input: SignIn): Promise<void>;
   signOut(): Promise<void>;
+  /** Lets the person keep a file with everything. */
+  saveBackup(): Promise<void>;
+  /** Lets the person choose a backup. Nothing is replaced yet. */
+  pickBackup(): Promise<Backup | undefined>;
+}
+
+export interface Backup {
+  /** When it was made. */
+  savedAt: number;
+  /** Replaces everything. */
+  restore(): Promise<void>;
 }

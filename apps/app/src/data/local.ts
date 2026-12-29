@@ -87,7 +87,7 @@ export class LocalStore implements Store {
         `SELECT field, value, edited_at AS editedAt FROM (
            SELECT *, row_number() OVER (PARTITION BY field ORDER BY ${NEWEST_FIRST}) AS place
            FROM changes WHERE entity = ? AND entity_id = ? AND field <> ? AND (${validChange(kind)})
-         ) WHERE place > 1 ORDER BY ${NEWEST_FIRST}`,
+         ) WHERE place > 1 AND value <> 'null' ORDER BY ${NEWEST_FIRST}`,
         [kind, id, DELETED],
       );
       return rows.map((row) => ({ ...row, value: JSON.parse(row.value) }) as OlderValue<K>);

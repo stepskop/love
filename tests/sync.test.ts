@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi } from '@love/api-client';
-import { isValid, kinds, taxTemplates, uuidv7, type Edit, type Kind, type Objects } from '@love/core';
+import { isValid, KINDS, kinds, SETTINGS_ID, taxTemplates, uuidv7, type Edit, type Kind, type Objects } from '@love/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { LocalStore } from '../apps/app/src/data/local';
@@ -130,7 +130,14 @@ const toSql = (db: DatabaseSync): Sql => ({
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 3));
 
-const onServer = async () => (await (await fetch(`${server.url}/api/v1/changes`, { headers: server.signedIn })).json()).changes as { id: string; seq: number }[];
+const onServer = async () => {
+  const all: { id: string; seq: number }[] = [];
+  for (;;) {
+    const page = await (await fetch(`${server.url}/api/v1/changes?after=${all.at(-1)?.seq ?? 0}`, { headers: server.signedIn })).json();
+    all.push(...page.changes);
+    if (!page.hasMore) return all;
+  }
+};
 
 /** Two devices that both have the same item. */
 async function twoDevices() {
@@ -296,7 +303,7 @@ describe('lost connections', () => {
         await device.store.sync();
       }
     }
-    expect(await onServer()).toHaveLength(500);
+    expect(await onServer()).toHaveLength(1102);
     expect(a.changes()).toHaveLength(1102);
     expect(b.changes()).toEqual(a.changes());
     expect((await b.item(id)).amount).toEqual(crowns(1099));
@@ -468,7 +475,7 @@ describe('updating the app', () => {
     });
     const changes = [
       other('not_known_yet', 'name', 'x', 1), other('income_item', 'color', 'red', 2),
-      other('income_item', 'amount', { minor: 1.5 }, 3), other('income_item', 'name', null, 4),
+      other('income_item', 'amount', { minor: 1.5 }, 3), other('income_item', 'name', 4, 4),
     ];
     const response = await server.post('/changes', { changes }, server.signedIn);
     expect(response.status).toBe(200);
@@ -741,6 +748,80 @@ describe('the server', () => {
   });
 });
 
+describe('a backup', () => {
+  const objects = async () => {
+    const browser = openBrowser();
+    return JSON.stringify(await Promise.all(kinds.map((kind) => browser.list(kind))));
+  };
+  const restore = (changes: unknown) => server.post('/backup', { changes }, server.signedIn);
+  const all = async () => (await onServer()).map(({ seq, ...change }) => change);
+
+  test('brings back exactly what there was, also on the devices', async () => {
+    const { a, id } = await twoDevices();
+    const browser = openBrowser();
+    const [stays, goes] = [newId(), newId()];
+    await browser.save([
+      { kind: 'spending_item', id: stays, fields: { name: 'Rent' } },
+      { kind: 'spending_item', id: goes, fields: { name: 'Gone before' } },
+      { kind: 'settings', id: SETTINGS_ID, fields: { taxSetups: [] } },
+    ]);
+    await browser.save([{ kind: 'spending_item', id: goes, deleted: true }]);
+    const [backup, before] = [await all(), await objects()];
+
+    await browser.save([
+      { kind: 'income_item', id, fields: { name: 'Changed' } },
+      { kind: 'spending_item', id: stays, deleted: true },
+      { kind: 'spending_item', id: goes, deleted: false },
+      { kind: 'spending_item', id: newId(), fields: { name: 'New' } },
+      // Something that the backup doesn't have, in an object that it has.
+      { kind: 'settings', id: SETTINGS_ID, fields: { start: { month: '2027-01', minor: 5 } } },
+    ]);
+    await a.sync();
+    expect(await objects()).not.toBe(before);
+    expect((await restore(backup)).status).toBe(200);
+    expect(await objects()).toBe(before);
+    await a.sync();
+    await expectServerAgrees(a);
+    expect(await a.store.list('settings')).toEqual([{ id: SETTINGS_ID, taxSetups: [], start: undefined }]);
+
+    const count = (await onServer()).length;
+    expect((await restore(backup)).status).toBe(200); // Again changes nothing.
+    expect(await onServer()).toHaveLength(count);
+  });
+
+  test('moves everything to another account, and replaces what is there', async () => {
+    const browser = openBrowser();
+    const ids = Array.from({ length: 700 }, newId);
+    for (let i = 0; i < ids.length; i += 200) await browser.save(ids.slice(i, i + 200).map((id) => ({ kind: 'income_item', id, fields: { name: id } })));
+    const [backup, before] = [await all(), await objects()];
+    const other = await TestServer.start();
+    try {
+      const inOther = createApi(other.url, (request) => {
+        request.headers.set('Authorization', other.signedIn.Authorization);
+        return fetch(request);
+      });
+      const there = new RemoteStore(inOther, { now: Date.now, randomBytes: random });
+      const mine = Array.from({ length: 600 }, newId);
+      for (let i = 0; i < mine.length; i += 300) await there.save(mine.slice(i, i + 300).map((id) => ({ kind: 'spending_item', id, fields: { name: 'Old' } })));
+      expect((await other.post('/backup', { changes: backup }, other.signedIn)).status).toBe(200);
+      expect(JSON.stringify(await Promise.all(kinds.map((kind) => there.list(kind))))).toBe(before);
+      expect(await there.list('spending_item', { deleted: true })).toHaveLength(600);
+    } finally {
+      await other.remove();
+    }
+  });
+
+  test('that is damaged changes nothing', async () => {
+    const { id } = await twoDevices();
+    const before = await onServer();
+    const good = { ...(await all())[0]!, id: newId(), value: 'From the backup' };
+    for (const changes of [[], [good, { ...good, id: 'x' }], 'x', undefined]) expect((await restore(changes)).status).toBe(400);
+    expect(await onServer()).toEqual(before);
+    expect((await restore([good, good])).status).toBe(200); // The same change twice is only one.
+    expect((await openBrowser().list('income_item')).map((item) => item.id)).toEqual([id]);
+  });
+});
+
 test('the app and the server accept the same values', () => {
   const changing = (changes: unknown) => ({ minor: 1, changes });
   const july = { from: '2027-07', minor: 5 };
@@ -753,7 +834,7 @@ test('the app and the server accept the same values', () => {
     name: ['', 'x'],
   };
   const wrong = [
-    null, 1, 1.5, [], {}, [1], 'fixed', { kind: 'other' }, { kind: null }, { minor: null }, { minor: '1' }, { minor: 1.5 }, { minor: 2 ** 53 }, { changes: [july] },
+    1, 1.5, [], {}, [1], 'fixed', { kind: 'other' }, { kind: null }, { minor: null }, { minor: '1' }, { minor: 1.5 }, { minor: 2 ** 53 }, { changes: [july] },
     changing(null), changing({}), changing('x'), changing([1]), changing([null]), changing([[]]), changing([{ from: '2027-07' }]), changing([{ minor: 5 }]),
     changing([{ ...july, minor: 1.5 }]), changing([{ ...july, minor: '5' }]), changing([{ ...july, from: '2027-13' }]), changing([july, 'x']),
     repeat({ every: 0 }), repeat({ every: 1.5 }), repeat({ every: '1' }), repeat({ from: '2027-13' }), repeat({ from: '2027-00' }), repeat({ from: '2027-1' }),
@@ -775,7 +856,7 @@ test('the app and the server accept the same values', () => {
       expect([field, value, isValid('income_item', field, value), inSql(field, value)]).toEqual([field, value, false, false]);
     }
   }
-  for (const value of [0, 1, 12, -1, 13, 1.5, '1', null, true, [1], {}]) {
+  for (const value of [0, 1, 12, -1, 13, 1.5, '1', true, [1], {}]) {
     const right = value === 0 || value === 1 || value === 12;
     expect([value, isValid('income_stream', 'paidAfter', value), inSql('paidAfter', value, 'income_stream')]).toEqual([value, right, right]);
   }
@@ -798,17 +879,20 @@ test('the app and the server accept the same values', () => {
   ];
   for (const value of rightTaxes) expect(both('tax_setup', 'taxes', value)).toEqual(['taxes', value, true, true]);
   for (const value of wrongTaxes) expect(both('tax_setup', 'taxes', value)).toEqual(['taxes', value, false, false]);
+  // null takes the value away.
+  for (const [kind, fields] of Object.entries(KINDS)) for (const field of Object.keys(fields)) expect(both(kind as Kind, field, null)).toEqual([field, null, true, true]);
+  expect(both('settings', 'deleted', null)).toEqual(['deleted', null, false, false]);
   const use = { from: '2027-01', setupId: 'a' };
   for (const value of [[], [use], [use, { ...use, from: '2028-01' }]]) expect(both('settings', 'taxSetups', value)).toEqual(['taxSetups', value, true, true]);
-  for (const value of [null, 1, 'x', {}, use, [1], [null], [[]], [{}], [{ from: '2027-01' }], [{ ...use, setupId: 1 }], [{ ...use, from: '2027-13' }], [use, 'x']]) {
+  for (const value of [1, 'x', {}, use, [1], [null], [[]], [{}], [{ from: '2027-01' }], [{ ...use, setupId: 1 }], [{ ...use, from: '2027-13' }], [use, 'x']]) {
     expect(both('settings', 'taxSetups', value)).toEqual(['taxSetups', value, false, false]);
   }
   for (const value of [{ month: '2027-01', minor: 0 }, { month: '2027-12', minor: -5 }]) expect(both('settings', 'start', value)).toEqual(['start', value, true, true]);
-  for (const value of [null, 1, 'x', [], {}, { month: '2027-01' }, { minor: 1 }, { month: '2027-13', minor: 1 }, { month: '2027-01', minor: 1.5 }, { month: '2027-01', minor: '1' }]) {
+  for (const value of [1, 'x', [], {}, { month: '2027-01' }, { minor: 1 }, { month: '2027-13', minor: 1 }, { month: '2027-01', minor: 1.5 }, { month: '2027-01', minor: '1' }]) {
     expect(both('settings', 'start', value)).toEqual(['start', value, false, false]);
   }
-  for (const value of ['2027-01', '2027-13', '2027', 'all', 202701, null, {}, []]) expect(both('postponement', 'to', value)).toEqual(['to', value, value === '2027-01', value === '2027-01']);
-  for (const value of ['all', 1, 2 ** 53 - 1, 0, -1, 1.5, 2 ** 53, '1', null, true, {}, []]) {
+  for (const value of ['2027-01', '2027-13', '2027', 'all', 202701, {}, []]) expect(both('postponement', 'to', value)).toEqual(['to', value, value === '2027-01', value === '2027-01']);
+  for (const value of ['all', 1, 2 ** 53 - 1, 0, -1, 1.5, 2 ** 53, '1', true, {}, []]) {
     const right = value === 'all' || value === 1 || value === 2 ** 53 - 1;
     expect(both('postponement', 'part', value)).toEqual(['part', value, right, right]);
   }

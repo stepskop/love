@@ -134,7 +134,7 @@ export const NEWEST_FIRST = 'edited_at DESC, id DESC';
 /** Which JSON values are right for each field of a kind. The same as isValid in core. */
 const validFields = (kind: Kind): [field: string, valid: string][] => [
   [DELETED, `json_type(value) IN ('true', 'false')`],
-  ...fieldsOf(kind).map(([field, type]): [string, string] => [field, TYPES[type].valid]),
+  ...fieldsOf(kind).map(([field, type]): [string, string] => [field, `(json_type(value) = 'null' OR ${TYPES[type].valid})`]),
 ];
 
 /** True for changes to a known field with a value of the right shape. */

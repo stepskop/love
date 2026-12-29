@@ -43,7 +43,7 @@ docker compose exec love node server.cjs reset-password me@example.com
 
 To update, get the new code and run `docker compose up -d --build`.
 
-**Back up** to the file `love.dump`:
+One person can save a backup of their data in Settings. For the whole server, with all accounts, **back up** to the file `love.dump`:
 
 ```
 docker compose exec db pg_dump -U love -Fc -f /tmp/love.dump love
