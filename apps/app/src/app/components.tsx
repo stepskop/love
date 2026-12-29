@@ -9,6 +9,7 @@ import {
   Card,
   Checkbox,
   ChoiceCard,
+  DateField,
   Dialog,
   Field,
   FilterPills,
@@ -42,6 +43,7 @@ export default function Components() {
   const [repeats, setRepeats] = useState('quarterly');
   const [range, setRange] = useState('year');
   const [shown, setShown] = useState('all');
+  const [date, setDate] = useState('2038-04-08');
   const [month, setMonth] = useState('2028-01');
   const [name, setName] = useState('Quarterly bonus');
   const [goal, setGoal] = useState('100 000');
@@ -106,6 +108,7 @@ export default function Components() {
             </View>
             <Field label="Yearly income limit, Kč" kind="amount" value="" placeholder="No limit" onChangeText={() => {}} />
             <Field label="Move, Kč" kind="amount" value="103 000" disabled onChangeText={() => {}} />
+            <DateField label="Goal date" value={date} onChange={setDate} min="2027-01-01" start="2038-04-08" />
             <Select label="To" value={month} options={MONTHS} onChange={setMonth} />
           </Card>
 

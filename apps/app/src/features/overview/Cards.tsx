@@ -56,7 +56,7 @@ export function PortfolioCard({ portfolio, data }: OverviewState) {
   const percent = gain === undefined ? undefined : percentOf(gain, value - gain);
   const about = [
     ...(rate ? [`${formatMoney(inWhole(value, currency))} at ${rate.perUnit.toFixed(2)} Kč per ${currency}.`] : []),
-    ...(data.autoInvest ? [`${formatMoney({ minor: data.autoInvest.monthly, currency: data.autoInvest.currency })} invested every month.`] : []),
+    ...(data.autoInvest ? [`${formatMoney({ minor: data.autoInvest.monthly, currency: data.autoInvest.currency })} invested every month${data.autoInvest.overrides?.length ? ', unless overridden' : ''}.`] : []),
   ];
   return (
     <Card title="Trading 212 portfolio" quiet tall={wide}>

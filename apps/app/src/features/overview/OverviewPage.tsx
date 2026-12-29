@@ -17,29 +17,28 @@ export function OverviewPage() {
   const { data, error } = useSpending();
   const { now, error: unknown } = useApps();
   // Without the exchange rate, free money would jump a moment later.
-  if (!data || (data.autoInvest && !now && unknown === undefined)) {
-    return (
-      <Page title="Overview">
-        <Text role="status">{error ?? 'Opening your data…'}</Text>
-      </Page>
-    );
-  }
-  const empty = data.spending.length === 0 && data.streams.every(({ items }) => items.length === 0);
-  return empty ? <Empty /> : <Filled data={data} />;
+  const waiting = !data || (data.autoInvest && !now && unknown === undefined);
+  if (!waiting && !isEmpty(data)) return <Filled data={data} />;
+  // The same page for both. With another one, a click on the navigation is lost when the data comes during it.
+  return (
+    <Page title="Overview">
+      {waiting ? <Text role="status">{error ?? 'Opening your data…'}</Text> : <Empty />}
+    </Page>
+  );
 }
+
+const isEmpty = ({ spending, streams }: PlanData) => spending.length === 0 && streams.every(({ items }) => items.length === 0);
 
 function Empty() {
   const styles = useStyles();
   return (
-    <Page title="Overview">
-      <Card title="How much free money will you have?">
-        <Text color="inkMuted">Add what you earn and spend. Love then shows what is left every month.</Text>
-        <View style={styles.buttons}>
-          <Button label="Add income" look="main" onPress={() => router.navigate('/income')} />
-          <Button label="Add expenses" onPress={() => router.navigate('/expenses')} />
-        </View>
-      </Card>
-    </Page>
+    <Card title="How much free money will you have?">
+      <Text color="inkMuted">Add what you earn and spend. Love then shows what is left every month.</Text>
+      <View style={styles.buttons}>
+        <Button label="Add income" look="main" onPress={() => router.navigate('/income')} />
+        <Button label="Add expenses" onPress={() => router.navigate('/expenses')} />
+      </View>
+    </Card>
   );
 }
 

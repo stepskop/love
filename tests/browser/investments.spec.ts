@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { TRADING_212_KEYS } from '../trading212';
 import { asDevice } from './desktop';
-import { answer, click, expect, fill, form, sampleYear, seed, test } from './fixtures';
+import { answer, click, expect, fill, form, row, sampleYear, seed, test } from './fixtures';
 
 const euro = (text: string) => `€${text.replaceAll(' ', '\u00a0')}`;
 const connectWith = async (page: Page, secret = TRADING_212_KEYS.secret) => {
@@ -57,7 +57,7 @@ test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page
   await click(page, 'Set up AutoInvest');
   const window = form(page, 'AutoInvest');
   await expect(page.getByLabel('Instrument 1')).toHaveValue('World shares');
-  await fill(page, { 'Every month, €': '200', 'Day of the month': '5', 'Goal, €': '100 000', 'Goal date': '8.4.2050' });
+  await fill(page, { 'Every month, €': '200', 'Day of the month': '5', 'Goal, €': '100 000', 'Goal date': '2050-04-08' });
   await fill(page, { 'Split of World shares, %': '70', '5-year return of World shares, %': '9', 'Split of Europe shares, %': '20', '5-year return of Europe shares, %': '6' });
   await click(page, 'Save');
   await expect(window.getByText('90% in total, should be 100%')).toBeVisible();
@@ -104,6 +104,67 @@ test('the Overview takes investing off free money, and shows the portfolio in K�
   await expect(page.getByText(`${euro('10 000')} at 24.50 Kč per EUR. €200 invested every month.`)).toBeVisible();
   await click(page, 'View investments');
   await expect(page.getByRole('heading', { name: 'Investments', level: 1 })).toBeVisible();
+});
+
+test('overrides pause AutoInvest or change its amount, also on the Overview', async ({ tab: page, server }) => {
+  const year = new Date().getFullYear() + 1;
+  await seed(server, [
+    ...sampleYear(year),
+    { kind: 'settings', id: SETTINGS_ID, fields: { autoInvest: { currency: 'EUR', monthly: 200_00, day: 5, from: `${year}-02`, goal: 100_000_00, until: `${year + 20}-04-08`, split: [{ name: 'World shares', share: 100, yearlyReturn: 0.08 }] } } },
+  ]);
+  await page.goto(`${server.url}/investments`);
+  await click(page, 'Connect Trading 212');
+  await connectWith(page);
+  await expect(page.getByText(`February ${year}`)).toBeVisible();
+  const window = form(page, 'New override');
+  const add = async (from: string, to: string) => {
+    await click(page, 'Add override');
+    await page.getByLabel('From', { exact: true }).selectOption(from);
+    await page.getByLabel('To', { exact: true }).selectOption(to);
+  };
+  await add(`May ${year}`, `July ${year}`);
+  await expect(window.getByText('Payments left out').locator('..')).toContainText('3');
+  await expect(window.getByText(`${euro('600')} more`)).toBeVisible();
+  await click(page, 'Save');
+  await expect(window).toBeHidden();
+  await expect(row(page, `May to July ${year}`)).toContainText('Paused');
+  await expect(page.getByText('To reach the goal, invest in months without an override')).toBeVisible();
+
+  await add(`May ${year}`, 'No end');
+  await expect(window.getByText('Another override starts in this month too.')).toBeVisible();
+  await page.getByLabel('From', { exact: true }).selectOption(`July ${year}`);
+  await click(page, 'Another amount');
+  await click(page, 'Save');
+  await expect(window.getByText('Enter an amount, such as 200')).toBeVisible();
+  await fill(page, { 'Every month, €': '500' });
+  await expect(window.getByText(`This overlaps with “May to July ${year}”.`)).toBeVisible();
+  await click(page, 'Save');
+  await expect(row(page, `From July ${year}, no end`)).toContainText(`${euro('300')} more than usual`);
+
+  await page.getByRole('link', { name: /Overview/ }).click();
+  const investing = page.getByText('Investing', { exact: true }).locator('../..');
+  const pick = (month: string) => page.getByRole('button', { name: new RegExp(`^${month}.*free money`) }).first().click();
+  await pick('January');
+  await expect(investing).toContainText(`Starts in February ${year}`);
+  await pick('June');
+  await expect(investing).toContainText('Paused by an override');
+  await pick('July');
+  // 500 € at 24.50.
+  await expect(investing).toContainText('−12\u00a0250\u00a0Kč');
+  await expect(investing).toContainText(`${euro('500')} instead of ${euro('200')}`);
+  await click(page, 'Edit override');
+
+  // Editing AutoInvest keeps the overrides, and removing one can be undone.
+  await click(page, 'Edit AutoInvest');
+  await fill(page, { 'Every month, €': '300' });
+  await click(page, 'Save');
+  await expect(row(page, `From July ${year}, no end`)).toContainText(`${euro('200')} more than usual`);
+  await row(page, `May to July ${year}`).click();
+  await click(page, `Remove May to July ${year}`);
+  await expect(page.getByText(`May to July ${year} was removed.`)).toBeVisible();
+  await expect(row(page, `May to July ${year}`)).toHaveCount(0);
+  await click(page, 'Undo');
+  await expect(row(page, `May to July ${year}`)).toBeVisible();
 });
 
 test('a key that isn’t sent yet is not lost by accident', async ({ tab: page, server }) => {
