@@ -12,6 +12,7 @@ One user per account. The phone and desktop apps work fully offline, and can opt
 - `design/system/README.md`: look, wording and components. `design/system/tokens.json` holds every color, size and space.
 - `design/screens/*.png`: every screen, desktop and phone, light and `-dark`.
 - `docs/taxes.md`: where the Czech tax numbers come from, and what is simplified. Check them every year.
+- `packages/connections/`: outside services, such as Trading 212. Used by the server and by phones without one.
 - `reference/`: the code that `packages/core` started from. No longer up to date.
 
 ## Stack
