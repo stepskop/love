@@ -1,5 +1,5 @@
 import type { AcceptedChange, StoredChange } from '@love/api-client';
-import type { SavedConnection } from '@love/connections';
+import type { SavedConnection, SavedReturn } from '@love/connections';
 import {
   applyChange,
   changedFields,
@@ -326,6 +326,15 @@ export class Store {
 
   async removeConnection(userId: string, service: string): Promise<void> {
     await this.pool.query('DELETE FROM connections WHERE user_id = $1 AND service = $2', [userId, service]);
+  }
+
+  async instrumentReturns(userId: string): Promise<SavedReturn[]> {
+    const { rows } = await this.pool.query('SELECT saved FROM instrument_returns WHERE user_id = $1', [userId]);
+    return rows[0]?.saved ?? [];
+  }
+
+  async keepInstrumentReturns(userId: string, returns: SavedReturn[]): Promise<void> {
+    await this.pool.query('INSERT INTO instrument_returns (user_id, saved) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET saved = excluded.saved', [userId, JSON.stringify(returns)]);
   }
 
   async countRequest(userId: string, service: string, month: string): Promise<void> {

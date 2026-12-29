@@ -225,6 +225,15 @@ Check the current official documentation before building either one.
 - The rate is saved with the portfolio, not synced on its own.
 - Its format comes from descriptions by others, and was not checked with the real address yet.
 
+**Yahoo Finance, past prices**
+
+- The addresses of its own website, without a key: `/v1/finance/search` and `/v8/finance/chart`. They aren't official or documented, so they can change. Checked from a Mac in December 2026, not from a hosted server.
+- `Returns` in `packages/connections/src/returns.ts` asks for the monthly prices of each instrument, and of its currency when the account has another one. The return is saved, so each is asked for once a month. Only whole months count.
+- A monthly price has the time of the start of its month, but it is the price at the end. The current month comes twice, and isn't used.
+- Requests are counted under `yahoo`. It gets symbols and searches, never amounts.
+- On the server the returns are in `instrument_returns`, and on a phone without one in its own database. They aren't synced or in a backup. **AutoInvest has the return from when it was saved,** for devices that can't get a newer one.
+- The symbol of a holding comes from its Trading 212 ticker: `SXR8d_EQ` is `SXR8.DE`. The letters of the exchanges are in `symbolOf`. An unknown one has to be searched for.
+
 **Fakturoid**
 
 - Used: clients, invoices, creating an invoice.

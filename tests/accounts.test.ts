@@ -323,7 +323,7 @@ describe('the admin', () => {
 
 test('on a server from before there was an admin, it is the first person', async () => {
   await server.stop();
-  await server.query("DROP TABLE invites; ALTER TABLE users DROP COLUMN admin, DROP COLUMN used_at; UPDATE meta SET value = '3' WHERE name = 'version'");
+  await server.query("DROP TABLE invites, instrument_returns; ALTER TABLE users DROP COLUMN admin, DROP COLUMN used_at; UPDATE meta SET value = '3' WHERE name = 'version'");
   const [first, second] = ['00000000-0000-7000-8000-000000000001', newId()];
   await server.query("INSERT INTO users (id, email, password) VALUES ($1, 'second@example.com', ''), ($2, 'first@example.com', '')", [second, first]);
   await server.query("INSERT INTO sessions (token_hash, user_id, used_at) VALUES ('a', $1, 5), ('b', $1, 7)", [first]);

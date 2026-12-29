@@ -14,7 +14,7 @@ import { Vault } from './vault';
 const STOP_WITHIN_MS = 3_000;
 
 async function main() {
-  const { DATABASE_URL, HOST = '127.0.0.1', PORT = '8080', SIGN_UP, EXPO_ADDRESS, KEY_FILE, TRADING_212_ADDRESS, CNB_ADDRESS } = process.env;
+  const { DATABASE_URL, HOST = '127.0.0.1', PORT = '8080', SIGN_UP, EXPO_ADDRESS, KEY_FILE, TRADING_212_ADDRESS, CNB_ADDRESS, YAHOO_ADDRESS } = process.env;
   if (!DATABASE_URL) throw new Error('Set DATABASE_URL, such as postgres://love:password@localhost:5432/love');
 
   const store = await Store.open(DATABASE_URL, { now: Date.now, randomBytes });
@@ -32,7 +32,7 @@ async function main() {
   // The build puts the web app next to this program.
   const web = EXPO_ADDRESS ? { address: EXPO_ADDRESS } : { folder: join(dirname(resolve(process.argv[1]!)), 'web') };
   // The other addresses are only for tests.
-  const services = new ConnectedServices(store, servicesAt({ trading212: TRADING_212_ADDRESS }), KEY_FILE ? await Vault.open(KEY_FILE) : undefined, czechNationalBank(CNB_ADDRESS));
+  const services = new ConnectedServices(store, servicesAt({ trading212: TRADING_212_ADDRESS }), KEY_FILE ? await Vault.open(KEY_FILE) : undefined, czechNationalBank(CNB_ADDRESS), YAHOO_ADDRESS);
   const app = await createApp({ store, accounts, services, web });
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {

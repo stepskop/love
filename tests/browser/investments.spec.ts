@@ -102,7 +102,7 @@ test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page
   await connectWith(page);
   await click(page, 'Set up AutoInvest');
   const window = form(page, 'AutoInvest');
-  await expect(page.getByLabel('Instrument 1')).toHaveValue('World shares');
+  await expect(window.getByText('World shares', { exact: true })).toBeVisible();
   await fill(page, { 'Every month, €': '200', 'Day of the month': '5', 'Goal, €': '100 000', 'Goal date': '2050-04-08' });
   await fill(page, { 'Split of World shares, %': '70', '5-year return of World shares, %': '9', 'Split of Europe shares, %': '20', '5-year return of Europe shares, %': '6' });
   await click(page, 'Save');
@@ -126,6 +126,66 @@ test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page
   await fill(page, { 'Goal, €': '900 000' });
   await click(page, 'Save');
   await expect(page.getByText(/^Behind by €\d+\s000$/)).toBeVisible();
+});
+
+test('returns are calculated, and can be typed instead', async ({ tab: page, server }) => {
+  await page.goto(`${server.url}/investments`);
+  await click(page, 'Connect Trading 212');
+  await connectWith(page);
+  await click(page, 'Set up AutoInvest');
+  const window = form(page, 'AutoInvest');
+  await expect(window.getByText('WRLD, calculated')).toBeVisible();
+  await expect(page.getByLabel('5-year return of World shares, %')).toHaveValue('10');
+  await click(page, 'Remove Gold');
+  await fill(page, { 'Every month, €': '200', 'Day of the month': '5', 'Goal, €': '100 000', 'Goal date': '2050-04-08', 'Split of World shares, %': '50', 'Split of Europe shares, %': '20' });
+
+  // Typing another return, and going back.
+  await fill(page, { '5-year return of Europe shares, %': '5' });
+  await expect(window.getByText('EURP, typed by you')).toBeVisible();
+  await click(page, 'Use 6% for Europe shares');
+  await expect(window.getByText('EURP, calculated')).toBeVisible();
+  await fill(page, { '5-year return of Europe shares, %': '4' });
+
+  await click(page, 'Add instrument');
+  await expect(window.getByText('In your portfolio')).toBeVisible();
+  await expect(window.getByRole('button', { name: 'Add Gold, GOLD' })).toBeVisible();
+  const search = page.getByRole('group', { name: 'Add instrument' }).getByRole('textbox');
+  await search.fill('nothing like this');
+  await search.press('Enter');
+  await expect(window.getByText(/^Nothing found/)).toBeVisible();
+  await search.fill('tech');
+  await click(page, 'Search');
+  await click(page, 'Add Young Tech UCITS ETF, YONG, Milan');
+  await expect(window.getByText(/^YONG, prices only since \w+ \d{4}\. Type a return\.$/)).toBeVisible();
+  await click(page, 'Save');
+  await expect(window.getByText('Such as 8.5')).toBeVisible();
+  await click(page, 'Remove Young Tech');
+  await click(page, 'Add instrument');
+  await search.fill('tech');
+  await click(page, 'Search');
+  await click(page, 'Add Tech Shares UCITS ETF EUR (Acc), TECH, XETRA');
+  await expect(page.getByLabel('5-year return of Tech Shares, %')).toHaveValue('15');
+  await expect(page.getByLabel('Split of Tech Shares, %')).toHaveValue('30');
+  await expect(window.getByText('10.3%')).toBeVisible();
+  await click(page, 'Save');
+  await expect(window).toBeHidden();
+
+  const split = page.getByRole('table', { name: 'Split' });
+  await expect(split.getByRole('row', { name: /World shares/ })).toContainText('10.0%');
+  await expect(split.getByRole('row', { name: /World shares/ })).not.toContainText('Typed by you');
+  await expect(split.getByRole('row', { name: /Europe shares/ })).toContainText('Typed by you');
+  await expect(page.getByText(/^Calculated from Yahoo Finance prices to the end of \w+ \d{4}, in EUR and with dividends\./)).toBeVisible();
+
+  // A month later, a refresh gets new ones for those that weren't typed.
+  await server.query(`UPDATE instrument_returns SET saved = replace(saved::text, '"asked":"20', '"asked":"19')::json`);
+  server.trading212.yahooWorks = false;
+  server.trading212.askedYahoo = [];
+  await click(page, 'Refresh');
+  await expect(page.getByRole('alert')).toContainText('Yahoo Finance didn’t answer, so some returns only go to the end of');
+  server.trading212.yahooWorks = true;
+  await click(page, 'Refresh');
+  await expect(page.getByText(/^Calculated from Yahoo Finance prices/)).toBeVisible();
+  expect(server.trading212.askedYahoo.sort()).toEqual(['TECH.DE', 'TECH.DE', 'WRLD.DE', 'WRLD.DE']);
 });
 
 test('the Overview takes investing off free money, and shows the portfolio in Kč', async ({ tab: page, server }) => {

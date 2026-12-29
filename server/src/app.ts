@@ -113,7 +113,8 @@ export async function createApp({ store, accounts, services, web }: Options): Pr
     });
 
     // Outside services, such as Trading 212. The keys come in and never go out.
-    const connected = async (userId: string): Promise<Answers['ConnectionList']> => ({ canConnect: services.canConnect, connections: await services.of(userId).list() });
+    const connected = async (userId: string): Promise<Answers['ConnectionList']> => ({ canConnect: services.canConnect, connections: await services.of(userId).list(), returns: await services.returnsOf(userId).list() });
+    const refused = (error: unknown) => (error instanceof ServiceError ? Object.assign(new BadRequest(error.message), { statusCode: 422 }) : error);
     /** Then answers with all of them, so that nobody has to ask again. */
     const changing = (change: (userId: string, service: ServiceId, body: unknown) => Promise<void>) =>
       async ({ session, params, body }: FastifyRequest<{ Params: { service: string } }>): Promise<Answers['ConnectionList']> => {
@@ -121,8 +122,7 @@ export async function createApp({ store, accounts, services, web }: Options): Pr
         try {
           await change(session.userId, params.service, body);
         } catch (error) {
-          if (error instanceof ServiceError) throw Object.assign(new BadRequest(error.message), { statusCode: 422 });
-          throw error;
+          throw refused(error);
         }
         return connected(session.userId);
       };
@@ -133,6 +133,22 @@ export async function createApp({ store, accounts, services, web }: Options): Pr
     }));
     api.post('/connections/:service/refresh', changing((userId, service) => services.of(userId).refresh(service)));
     api.delete('/connections/:service', changing((userId, service) => services.of(userId).disconnect(service)));
+    api.post('/returns', async ({ session, body }) => {
+      const { currency, symbols } = (body ?? {}) as Partial<Answers['Instruments']>;
+      try {
+        await services.returnsOf(session.userId).update(currency, symbols);
+      } catch (error) {
+        throw refused(error);
+      }
+      return connected(session.userId);
+    });
+    api.get<{ Querystring: { search?: string } }>('/instruments', async ({ session, query }): Promise<Answers['FoundInstruments']> => {
+      try {
+        return { found: await services.returnsOf(session.userId).search(query.search) };
+      } catch (error) {
+        throw refused(error);
+      }
+    });
 
     await api.register(async (admin) => {
       admin.addHook('preHandler', async ({ session }) => {

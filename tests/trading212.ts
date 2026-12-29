@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { answerLikeYahoo } from './yahoo';
+
 /** What the person copies from Trading 212. Made up. */
 export const TRADING_212_KEYS = { key: 'made-up-key', secret: 'made-up-secret' };
 const ACCEPTED = `Basic ${btoa(`${TRADING_212_KEYS.key}:${TRADING_212_KEYS.secret}`)}`;
@@ -12,12 +14,15 @@ const position = (ticker: string, name: string, currentValue: number, totalCost:
 });
 const paid = (reference: string, amount: number) => ({ reference, amount, type: 'DEPOSIT', currency: 'EUR', dateTime: '2026-01-05T10:00:00Z' });
 
-/** Answers like Trading 212 with a made-up portfolio, and like the Czech National Bank. */
+/** Answers like Trading 212 with a made-up portfolio, like the Czech National Bank, and like Yahoo Finance. */
 export class FakeTrading212 {
   /** Every request, also the refused ones. */
   asked: string[] = [];
   /** Answers everything with this status. */
   broken: number | undefined;
+  /** Every request to Yahoo Finance. */
+  askedYahoo: string[] = [];
+  yahooWorks = true;
   /** Of the Czech National Bank. Undefined when it doesn't answer. */
   euro: number | undefined = 24.5;
   total = 10_000;
@@ -57,6 +62,10 @@ export class FakeTrading212 {
     const path = url.replace(/^\/api\/v0\/equity\//, '').replace(/\?.*/, '');
     if (path === '/cnbapi/exrates/daily') {
       return this.euro === undefined ? [503, {}] : [200, { rates: [{ validFor: '2026-12-28', order: 249, country: 'EMU', currency: 'euro', amount: 1, currencyCode: 'EUR', rate: this.euro }] }];
+    }
+    if (/^\/v\d\/finance\//.test(path)) {
+      this.askedYahoo.push(path.split('/').at(-1)!);
+      return this.yahooWorks ? answerLikeYahoo(new URL(url, this.url)) : [429, {}];
     }
     this.asked.push(path);
     if (this.broken !== undefined) return [this.broken, {}];

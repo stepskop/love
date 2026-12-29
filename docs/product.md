@@ -121,7 +121,8 @@ Two separate parts:
    - It is fetched when connecting, with "Refresh", and by itself while this screen is open: right away when the last update is over 5 minutes old, and then every 5 minutes. A failed one is tried again after 5 minutes. Other screens show the last portfolio. The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays.
 2. **AutoInvest, typed in by the user:** amount per month, day (1 to 28), first month, goal, goal date (picked in a calendar), and instruments with a split that must add up to 100% before saving.
    - The API does not give AutoInvest settings, so the app never claims to read them.
-   - A new one starts with the names of the three largest holdings, and nothing else is filled in.
+   - A new one starts with the three largest holdings and their returns, and nothing else is filled in.
+   - An instrument is added from the portfolio, by searching Yahoo Finance for a name, ticker or ISIN, or by typing its name and return.
    - It is shown once Trading 212 is connected, because the projection starts at the portfolio's value. If the account's currency changes, it has to be typed in again.
    - **Nothing is counted as invested before the first month.** A new plan starts in the current month. An older one without a first month counts from the start of the plan. The owner chose this in December 2026, over counting the real deposits from Trading 212.
    - **An override** is another amount in some months, or a pause. It has a first month and a last one, or no end. If two share a month, the one that starts later is used, so two can't start in the same month. It also counts before the first month. Before it is saved, it shows how free money and the projected value change.
@@ -134,7 +135,10 @@ Two separate parts:
 - Status: on track, close (at least 90% of the goal), or behind by how much. Also the monthly amount needed, which with overrides is for the months without one, and the result at only 7.5% a year.
 - Always state that past returns don't predict future ones, and that inflation and tax are not included.
 - It is calculated with the exact dates, and shown in thousands. The amount needed is rounded up to 10, or 100 for Kč.
-- 5-year returns must be in the account's currency. People type them in for each instrument, because Trading 212 has no past prices. The owner hasn't confirmed this, see the open questions.
+- **5-year returns are calculated from Yahoo Finance prices,** which the owner chose in December 2026. They are the average for one year, in the account's currency and with dividends, for the 5 years to the end of the last whole month. So they change once a month.
+- A typed return always wins, and says "Typed by you". The form offers the calculated one again.
+- An instrument with less than 5 years of prices, or with none, needs a typed return. It is never calculated from a shorter time.
+- If Yahoo Finance doesn't answer, the last returns stay and the page says until when they are.
 
 ## Settings, start and sign-in
 

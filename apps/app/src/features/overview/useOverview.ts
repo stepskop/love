@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { connectedTo, useApps } from '../../data/AppsProvider';
 import { useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
+import { withReturns } from '../investments/returns';
 import { useFormsContext } from '../items/FormsProvider';
 import { withRate, type PlanData } from '../plan/plan';
 import type { SpendingFields } from '../spending/SpendingForm';
@@ -17,8 +18,13 @@ export type Editing = { what: 'once'; id?: string } | { what: 'start' };
 /** What the wide and the narrow layout have in common. */
 export function useOverview(saved: PlanData) {
   const store = useStore();
-  const portfolio = connectedTo('trading212', useApps().now)?.data;
-  const data = useMemo(() => withRate(saved, portfolio), [saved, portfolio]);
+  const apps = useApps().now;
+  const portfolio = connectedTo('trading212', apps)?.data;
+  const returns = apps?.returns;
+  const data = useMemo(() => {
+    const plan = withRate(saved, portfolio);
+    return { ...plan, ...(plan.autoInvest && { autoInvest: withReturns(plan.autoInvest, returns) }) };
+  }, [saved, portfolio, returns]);
   const { add, change, remove, ...messages } = useSpending();
   const day = today();
   const now = day.slice(0, 7);

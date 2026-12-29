@@ -61,7 +61,7 @@ export class TestServer {
 
   async start(env: Record<string, string> = {}) {
     const child = spawn(process.execPath, [SERVER], {
-      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port), KEY_FILE: this.keyFile, TRADING_212_ADDRESS: this.trading212.url, CNB_ADDRESS: this.trading212.url, ...env },
+      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port), KEY_FILE: this.keyFile, TRADING_212_ADDRESS: this.trading212.url, CNB_ADDRESS: this.trading212.url, YAHOO_ADDRESS: this.trading212.url, ...env },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     this.#process = child;

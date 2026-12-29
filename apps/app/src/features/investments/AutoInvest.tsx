@@ -3,6 +3,7 @@ import { averageReturn, formatMoney, LONG_TERM_GROWTH, projectionOf, SETTINGS_ID
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { useApps } from '../../data/AppsProvider';
 import { useData, useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { Amount, Button, Card, ListRow, makeStyles, radius, Saved, space, Text, useTheme } from '../../ui';
@@ -15,6 +16,7 @@ import { GrowthChart, Key } from './GrowthChart';
 import { dateName, inThousands, monthOfDate, rateText, readAutoInvest, roundedUp, statusText } from './investments';
 import { OverrideList } from './OverrideList';
 import { firstCounted } from './overrides';
+import { returnsNote, withReturns } from './returns';
 
 const toEdit = (autoInvest: AutoInvest): Edit => ({ kind: 'settings', id: SETTINGS_ID, fields: { autoInvest } });
 
@@ -25,6 +27,7 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const store = useStore();
+  const { now } = useApps();
   const { leave, showSaved } = useFormsContext();
   const { data, error } = useData(readAutoInvest);
   const [open, setOpen] = useState(false);
@@ -32,7 +35,7 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
   if (!data) return error === undefined ? null : <Text role="alert" color="loss">{error}</Text>;
 
   // Its amounts would mean something else in another currency.
-  const plan = data.plan?.currency === portfolio.currency ? data.plan : undefined;
+  const plan = data.plan?.currency === portfolio.currency ? withReturns(data.plan, now?.returns) : undefined;
   const first = firstCounted(data.start, today());
   const edit = () => leave(() => setOpen(true));
   const save = async (autoInvest: AutoInvest) => {
@@ -101,7 +104,10 @@ export function AutoInvestCards({ portfolio }: { portfolio: Portfolio }) {
   );
 }
 
-function Plan({ plan: { currency, monthly, day, from, goal, until, split }, onEdit }: { plan: AutoInvest; onEdit(): void }) {
+function Plan({ plan, onEdit }: { plan: AutoInvest; onEdit(): void }) {
+  const { currency, monthly, day, from, goal, until, split } = plan;
+  const { now, refreshing } = useApps();
+  const note = returnsNote(plan, now?.returns, refreshing !== undefined, today().slice(0, 7));
   const styles = useStyles();
   const { saved } = useFormsContext();
   return (
@@ -126,16 +132,21 @@ function Plan({ plan: { currency, monthly, day, from, goal, until, split }, onEd
       </View>
       <View role="table" aria-label="Split">
         <Columns header cells={['Instrument', 'Split', '5-year return']} />
-        {split.map(({ name, share, yearlyReturn }, i) => (
-          <Columns key={i} cells={[name, `${share}%`, rateText(yearlyReturn)]} />
+        {split.map(({ name, share, yearlyReturn, symbol, typed }, i) => (
+          <Columns key={i} detail={symbol === undefined || typed ? 'Typed by you' : undefined} cells={[name, `${share}%`, rateText(yearlyReturn)]} />
         ))}
       </View>
+      {note && (
+        <Text type="small" color={note.failed ? 'loss' : 'inkMuted'} role={note.failed ? 'alert' : undefined}>
+          {note.text}
+        </Text>
+      )}
       <AverageReturn rate={averageReturn(split)} />
     </>
   );
 }
 
-function Columns({ cells, header = false }: { cells: [name: string, share: string, yearlyReturn: string]; header?: boolean }) {
+function Columns({ cells, detail, header = false }: { cells: [name: string, share: string, yearlyReturn: string]; detail?: string; header?: boolean }) {
   const styles = useStyles();
   return (
     <View role="row" style={[styles.row, header && styles.header]}>
@@ -144,6 +155,7 @@ function Columns({ cells, header = false }: { cells: [name: string, share: strin
           <Text type={header || i > 0 ? 'body' : 'bodyStrong'} color={header ? 'inkMuted' : 'ink'}>
             {text}
           </Text>
+          {i === 0 && detail !== undefined && <Text type="small" color="inkMuted">{detail}</Text>}
         </View>
       ))}
     </View>

@@ -97,4 +97,12 @@ export const MIGRATIONS = [
     removed     boolean NOT NULL DEFAULT false
   );
   `,
+
+  // 5. The 5-year returns of a person's instruments, from Yahoo Finance. They can be calculated again.
+  `
+  CREATE TABLE instrument_returns (
+    user_id uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    saved   json NOT NULL
+  );
+  `,
 ];

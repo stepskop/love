@@ -1,5 +1,5 @@
 import type { Api } from '@love/api-client';
-import { Connections, servicesAt, type Connected, type Keys, type SavedConnection, type ServiceId, type Shelf } from '@love/connections';
+import { Connections, Returns, servicesAt, type Connected, type FoundInstrument, type Keys, type ReturnList, type SavedConnection, type SavedReturn, type ServiceId, type Shelf } from '@love/connections';
 
 import type { LocalStore } from './local';
 import { answer, isNetworkError, problemWith, ServerError, timeout } from './request';
@@ -7,6 +7,8 @@ import { answer, isNetworkError, problemWith, ServerError, timeout } from './req
 /** The outside services that Love gets data from, as the app shows them. */
 export interface AppsNow {
   connections: Connected[];
+  /** The 5-year returns of instruments. Missing on a server with an older version. */
+  returns?: ReturnList;
   /** Why nothing can be connected here, and what to do about it. */
   cannotConnect?: string;
 }
@@ -20,6 +22,10 @@ export interface ConnectedApps {
   connect(service: ServiceId, keys: Keys): Promise<AppsNow>;
   refresh(service: ServiceId): Promise<AppsNow>;
   disconnect(service: ServiceId): Promise<AppsNow>;
+  /** Asks Yahoo Finance for the returns that are missing or old. One that it doesn't get stays old. */
+  updateReturns(currency: string, symbols: string[]): Promise<AppsNow>;
+  /** Asks Yahoo Finance, by name, ticker or ISIN. */
+  search(text: string): Promise<FoundInstrument[]>;
 }
 
 /** The first refresh can read years of history, and Trading 212 makes it wait in between. */
@@ -63,18 +69,29 @@ export class ServerApps implements ConnectedApps {
     return this.#ask(async () => answer(await this.api.DELETE('/api/v1/connections/{service}', { params: { path: { service } }, signal: timeout() })));
   }
 
-  async #ask(request: () => Promise<{ canConnect: boolean; connections: Connected[] }>): Promise<AppsNow> {
-    let now: AppsNow;
+  updateReturns(currency: string, symbols: string[]): Promise<AppsNow> {
+    return this.#ask(async () => answer(await this.api.POST('/api/v1/returns', { body: { currency, symbols }, signal: timeout(REFRESHED_WITHIN_MS) })));
+  }
+
+  search(text: string): Promise<FoundInstrument[]> {
+    return this.#explained(async () => answer(await this.api.GET('/api/v1/instruments', { params: { query: { search: text } }, signal: timeout() })).found);
+  }
+
+  async #ask(request: () => Promise<{ canConnect: boolean; connections: Connected[]; returns?: ReturnList }>): Promise<AppsNow> {
+    const { canConnect, connections, returns } = await this.#explained(request);
+    const now = { connections, returns, ...(!canConnect && { cannotConnect: 'This server can’t keep keys safely yet. Whoever runs it has to set KEY_FILE, see its README.' }) };
+    await this.on.last?.write(now);
+    return now;
+  }
+
+  async #explained<T>(request: () => Promise<T>): Promise<T> {
     try {
-      const { canConnect, connections } = await request();
-      now = { connections, ...(!canConnect && { cannotConnect: 'This server can’t keep keys safely yet. Whoever runs it has to set KEY_FILE, see its README.' }) };
+      return await request();
     } catch (error) {
       if (error instanceof ServerError && error.status === 401) this.on.signedOut?.();
       if (error instanceof ServerError && error.status === 404) throw new Error('This server is from an older version of Love. Update it first.', { cause: error });
       throw new Error(isNetworkError(error) ? 'There is no connection to the server. Try again later.' : problemWith(error), { cause: error });
     }
-    await this.on.last?.write(now);
-    return now;
   }
 }
 
@@ -86,12 +103,14 @@ export interface Secrets {
 
 const CONNECTIONS = 'apps';
 const REQUESTS = 'app_requests';
+const RETURNS = 'instrument_returns';
 const secretName = (service: string) => `love-keys-${service}`;
 
 /** Without a server: this device has the keys and asks the services itself. */
 export class DeviceApps implements ConnectedApps {
   readonly keptOn = 'device';
   readonly #connections: Connections;
+  readonly #returns: Returns;
 
   constructor(
     { local, secret, now }: { local: LocalStore; secret: Secrets; now(): number },
@@ -105,6 +124,13 @@ export class DeviceApps implements ConnectedApps {
       const last = (await requests())[service];
       return last?.month === month ? last.count : 0;
     };
+    let counting: Promise<unknown> = Promise.resolve();
+    /** One at a time, because Trading 212 and Yahoo Finance can be asked together. */
+    const count = (service: string, month: string): Promise<void> => {
+      const work = counting.then(async () => local.remember(REQUESTS, { ...(await requests()), [service]: { month, count: (await counted(service, month)) + 1 } }));
+      counting = work.catch(() => undefined);
+      return work;
+    };
     const shelf: Shelf = {
       all: async () => Object.entries(await all()).map(([service, connection]) => ({ service, ...connection })),
       keys: async (service) => JSON.parse((await secret.read(secretName(service))) ?? 'null') ?? undefined,
@@ -117,19 +143,22 @@ export class DeviceApps implements ConnectedApps {
         const { [service]: _, ...others } = await all();
         await local.remember(CONNECTIONS, others);
       },
-      count: async (service, month) => local.remember(REQUESTS, { ...(await requests()), [service]: { month, count: (await counted(service, month)) + 1 } }),
+      count,
       counted,
     };
-    this.#connections = new Connections(servicesAt(), shelf, {
-      send: (url, headers) => (send ? send(url, headers) : Promise.reject(new Error('Nothing can be sent'))),
+    const outside = {
+      send: (url: string, headers: Record<string, string>) => (send ? send(url, headers) : Promise.reject(new Error('Nothing can be sent'))),
       now,
-      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    });
+      wait: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    };
+    this.#connections = new Connections(servicesAt(), shelf, outside);
+    this.#returns = new Returns({ read: async () => (await local.remembered<SavedReturn[]>(RETURNS)) ?? [], write: (returns) => local.remember(RETURNS, returns), count, counted }, outside);
   }
 
   async list(): Promise<AppsNow> {
     return {
       connections: await this.#connections.list(),
+      returns: await this.#returns.list(),
       ...(!this.send && { cannotConnect: 'Connect Love to your server first. On a computer, only the server can ask Trading 212.' }),
     };
   }
@@ -147,5 +176,14 @@ export class DeviceApps implements ConnectedApps {
   async disconnect(service: ServiceId): Promise<AppsNow> {
     await this.#connections.disconnect(service);
     return this.list();
+  }
+
+  async updateReturns(currency: string, symbols: string[]): Promise<AppsNow> {
+    await this.#returns.update(currency, symbols);
+    return this.list();
+  }
+
+  search(text: string): Promise<FoundInstrument[]> {
+    return this.#returns.search(text);
   }
 }
