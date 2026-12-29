@@ -6,6 +6,8 @@ import { Logo, makeStyles, space, Text } from '../../ui';
 import { BackLink } from '../navigation/BackLink';
 
 interface AccountPageProps {
+  /** What was just done. */
+  done?: string;
   title: string;
   intro?: string;
   onBack?(): void;
@@ -13,7 +15,7 @@ interface AccountPageProps {
 }
 
 /** The frame of what comes before the app: where the data is, signing in, and the first sync. */
-export function AccountPage({ title, intro, onBack, children }: AccountPageProps) {
+export function AccountPage({ done, title, intro, onBack, children }: AccountPageProps) {
   const styles = useStyles();
   const { top, bottom } = useSafeAreaInsets();
   return (
@@ -28,6 +30,11 @@ export function AccountPage({ title, intro, onBack, children }: AccountPageProps
                 Love
               </Text>
             </View>
+            {done !== undefined && (
+              <Text role="status" color="inkMuted">
+                {done}
+              </Text>
+            )}
             <View style={styles.title}>
               <Text type="title">{title}</Text>
               {intro !== undefined && <Text color="inkMuted">{intro}</Text>}

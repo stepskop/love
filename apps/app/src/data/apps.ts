@@ -113,10 +113,11 @@ export class DeviceApps implements ConnectedApps {
   readonly #returns: Returns;
 
   constructor(
-    { local, secret, now }: { local: LocalStore; secret: Secrets; now(): number },
+    private readonly parts: { local: LocalStore; secret: Secrets; now(): number },
     /** Browsers aren't allowed to ask Trading 212, so the desktop app has to bring its own way. */
     private readonly send?: (url: string, headers: Record<string, string>) => Promise<Response>,
   ) {
+    const { local, secret, now } = parts;
     const all = async () => (await local.remembered<Record<string, SavedConnection>>(CONNECTIONS)) ?? {};
     // By service, only for the current month.
     const requests = async () => (await local.remembered<Record<string, { month: string; count: number }>>(REQUESTS)) ?? {};
@@ -135,8 +136,10 @@ export class DeviceApps implements ConnectedApps {
       all: async () => Object.entries(await all()).map(([service, connection]) => ({ service, ...connection })),
       keys: async (service) => JSON.parse((await secret.read(secretName(service))) ?? 'null') ?? undefined,
       write: async (service, connection, keys) => {
+        // Read first: it fails when everything was deleted meanwhile, and then the keys must not be saved.
+        const others = await all();
         if (keys) await secret.write(secretName(service), JSON.stringify(keys));
-        await local.remember(CONNECTIONS, { ...(await all()), [service]: connection });
+        await local.remember(CONNECTIONS, { ...others, [service]: connection });
       },
       remove: async (service) => {
         await secret.remove(secretName(service));
@@ -185,5 +188,10 @@ export class DeviceApps implements ConnectedApps {
 
   search(text: string): Promise<FoundInstrument[]> {
     return this.#returns.search(text);
+  }
+
+  /** The keys are outside the database, so they have to be deleted on their own. Also those that nothing uses any more. */
+  async deleteKeys(): Promise<void> {
+    for (const service of Object.keys(servicesAt())) await this.parts.secret.remove(secretName(service));
   }
 }

@@ -140,6 +140,55 @@ describe('signing in', () => {
   });
 });
 
+describe('deleting the data of an account', () => {
+  const seqOf = async (who: Record<string, string>) => (await (await get('/state', who)).json()).seq as number;
+  const enter = async (path: string, account: object) => bearer(await server.post(path, { ...account, device: true }));
+
+  test('the account stays, also as the admin, and nobody else’s data is touched', async () => {
+    const me = await enter('/account', ACCOUNT);
+    await server.post('/admin/users', OTHER, me);
+    const other = await enter('/session', OTHER);
+    for (const who of [me, other]) await server.post('/edits', { editId: newId(), edits: [{ kind: 'income_item', id: newId(), fields: { name: 'Mine' } }] }, who);
+    const [before] = await server.query<{ id: string }>('SELECT id FROM users WHERE admin');
+    await server.query(`INSERT INTO service_requests VALUES ('${before!.id}', 'trading212', '2027-01', 7)`);
+    await server.query(`INSERT INTO instrument_returns VALUES ('${before!.id}', '[]')`);
+
+    const answer = await server.post('/delete-data', { password: ACCOUNT.password }, me);
+    expect([answer.status, answer.headers.get('set-cookie')]).toEqual([204, expect.stringContaining('Max-Age=0')]);
+    expect((await get('/session', me)).status).toBe(401);
+    expect(await seqOf(other)).toBeGreaterThan(0);
+    const again = await server.post('/session', { ...ACCOUNT, device: true });
+    const session = await again.json();
+    expect(session).toMatchObject({ email: ACCOUNT.email, admin: true });
+    expect(session.id).not.toBe(before!.id);
+    expect(await seqOf({ Authorization: `Bearer ${session.token}` })).toBe(0);
+    expect(await server.query('SELECT email FROM users')).toHaveLength(2);
+    expect(await server.query('SELECT * FROM instrument_returns')).toEqual([]);
+    // The limit of a service goes on.
+    expect(await server.query('SELECT user_id, count FROM service_requests')).toEqual([{ user_id: session.id, count: 7 }]);
+  });
+
+  test('needs a session, the password, and everything on the device that keeps a copy', async () => {
+    const me = await enter('/account', ACCOUNT);
+    await server.post('/edits', { editId: newId(), edits: [{ kind: 'income_item', id: newId(), fields: { name: 'Mine' } }] }, me);
+    const seq = await seqOf(me);
+    expect((await server.post('/delete-data', { password: ACCOUNT.password })).status).toBe(401);
+    expect((await server.post('/delete-data', {}, me)).status).toBe(400);
+    const wrong = await server.post('/delete-data', { password: 'wrong' }, me);
+    expect([wrong.status, await messageOf(wrong)]).toEqual([403, 'The password is wrong.']);
+    expect((await server.post('/delete-data', { password: ACCOUNT.password, seq: seq - 1 }, me)).status).toBe(409);
+    expect(await seqOf(me)).toBe(seq);
+    expect((await server.post('/delete-data', { password: ACCOUNT.password, seq }, me)).status).toBe(204);
+  });
+
+  test('wrong passwords count together with signing in', async () => {
+    const me = await enter('/account', ACCOUNT);
+    for (let i = 0; i < 10; i++) await server.post('/delete-data', { password: 'wrong' }, me);
+    expect((await server.post('/delete-data', { password: ACCOUNT.password }, me)).status).toBe(429);
+    expect((await server.post('/session', ACCOUNT)).status).toBe(429);
+  });
+});
+
 test('a session ends after 90 days without use, and lasts longer when it is used', async () => {
   let now = Date.now();
   const store = await Store.open(server.databaseUrl, { now: () => now, randomBytes });

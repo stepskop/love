@@ -55,6 +55,7 @@ const INSERT = `INSERT INTO changes (id, edit_id, entity, entity_id, field, valu
 export class LocalStore implements Store {
   #last: Promise<unknown> = Promise.resolve();
   #listeners = new Set<() => void>();
+  #deleted = false;
 
   private constructor(
     private readonly sql: Sql,
@@ -222,6 +223,23 @@ export class LocalStore implements Store {
     return this.#alone(() => this.sql.run(`DELETE FROM meta WHERE name = 'account'`, []));
   }
 
+  /**
+   * Deletes everything on this device, and returns the empty store that takes over. This one can't
+   * read or save any more, so what is still running, such as a sync, brings nothing back.
+   */
+  async deleteEverything(): Promise<LocalStore> {
+    await this.#alone(async () => {
+      await this.#inTransaction(async () => {
+        for (const name of ['changes', ...kinds]) await this.sql.exec(`DELETE FROM ${name}`);
+        await this.sql.exec(`DELETE FROM meta WHERE name <> 'tables'`);
+      });
+      this.#deleted = true;
+      // SQLite leaves deleted rows in the file until something is written over them. This writes the file again.
+      await this.sql.exec('VACUUM').catch((error) => console.error('The empty database is still large', error));
+    });
+    return LocalStore.open(this.sql, this.device);
+  }
+
   async #backTo(backup: Change[]): Promise<void> {
     const { now, randomBytes } = this.device;
     const edits = changesBackTo(backup, await this.#all(), { deviceId: this.deviceId, now: now(), randomBytes });
@@ -327,22 +345,27 @@ export class LocalStore implements Store {
 
   /** Runs one piece of work at a time, so nothing can slip into the middle of a transaction. */
   #alone<T>(work: () => Promise<T>): Promise<T> {
-    const result = this.#last.then(work);
+    const result = this.#last.then(() => {
+      if (this.#deleted) throw new Error('This data was deleted.');
+      return work();
+    });
     this.#last = result.catch(() => undefined);
     return result;
   }
 
   #transaction<T>(work: () => Promise<T>): Promise<T> {
-    return this.#alone(async () => {
-      await this.sql.exec('BEGIN IMMEDIATE');
-      try {
-        const result = await work();
-        await this.sql.exec('COMMIT');
-        return result;
-      } catch (error) {
-        await this.sql.exec('ROLLBACK').catch(() => undefined);
-        throw error;
-      }
-    });
+    return this.#alone(() => this.#inTransaction(work));
+  }
+
+  async #inTransaction<T>(work: () => Promise<T>): Promise<T> {
+    await this.sql.exec('BEGIN IMMEDIATE');
+    try {
+      const result = await work();
+      await this.sql.exec('COMMIT');
+      return result;
+    } catch (error) {
+      await this.sql.exec('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
   }
 }

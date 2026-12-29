@@ -16,9 +16,11 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Navigation
 
-- Desktop: a tile for each of Overview, Incomes, Invoices, Taxes, Expenses and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
-- Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, overdue invoices, and what the portfolio is worth. The last two come with their screens. A tile has no number until there is something to count.
-- Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Invoices, Taxes and Settings, and Server for the admin in a browser. In one of those, the tab has its name.
+- Desktop: a tile for each of Overview, Incomes, Taxes, Expenses and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
+- Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, and what the portfolio is worth. A tile has no number until there is something to count.
+- Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Taxes and Settings, and Server for the admin in a browser. In one of those, the tab has its name.
+
+- Invoices isn't in the navigation until it is released.
 
 ## Overview
 
@@ -58,6 +60,8 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - A 12-month preview shows when the item is invoiced and how much, and a second one when it reaches the bank, if that is a later month.
 
 ## Invoices
+
+**Coming later.** The owner decided in December 2026 to release without it. Until then the screen isn't in the app. This is the plan for it.
 
 - List with filters All, Unpaid, Overdue, Paid. Two amounts per invoice: on the invoice, and reaches the bank.
 - Totals for waiting and overdue. The count of Fakturoid requests this month and when the data was last refreshed.
@@ -151,6 +155,15 @@ Two separate parts:
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first, which Settings can restore. If only one side has data, nothing is asked. Connecting again to the same account also asks nothing.
 - **Data:** sync status, sync now, disconnect. A browser shows whether it is connected, who is signed in, and "Sign out".
 - **Backup:** one file with everything that was typed in, also what was replaced or deleted. Connected apps aren't in it: not their keys, and not what was fetched. On the same account they stay connected, and on another one they have to be connected again. Restoring it replaces everything in the account that is signed in, so it can also move the data to another account, server or computer. It asks first. On a device that syncs, it also replaces the data on the server and the other devices.
+- **Delete data** always asks first.
+   - On a device without a server it deletes everything: what was typed in, connected apps with their keys, and the backup from before connecting. It offers to save a backup first. Then the app starts from the beginning, with "Where should your data live?".
+   - On a device that syncs it first asks where: only from this device, only from the server, or from both.
+      - *This device:* the server keeps everything, and the app starts from the beginning. If some changes weren't sent yet, it says how many and offers to sync first.
+      - *The server:* this device gets what is new, keeps its copy and stops syncing. If it can't get everything, nothing is deleted.
+      - *Both:* it offers to save a backup first. The server goes first, so without a connection nothing is deleted.
+   - In a browser there is only the server. It offers to save a backup first, because the server can have the only copy.
+   - Deleting on the server needs the password. It deletes everything in the account and the connected apps with their keys, and signs out everywhere. The account stays, also as the admin. Other devices keep their copies, and one that signs in again puts its copy back.
+   - The look stays.
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect. Connecting tries the key first and keeps it only if it works. Disconnecting asks, and forgets the key and what was fetched. Fakturoid is listed once it is built.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.

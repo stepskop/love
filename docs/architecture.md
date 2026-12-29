@@ -115,7 +115,7 @@ await store.save([
 - A save is done once the server has it. If the connection is lost, what is on the screen stays, the form keeps what was typed, and the status says that nothing can be saved. If only the answer was lost, sending again with the same `editId` doesn't save twice.
 - It asks every 10 seconds, and when the tab is shown, whether anything has changed.
 - **The chosen appearance stays on each device**, also in the browser, in `localStorage`. It isn't synced, so a phone can be dark and a computer light, and it is known before the data is open. It is the only thing kept in the browser.
-- Nothing of the user's data stays in the browser, so tabs need no coordination and the browser can't delete anything.
+- Nothing of the user's data stays in the browser, so tabs need no coordination, and nothing is lost when the browser clears its storage.
 
 ### Desktop
 
@@ -181,6 +181,8 @@ seq         given by the server, always increasing for the account
 - **A backup file is the list of changes** as JSON (`love-backup-….json`), so it needs no format of its own. Restoring adds the changes that are missing, and then saves new ones for everything that is different. So nothing is lost from the history, and other devices get it by a normal sync.
 - **Connecting a device** fetches everything first, asks, and then changes the device in one transaction. "Use this device's data" is a restore: it saves new changes on top of the server's, so the server never deletes anything.
 - A device remembers the account it synced with last. If it connects to that one again, it goes on where it stopped. For any other, every change counts as new.
+- **Deleting the data of a device** deletes the keys and the session from the secure storage first, then all rows of the database in one transaction, and then makes a new `LocalStore`. The old one refuses to save, so a sync or refresh that is still running can't bring anything back.
+- **Deleting the data on the server** gives the account a new id, in the same transaction. A device remembers the id it synced with, so when it signs in again it knows that nothing of its copy is there, and does a first sync. A device that keeps the only copy sends the number of its last change, and the server deletes nothing if it has a newer one. The counts of requests to outside services move to the new id.
 - When the server signs a device out, it keeps working and says so in Settings.
 - A value that is `null` was taken away. Only restoring makes one.
 - For development and tests, pnpm installs a real Postgres (`embedded-postgres`), so Docker isn't needed.

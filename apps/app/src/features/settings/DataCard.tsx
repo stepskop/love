@@ -8,6 +8,7 @@ import { Button, Card, makeStyles, space, Text } from '../../ui';
 import { ConnectWindow } from '../account/ConnectFlow';
 import { dayOf } from '../account/days';
 import { useFormsContext } from '../items/FormsProvider';
+import { DeleteData } from './DeleteData';
 import { Lines, Problem, Question, useAction } from './parts';
 
 /** Where the data is, and what can be done with all of it. */
@@ -30,6 +31,7 @@ function InBrowser({ connection }: { connection: BrowserConnection }) {
       <Button label="Sign out" onPress={() => leave(() => void run(connection.signOut, 'You are still signed in.'))} />
       <Problem text={error} />
       <Backups connection={connection} synced={false} />
+      <DeleteData connection={connection} />
     </>
   );
 }
@@ -63,6 +65,7 @@ function OnDevice({ connection }: { connection: DeviceConnection }) {
       </View>
       <Problem text={error} />
       <Backups connection={connection} synced={server !== undefined} />
+      <DeleteData connection={connection} />
       {open === 'connect' && (
         <ConnectWindow connection={connection} known={server ? { server, email: email! } : undefined} onBack={() => setOpen(undefined)} onDone={() => setOpen(undefined)} />
       )}

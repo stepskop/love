@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, View } from 'react-native';
 
-import type { BothHaveData, DeviceConnection, SignUp } from '../../data/connection';
+import type { BothHaveData, DeviceConnection, Opened, SignUp } from '../../data/connection';
 import type { FirstSync } from '../../data/local';
 import { toServerAddress } from '../../data/server-address';
 import { messageOf } from '../../data/StoreProvider';
@@ -13,13 +13,24 @@ import { SignInCard } from './SignInCard';
 /** The server that is run for people who don't want their own. There is none yet, so nobody can choose it. */
 const HOSTED = process.env.EXPO_PUBLIC_HOSTED_URL;
 
-/** The first screen on a phone or a computer. */
-export function StartPage({ connection }: { connection: DeviceConnection }) {
+const DELETED = {
+  everything: 'Everything on this device is deleted.',
+  here: 'The data is deleted from this device. Your server still has it.',
+  both: 'Your data is deleted from this device and the server.',
+};
+
+interface StartPageProps {
+  connection: DeviceConnection;
+  deleted?: Extract<Opened, { kind: 'start' }>['deleted'];
+}
+
+/** The first screen on a phone or a computer, also after deleting everything. */
+export function StartPage({ connection, deleted }: StartPageProps) {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string>();
   if (connecting) return <ConnectFlow connection={connection} onBack={() => setConnecting(false)} />;
   return (
-    <AccountPage title="Where should your data live?">
+    <AccountPage title="Where should your data live?" done={deleted && DELETED[deleted]}>
       <Choices onHere={() => connection.startHere().catch((reason) => setError(messageOf(reason)))} onServer={() => setConnecting(true)} />
       {error !== undefined && (
         <Text role="alert" color="loss">

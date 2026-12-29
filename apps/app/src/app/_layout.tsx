@@ -14,7 +14,7 @@ import { Button, space, Text, ThemeProvider, useTheme } from '../ui';
 import { useAppFonts } from '../ui/fonts';
 
 /** A screen that isn't here is never shown. */
-const SCREENS = ['index', 'income', 'invoices', 'taxes', 'expenses', 'investments', 'server', 'settings', 'invite/[code]', 'components', '+not-found'];
+const SCREENS = ['index', 'income', 'taxes', 'expenses', 'investments', 'server', 'settings', 'invite/[code]', 'components', '+not-found'];
 
 const appearance = readAppearance();
 
@@ -35,9 +35,9 @@ function Inside() {
       <StoreProvider
         waiting={(error, tryAgain) => <Waiting error={error} tryAgain={tryAgain} />}
         ask={(opened, connection) => {
-          if (connection.on === 'device') return <StartPage connection={connection} />;
+          if (connection.on === 'device') return <StartPage connection={connection} deleted={opened.kind === 'start' ? opened.deleted : undefined} />;
           if (opened.kind !== 'signIn') return null;
-          return opened.before ? <SignInWindow email={opened.before.email} connection={connection} /> : <SignInPage signUp={opened.signUp} connection={connection} />;
+          return opened.before ? <SignInWindow email={opened.before.email} connection={connection} /> : <SignInPage signUp={opened.signUp} deleted={opened.deleted} connection={connection} />;
         }}
       >
         <FormsProvider>

@@ -6,11 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '../../data/StoreProvider';
 import { Icon, makeStyles, Press, radius, size, SlidingColor, space, Text, type IconName } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
-import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES } from './places';
+import { INCOME, INVESTMENTS, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES } from './places';
 
 const TABS = [OVERVIEW, INCOME, SPENDING, INVESTMENTS];
 /** The places behind More. */
-export const useMenu = () => (useAccount().people ? [INVOICES, TAXES, SERVER, SETTINGS] : [INVOICES, TAXES, SETTINGS]);
+export const useMenu = () => (useAccount().people ? [TAXES, SERVER, SETTINGS] : [TAXES, SETTINGS]);
 
 /** Navigation on phones. Only the current place has its name. The last tab opens a menu, and has the name of a place that is in it. */
 export function TabBar() {

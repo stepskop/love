@@ -31,11 +31,17 @@ export type Opened =
   | {
       kind: 'signIn';
       signUp: SignUp;
+      /** The person just deleted their data on the server. */
+      deleted?: boolean;
       /** What was open when the server stopped knowing who this is. It stays under the sign-in, so that nothing typed is lost. */
       before?: { store: Store; apps: ConnectedApps; people?: People; email: string };
     }
   /** Only on phones and the desktop: nobody chose yet where the data should be. */
-  | { kind: 'start' };
+  | {
+      kind: 'start';
+      /** The data was just deleted: all of it on a device without a server, only what was here, or here and on the server. */
+      deleted?: 'everything' | 'here' | 'both';
+    };
 
 /** Where the data comes from. connect.ts and connect.web.ts make one. */
 export type Connection = BrowserConnection | DeviceConnection;
@@ -58,6 +64,8 @@ export interface BrowserConnection extends AnyConnection {
   /** Who the invite with this code is for. Nothing when it doesn't work any more. */
   invite(code: string): Promise<{ email?: string } | undefined>;
   signOut(): Promise<void>;
+  /** Deletes everything in the account and signs out everywhere. The account stays. Fails with what was deleted. */
+  deleteOnServer(password: string): Promise<void>;
 }
 
 /** When both places have data, and when each was last changed. */
@@ -80,6 +88,15 @@ export interface DeviceConnection extends AnyConnection {
   cancel(): void;
   /** The data stays on both sides. */
   disconnect(): Promise<void>;
+  /** How many changes the server doesn't have yet. */
+  unsent(): Promise<number>;
+  /** Deletes everything on this device, also the keys of connected apps, and starts from the beginning. The server keeps its copy. */
+  deleteData(): Promise<void>;
+  /**
+   * Deletes everything in the account and signs out everywhere. The account stays. The device keeps its
+   * copy, or that is deleted too. Fails with what was deleted.
+   */
+  deleteOnServer(password: string, alsoHere: boolean): Promise<void>;
   /** The one from before the first sync. */
   savedBackup(): Promise<Backup | undefined>;
 }

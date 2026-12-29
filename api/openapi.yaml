@@ -60,6 +60,25 @@ paths:
       responses:
         '204': { description: Signed out }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/delete-data:
+    post:
+      operationId: deleteData
+      summary: Deletes all data of the account, also its connected apps, and signs out everywhere. The account stays
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, description: Asked again, because this can't be undone. 403 when it is wrong }
+                seq:
+                  type: integer
+                  description: The last change that the device has, when it keeps its copy. With a newer one on the server, nothing is deleted and the answer is 409.
+      responses:
+        '204': { description: Deleted }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/invites/{code}:
     get:
       operationId: fetchInvite
