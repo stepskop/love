@@ -150,6 +150,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/State' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/backup:
+    post:
+      operationId: restoreBackup
+      summary: Makes everything as it was in a backup
+      description: >
+        All of it, or nothing. What was added or changed after the backup is undone with new changes,
+        so other devices get it too. To make a backup, fetch all changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes: { type: array, items: { $ref: '#/components/schemas/Change' } }
+      responses:
+        '200':
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     device: { type: http, scheme: bearer, description: For the apps. The token is in the answer to signing in }

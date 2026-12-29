@@ -5,7 +5,7 @@ import { MOST_AT_ONCE } from '@love/core';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 
 import { SESSION_DAYS, type Accounts, type Session } from './accounts';
-import { BadRequest, checkChanges, checkEdits, checkKind, checkSeq, uuid } from './check';
+import { BadRequest, checkBackup, checkChanges, checkEdits, checkKind, checkSeq, uuid } from './check';
 import type { Store } from './store';
 
 type Answers = components['schemas'];
@@ -20,6 +20,9 @@ declare module 'fastify' {
     everyone?: boolean;
   }
 }
+
+/** Far more than ten years of data. */
+const LARGEST_BACKUP = 100 * 1024 * 1024;
 
 interface Options {
   store: Store;
@@ -82,6 +85,10 @@ export async function createApp({ store, accounts, web }: Options): Promise<Fast
     }));
 
     // For the browser.
+    api.post('/backup', { bodyLimit: LARGEST_BACKUP }, async ({ session, body }): Promise<Answers['State']> => {
+      await store.restore(session.userId, checkBackup(body));
+      return { seq: await store.lastSeq(session.userId) };
+    });
     api.get('/state', async ({ session }): Promise<Answers['State']> => ({ seq: await store.lastSeq(session.userId) }));
     api.get<{ Params: { kind: string }; Querystring: { deleted?: string } }>(
       '/objects/:kind',

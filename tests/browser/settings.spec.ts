@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from './fixtures';
+import { addStream, click, expect, row, sampleYear, seed, status, test } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -36,4 +36,32 @@ test('a look from another version of the app is not a problem', async ({ tab: pa
   await page.goto(`${server.url}/settings`);
   await expect(button(page, 'System')).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
   await expect(button(page, 'Blue')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a backup brings everything back', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(new Date().getFullYear() + 1));
+  await page.goto(`${server.url}/settings`);
+  const [download] = await Promise.all([page.waitForEvent('download'), click(page, 'Save a backup')]);
+  expect(download.suggestedFilename()).toMatch(/^love-backup-\d{4}-\d\d-\d\d\.json$/);
+  const file = await download.path();
+
+  const pick = async (path: string | { name: string; mimeType: string; buffer: Buffer }) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click(page, 'Restore')]);
+    await chooser.setFiles(path);
+  };
+  await pick({ name: 'photo.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(page.getByRole('alert')).toContainText('isn’t a backup of Love');
+
+  await page.goto(`${server.url}/income`);
+  await addStream(page, 'Added later');
+  await page.goto(`${server.url}/settings`);
+  await pick(file);
+  const question = page.getByRole('dialog', { name: 'Replace everything with this backup?' });
+  await expect(question).toContainText('It was saved today.');
+  await question.getByRole('button', { name: 'Restore' }).click();
+  await expect(question).toBeHidden();
+  await expect(page.getByText('The backup is restored.')).toBeVisible();
+  await page.getByRole('link', { name: 'Incomes' }).click();
+  await expect(row(page, 'Base pay')).toBeVisible();
+  await expect(page.getByText('Added later')).toHaveCount(0);
 });

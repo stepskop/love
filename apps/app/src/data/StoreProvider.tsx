@@ -5,7 +5,7 @@ import type { Connection, Opened } from './connection';
 import type { Status, Store } from './store';
 
 const Context = createContext<Store | undefined>(undefined);
-const AccountContext = createContext<{ email?: string; signOut(): Promise<void> } | undefined>(undefined);
+const AccountContext = createContext<{ email?: string; connection: Connection } | undefined>(undefined);
 
 interface StoreProviderProps {
   /** The app. Shown when the data is ready. */
@@ -34,7 +34,7 @@ export function StoreProvider({ children, waiting, signIn }: StoreProviderProps)
     <>
       {shown && (
         <Context.Provider value={shown.store}>
-          <AccountContext.Provider value={{ email: shown.email, signOut: connection.signOut }}>
+          <AccountContext.Provider value={{ email: shown.email, connection }}>
             {/* Nothing of one person stays on the screen for the next one. */}
             <Fragment key={shown.email}>{children}</Fragment>
           </AccountContext.Provider>

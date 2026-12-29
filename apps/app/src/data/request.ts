@@ -35,9 +35,9 @@ export function problemWith(error: unknown): string {
 }
 
 /** React Native has no AbortSignal.timeout. */
-export function timeout(): AbortSignal {
+export function timeout(within = ANSWER_WITHIN_MS): AbortSignal {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ANSWER_WITHIN_MS);
+  const timer = setTimeout(() => controller.abort(), within);
   // Lets Node stop while this is running. Browsers and phones return a number here.
   (timer as { unref?: () => void }).unref?.();
   return controller.signal;

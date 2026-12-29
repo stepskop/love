@@ -7,8 +7,8 @@ import type { Store } from './store';
 
 /** Phones keep their data in SQLite. Choosing a server and signing in come next, see step 2.4 in docs/next-steps.md. Call it once. */
 export function connect(show: (opened: Opened) => void): Connection {
-  const notYet = () => Promise.reject(new Error('Signing in on the phone doesn’t work yet.'));
-  return { open: async () => show({ kind: 'ready', store: await openStore() }), signIn: notYet, createAccount: notYet, signOut: notYet };
+  const notYet = () => Promise.reject(new Error('This doesn’t work on the phone yet.'));
+  return { open: async () => show({ kind: 'ready', store: await openStore() }), signIn: notYet, createAccount: notYet, signOut: notYet, saveBackup: notYet, pickBackup: notYet };
 }
 
 async function openStore(): Promise<Store> {
