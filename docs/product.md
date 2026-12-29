@@ -118,7 +118,7 @@ Two separate parts:
    - Shares in other currencies are shown by their value in the account's currency.
    - Deposited is without what was withdrawn. The total return is the value without what was deposited. If some of it was in another currency, the return isn't shown.
    - The three largest holdings have their own color, and the others share one. Amounts are in whole units of the currency.
-   - It is fetched only when connecting and with "Refresh". The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays.
+   - It is fetched when connecting, with "Refresh", and by itself while this screen is open: right away when the last update is over 5 minutes old, and then every 5 minutes. A failed one is tried again after 5 minutes. Other screens show the last portfolio. The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays.
 2. **AutoInvest, typed in by the user:** amount per month, day (1 to 28), goal, goal date, and instruments with a split that must add up to 100% before saving.
    - The API does not give AutoInvest settings, so the app never claims to read them.
    - A new one starts with the names of the three largest holdings, and nothing else is filled in.

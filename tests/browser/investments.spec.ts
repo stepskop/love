@@ -50,6 +50,52 @@ test('connects Trading 212, shows the portfolio, refreshes and disconnects', asy
   await expect(page.getByRole('navigation', { name: 'Main' })).not.toContainText('245');
 });
 
+test('Investments refreshes by itself when the last update is over 5 minutes old', async ({ tab: page, server }) => {
+  const older = (minutes: number) => server.query(`UPDATE connections SET refreshed_at = refreshed_at - ${minutes * 60_000}`);
+  const gain = (text: string) => expect(page.getByText(new RegExp(`^\\+€${text}`)).first()).toBeVisible();
+  const failed = page.getByText('Trading 212 doesn’t work now. Try again later.');
+  // Stops shortly before a refresh, because a jump over its requests would end them as too slow.
+  const almost = (minutes: number) => page.clock.runFor(minutes * 60_000 - 2_000);
+  await page.clock.install();
+  await page.goto(`${server.url}/investments`);
+  await click(page, 'Connect Trading 212');
+  await connectWith(page);
+  await gain('1\\s000');
+
+  // Not before 5 minutes, also when it is opened again.
+  await older(4);
+  server.trading212.total = 12_000;
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+  await page.clock.runFor(30_000);
+  await gain('1\\s000');
+  await page.clock.runFor(28_000);
+  await gain('3\\s000');
+
+  // Only while it is on the screen.
+  await older(6);
+  server.trading212.total = 13_000;
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.clock.runFor(6 * 60_000);
+  const [saved] = await server.query('SELECT refreshed_at FROM connections');
+  expect(Number(saved!.refreshed_at)).toBeLessThan(Date.now() - 5 * 60_000);
+  await page.getByRole('link', { name: /Investments/ }).first().click();
+  await gain('4\\s000');
+
+  // One that fails isn't tried again and again.
+  await older(6);
+  server.trading212.broken = 503;
+  await almost(5);
+  await expect(failed).toBeVisible();
+  server.trading212.broken = undefined;
+  server.trading212.total = 14_000;
+  await almost(4);
+  await gain('4\\s000');
+  await page.clock.runFor(58_000);
+  await gain('5\\s000');
+  await expect(failed).toBeHidden();
+});
+
 test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page, server, newBrowser }) => {
   await page.goto(`${server.url}/investments`);
   await click(page, 'Connect Trading 212');
