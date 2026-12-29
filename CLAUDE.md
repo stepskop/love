@@ -29,7 +29,7 @@ One user per account. The phone and desktop apps work fully offline, and can opt
 3. **Never sync a total.** Totals, taxes and projections are calculated on each device, or in the browser.
 4. **`packages/core` is plain TypeScript.** No React, no database, no network, no current date read inside it: pass the date in. It returns finished numbers, so screens and home screen widgets can both use them.
 5. **Issuing an invoice in Fakturoid is online only.** Never queue it or retry it automatically, because it could be issued twice.
-6. **Outside services are called only when the user presses Refresh or issues an invoice, or has Investments open.** That screen refreshes Trading 212 by itself when the last update is over 5 minutes old. Nothing runs in the background. Count every request, failed ones and extra pages included.
+6. **Outside services are called only when the user presses Refresh or issues an invoice, or has Investments open.** That screen refreshes Trading 212 by itself when the last update is over 5 minutes old. Yahoo Finance is asked for prices with those refreshes, at most once a month for each instrument, and while AutoInvest is edited: for its instruments, and when the user searches. Nothing runs in the background. Count every request, failed ones and extra pages included.
 7. **No country-specific tax code.** A tax is a rule with a fixed amount or a formula. Czech setups are templates, which are only data.
 8. **No `eval`** for formulas.
 9. **Never log or commit** access keys, tokens or real financial data. Trading 212 keys are read-only. Never store a Trading 212 login session.

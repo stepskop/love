@@ -30,8 +30,11 @@ export interface AutoInvest {
     name: string;
     /** Whole percents. All together are 100. */
     share: number;
-    /** 0.125 is 12.5% a year, over the last 5 years. */
+    /** 0.125 is 12.5% a year, over the last 5 years. For a calculated one it is what it was when the plan was saved, for when there is nothing newer. */
     yearlyReturn: number;
+    /** The one of Yahoo Finance, such as SXR8.DE. Its return is calculated, unless it is `typed`. */
+    symbol?: string;
+    typed?: boolean;
   }[];
 }
 

@@ -380,6 +380,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gets the 5-year returns that are missing or old from Yahoo Finance
+         * @description One that can't be fetched stays as it was, and is still `old` in the answer.
+         */
+        post: operations["updateReturns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Searches Yahoo Finance by name, ticker or ISIN. Only when the person asks for it */
+        get: operations["findInstruments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -523,6 +560,36 @@ export interface components {
             /** @description Whether the server has a place for keys */
             canConnect: boolean;
             connections: components["schemas"]["Connection"][];
+            returns: components["schemas"]["ReturnList"];
+        };
+        Instruments: {
+            /** @description What the returns should be in */
+            currency: string;
+            /** @description Of Yahoo Finance, such as SXR8.DE */
+            symbols: string[];
+        };
+        FoundInstruments: {
+            found: {
+                symbol: string;
+                name: string;
+                exchange: string;
+            }[];
+        };
+        ReturnList: {
+            returns: {
+                symbol: string;
+                currency: string;
+                /** @description 0.125 is 12.5% a year, with dividends */
+                yearlyReturn?: number;
+                /** @description The last month that counts, such as 2026-11 */
+                through?: string;
+                /** @description The month of the first price, when that is less than 5 years ago */
+                since?: string;
+                /** @description There should be a newer one */
+                old: boolean;
+            }[];
+            /** @description All to Yahoo Finance in this month, also the failed ones */
+            requests: number;
         };
         Connection: {
             service: components["schemas"]["ServiceId"];
@@ -1104,6 +1171,46 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Connections"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateReturns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Instruments"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Connections"];
+            default: components["responses"]["Error"];
+        };
+    };
+    findInstruments: {
+        parameters: {
+            query: {
+                search: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The best matches first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundInstruments"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };

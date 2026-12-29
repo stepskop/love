@@ -104,7 +104,10 @@ function isAutoInvest(value: unknown): value is AutoInvest {
   if (!isText(currency) || !isBetween(monthly, 0, Number.MAX_SAFE_INTEGER) || !isBetween(goal, 0, Number.MAX_SAFE_INTEGER)) return false;
   if (!isBetween(day, 1, LAST_DAY) || !isDate(until) || !Array.isArray(split)) return false;
   if ((from !== undefined && !isMonth(from)) || (overrides !== undefined && !isOverrides(overrides))) return false;
-  return split.map(asRecord).every(({ name, share, yearlyReturn }) => isText(name) && isBetween(share, 1, 100) && typeof yearlyReturn === 'number' && yearlyReturn > -1);
+  return split.map(asRecord).every(
+    ({ name, share, yearlyReturn, symbol, typed }) =>
+      isText(name) && isBetween(share, 1, 100) && typeof yearlyReturn === 'number' && yearlyReturn > -1 && (symbol === undefined || isText(symbol)) && (typed === undefined || typeof typed === 'boolean'),
+  );
 }
 
 /** Values can come from another version of the app, so an unknown field or a wrong shape is possible. */

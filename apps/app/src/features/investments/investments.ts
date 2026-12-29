@@ -1,9 +1,10 @@
-import type { Holding, Portfolio } from '@love/connections';
+import { symbolOf, type Holding, type Portfolio } from '@love/connections';
 import { formatAmount, isDate, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Month, type PlanStart, type Projection } from '@love/core';
 
 import type { Store } from '../../data/store';
 import type { ColorName } from '../../ui/colors';
 import { monthName, nameOf } from '../items/items';
+import { returnText } from './returns';
 
 /** Shown without cents, which don't matter in a portfolio. */
 export const inWhole = (minor: number, currency: string): Money => ({ minor: roundHalfAway(minor / 100) * 100, currency });
@@ -74,7 +75,15 @@ export interface AutoInvestDraft {
   goal: string;
   /** "2038-04-08", or empty. */
   until: string;
-  split: { name: string; share: string; yearlyReturn: string }[];
+  split: {
+    name: string;
+    share: string;
+    yearlyReturn: string;
+    /** Of Yahoo Finance. Without it, the instrument is only a name. */
+    symbol?: string;
+    /** Instead of the calculated return. */
+    typed?: boolean;
+  }[];
 }
 
 export interface AutoInvestProblems {
@@ -104,7 +113,7 @@ const LATEST_YEARS = 60;
  */
 export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pick<Portfolio, 'holdings'>, first: Month, today: IsoDate): AutoInvestDraft {
   if (!plan) {
-    const names = holdings.slice(0, SUGGESTED).map(({ name }) => ({ ...EMPTY_LINE, name }));
+    const names = holdings.slice(0, SUGGESTED).map(({ id, name }) => ({ ...EMPTY_LINE, name, ...withSymbol(symbolOf(id)) }));
     const now = today.slice(0, 7);
     return { monthly: '', day: '', from: now > first ? now : first, goal: '', until: '', split: names.length > 0 ? names : [EMPTY_LINE] };
   }
@@ -115,14 +124,20 @@ export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pi
     from,
     goal: formatAmount({ minor: goal, currency }),
     until,
-    split: split.map(({ name, share, yearlyReturn }) => ({ name, share: String(share), yearlyReturn: String(Math.round(yearlyReturn * 10_000) / 100).replace('-', '−') })),
+    split: split.map(({ name, share, yearlyReturn, symbol, typed }) => {
+      // Plans from before returns were calculated have only names.
+      const held = symbol ?? symbolOf(holdings.find((one) => one.name === name)?.id ?? '');
+      return { name, share: String(share), yearlyReturn: returnText(yearlyReturn), ...withSymbol(held), ...((typed || (held !== undefined && symbol === undefined)) && { typed: true }) };
+    }),
   };
 }
 
+const withSymbol = (symbol: string | undefined) => (symbol === undefined ? {} : { symbol });
+
 /** One more instrument, with what is left of the 100%. */
-export function addLine(split: AutoInvestDraft['split']): AutoInvestDraft['split'] {
+export function addLine(split: AutoInvestDraft['split'], picked: { name?: string; symbol?: string } = {}): AutoInvestDraft['split'] {
   const left = 100 - totalOf(split);
-  return [...split, { ...EMPTY_LINE, share: left > 0 && left < 100 ? String(left) : '' }];
+  return [...split, { ...EMPTY_LINE, ...picked, share: left > 0 && left < 100 ? String(left) : '' }];
 }
 
 export const totalOf = (split: AutoInvestDraft['split']) => split.reduce((sum, { share }) => sum + (readWhole(share) ?? 0), 0);
@@ -142,7 +157,7 @@ export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: Is
   const goal = parseMoney(draft.goal, currency)?.minor;
   const day = readWhole(draft.day);
   const until = isDate(draft.until) ? draft.until : undefined;
-  const split = draft.split.map(({ name, share, yearlyReturn }) => ({ name: name.trim(), share: readWhole(share), yearlyReturn: readReturn(yearlyReturn) }));
+  const split = draft.split.map(({ name, share, yearlyReturn, symbol, typed }) => ({ name: name.trim(), share: readWhole(share), yearlyReturn: readReturn(yearlyReturn), ...withSymbol(symbol), ...(symbol !== undefined && typed && { typed }) }));
   const total = totalOf(draft.split);
   const latest = Number(today.slice(0, 4)) + LATEST_YEARS;
   const problems: AutoInvestProblems = {

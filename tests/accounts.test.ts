@@ -151,6 +151,7 @@ describe('deleting the data of an account', () => {
     for (const who of [me, other]) await server.post('/edits', { editId: newId(), edits: [{ kind: 'income_item', id: newId(), fields: { name: 'Mine' } }] }, who);
     const [before] = await server.query<{ id: string }>('SELECT id FROM users WHERE admin');
     await server.query(`INSERT INTO service_requests VALUES ('${before!.id}', 'trading212', '2027-01', 7)`);
+    await server.query(`INSERT INTO instrument_returns VALUES ('${before!.id}', '[]')`);
 
     const answer = await server.post('/delete-data', { password: ACCOUNT.password }, me);
     expect([answer.status, answer.headers.get('set-cookie')]).toEqual([204, expect.stringContaining('Max-Age=0')]);
@@ -162,6 +163,7 @@ describe('deleting the data of an account', () => {
     expect(session.id).not.toBe(before!.id);
     expect(await seqOf({ Authorization: `Bearer ${session.token}` })).toBe(0);
     expect(await server.query('SELECT email FROM users')).toHaveLength(2);
+    expect(await server.query('SELECT * FROM instrument_returns')).toEqual([]);
     // The limit of a service goes on.
     expect(await server.query('SELECT user_id, count FROM service_requests')).toEqual([{ user_id: session.id, count: 7 }]);
   });
@@ -370,7 +372,7 @@ describe('the admin', () => {
 
 test('on a server from before there was an admin, it is the first person', async () => {
   await server.stop();
-  await server.query("DROP TABLE invites; ALTER TABLE users DROP COLUMN admin, DROP COLUMN used_at; UPDATE meta SET value = '3' WHERE name = 'version'");
+  await server.query("DROP TABLE invites, instrument_returns; ALTER TABLE users DROP COLUMN admin, DROP COLUMN used_at; UPDATE meta SET value = '3' WHERE name = 'version'");
   const [first, second] = ['00000000-0000-7000-8000-000000000001', newId()];
   await server.query("INSERT INTO users (id, email, password) VALUES ($1, 'second@example.com', ''), ($2, 'first@example.com', '')", [second, first]);
   await server.query("INSERT INTO sessions (token_hash, user_id, used_at) VALUES ('a', $1, 5), ('b', $1, 7)", [first]);
