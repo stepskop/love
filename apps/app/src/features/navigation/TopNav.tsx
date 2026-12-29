@@ -3,10 +3,11 @@ import { Link, usePathname } from 'expo-router';
 import { useRef, type ComponentRef, type RefObject } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
+import { useAccount } from '../../data/StoreProvider';
 import { Icon, Logo, makeStyles, Press, radius, size, SlidingColor, space, Text, useTheme } from '../../ui';
 import { colorsFor, DEFAULT_ACCENT } from '../../ui/colors';
 import { useNavigationContext } from './NavigationProvider';
-import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES, type Place } from './places';
+import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
 /** Six tiles fit beside each other from here. Narrower windows get two rows of three. */
 const ONE_ROW_FROM = 1080;
@@ -15,26 +16,25 @@ const ONE_ROW_FROM = 1080;
 export function TopNav() {
   const styles = useStyles();
   const path = usePathname();
-  const { jump, numbers, color } = useNavigationContext();
+  const { numbers } = useNavigationContext();
+  const { people } = useAccount();
   const nav = useRef<ComponentRef<typeof View>>(null);
-  const atSettings = isAt(path, SETTINGS);
+  const inTop = isAt(path, SETTINGS) || isAt(path, SERVER);
   return (
     <View ref={nav} style={styles.nav}>
-      <View style={[styles.top, atSettings && styles.over]}>
+      <View style={[styles.top, inTop && styles.over]}>
         <View style={styles.brand}>
           <Logo size={34} />
           <Text type="heading" role="none">
             Love
           </Text>
         </View>
-        <Link href={SETTINGS.href} onPress={pressed(SETTINGS, path, jump)} asChild>
-          <Press hover={atSettings ? 'none' : 'edge'} role="link" aria-label={SETTINGS.name} aria-current={atSettings ? 'page' : undefined} style={styles.settings}>
-            <SlidingColor place={SETTINGS.href} here={atSettings} whereabouts={color} inside={nav} style={styles.pill} />
-            <Icon name={SETTINGS.icon} color={atSettings ? 'onInk' : 'ink'} />
-          </Press>
-        </Link>
+        <View style={styles.circles}>
+          {people && <Circle place={SERVER} nav={nav} />}
+          <Circle place={SETTINGS} nav={nav} />
+        </View>
       </View>
-      <View role="navigation" aria-label="Main" style={[styles.tiles, !atSettings && styles.over]}>
+      <View role="navigation" aria-label="Main" style={[styles.tiles, !inTop && styles.over]}>
         <Tile place={OVERVIEW} number={numbers.freeMoney} nav={nav} />
         <Tile place={INCOME} nav={nav} />
         <Tile place={INVOICES} late={numbers.overdue > 0 ? `${numbers.overdue} overdue` : undefined} nav={nav} />
@@ -46,7 +46,26 @@ export function TopNav() {
   );
 }
 
-function Tile({ place, number, late, nav }: { place: Place; number?: Money; late?: string; nav: RefObject<ComponentRef<typeof View> | null> }) {
+type Nav = RefObject<ComponentRef<typeof View> | null>;
+
+function Circle({ place, nav }: { place: Place; nav: Nav }) {
+  const styles = useStyles();
+  const path = usePathname();
+  const { jump, color } = useNavigationContext();
+  const here = isAt(path, place);
+  return (
+    <View style={here && styles.over}>
+      <Link href={place.href} onPress={pressed(place, path, jump)} asChild>
+        <Press hover={here ? 'none' : 'edge'} role="link" aria-label={place.name} aria-current={here ? 'page' : undefined} style={styles.circle}>
+          <SlidingColor place={place.href} here={here} whereabouts={color} inside={nav} style={styles.pill} />
+          <Icon name={place.icon} color={here ? 'onInk' : 'ink'} />
+        </Press>
+      </Link>
+    </View>
+  );
+}
+
+function Tile({ place, number, late, nav }: { place: Place; number?: Money; late?: string; nav: Nav }) {
   const styles = useStyles();
   const path = usePathname();
   const { jump, color } = useNavigationContext();
@@ -93,12 +112,13 @@ const useStyles = makeStyles(({ colors }) => {
     borderRadius: radius.nav,
     backgroundColor: colors.card,
   } as const;
-  const settings = { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.card } as const;
+  const circle = { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.card } as const;
   return {
     nav: { gap: space[14], marginBottom: space[4] },
     top: { flexDirection: 'row', alignItems: 'center', gap: space[16] },
     brand: { flexDirection: 'row', alignItems: 'center', gap: space[8], flex: 1 },
-    settings,
+    circles: { flexDirection: 'row', gap: space[8] },
+    circle,
     pill: { borderRadius: radius.pill, backgroundColor: colors.ink },
     // The color slides from one place to another, over what is between them.
     over: { zIndex: 1 },

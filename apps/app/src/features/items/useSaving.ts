@@ -14,13 +14,15 @@ interface Saving {
   failed?: string;
   /** After saving, removing and Cancel. `saved` is false when the changes are thrown away. */
   onClose(saved: boolean): void;
+  /** Leaving asks only whether to discard it. */
+  onlyDiscard?: boolean;
 }
 
 /**
  * How every form saves, removes and closes. While something isn't saved, leaving the form in any way
  * asks first. Closing the browser tab does too, with the browser's own question.
  */
-export function useSaving({ unsaved, save, failed: notSaved = 'This was not saved.', onWrong, onClose }: Saving) {
+export function useSaving({ unsaved, save, failed: notSaved = 'This was not saved.', onWrong, onClose, onlyDiscard }: Saving) {
   const { add, leave } = useFormsContext();
   const navigation = useNavigation();
   const [busy, setBusy] = useState(false);
@@ -97,6 +99,7 @@ export function useSaving({ unsaved, save, failed: notSaved = 'This was not save
         last.current.allow();
       },
       close: (saved) => last.current.onClose(saved),
+      onlyDiscard,
     };
     const remove = add(form);
     mine.current = form;

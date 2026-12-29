@@ -53,8 +53,9 @@ Ask before inventing these. Incomes and Expenses needed some of them, so they ha
 - The Overview before there is any data, or taxes. *It says what to add first, and that no taxes are taken off.*
 - Editing the taxes. *The name, limit and start have one form, and every tax and shared value its own, so that one form is open at a time.*
 - Earlier values of a field. *They are kept, but no screen shows them.*
-- Creating an account in detail. *Only an email and a password. The first person on a server creates the only account, unless `SIGN_UP=open`. Emails aren't checked, because the server can't send any.*
-- A forgotten password. *A command on the server, `reset-password`.* The owner chose it in December 2026.
+- Creating an account in detail. *Only an email and a password. The first person on a server creates its first account, and others need an invite, unless `SIGN_UP=open`. Emails aren't checked, because the server can't send any.*
+- A forgotten password. *A command on the server, `reset-password`.* The owner chose it in December 2026. *The admin can also set a new one for others.*
+- Users and invites. *A page “Server” for the admin, in a browser.* The owner chose the place and approved the design in December 2026.
 - Signing in in a browser. *The same card without the choice of a server.*
 - Connecting Trading 212. *A form with the key and its secret, from Investments or Settings.*
 - Connecting Fakturoid. *A form with the Client ID, Client Secret and a contact email, from Invoices or Settings.*

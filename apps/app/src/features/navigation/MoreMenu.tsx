@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reani
 import { Icon, makeStyles, movedByBrowser, Press, radius, space, Text, useSheet } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { INVOICES, isAt, pressed, type Place } from './places';
-import { IN_MENU } from './TabBar';
+import { useMenu } from './TabBar';
 
 const ON_WEB = Platform.OS === 'web';
 
@@ -14,6 +14,7 @@ const ON_WEB = Platform.OS === 'web';
 export function MoreMenu() {
   const styles = useStyles();
   const path = usePathname();
+  const places = useMenu();
   const { jump, numbers, menuOpen, setMenuOpen, barHeight } = useNavigationContext();
   const close = () => setMenuOpen(false);
   useClosing(menuOpen, close);
@@ -23,7 +24,7 @@ export function MoreMenu() {
   const veil = useAnimatedStyle(() => ({ opacity: 1 - down.value }));
   if (!there) return null;
 
-  const details: Record<string, string> = { Invoices: numbers.invoices, Taxes: numbers.taxes, Settings: 'Sync, appearance, connected apps' };
+  const details: Record<string, string> = { Invoices: numbers.invoices, Taxes: numbers.taxes, Server: 'Users and invites', Settings: 'Sync, appearance, connected apps' };
   const row = (place: Place, last: boolean) => {
     const go = pressed(place, path, jump);
     return (
@@ -59,7 +60,7 @@ export function MoreMenu() {
       </Animated.View>
       <Animated.View ref={sheetView} {...panHandlers} onLayout={onLayout} role="menu" aria-label="More" style={[styles.menu, ON_WEB && !calm && movedByBrowser('transform'), menu]}>
         <View style={styles.handle} />
-        {IN_MENU.map((place, i) => row(place, i === IN_MENU.length - 1))}
+        {places.map((place, i) => row(place, i === places.length - 1))}
       </Animated.View>
     </View>
   );

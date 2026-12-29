@@ -173,7 +173,7 @@ seq         given by the server, always increasing for the account
 ## Server
 
 - Sign-in, sync, and calls to Trading 212 and Fakturoid. Small on purpose.
-- **Postgres.** All users share the same tables, so every query filters by the user. All SQL is in `store.ts`.
+- **Postgres.** All users share the same tables, so every query filters by the user. All SQL is in `store.ts`. The only exceptions are the few queries for the admin, about accounts and invites. They never read anyone's data.
 - `changes` is the only data that can't be made again. `objects` is worked out from it, in the same transaction.
 - Saves of one user run one at a time, by locking that user's row. This keeps `seq` in order. Different users don't wait for each other.
 - Run one copy of the server. Two copies of the same version would work, but two different versions would build the objects differently.
@@ -189,6 +189,9 @@ seq         given by the server, always increasing for the account
 - After ten wrong passwords for an email, wait 15 minutes. It counts by email and not by address, because behind a proxy everyone can have the same one.
 - A browser gets the session only as a cookie, never in the answer, so no script can read it. The apps ask for it with `device: true` and send it as `Authorization: Bearer`.
 - Before accounts there was one shared user. The first account takes over its data.
+- **The first account is the admin** (`users.admin`, at most one). `/api/v1/admin` answers with 403 for everyone else, and always with the whole list, so the app doesn't ask again. It works on a closed server and with `SIGN_UP=open`.
+- **The code of an invite is saved as it is,** unlike sessions, so that the admin can look at the link again. Someone with a copy of the database could use it, but only once, within 7 days, and only for a new, empty account. A removed one is kept until then, for Undo.
+- Deleting a user removes all their rows, so a backup of the whole server is the only way back.
 - Access keys for outside services are encrypted in the database with a key kept outside it. The app can never read them back. That key is in the file `KEY_FILE`, which the first start makes. Each saved key opens only for its own user and service.
 
 ## Connected apps
