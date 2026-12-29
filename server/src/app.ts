@@ -80,6 +80,12 @@ export async function createApp({ store, accounts, services, web }: Options): Pr
       return reply.code(204).send();
     });
 
+    api.post('/delete-data', { bodyLimit: 10 * 1024 }, async (request, reply) => {
+      await accounts.deleteData(request.session, request.body);
+      setCookie(request, reply, undefined);
+      return reply.code(204).send();
+    });
+
     // For phones and the desktop app, which keep their own copy of the data.
     api.get<{ Querystring: { after?: string } }>('/changes', async ({ session, query }): Promise<Answers['FetchedChanges']> =>
       store.after(session.userId, checkSeq(query.after), MOST_AT_ONCE),

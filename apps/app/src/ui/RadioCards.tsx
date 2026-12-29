@@ -11,10 +11,12 @@ export interface RadioCardsProps<T extends string> {
   value: T;
   options: readonly { value: T; name: string; detail: string }[];
   onChange(value: T): void;
+  /** In a dialog, where a card has the same color as what is behind it. */
+  edged?: boolean;
 }
 
 /** A decision where each choice needs a sentence. Exactly one is on, and a button under them goes on. */
-export function RadioCards<T extends string>({ label, value, options, onChange }: RadioCardsProps<T>) {
+export function RadioCards<T extends string>({ label, value, options, onChange, edged = false }: RadioCardsProps<T>) {
   const styles = useStyles();
   // A browser presses only buttons with the space bar by itself.
   const pressWithSpace = (pick: () => void): PressableProps['onKeyDown'] => (event) => {
@@ -37,7 +39,7 @@ export function RadioCards<T extends string>({ label, value, options, onChange }
             accessibilityHint={option.detail}
             onPress={pick}
             onKeyDown={Platform.OS === 'web' ? pressWithSpace(pick) : undefined}
-            style={[styles.card, on && styles.on]}
+            style={[styles.card, edged && styles.edged, on && styles.on]}
           >
             <View style={[styles.circle, on && styles.circleOn]}>{on && <View style={styles.dot} />}</View>
             <View style={styles.words}>
@@ -66,6 +68,7 @@ const useStyles = makeStyles(({ colors }) => ({
     borderRadius: radius.card,
     backgroundColor: colors.card,
   },
+  edged: { borderColor: colors.line },
   on: { borderColor: colors.accent },
   circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.controlEdge, alignItems: 'center', justifyContent: 'center' },
   circleOn: { borderColor: colors.accent },

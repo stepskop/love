@@ -64,7 +64,7 @@ export function useAction() {
       setBusy(false);
     }
   };
-  return { error, busy, run };
+  return { error, busy, run, clear: () => setError(undefined) };
 }
 
 const useStyles = makeStyles(({ colors }) => ({

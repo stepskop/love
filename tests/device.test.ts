@@ -368,6 +368,94 @@ describe('deleting the data', () => {
   });
 });
 
+describe('deleting the data on the server', () => {
+  const connected = async (...names: string[]) => {
+    const phone = await Phone.start();
+    await phone.connect();
+    if (names.length > 0) await phone.store.save(names.map((name) => expense(name)));
+    await phone.sync();
+    return phone;
+  };
+  const left = async () =>
+    Object.fromEntries(await Promise.all(['changes', 'objects', 'sessions', 'connections'].map(async (table) => [table, (await home.query(`SELECT 1 FROM ${table}`)).length])));
+  const NOTHING = { changes: 0, objects: 0, sessions: 0, connections: 0 };
+
+  test('the device keeps its copy, with what others sent, and can connect again', async () => {
+    const phone = await connected('Rent');
+    await phone.apps.connect('trading212', TRADING_212_KEYS);
+    await browser().save([expense('From elsewhere')]);
+    phone.offline = true;
+    await phone.store.save([expense('Not sent')]);
+    phone.offline = false;
+    await phone.data.deleteOnServer(ACCOUNT.password, false);
+    expect(await left()).toEqual(NOTHING);
+    expect(phone.shown).toMatchObject({ kind: 'ready', server: undefined });
+    expect(phone.secrets.size).toBe(0);
+    expect(await phone.names()).toEqual(['From elsewhere', 'Not sent', 'Rent']);
+    expect((await phone.apps.list()).connections).toEqual([]);
+
+    expect(await phone.connect()).toBeUndefined();
+    await phone.sync();
+    const other = await Phone.start();
+    await other.connect();
+    expect(await other.names()).toEqual(['From elsewhere', 'Not sent', 'Rent']);
+  });
+
+  test('another device is signed out, keeps its copy, and brings it back when it signs in again', async () => {
+    const phone = await connected('Rent');
+    const other = await connected();
+    expect(await other.names()).toEqual(['Rent']);
+    await phone.data.deleteOnServer(ACCOUNT.password, true);
+    expect(phone.shown).toEqual({ kind: 'start', deleted: 'both' });
+    expect([phone.secrets.size, phone.rows(), await left()]).toEqual([0, [], NOTHING]);
+
+    await other.sync();
+    expect(await other.store.status()).toEqual({ kind: 'signedOut' });
+    expect(await other.names()).toEqual(['Rent']);
+    expect(await other.connect()).toBeUndefined();
+    await other.sync();
+    expect(await other.store.status()).toEqual({ kind: 'synced' });
+    await phone.connect();
+    expect(await phone.names()).toEqual(['Rent']);
+  });
+
+  test('a device that signs in to an account with new data is asked what to do', async () => {
+    const phone = await connected('Old');
+    const other = await connected();
+    await phone.data.deleteOnServer(ACCOUNT.password, true);
+    await phone.connect();
+    await phone.store.save([expense('New')]);
+    await phone.sync();
+    expect(await other.connect()).toBeDefined();
+    await other.data.choose('server');
+    expect(await other.names()).toEqual(['New']);
+  });
+
+  test.each([false, true])('nothing is deleted with a wrong password or without a connection (also here: %s)', async (alsoHere) => {
+    const phone = await connected('Rent');
+    await expect(phone.data.deleteOnServer('wrong', alsoHere)).rejects.toThrow('Nothing was deleted. The password is wrong.');
+    phone.offline = true;
+    await expect(phone.data.deleteOnServer(ACCOUNT.password, alsoHere)).rejects.toThrow('Nothing was deleted. There is no connection to the server.');
+    phone.offline = false;
+    await phone.sync();
+    expect(await phone.store.status()).toEqual({ kind: 'synced' });
+    expect([await phone.names(), await onServerNow()]).toEqual([['Rent'], 1]);
+  });
+
+  test('when only the device can’t be emptied, it says so, and that can be done again', async () => {
+    const phone = await connected('Rent');
+    phone.locked = true;
+    await expect(phone.data.deleteOnServer(ACCOUNT.password, true)).rejects.toThrow('deleted from the server, but not from this device. The phone is locked.');
+    expect(await left()).toEqual(NOTHING);
+    expect(phone.shown).toMatchObject({ kind: 'ready', server: undefined });
+    phone.locked = false;
+    await phone.data.deleteData();
+    expect(phone.rows()).toEqual([]);
+  });
+
+  const onServerNow = async () => (await home.query('SELECT 1 FROM objects')).length;
+});
+
 describe('connected apps', () => {
   const values = async (phone: Phone) => (await phone.apps.list()).connections.map(({ data }) => data.value);
 
