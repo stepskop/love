@@ -10,21 +10,16 @@ import { useSpendingPage, type SpendingPageState } from './useSpendingPage';
 export function SpendingPage() {
   const { wide } = useTheme();
   const page = useSpendingPage();
-  if (!page.loaded) {
-    return (
-      <Page title="Expenses">
-        <Text role="status">{page.error ?? 'Opening your data…'}</Text>
-      </Page>
-    );
-  }
-  return wide ? <Wide {...page} /> : <Narrow {...page} />;
+  if (page.loaded && !wide) return <Narrow {...page} />;
+  // One page for both. With another one, a click on the navigation is lost when the data comes during it.
+  return <Page title="Expenses">{page.loaded ? <Wide {...page} /> : <Text role="status">{page.error ?? 'Opening your data…'}</Text>}</Page>;
 }
 
 function Wide(page: SpendingPageState) {
   const styles = useStyles();
   const { sections } = page;
   return (
-    <Page title="Expenses">
+    <>
       <Messages {...page} />
       <View style={styles.columns}>
         <View style={styles.list}>
@@ -41,7 +36,7 @@ function Wide(page: SpendingPageState) {
           <Summary {...page} />
         </View>
       </View>
-    </Page>
+    </>
   );
 }
 

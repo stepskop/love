@@ -18,11 +18,13 @@ export function OverviewPage() {
   const { now, error: unknown } = useApps();
   // Without the exchange rate, free money would jump a moment later.
   const waiting = !data || (data.autoInvest && !now && unknown === undefined);
-  if (!waiting && !isEmpty(data)) return <Filled data={data} />;
-  // The same page for both. With another one, a click on the navigation is lost when the data comes during it.
+  const { wide } = useTheme();
+  const filled = !waiting && !isEmpty(data);
+  if (filled && !wide) return <Narrow data={data} />;
+  // One page for all of them. With another one, a click on the navigation is lost when the data comes during it.
   return (
-    <Page title="Overview">
-      {waiting ? <Text role="status">{error ?? 'Opening your data…'}</Text> : <Empty />}
+    <Page title={filled ? undefined : 'Overview'}>
+      {waiting ? <Text role="status">{error ?? 'Opening your data…'}</Text> : filled ? <Wide data={data} /> : <Empty />}
     </Page>
   );
 }
@@ -42,24 +44,25 @@ function Empty() {
   );
 }
 
-function Filled({ data }: { data: PlanData }) {
-  const styles = useStyles();
-  const { wide } = useTheme();
+function Narrow({ data }: { data: PlanData }) {
   const page = useOverview(data);
-  if (!wide) {
-    return (
-      <Page title={page.period ? periodName(page.period.period, page.year, page.overview.shown) : spanName(page.span)}>
-        <Messages {...page} />
-        <FreeMoney {...page} />
-        <OnceCard {...page} />
-        <LimitCard {...page} />
-        <ComingUpCard {...page} />
-        <PortfolioCard {...page} />
-      </Page>
-    );
-  }
   return (
-    <Page>
+    <Page title={page.period ? periodName(page.period.period, page.year, page.overview.shown) : spanName(page.span)}>
+      <Messages {...page} />
+      <FreeMoney {...page} />
+      <OnceCard {...page} />
+      <LimitCard {...page} />
+      <ComingUpCard {...page} />
+      <PortfolioCard {...page} />
+    </Page>
+  );
+}
+
+function Wide({ data }: { data: PlanData }) {
+  const styles = useStyles();
+  const page = useOverview(data);
+  return (
+    <>
       <Messages {...page} />
       <View style={styles.row}>
         <View style={styles.fill}>
@@ -76,7 +79,7 @@ function Filled({ data }: { data: PlanData }) {
         <ComingUpCard {...page} />
         <PortfolioCard {...page} />
       </View>
-    </Page>
+    </>
   );
 }
 
