@@ -30,6 +30,27 @@ test('the theme and color change at once, and stay after opening the app again',
   await expect.poll(() => background(page)).toBe(DARK);
 });
 
+test('a see-through frame of a browser extension stays see-through in dark mode', async ({ tab: page, server }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(`${server.url}/settings`);
+  await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => background(page)).toBe(DARK);
+  await page.evaluate(() => document.fonts.ready);
+  const before = await page.screenshot();
+  // Bitwarden's pop-ups are made like this: "auto" for the one that saves a login, "normal" for the one at a field.
+  await page.evaluate(async () => {
+    for (const colorScheme of ['auto', 'normal']) {
+      const frame = document.createElement('iframe');
+      frame.srcdoc = '<!doctype html><title>Extension</title>';
+      frame.style.cssText = `position:fixed;top:0;right:${colorScheme === 'auto' ? 0 : 300}px;width:300px;height:300px;border:0;color-scheme:${colorScheme}`;
+      const loaded = new Promise((done) => frame.addEventListener('load', done));
+      document.body.append(frame);
+      await loaded;
+    }
+  });
+  expect((await page.screenshot()).equals(before)).toBe(true);
+});
+
 test('a look from another version of the app is not a problem', async ({ tab: page, server }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.addInitScript(() => localStorage.setItem('appearance', '{"mode":"sepia"'));

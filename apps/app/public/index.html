@@ -4,8 +4,15 @@
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-    <!-- The page is dark from the start on a dark computer. The app then sets what was chosen in Settings. -->
-    <meta name="color-scheme" content="light dark" />
+    <!--
+      The page is dark from the start on a dark computer. The app then sets what was chosen in Settings.
+      Not a meta tag: that also counts for the frames that password managers put in the page, which browsers then paint white.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+    </style>
     <title>%WEB_TITLE%</title>
     <!-- The colors of the SVG follow light and dark mode. The ICO is for browsers that don't show an SVG, such as older Safari. -->
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
