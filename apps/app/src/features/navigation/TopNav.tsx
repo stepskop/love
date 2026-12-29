@@ -39,7 +39,7 @@ export function TopNav() {
         <Tile place={INVOICES} nav={nav} />
         <Tile place={TAXES} nav={nav} />
         <Tile place={SPENDING} number={numbers.spending} nav={nav} />
-        <Tile place={INVESTMENTS} nav={nav} />
+        <Tile place={INVESTMENTS} number={numbers.portfolio} nav={nav} />
       </View>
     </View>
   );

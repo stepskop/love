@@ -172,6 +172,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outside services that are connected, with what was fetched last. Asks none of them */
+        get: operations["fetchConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: components["schemas"]["ServiceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tries the keys by fetching the data, and connects only if that works
+         * @description 422 says what is wrong with the key or the service. The keys are never sent back.
+         */
+        put: operations["connect"];
+        post?: never;
+        /** Forgets the keys and the data */
+        delete: operations["disconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{service}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: components["schemas"]["ServiceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetches what is new. Only when the person asks for it
+         * @description Before `refreshAgainAt` it does nothing. 422 says what is wrong.
+         */
+        post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -274,6 +336,53 @@ export interface components {
                 deleted?: boolean;
             }[];
         };
+        /** @enum {string} */
+        ServiceId: "trading212";
+        ConnectKeys: {
+            /** @description For Trading 212: `key` and `secret` */
+            keys: {
+                [key: string]: string;
+            };
+        };
+        ConnectionList: {
+            /** @description Whether the server has a place for keys */
+            canConnect: boolean;
+            connections: components["schemas"]["Connection"][];
+        };
+        Connection: {
+            service: components["schemas"]["ServiceId"];
+            /** @description Milliseconds since 1970 */
+            refreshedAt: number;
+            /** @description Milliseconds since 1970 */
+            refreshAgainAt: number;
+            /** @description All in this month, also the failed ones */
+            requests: number;
+            /** @description In the last refresh */
+            lastRequests: number;
+            data: components["schemas"]["Portfolio"];
+        };
+        /** @description From Trading 212. Amounts are in the smallest unit of the account's currency. `gain` is missing when something was deposited in another currency. */
+        Portfolio: {
+            currency: string;
+            /** @description With the cash */
+            value: number;
+            cash: number;
+            deposited: components["schemas"]["Money"][];
+            dividends: number;
+            gain?: number;
+            holdings: {
+                id: string;
+                ticker: string;
+                name: string;
+                value: number;
+                cost: number;
+                gain: number;
+            }[];
+        };
+        Money: {
+            minor: number;
+            currency: string;
+        };
         Error: {
             message: string;
         };
@@ -286,6 +395,15 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["NewSession"];
+            };
+        };
+        /** @description Everything that is connected */
+        Connections: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ConnectionList"];
             };
         };
         /** @description Something went wrong */
@@ -567,6 +685,68 @@ export interface operations {
                     "application/json": components["schemas"]["State"];
                 };
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Connections"];
+            default: components["responses"]["Error"];
+        };
+    };
+    connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: components["schemas"]["ServiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectKeys"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Connections"];
+            default: components["responses"]["Error"];
+        };
+    };
+    disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: components["schemas"]["ServiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Connections"];
+            default: components["responses"]["Error"];
+        };
+    };
+    refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: components["schemas"]["ServiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Connections"];
             default: components["responses"]["Error"];
         };
     };

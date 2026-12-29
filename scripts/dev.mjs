@@ -22,7 +22,7 @@ const children = [
     cwd: join(root, 'apps/app'),
   }),
   start('pnpm', ['exec', 'tsx', 'watch', 'server/src/main.ts'], {
-    env: { DATABASE_URL: postgres.url, HOST: phone ? '0.0.0.0' : '127.0.0.1', EXPO_ADDRESS: 'http://localhost:8081' },
+    env: { DATABASE_URL: postgres.url, HOST: phone ? '0.0.0.0' : '127.0.0.1', EXPO_ADDRESS: 'http://localhost:8081', KEY_FILE: join(root, 'data/love.key') },
   }),
 ];
 let stopping = false;

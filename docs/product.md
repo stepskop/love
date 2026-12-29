@@ -114,6 +114,9 @@ Two separate parts:
 1. **Portfolio, from the Trading 212 API:** value, total return, deposited, dividends, free cash, and the split between holdings with value and return.
    - Everything is in the account's currency, which comes from Trading 212. There is no currency switch here and no price per share.
    - Shares in other currencies are shown by their value in the account's currency.
+   - Deposited is without what was withdrawn. The total return is the value without what was deposited. If some of it was in another currency, the return isn't shown.
+   - The three largest holdings have their own color, and the others share one. Amounts are in whole units of the currency.
+   - It is fetched only when connecting and with "Refresh". The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays.
 2. **AutoInvest, typed in by the user:** amount per month, day (1 to 28), goal, goal date, and instruments with a split that must add up to 100% before saving.
    - The API does not give AutoInvest settings, so the app never claims to read them.
    - It is **not** built around Trading 212 pies. That idea was dropped.
@@ -124,6 +127,7 @@ Two separate parts:
 - Shown beside it: a range like the S&P 500 long term (7.5% to 11.2% a year), and the value with no growth.
 - Status: on track, close (at least 90% of the goal), or behind by how much. Also the monthly amount needed, and the result at only 7.5% a year.
 - Always state that past returns don't predict future ones, and that inflation and tax are not included.
+- **Not here yet:** AutoInvest and the projection.
 - 5-year returns must be in the account's currency. They need a price source other than Trading 212, see the open questions.
 - See `reference/returns.ts`.
 
@@ -139,7 +143,7 @@ Two separate parts:
 - **Data:** sync status, sync now, disconnect. A browser shows whether it is connected, who is signed in, and "Sign out".
 - **Backup:** one file with everything, also what was replaced or deleted. Restoring it replaces everything in the account that is signed in, so it can also move the data to another account, server or computer. It asks first. On a device that syncs, it also replaces the data on the server and the other devices.
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
-- **Connected apps:** Trading 212 and Fakturoid, connect and disconnect.
+- **Connected apps:** Trading 212 and Fakturoid, connect and disconnect. Connecting tries the key first and keeps it only if it works. Disconnecting asks, and forgets the key and what was fetched. Fakturoid is listed once it is built.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.
 
 ## Home screen widgets, later

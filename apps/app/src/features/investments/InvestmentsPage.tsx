@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { connectedTo, useApps } from '../../data/AppsProvider';
+import { today } from '../../data/today';
+import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
+import { momentOf } from '../account/days';
+import { ConnectTrading212 } from '../apps/ConnectTrading212';
+import { nameOf } from '../items/items';
+import { Page } from '../navigation/Page';
+import { DistributionCard, ValueCard } from './PortfolioCards';
+
+/** The portfolio from Trading 212, in the currency of the account. */
+export function InvestmentsPage() {
+  const styles = useStyles();
+  const { wide } = useTheme();
+  const { now, error, refreshing, problem, refresh } = useApps();
+  const connected = connectedTo('trading212', now);
+  if (!now) {
+    return (
+      <Page title="Investments">
+        <Text role="status">{error ?? 'Opening your data…'}</Text>
+      </Page>
+    );
+  }
+  if (!connected) return <NotConnected cannot={now.cannotConnect} />;
+
+  const { data: portfolio, refreshedAt, requests, lastRequests } = connected;
+  const busy = refreshing === 'trading212';
+  const updated = `Trading 212, ${portfolio.currency} account, updated ${momentOf(refreshedAt, Date.now())}`;
+  const used = `${requests} ${requests === 1 ? 'request' : 'requests'} in ${nameOf(today().slice(0, 7))}, ${lastRequests} in the last refresh`;
+  const button = <Button label={busy ? 'Refreshing…' : 'Refresh'} disabled={busy} onPress={() => void refresh('trading212')} />;
+  const failed = problem?.service === 'trading212' && (
+    <Text role="alert" color="loss">
+      {problem.message}
+    </Text>
+  );
+  if (!wide) {
+    return (
+      <Page title="Investments" beside={button}>
+        {failed}
+        <ValueCard portfolio={portfolio} about={`${updated}. ${used}.`} />
+        <DistributionCard portfolio={portfolio} />
+      </Page>
+    );
+  }
+  return (
+    <Page
+      title="Investments"
+      beside={
+        <View style={styles.beside}>
+          <View style={styles.about}>
+            <Text color="inkMuted">{updated}</Text>
+            <Text color="inkMuted">{used}</Text>
+          </View>
+          {button}
+        </View>
+      }
+    >
+      {failed}
+      <View style={styles.row}>
+        <View style={styles.side}>
+          <ValueCard portfolio={portfolio} />
+        </View>
+        <View style={styles.fill}>
+          <DistributionCard portfolio={portfolio} />
+        </View>
+      </View>
+    </Page>
+  );
+}
+
+function NotConnected({ cannot }: { cannot?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Page title="Investments">
+      <Card title="See your Trading 212 portfolio">
+        <Text color="inkSoft">What it is worth, what it earned, and how it is divided. Love only reads it, and never buys or sells.</Text>
+        {cannot === undefined ? <Button label="Connect Trading 212" look="main" onPress={() => setOpen(true)} /> : <Text>{cannot}</Text>}
+      </Card>
+      {open && <ConnectTrading212 onClose={() => setOpen(false)} />}
+    </Page>
+  );
+}
+
+const useStyles = makeStyles(() => ({
+  beside: { flexDirection: 'row', alignItems: 'center', gap: space[16] },
+  about: { alignItems: 'flex-end' },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: space[20] },
+  side: { width: 340 },
+  fill: { flex: 1 },
+}));

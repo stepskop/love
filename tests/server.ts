@@ -1,9 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import pg from 'pg';
+
+import { FakeTrading212 } from './trading212';
 
 const SERVER = join(import.meta.dirname, '../dist/server.cjs');
 
@@ -16,12 +20,17 @@ export class TestServer {
   /** Signs in as the test account. */
   token = '';
   userId = '';
+  /** Encrypts the keys of connected apps. */
+  readonly keyFile = join(tmpdir(), `${this.#name}.secret`);
 
-  private constructor(readonly port: number) {}
+  private constructor(
+    readonly port: number,
+    readonly trading212: FakeTrading212,
+  ) {}
 
   /** With one account, unless `account` is false. */
   static async start({ account = true } = {}): Promise<TestServer> {
-    const server = new TestServer(await freePort());
+    const server = new TestServer(await freePort(), await FakeTrading212.start());
     await admin(`CREATE DATABASE ${server.#name}`);
     await server.start();
     if (account) {
@@ -52,7 +61,7 @@ export class TestServer {
 
   async start(env: Record<string, string> = {}) {
     const child = spawn(process.execPath, [SERVER], {
-      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port), ...env },
+      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port), KEY_FILE: this.keyFile, TRADING_212_ADDRESS: this.trading212.url, ...env },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     this.#process = child;
@@ -74,6 +83,8 @@ export class TestServer {
 
   async remove() {
     await this.stop();
+    this.trading212.stop();
+    await rm(this.keyFile, { force: true });
     await admin(`DROP DATABASE ${this.#name} WITH (FORCE)`);
   }
 

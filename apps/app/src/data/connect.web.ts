@@ -2,6 +2,7 @@ import { createApi } from '@love/api-client';
 import type { Change } from '@love/core';
 import { getRandomBytes } from 'expo-crypto';
 
+import { ServerApps } from './apps';
 import { readBackup, toBackup } from './backup';
 import type { Connection, Opened, SignIn } from './connection';
 import { connectDesktop } from './desktop';
@@ -23,7 +24,7 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
   const api = createApi(window.location.origin);
   /** Tells the other tabs that someone signed in or out. */
   const tabs = new BroadcastChannel('love-session');
-  let current: { store: RemoteStore; email: string } | undefined;
+  let current: { store: RemoteStore; apps: ServerApps; email: string } | undefined;
   let signedIn = false;
   let answered = false;
   let opening: Promise<void> | undefined;
@@ -32,7 +33,8 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
     signedIn = answered = true;
     // Another person gets nothing of what the one before had open.
     if (current?.email !== email) {
-      current = { email, store: new RemoteStore(api, { now: Date.now, randomBytes: getRandomBytes }, () => void open().catch(() => {})) };
+      const signedOut = () => void open().catch(() => {});
+      current = { email, store: new RemoteStore(api, { now: Date.now, randomBytes: getRandomBytes }, signedOut), apps: new ServerApps(api, { signedOut }) };
     } else current.store.startAgain();
     void current.store.sync();
     show({ kind: 'ready', whose: email, ...current });

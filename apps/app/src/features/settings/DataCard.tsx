@@ -3,11 +3,12 @@ import { View } from 'react-native';
 
 import type { Backup, BrowserConnection, Connection, DeviceConnection } from '../../data/connection';
 import { describeStatus } from '../../data/describe';
-import { messageOf, useAccount, useStatus, useStore } from '../../data/StoreProvider';
-import { Button, Card, Dialog, makeStyles, space, Text, useTheme } from '../../ui';
+import { useAccount, useStatus, useStore } from '../../data/StoreProvider';
+import { Button, Card, makeStyles, space, Text } from '../../ui';
 import { ConnectWindow } from '../account/ConnectFlow';
 import { dayOf } from '../account/days';
 import { useFormsContext } from '../items/FormsProvider';
+import { Lines, Problem, Question, useAction } from './parts';
 
 /** Where the data is, and what can be done with all of it. */
 export function DataCard() {
@@ -132,73 +133,7 @@ function Backups({ connection, synced }: { connection: Connection; synced: boole
   );
 }
 
-interface QuestionProps {
-  open: boolean;
-  title: string;
-  text: string;
-  yes: string;
-  busy: boolean;
-  onYes(): void;
-  onClose(): void;
-}
-
-function Question({ open, title, text, yes, busy, onYes, onClose }: QuestionProps) {
-  const { phone } = useTheme();
-  return (
-    <Dialog open={open} title={title} text={text} onClose={onClose}>
-      <Button label={yes} look="main" wide={phone} disabled={busy} onPress={onYes} />
-      <Button label="Cancel" wide={phone} disabled={busy} onPress={onClose} />
-    </Dialog>
-  );
-}
-
-function Lines({ lines }: { lines: [name: string, value: string][] }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.lines}>
-      {lines.map(([name, value]) => (
-        <View key={name} style={styles.line}>
-          <Text>{name}</Text>
-          <Text type="bodyStrong" style={styles.value}>
-            {value}
-          </Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function Problem({ text }: { text: string | undefined }) {
-  if (text === undefined) return null;
-  return (
-    <Text role="alert" color="loss">
-      {text}
-    </Text>
-  );
-}
-
-/** Runs one thing at a time, and shows why it failed. `failed` says what that means. */
-function useAction() {
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const run = async (work: () => Promise<void>, failed?: string) => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await work();
-    } catch (reason) {
-      setError([failed, messageOf(reason)].filter(Boolean).join(' '));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { error, busy, run };
-}
-
 const useStyles = makeStyles(({ colors }) => ({
-  lines: { borderBottomWidth: 1, borderColor: colors.line },
-  line: { flexDirection: 'row', justifyContent: 'space-between', gap: space[16], paddingVertical: space[12], borderTopWidth: 1, borderColor: colors.line },
-  value: { flexShrink: 1, textAlign: 'right' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
   backups: { gap: space[12], paddingTop: space[16], borderTopWidth: 1, borderColor: colors.line },
   saved: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[16] },

@@ -1,5 +1,5 @@
-import { NotBuilt } from '../features/navigation/NotBuilt';
+import { InvestmentsPage } from '../features/investments/InvestmentsPage';
 
 export default function Investments() {
-  return <NotBuilt title="Investments" />;
+  return <InvestmentsPage />;
 }

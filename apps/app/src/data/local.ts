@@ -142,6 +142,15 @@ export class LocalStore implements Store {
     return { kind: 'saved' };
   }
 
+  /** What this device keeps for itself, and never syncs. */
+  remembered<T>(name: string): Promise<T | undefined> {
+    return this.#alone(async () => JSON.parse((await this.#read(name)) ?? 'null') ?? undefined);
+  }
+
+  remember(name: string, value: unknown): Promise<void> {
+    return this.#alone(() => this.#write(name, JSON.stringify(value)));
+  }
+
   // The next part is for backups, and for connecting to a server.
 
   /** Every change, in the order it was saved. */

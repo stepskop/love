@@ -192,6 +192,9 @@ importers:
       '@love/api-client':
         specifier: workspace:*
         version: link:packages/api-client
+      '@love/connections':
+        specifier: workspace:*
+        version: link:packages/connections
       '@love/core':
         specifier: workspace:*
         version: link:packages/core
@@ -237,6 +240,9 @@ importers:
       '@love/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@love/connections':
+        specifier: workspace:*
+        version: link:../../packages/connections
       '@love/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -324,6 +330,16 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
+  packages/connections:
+    dependencies:
+      '@love/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
   packages/core:
     devDependencies:
       typescript:
@@ -341,6 +357,9 @@ importers:
       '@love/api-client':
         specifier: workspace:*
         version: link:../packages/api-client
+      '@love/connections':
+        specifier: workspace:*
+        version: link:../packages/connections
       '@love/core':
         specifier: workspace:*
         version: link:../packages/core
