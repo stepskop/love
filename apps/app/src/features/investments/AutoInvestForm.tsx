@@ -17,16 +17,17 @@ import { captionOf, filledIn, missingFrom, returnOf, returnText } from './return
 
 interface AutoInvestFormProps {
   plan?: AutoInvest;
-  portfolio: Portfolio;
+  /** Missing when Trading 212 isn't connected. */
+  portfolio?: Portfolio;
+  currency: string;
   /** The first month that free money is counted from. */
   first: Month;
   onSave(plan: AutoInvest): Promise<void>;
   onClose(): void;
 }
 
-export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: AutoInvestFormProps) {
+export function AutoInvestForm({ plan, portfolio, currency, first, onSave, onClose }: AutoInvestFormProps) {
   const styles = useStyles();
-  const { currency } = portfolio;
   const { draft, unsaved, change } = useDraft(toAutoInvestDraft(plan, portfolio, first, today()));
   const { now, updateReturns } = useApps();
   const [asking, setAsking] = useState<string[]>([]);
@@ -42,7 +43,8 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
   useEffect(() => void get(draft.split.flatMap(({ symbol }) => symbol ?? [])), []);
   const split = filledIn(draft.split, now?.returns, currency);
   const { plan: typed, problems } = toAutoInvest({ ...draft, split }, currency, today());
-  const next = typed && { ...typed, ...(plan?.overrides && { overrides: plan.overrides }) };
+  // Kept while Trading 212 is connected, for when it no longer is.
+  const next = typed && { ...(plan?.invested && { invested: plan.invested }), ...typed, ...(plan?.overrides && { overrides: plan.overrides }) };
   const form = useSaving({ unsaved, save: next && (() => onSave(next)), onClose });
   const shown = form.tried ? problems : { split: [] };
   const total = totalOf(split);
@@ -51,7 +53,7 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
   // It doesn't need the rest of the form.
   const lines = toAutoInvest({ monthly: '1', goal: '1', day: '1', from: '2000-01', until: '2050-01-01', split }, currency, '2000-01-01').plan?.split;
   return (
-    <FormWindow title="AutoInvest" form={form}>
+    <FormWindow title="Invest plan" form={form}>
       <View style={styles.fields}>
         <View style={styles.half}>
           <Field label={`Every month, ${sign}`} kind="amount" value={draft.monthly} onChangeText={(monthly) => change({ monthly })} error={shown.monthly} autoFocus={!plan} />
@@ -62,6 +64,11 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
         <View style={styles.whole}>
           <MonthSelect label="First month" value={draft.from} year={planYear(today())} onChange={(from) => change({ from })} hint="Nothing is counted as invested before it." error={shown.from} />
         </View>
+        {draft.invested !== undefined && (
+          <View style={styles.whole}>
+            <Field label={`Already invested, ${sign}`} kind="amount" value={draft.invested} onChangeText={(invested) => change({ invested })} hint="What it is worth today. Leave it empty if you’re only starting." error={shown.invested} />
+          </View>
+        )}
         <View style={styles.half}>
           <Field label={`Goal, ${sign}`} kind="amount" value={draft.goal} onChangeText={(goal) => change({ goal })} error={shown.goal} />
         </View>
@@ -105,7 +112,7 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
         })}
         {adding && (
           <AddInstrument
-            holdings={portfolio.holdings}
+            holdings={portfolio?.holdings ?? []}
             taken={split.map(({ symbol }) => symbol)}
             onPick={(picked) => {
               change({ split: addLine(split, picked) });

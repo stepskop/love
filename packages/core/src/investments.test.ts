@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { averageReturn, goalStatus, investedAt, effectOf, investedMonthly, investingOf, monthlyNeeded, paymentDates, paymentsOf, projectedValue, projectionOf, yearlyRate, type InvestmentPlan } from './index';
+import { averageReturn, goalStatus, investedAt, investedToday, effectOf, investedMonthly, investingOf, monthlyNeeded, paymentDates, paymentsOf, projectedValue, projectionOf, yearlyRate, type InvestmentPlan } from './index';
 
 const today = '2026-12-27';
 const until = '2038-04-08';
@@ -160,4 +160,18 @@ describe('the first month and overrides', () => {
     // Months before the plan aren't counted anywhere.
     expect(effectOf(auto, { from: '2026-10', to: '2027-01', monthly: 0 }, '2027-01', 1_000_00, today)).toMatchObject({ payments: 1, freeMoney: 100_00 });
   });
+});
+
+test('a typed amount grows with the plan until today', () => {
+  const plan = { monthly: 100_00, day: 5, until: '2040-01-01', split: [{ name: 'World', share: 100, yearlyReturn: 0 }], invested: { minor: 1_000_00, on: '2027-01-05' } };
+  // The payment of the day it was typed is in it already, and today's was made.
+  expect(['2027-01-01', '2027-01-05', '2027-02-04', '2027-02-05', '2027-04-30'].map((today) => investedToday(plan, today))).toEqual([1_000_00, 1_000_00, 1_000_00, 1_100_00, 1_300_00]);
+  expect(investedToday({ ...plan, from: '2027-03', overrides: [{ from: '2027-04', to: '2027-04', monthly: 0 }] }, '2027-05-05')).toBe(1_200_00);
+  expect(investedToday({ ...plan, monthly: 0, split: [{ name: 'World', share: 100, yearlyReturn: 0.1 }] }, '2028-01-05')).toBeCloseTo(1_100_00, -2);
+  expect(investedToday({ ...plan, until: '2027-02-05' }, '2027-06-01')).toBe(1_000_00);
+  expect(investedToday({ ...plan, invested: undefined }, '2027-06-01')).toBe(0);
+  // Time alone doesn't change where it leads.
+  const growing = { ...plan, goal: 1, split: [{ name: 'World', share: 100, yearlyReturn: 0.08 }] };
+  const later = '2028-06-10';
+  expect(projectionOf(growing, investedToday(growing, later), later)!.value / projectionOf(growing, 1_000_00, '2027-01-05')!.value).toBeCloseTo(1, 5);
 });
