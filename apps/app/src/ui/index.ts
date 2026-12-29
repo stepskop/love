@@ -11,6 +11,7 @@ export * from './Dialog';
 export * from './Field';
 export * from './FormulaChip';
 export * from './Icon';
+export { Labelled } from './Labelled';
 export * from './Logo';
 export * from './Mark';
 export { MOVE_MS } from './between';

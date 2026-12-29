@@ -4,14 +4,14 @@ import { View } from 'react-native';
 import { ListRow, makeStyles, PickRow, space, useTheme } from '../../ui';
 
 /** A line that opens a form. */
-export function FormRow(props: Omit<ComponentProps<typeof PickRow>, 'picked' | 'edit'>) {
+export function FormRow({ action = 'Edit', ...props }: Omit<ComponentProps<typeof PickRow>, 'picked' | 'edit'> & { action?: string }) {
   const styles = useStyles();
   const { wide } = useTheme();
   if (!wide) return <ListRow {...props} />;
   return (
     <View style={styles.line}>
       <View style={styles.pick}>
-        <PickRow {...props} edit />
+        <PickRow {...props} edit={action} />
       </View>
     </View>
   );

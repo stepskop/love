@@ -3,11 +3,12 @@ import { createContext, Fragment, useContext, useEffect, useState, type ReactNod
 import { AppsProvider } from './AppsProvider';
 import { connect } from './connect';
 import type { Connection, Opened } from './connection';
+import type { People } from './people';
 import type { Status, Store } from './store';
 
 const Context = createContext<Store | undefined>(undefined);
 type Ready = Extract<Opened, { kind: 'ready' }>;
-const AccountContext = createContext<{ connection: Connection; email?: string; server?: string } | undefined>(undefined);
+const AccountContext = createContext<{ connection: Connection; email?: string; server?: string; people?: People } | undefined>(undefined);
 
 interface StoreProviderProps {
   /** The app. Shown when the data is ready. */
@@ -41,7 +42,7 @@ export function StoreProvider({ children, waiting, ask }: StoreProviderProps) {
     <>
       {shown && (
         <Context.Provider value={shown.store}>
-          <AccountContext.Provider value={{ connection, email: shown.email, server: shown.server }}>
+          <AccountContext.Provider value={{ connection, email: shown.email, server: shown.server, people: shown.people }}>
             {/* Nothing of one person stays on the screen for the next one. */}
             <Fragment key={shown.whose}>
               <AppsProvider apps={shown.apps} opened={opened.kind === 'ready' ? opened : undefined}>

@@ -32,7 +32,7 @@ export interface paths {
         put?: never;
         /**
          * Creates an account and signs in
-         * @description Only the first person can, unless the server is open to everyone.
+         * @description Only the first person can, and people with an invite, unless the server is open to everyone.
          */
         post: operations["createAccount"];
         delete?: never;
@@ -55,6 +55,135 @@ export interface paths {
         post: operations["signIn"];
         /** Signs out here. Other devices stay signed in */
         delete: operations["signOut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invites/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who an invite is for. 404 when it doesn't work any more */
+        get: operations["fetchInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everyone on this server, and the invites that still work
+         * @description This and everything under it is only for the admin, the first person on the server. Others get 403.
+         */
+        get: operations["fetchPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates an account for someone else */
+        post: operations["addUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes an account and all its data. Not the admin's own */
+        delete: operations["deleteUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets a new password and signs that person out everywhere, except in the session that asks */
+        put: operations["changePassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes an invite, which works once and for 7 days */
+        post: operations["createInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/invites/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Undoes removing it */
+        put: operations["bringBackInvite"];
+        post?: never;
+        /** Its link stops working */
+        delete: operations["removeInvite"];
         options?: never;
         head?: never;
         patch?: never;
@@ -254,14 +383,43 @@ export interface components {
             /** @description Answers with a token instead of a cookie */
             device?: boolean;
         };
+        SignUp: components["schemas"]["SignIn"] & {
+            /** @description The code of an invite */
+            invite?: string;
+        };
         Session: {
             /** @description The account */
             id: string;
             email: string;
+            /** @description The first person on this server */
+            admin: boolean;
         };
         NewSession: components["schemas"]["Session"] & {
             /** @description Only for `device`. Send it as "Authorization: Bearer …" */
             token?: string;
+        };
+        InviteFor: {
+            /** @description The only email that can use it. Missing when anyone with the link can */
+            email?: string;
+        };
+        People: {
+            /** @description The admin first */
+            users: {
+                id: string;
+                email: string;
+                admin: boolean;
+                /** @description Milliseconds since 1970, correct to an hour. Missing until they sign in */
+                usedAt?: number;
+            }[];
+            invites: {
+                /** @description The link is /invite/ and this */
+                code: string;
+                email?: string;
+                /** @description Milliseconds since 1970 */
+                worksUntil: number;
+            }[];
+            /** @description The id of the user or the code of the invite that was just added */
+            added?: string;
         };
         /** @description One field of one item */
         Change: {
@@ -405,6 +563,15 @@ export interface components {
                 "application/json": components["schemas"]["NewSession"];
             };
         };
+        /** @description Everyone on this server */
+        People: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["People"];
+            };
+        };
         /** @description Everything that is connected */
         Connections: {
             headers: {
@@ -465,7 +632,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["SignIn"];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUp"];
+            };
+        };
         responses: {
             200: components["responses"]["SignedIn"];
             default: components["responses"]["Error"];
@@ -521,6 +692,139 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It works */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteFor"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["People"];
+            default: components["responses"]["Error"];
+        };
+    };
+    addUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["SignIn"];
+        responses: {
+            200: components["responses"]["People"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["People"];
+            default: components["responses"]["Error"];
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description At least 12 characters */
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["People"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteFor"];
+            };
+        };
+        responses: {
+            200: components["responses"]["People"];
+            default: components["responses"]["Error"];
+        };
+    };
+    bringBackInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["People"];
+            default: components["responses"]["Error"];
+        };
+    };
+    removeInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["People"];
             default: components["responses"]["Error"];
         };
     };

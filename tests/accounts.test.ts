@@ -30,7 +30,7 @@ describe('creating an account', () => {
   test('the first person can, and nobody after', async () => {
     expect(await about()).toEqual({ name: 'Love', signUp: 'first' });
     const made = await server.post('/account', { email: ' Me@Example.com ', password: ACCOUNT.password });
-    expect(await made.json()).toEqual({ id: expect.any(String), email: ACCOUNT.email }); // No token, because no script in a browser should see it.
+    expect(await made.json()).toEqual({ id: expect.any(String), email: ACCOUNT.email, admin: true }); // No token, because no script in a browser should see it.
     expect(made.headers.get('set-cookie')).toMatch(/^love_session=[\w-]{43}; Path=\/api; Max-Age=7776000; HttpOnly; SameSite=Strict$/);
     expect(await about()).toEqual({ name: 'Love', signUp: 'nobody' });
     const refused = await server.post('/account', OTHER);
@@ -173,6 +173,165 @@ describe('the reset-password command', () => {
     expect(await resetPassword(ACCOUNT.email, 'short')).toEqual({ code: 1, output: 'The password needs at least 12 characters.\n' });
     expect(await resetPassword(ACCOUNT.email, '')).toMatchObject({ code: 1 });
   });
+});
+
+describe('the admin', () => {
+  type Headers = Record<string, string>;
+  let me: Headers;
+  beforeEach(async () => {
+    me = await bearer(await server.post('/account', { ...ACCOUNT, device: true }));
+  });
+  const ask = (method: string, path: string, headers: Headers, body?: unknown) =>
+    fetch(`${server.url}/api/v1/admin${path}`, { method, headers: { ...headers, ...(body !== undefined && { 'Content-Type': 'application/json' }) }, body: JSON.stringify(body) });
+  const people = async (response: Response | Promise<Response>) => {
+    const answer = await response;
+    expect(answer.status).toBe(200);
+    return answer.json();
+  };
+  const addOther = async () => (await people(ask('POST', '/users', me, OTHER))).added as string;
+  const signInOther = (password = OTHER.password) => server.post('/session', { email: OTHER.email, password, device: true });
+  const invite = async (body: object = {}) => (await people(ask('POST', '/invites', me, body))).added as string;
+  const problem = async (response: Response) => [response.status, await messageOf(response)];
+
+  test('is the first person, and nobody else', async () => {
+    expect(await (await get('/session', me)).json()).toMatchObject({ admin: true });
+    const id = await addOther();
+    const other = await bearer(await signInOther());
+    expect(await (await get('/session', other)).json()).toMatchObject({ id, admin: false });
+    const code = await invite();
+    const all: [string, string, unknown?][] = [
+      ['GET', ''], ['POST', '/users', { ...OTHER, email: 'third@example.com' }], ['PUT', `/users/${id}/password`, { password: 'x'.repeat(12) }], ['DELETE', `/users/${id}`],
+      ['POST', '/invites', {}], ['DELETE', `/invites/${code}`], ['PUT', `/invites/${code}`],
+    ];
+    for (const [method, path, body] of all) {
+      expect((await ask(method, path, other, body)).status, `${method} ${path}`).toBe(403);
+      expect((await ask(method, path, {}, body)).status, `${method} ${path}`).toBe(401);
+    }
+    expect((await people(ask('GET', '', me))).users).toHaveLength(2);
+  });
+
+  test('sees everyone, and when they last used Love', async () => {
+    const id = await addOther();
+    const before = await people(ask('GET', '', me));
+    expect(before).toEqual({
+      users: [{ id: expect.any(String), email: ACCOUNT.email, admin: true, usedAt: expect.any(Number) }, { id, email: OTHER.email, admin: false }],
+      invites: [],
+    });
+    const other = await bearer(await signInOther());
+    await fetch(`${server.url}/api/v1/session`, { method: 'DELETE', headers: other });
+    expect((await people(ask('GET', '', me))).users[1].usedAt).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  test('adds a user, but not twice', async () => {
+    await addOther();
+    expect((await signInOther()).status).toBe(200);
+    expect(await problem(await ask('POST', '/users', me, OTHER))).toEqual([409, 'There already is an account with this email.']);
+    expect(await problem(await ask('POST', '/users', me, { email: 'third@example.com', password: 'short' }))).toEqual([400, 'The password needs at least 12 characters.']);
+    expect((await ask('POST', '/users', me, null)).status).toBe(400);
+  });
+
+  test('changes a password, which signs that person out everywhere', async () => {
+    const id = await addOther();
+    const other = await bearer(await signInOther());
+    expect((await ask('PUT', `/users/${id}/password`, me, { password: 'short' })).status).toBe(400);
+    expect((await get('/state', other)).status).toBe(200);
+    await people(ask('PUT', `/users/${id}/password`, me, { password: 'a new long password' }));
+    expect((await get('/state', other)).status).toBe(401);
+    expect((await signInOther()).status).toBe(401);
+    expect((await signInOther('a new long password')).status).toBe(200);
+    expect((await ask('PUT', `/users/${newId()}/password`, me, { password: 'a new long password' })).status).toBe(404);
+  });
+
+  test('changes their own password and stays signed in only here', async () => {
+    const there = await bearer(await server.post('/session', { ...ACCOUNT, device: true }));
+    const { id } = await (await get('/session', me)).json();
+    await people(ask('PUT', `/users/${id}/password`, me, { password: 'a new long password' }));
+    expect([(await get('/state', me)).status, (await get('/state', there)).status]).toEqual([200, 401]);
+  });
+
+  test('deletes a user with everything of theirs, and nothing of anyone else', async () => {
+    const id = await addOther();
+    const other = await bearer(await signInOther());
+    for (const headers of [me, other]) {
+      expect((await server.post('/edits', { editId: newId(), edits: [{ kind: 'income_item', id: newId(), fields: { name: 'Pay' } }] }, headers)).status).toBe(200);
+    }
+    await server.query("INSERT INTO connections (user_id, service, keys, saved, refreshed_at, last_requests) VALUES ($1, 'trading212', '', '{}', 1, 1)", [id]);
+    expect((await people(ask('DELETE', `/users/${id}`, me))).users).toHaveLength(1);
+    expect((await get('/state', other)).status).toBe(401);
+    expect((await signInOther()).status).toBe(401);
+    for (const table of ['changes', 'objects', 'sessions', 'connections']) {
+      expect(await server.query(`SELECT 1 FROM ${table} WHERE user_id = $1`, [id]), table).toEqual([]);
+    }
+    expect((await (await get('/objects/income_item', me)).json()).objects).toHaveLength(1);
+    expect((await ask('DELETE', `/users/${id}`, me)).status).toBe(404);
+  });
+
+  test('can’t delete themselves', async () => {
+    const { id } = await (await get('/session', me)).json();
+    expect((await ask('DELETE', `/users/${id}`, me)).status).toBe(404);
+    expect((await get('/state', me)).status).toBe(200);
+  });
+
+  test('invites one email, once', async () => {
+    const code = await invite({ email: ' Other@example.com' });
+    expect((await people(ask('GET', '', me))).invites).toEqual([{ code, email: OTHER.email, worksUntil: expect.any(Number) }]);
+    expect(await (await get(`/invites/${code}`, {})).json()).toEqual({ email: OTHER.email });
+    expect(await problem(await server.post('/account', { ...OTHER, email: 'third@example.com', invite: code }))).toEqual([400, 'This invite is only for other@example.com.']);
+    const made = await server.post('/account', { ...OTHER, invite: code });
+    expect(await made.json()).toEqual({ id: expect.any(String), email: OTHER.email, admin: false });
+    expect((await get(`/invites/${code}`, {})).status).toBe(404);
+    expect((await people(ask('GET', '', me))).invites).toEqual([]);
+    expect(await problem(await ask('POST', '/invites', me, { email: OTHER.email }))).toEqual([409, 'There already is an account with this email.']);
+  });
+
+  test('of two people with the same link, one gets an account', async () => {
+    const code = await invite();
+    expect(await (await get(`/invites/${code}`, {})).json()).toEqual({});
+    // An email that is taken doesn't use the invite up.
+    expect((await server.post('/account', { ...ACCOUNT, invite: code })).status).toBe(409);
+    const answers = await Promise.all(['a@example.com', 'b@example.com'].map((email) => server.post('/account', { ...OTHER, email, invite: code })));
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 404]);
+    expect(await server.query('SELECT 1 FROM users')).toHaveLength(2);
+  });
+
+  test('an invite can be removed and brought back', async () => {
+    const code = await invite();
+    expect((await people(ask('DELETE', `/invites/${code}`, me))).invites).toEqual([]);
+    expect((await get(`/invites/${code}`, {})).status).toBe(404);
+    expect((await server.post('/account', { ...OTHER, invite: code })).status).toBe(404);
+    expect((await people(ask('PUT', `/invites/${code}`, me))).invites).toHaveLength(1);
+    expect((await server.post('/account', { ...OTHER, invite: code })).status).toBe(200);
+    for (const wrong of ['x', newId(), null, {}]) expect((await server.post('/account', { ...OTHER, invite: wrong })).status).toBe(404);
+  });
+
+  test('an invite works for 7 days', async () => {
+    let now = Date.now();
+    const store = await Store.open(server.databaseUrl, { now: () => now, randomBytes });
+    try {
+      const accounts = new Accounts(store, false, () => now);
+      const code = await accounts.addInvite({});
+      now += 7 * DAY - 1;
+      expect(await accounts.invite(code)).toEqual({});
+      now += 1;
+      await expect(accounts.signUp({ ...OTHER, invite: code })).rejects.toThrow('no longer works');
+      expect((await accounts.people()).invites).toEqual([]);
+    } finally {
+      await store.close();
+    }
+  });
+});
+
+test('on a server from before there was an admin, it is the first person', async () => {
+  await server.stop();
+  await server.query("DROP TABLE invites; ALTER TABLE users DROP COLUMN admin, DROP COLUMN used_at; UPDATE meta SET value = '3' WHERE name = 'version'");
+  const [first, second] = ['00000000-0000-7000-8000-000000000001', newId()];
+  await server.query("INSERT INTO users (id, email, password) VALUES ($1, 'second@example.com', ''), ($2, 'first@example.com', '')", [second, first]);
+  await server.query("INSERT INTO sessions (token_hash, user_id, used_at) VALUES ('a', $1, 5), ('b', $1, 7)", [first]);
+  await server.start();
+  expect(await server.query('SELECT email, admin, used_at FROM users ORDER BY id')).toEqual([
+    { email: 'first@example.com', admin: true, used_at: 7 },
+    { email: 'second@example.com', admin: false, used_at: null },
+  ]);
 });
 
 function resetPassword(email: string, password: string): Promise<{ code: number | null; output: string }> {

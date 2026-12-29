@@ -31,11 +31,11 @@ You need Docker.
 docker compose up -d
 ```
 
-Then open http://localhost:8080 and create your account. Nobody else can create one after that. To let everyone who reaches the server have an account, set `SIGN_UP=open`.
+Then open http://localhost:8080 and create your account. You are the admin of the server. To let others in, open Server, the round button beside Settings, and add them or send them an invite. To let everyone who reaches the server have an account, set `SIGN_UP=open`.
 
 Only that computer can reach it. **To use it from other devices,** put a proxy with https in front of it, such as Caddy, and let it pass on `X-Forwarded-Proto`. Create your account before you do that, because the first person to open a new server gets it. In your home network it also works without https: change the port in `compose.yaml` to `8080:8080`. Everyone in that network could then read what is sent, passwords included.
 
-**Forgot the password?** This asks for a new one, and signs out every device:
+**Someone forgot their password?** Set a new one in Server. **You forgot yours?** This asks for a new one, and signs out every device:
 
 ```
 docker compose exec love node server.cjs reset-password me@example.com
@@ -69,7 +69,7 @@ Without Docker, run `node dist/server.cjs` after `pnpm run build`, with these en
 | `HOST` | Address to listen on. `127.0.0.1` if not set, which only this computer can reach |
 | `PORT` | `8080` if not set |
 | `KEY_FILE` | A file with the key that encrypts the access keys of connected apps, such as `/var/lib/love/love.key`. The first start makes it. Without it, no apps can be connected |
-| `SIGN_UP` | `open` lets everyone create an account. Otherwise only the first person can |
+| `SIGN_UP` | `open` lets everyone create an account. Otherwise only the first person can, and people with an invite |
 
 ## Try it on a phone
 
