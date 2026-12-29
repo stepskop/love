@@ -1,4 +1,4 @@
-import { DELETED, KINDS, kinds, type FieldTypes, type Kind } from '@love/core';
+import { DELETED, KINDS, kinds, LAST_DAY, type FieldTypes, type Kind } from '@love/core';
 
 /**
  * One table for each kind of object, with the current values as normal columns.
@@ -93,6 +93,15 @@ const TYPES: {
   },
   planStart: {
     valid: `CASE json_type(value) WHEN 'object' THEN ${isMonth('$.month')} AND ${isWhole('$.minor')} ELSE false END`,
+    columns: [['', 'TEXT', '$']],
+    read: readJson,
+  },
+  autoInvest: {
+    valid: `CASE json_type(value) WHEN 'object' THEN coalesce(
+      json_type(value, '$.currency') IS 'text' AND ${isWhole('$.monthly')} AND value ->> '$.monthly' >= 0 AND ${isWhole('$.goal')} AND value ->> '$.goal' >= 0
+      AND json_type(value, '$.day') IS 'integer' AND value ->> '$.day' BETWEEN 1 AND ${LAST_DAY}
+      AND json_type(value, '$.until') IS 'text' AND value ->> '$.until' GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(value ->> '$.until', '+0 days') IS value ->> '$.until'
+      AND ${eachIs('$.split', `${isText('$.name')} AND ${isFrom1To('$.share', 100)} AND json_type(one.value, '$.yearlyReturn') IN ('integer', 'real') AND one.value ->> '$.yearlyReturn' > -1`)}, false) ELSE false END`,
     columns: [['', 'TEXT', '$']],
     read: readJson,
   },

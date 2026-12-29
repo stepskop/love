@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { averageReturn, goalStatus, monthlyNeeded, paymentDates, projectedValue, yearlyRate, type InvestmentPlan } from './index';
+import { averageReturn, goalStatus, monthlyNeeded, paymentDates, projectedValue, projectionOf, yearlyRate, type InvestmentPlan } from './index';
 
 const today = '2026-12-27';
 const until = '2038-04-08';
@@ -60,5 +60,29 @@ describe('yearly rate of real purchases', () => {
   test('has no answer without a purchase before today', () => {
     expect(yearlyRate([], 100, today)).toBeUndefined();
     expect(yearlyRate([bought(today, 100)], 100, today)).toBeUndefined();
+  });
+});
+
+describe('the whole projection', () => {
+  const split = [{ name: 'World', share: 75, yearlyReturn: 0.1 }, { name: 'Bonds', share: 25, yearlyReturn: 0.02 }];
+  const auto = { monthly: 1_000_00, day: 20, goal: 300_000_00, until, split };
+
+  test('ends at the same numbers as the lines, and starts at today’s value', () => {
+    const { points, ...result } = projectionOf(auto, 20_000_00, today)!;
+    expect(result.rate).toBeCloseTo(0.08, 10);
+    expect(result.paid).toBe(155_000_00);
+    expect(result.value).toBe(projectedValue(plan, result.rate));
+    expect(points).toHaveLength(61);
+    expect(points[0]).toEqual({ value: 20_000_00, paid: 20_000_00, low: 20_000_00, high: 20_000_00 });
+    expect(points.at(-1)).toMatchObject({ value: result.value, paid: result.paid, low: result.careful });
+    expect(points.every(({ paid }, i) => i === 0 || paid >= points[i - 1]!.paid)).toBe(true);
+    expect([result.status, result.difference]).toEqual([result.value >= auto.goal ? 'on_track' : result.value >= auto.goal * 0.9 ? 'close' : 'behind', Math.abs(auto.goal - result.value)]);
+  });
+
+  test('nothing to project', () => {
+    expect(projectionOf({ ...auto, until: today }, 1, today)).toBeUndefined();
+    expect(projectionOf({ ...auto, split: [] }, 1, today)).toBeUndefined();
+    // The goal is tomorrow, before the next payment.
+    expect(projectionOf({ ...auto, until: '2026-12-28' }, 1_00, today)).toMatchObject({ needed: undefined, paid: 1_00, status: 'behind' });
   });
 });

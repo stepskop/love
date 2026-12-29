@@ -49,6 +49,38 @@ test('connects Trading 212, shows the portfolio, refreshes and disconnects', asy
   await expect(page.getByRole('navigation', { name: 'Main' })).not.toContainText('€');
 });
 
+test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page, server, newBrowser }) => {
+  await page.goto(`${server.url}/investments`);
+  await click(page, 'Connect Trading 212');
+  await connectWith(page);
+  await click(page, 'Set up AutoInvest');
+  const window = form(page, 'AutoInvest');
+  await expect(page.getByLabel('Instrument 1')).toHaveValue('World shares');
+  await fill(page, { 'Every month, €': '200', 'Day of the month': '5', 'Goal, €': '100 000', 'Goal date': '8.4.2050' });
+  await fill(page, { 'Split of World shares, %': '70', '5-year return of World shares, %': '9', 'Split of Europe shares, %': '20', '5-year return of Europe shares, %': '6' });
+  await click(page, 'Save');
+  await expect(window.getByText('90% in total, should be 100%')).toBeVisible();
+  await click(page, 'Remove Gold');
+  await fill(page, { 'Split of World shares, %': '80' });
+  await expect(window.getByText('8.4%')).toBeVisible();
+  await click(page, 'Save');
+  await expect(window).toBeHidden();
+
+  await expect(page.getByText('8 April 2050')).toBeVisible();
+  await expect(page.getByText('On track')).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Grows to €\d+\s000 by April 2050\. The goal is €100\s000\.$/ })).toBeVisible();
+  await expect(page.getByText('Past returns don’t predict future ones.')).toBeVisible();
+
+  // It is synced like everything that a person types in.
+  const other = await (await newBrowser()).newPage();
+  await other.goto(`${server.url}/investments`);
+  await expect(other.getByText('8 April 2050')).toBeVisible();
+  await click(page, 'Edit AutoInvest');
+  await fill(page, { 'Goal, €': '900 000' });
+  await click(page, 'Save');
+  await expect(page.getByText(/^Behind by €\d+\s000$/)).toBeVisible();
+});
+
 test('a key that isn’t sent yet is not lost by accident', async ({ tab: page, server }) => {
   await page.goto(`${server.url}/settings`);
   await click(page, 'Connect Trading 212');

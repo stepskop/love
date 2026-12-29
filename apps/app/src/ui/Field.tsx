@@ -38,14 +38,14 @@ const KIND: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 export function Field(props: FieldProps) {
-  const { label, hint, error, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, autoFocus, autoComplete, onSubmit, onLeave } = props;
+  const { label, hint, error, hideLabel, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, autoFocus, autoComplete, onSubmit, onLeave } = props;
   const id = useId();
   const theme = useTheme();
   const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const wrong = error !== undefined;
   return (
-    <Labelled id={id} label={label} hint={hint} error={error}>
+    <Labelled id={id} label={label} hint={hint} error={error} hideLabel={hideLabel}>
       <TextInput
         {...KIND[kind]}
         {...forScreenReaders(id, props)}
@@ -78,11 +78,11 @@ export function Field(props: FieldProps) {
 }
 
 /** The browser connects a field with its label and hint by id. Phones need the text itself. */
-function forScreenReaders(id: string, { label, hint, error }: LabelledProps) {
+function forScreenReaders(id: string, { label, hint, error, hideLabel }: LabelledProps) {
   const described = error ?? hint;
   return {
     'aria-label': label,
-    'aria-labelledby': `${id}-label`,
+    ...(!hideLabel && { 'aria-labelledby': `${id}-label` }),
     ...(described !== undefined && { 'aria-describedby': `${id}-hint`, accessibilityHint: described }),
     ...(error !== undefined && { 'aria-invalid': true }),
   };

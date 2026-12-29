@@ -3,6 +3,13 @@ export type Month = string;
 /** A day, such as "2027-01-20". */
 export type IsoDate = string;
 
+export const isDate = (value: unknown): value is IsoDate => {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value)) return false;
+  const date = new Date(value);
+  // 30 February would be a day in March.
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+
 export const isMonth = (value: unknown): value is Month => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 
 const two = (value: number) => String(value).padStart(2, '0');

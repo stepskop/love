@@ -1,7 +1,9 @@
 import type { Holding, Portfolio } from '@love/connections';
-import { roundHalfAway, type Money } from '@love/core';
+import { formatAmount, isDate, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Projection } from '@love/core';
 
+import type { Store } from '../../data/store';
 import type { ColorName } from '../../ui/colors';
+import { monthName, nameOf } from '../items/items';
 
 /** Shown without cents, which don't matter in a portfolio. */
 export const inWhole = (minor: number, currency: string): Money => ({ minor: roundHalfAway(minor / 100) * 100, currency });
@@ -12,6 +14,15 @@ export function percentOf(part: number, whole: number): string | undefined {
   const percent = Math.abs((part / whole) * 100).toFixed(1);
   return `${part < 0 && percent !== '0.0' ? '−' : ''}${percent}%`;
 }
+
+/** A projection isn't exact, so it is shown in thousands. */
+export const inThousands = (minor: number, currency: string): Money => ({ minor: roundHalfAway(minor / 1000_00) * 1000_00, currency });
+
+/** Rounded up to a number that someone would really set, because less would miss the goal. */
+export const roundedUp = (minor: number, currency: string): Money => {
+  const step = currency === 'CZK' ? 100_00 : 10_00;
+  return { minor: Math.ceil(minor / step) * step, currency };
+};
 
 export interface Slice extends Holding {
   color: ColorName;
@@ -37,4 +48,121 @@ export function partsOf(slices: Slice[]) {
     ...own.map(({ name, value, color, share }) => ({ name: `${name} ${share}`, share: value, color })),
     ...(others > 0 ? [{ name: `Others ${percentOf(others, all)}`, share: others, color: OTHERS }] : []),
   ];
+}
+
+export async function readAutoInvest(store: Store): Promise<{ plan?: AutoInvest }> {
+  const settings = (await store.list('settings')).find(({ id }) => id === SETTINGS_ID);
+  return settings?.autoInvest ? { plan: settings.autoInvest } : {};
+}
+
+/** "8 April 2038" */
+export const dateName = (date: IsoDate) => `${Number(date.slice(8))} ${monthName(date.slice(0, 7))}`;
+/** "April 2038" */
+export const monthOfDate = (date: IsoDate) => `${nameOf(date.slice(0, 7))} ${date.slice(0, 4)}`;
+/** 0.125 is "12.5%". */
+export const rateText = (rate: number) => `${numberText(rate)}%`;
+const numberText = (rate: number) => (rate * 100).toFixed(1).replace('-', '−');
+
+/** What is typed in the form. Text stays text until it is saved. */
+export interface AutoInvestDraft {
+  monthly: string;
+  day: string;
+  goal: string;
+  until: string;
+  split: { name: string; share: string; yearlyReturn: string }[];
+}
+
+export interface AutoInvestProblems {
+  monthly?: string;
+  day?: string;
+  goal?: string;
+  until?: string;
+  /** In the order of the split. */
+  split: { name?: string; share?: string; yearlyReturn?: string }[];
+  total?: string;
+}
+
+const EMPTY_LINE = { name: '', share: '', yearlyReturn: '' };
+/** How many holdings a new plan starts with. */
+const SUGGESTED = 3;
+/** Later than this is a typing mistake. */
+const LATEST_YEARS = 60;
+
+/** A new one starts with the names of the largest holdings. How they are split has to be typed in, because Trading 212 doesn't say. */
+export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pick<Portfolio, 'holdings'>): AutoInvestDraft {
+  if (!plan) {
+    const names = holdings.slice(0, SUGGESTED).map(({ name }) => ({ ...EMPTY_LINE, name }));
+    return { monthly: '', day: '', goal: '', until: '', split: names.length > 0 ? names : [EMPTY_LINE] };
+  }
+  const { currency, monthly, day, goal, until, split } = plan;
+  const [year, month, date] = until.split('-').map(Number);
+  return {
+    monthly: formatAmount({ minor: monthly, currency }),
+    day: String(day),
+    goal: formatAmount({ minor: goal, currency }),
+    until: `${date}.${month}.${year}`,
+    split: split.map(({ name, share, yearlyReturn }) => ({ name, share: String(share), yearlyReturn: String(Math.round(yearlyReturn * 10_000) / 100).replace('-', '−') })),
+  };
+}
+
+/** One more instrument, with what is left of the 100%. */
+export function addLine(split: AutoInvestDraft['split']): AutoInvestDraft['split'] {
+  const left = 100 - totalOf(split);
+  return [...split, { ...EMPTY_LINE, share: left > 0 && left < 100 ? String(left) : '' }];
+}
+
+export const totalOf = (split: AutoInvestDraft['split']) => split.reduce((sum, { share }) => sum + (readWhole(share) ?? 0), 0);
+
+const readWhole = (text: string) => (/^\s*\d{1,3}\s*$/.test(text) ? Number(text) : undefined);
+
+function readReturn(text: string): number | undefined {
+  const match = /^([-−]?)(\d{1,3}(?:[.,]\d{1,2})?)%?$/.exec(text.replace(/\s/g, ''));
+  const rate = match ? (Number(match[2]!.replace(',', '.')) / 100) * (match[1] ? -1 : 1) : undefined;
+  // It can't lose more than everything.
+  return rate !== undefined && rate > -1 ? rate : undefined;
+}
+
+/** "8.4.2038", also with other signs between the numbers. */
+export function readDate(text: string): IsoDate | undefined {
+  const match = /^(\d{1,2})[. /-]+(\d{1,2})[. /-]+(\d{4})$/.exec(text.trim());
+  const date = match && `${match[3]}-${match[2]!.padStart(2, '0')}-${match[1]!.padStart(2, '0')}`;
+  return isDate(date) ? date : undefined;
+}
+
+/** What to save, or what is wrong. */
+export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: IsoDate): { plan?: AutoInvest; problems: AutoInvestProblems } {
+  const monthly = parseMoney(draft.monthly, currency)?.minor;
+  const goal = parseMoney(draft.goal, currency)?.minor;
+  const day = readWhole(draft.day);
+  const until = readDate(draft.until);
+  const split = draft.split.map(({ name, share, yearlyReturn }) => ({ name: name.trim(), share: readWhole(share), yearlyReturn: readReturn(yearlyReturn) }));
+  const total = totalOf(draft.split);
+  const latest = Number(today.slice(0, 4)) + LATEST_YEARS;
+  const problems: AutoInvestProblems = {
+    ...((monthly === undefined || monthly < 0) && { monthly: 'Enter an amount, such as 200' }),
+    ...((goal === undefined || goal <= 0) && { goal: 'Enter an amount, such as 100 000' }),
+    ...((day === undefined || day < 1 || day > LAST_DAY) && { day: `Enter a day from 1 to ${LAST_DAY}` }),
+    ...(until === undefined
+      ? { until: 'Enter a date, such as 8.4.2038' }
+      : until <= today
+        ? { until: 'Enter a date in the future' }
+        : Number(until.slice(0, 4)) > latest && { until: `Enter a date before ${latest + 1}` }),
+    split: split.map(({ name, share, yearlyReturn }) => ({
+      ...(!name && { name: 'Enter a name' }),
+      ...((share === undefined || share < 1 || share > 100) && { share: '1 to 100' }),
+      ...(yearlyReturn === undefined && { yearlyReturn: 'Such as 8.5' }),
+    })),
+    ...(total !== 100 && { total: `The split is ${total}% in total. It has to be 100%.` }),
+  };
+  const { split: lines, ...others } = problems;
+  if (Object.keys(others).length > 0 || lines.some((line) => Object.keys(line).length > 0)) return { problems };
+  return { plan: { currency, monthly: monthly!, day: day!, goal: goal!, until: until!, split: split as AutoInvest['split'] }, problems };
+}
+
+/** How far the projection is from the goal. */
+export function statusText({ status, difference }: Projection, currency: string, format: (money: Money) => string): { text: string; color: ColorName } {
+  // Never "€0 short".
+  const missing = format(difference < 1000_00 ? inWhole(difference, currency) : inThousands(difference, currency));
+  if (status === 'on_track') return { text: 'On track', color: 'profit' };
+  return status === 'close' ? { text: `Close, ${missing} short`, color: 'ink' } : { text: `Behind by ${missing}`, color: 'loss' };
 }

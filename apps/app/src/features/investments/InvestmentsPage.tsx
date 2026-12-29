@@ -8,6 +8,7 @@ import { momentOf } from '../account/days';
 import { ConnectTrading212 } from '../apps/ConnectTrading212';
 import { nameOf } from '../items/items';
 import { Page } from '../navigation/Page';
+import { AutoInvestCards } from './AutoInvest';
 import { DistributionCard, ValueCard } from './PortfolioCards';
 
 /** The portfolio from Trading 212, in the currency of the account. */
@@ -41,6 +42,7 @@ export function InvestmentsPage() {
         {failed}
         <ValueCard portfolio={portfolio} about={`${updated}. ${used}.`} />
         <DistributionCard portfolio={portfolio} />
+        <AutoInvestCards portfolio={portfolio} />
       </Page>
     );
   }
@@ -66,6 +68,7 @@ export function InvestmentsPage() {
           <DistributionCard portfolio={portfolio} />
         </View>
       </View>
+      <AutoInvestCards portfolio={portfolio} />
     </Page>
   );
 }
