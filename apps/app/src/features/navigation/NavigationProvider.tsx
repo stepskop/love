@@ -34,6 +34,8 @@ interface Navigation {
   color: Whereabouts;
   /** How `TopNav` looks and since when, because each page has its own. And how wide the names in it are. */
   topNav: RefObject<{ slim: boolean; at: number; names: Map<string, number> }>;
+  /** Whether the page that opens next starts at its top, and how the current one gets there. */
+  top: RefObject<{ next: boolean; go?: (stays: boolean) => void }>;
   /** How the current page appears. Shared, because a page that gets its data is another one than the page that waited for it. */
   page: { y: SharedValue<number>; seen: SharedValue<number>; onWeb: RefObject<Appearing | undefined>; lastPath: RefObject<string | undefined> };
 }
@@ -67,16 +69,20 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const [y, seen, onWeb, lastPath] = [useSharedValue(0), useSharedValue(1), useRef<Appearing>(undefined), useRef<string>(undefined)];
   const page = useMemo(() => ({ y, seen, onWeb, lastPath }), []);
   const topNav = useRef({ slim: false, at: -Infinity, names: new Map<string, number>() });
+  const top = useRef<Navigation['top']['current']>({ next: false });
   const go = useRef<Jump>(undefined);
   const connect = useCallback((jump: Jump) => void (go.current = jump), []);
   const jump = useCallback<Jump>(
     (screen) => {
       setMenuOpen(false);
-      leave(() => go.current?.(screen));
+      leave(() => {
+        top.current.next = true;
+        go.current?.(screen);
+      });
     },
     [leave],
   );
-  const value = useMemo(() => ({ jump, connect, numbers, menuOpen, setMenuOpen, barHeight, setBarHeight, color, topNav, page }), [color, jump, connect, numbers, menuOpen, barHeight]);
+  const value = useMemo(() => ({ jump, connect, numbers, menuOpen, setMenuOpen, barHeight, setBarHeight, color, topNav, top, page }), [color, jump, connect, numbers, menuOpen, barHeight]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

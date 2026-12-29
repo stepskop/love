@@ -70,8 +70,28 @@ test('a place opens from the slim navigation, and the next page starts at its to
   await link(page, 'Expenses').click();
   await expect(row(page, 'Rent')).toBeVisible();
   await expect.poll(() => height(page)).toBe(FULL);
-  // The first page is where it was left, so its navigation is slim.
+  // Also a page that was scrolled when it was left.
   await link(page, 'Incomes').click();
+  await expect(row(page, 'Base pay')).toBeVisible();
+  await page.waitForTimeout(200);
+  expect(await height(page)).toBe(FULL);
+  await expect(page.getByRole('heading', { name: 'Incomes' })).toBeInViewport();
+
+  // And the page that is open.
+  await scroll(page, 300);
+  await expect.poll(() => height(page)).toBe(SLIM);
+  await link(page, 'Incomes').click();
+  await expect.poll(() => height(page)).toBe(FULL);
+
+  // With the back button a page is as it was left. From every place it leads to the Overview.
+  await link(page, 'Overview').click();
+  await expect(page.getByRole('heading', { name: /^Where .* goes$/ })).toBeVisible();
+  await scroll(page, 300);
+  await expect.poll(() => height(page)).toBe(SLIM);
+  await link(page, 'Expenses').click();
+  await expect.poll(() => height(page)).toBe(FULL);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: /^Where .* goes$/ })).toBeVisible();
   await expect.poll(() => height(page)).toBe(SLIM);
 });
 

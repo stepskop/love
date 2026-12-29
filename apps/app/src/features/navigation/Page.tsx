@@ -46,7 +46,7 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   const { top } = useSafeAreaInsets();
   const status = useStatus();
   const appearing = useAppearing(focused);
-  const { scroller, onScroll, slim, over } = useScrolled(focused);
+  const { scroller, onScroll, slim, over } = useScrolled(focused || behind);
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
@@ -83,8 +83,10 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
 }
 
 /** What the scrolled page means for the navigation over it. It stays slim until the page is nearly at its top, so it doesn't change back and forth. */
-function useScrolled(focused: boolean) {
-  const { scale } = useTheme();
+function useScrolled(shown: boolean) {
+  const { scale, wide } = useTheme();
+  const calm = useReducedMotion();
+  const { top } = useNavigationContext();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [now, setNow] = useState({ slim: false, over: false });
   const onScroll = () => {
@@ -95,10 +97,17 @@ function useScrolled(focused: boolean) {
       return last.slim === slim && last.over === over ? last : { slim, over };
     });
   };
-  // A page that comes back can be scrolled somewhere else than when it was left.
   useLayoutEffect(() => {
-    if (focused && Platform.OS === 'web') onScroll();
-  }, [focused]);
+    if (!shown) return;
+    // On a wide screen, a page that is opened from the navigation starts at its top. With the browser's back button it is as it was left.
+    if (wide && top.current.next) scroller.current?.scrollTo({ y: 0, animated: false });
+    top.current.next = false;
+    top.current.go = (stays) => {
+      if (stays) scroller.current?.scrollTo({ y: 0, animated: !calm });
+      else top.current.next = true;
+    };
+    if (Platform.OS === 'web') onScroll();
+  }, [shown]);
   return { ...now, scroller, onScroll };
 }
 

@@ -5,6 +5,7 @@ Desktop navigation, at the top of every page after sign-in. It sits on `page`, w
 - Only Overview, Expenses and Investments show a number: free money, planned expenses a month, and portfolio value.
 - Invoices says how many are overdue, in `loss`. When none are, it shows only the name.
 - It stays at the top while the page scrolls. Once the page is scrolled by 88px it is one slim bar, 60px high: the symbol, the names with their icons in 44px pills 4px apart, and the round buttons. “Love” and the numbers are hidden, and how many invoices are overdue stays. Within 8px of the top it is whole again.
+- A page opened from it always starts at its top. Pressing the current place goes back up.
 - While the page is under it, it is filled with `page` and has a 1px line in `button-quiet` at the bottom.
 - The current page is an `ink` rectangle with `on-ink` text. Never the accent. In Settings and Server, their round button is `ink` instead.
 - A page inside a section, such as Tax setups, keeps its section selected, with `aria-current="true"`.

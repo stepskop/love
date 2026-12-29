@@ -109,11 +109,11 @@ function useMoves(slim: boolean, passed: number): Moves {
 function Circle({ place, nav }: { place: Place; nav: Nav }) {
   const styles = useStyles();
   const path = usePathname();
-  const { jump, color } = useNavigationContext();
+  const { jump, color, top } = useNavigationContext();
   const here = isAt(path, place);
   return (
     <View style={here && styles.over}>
-      <Link href={place.href} onPress={pressed(place, path, jump)} asChild>
+      <Link href={place.href} onPress={pressed(place, path, jump, (stays) => top.current.go?.(stays))} asChild>
         <Press hover={here ? 'none' : 'edge'} role="link" aria-label={place.name} aria-current={here ? 'page' : undefined} style={styles.circle}>
           <SlidingColor place={place.href} here={here} whereabouts={color} inside={nav} style={styles.pill} />
           <Icon name={place.icon} color={here ? 'onInk' : 'ink'} />
@@ -126,13 +126,13 @@ function Circle({ place, nav }: { place: Place; nav: Nav }) {
 function Tile({ place, number, nav, slim, moves }: { place: Place; number?: Money; nav: Nav; slim: boolean; moves: Moves }) {
   const styles = useStyles();
   const path = usePathname();
-  const { jump, color, topNav } = useNavigationContext();
+  const { jump, color, top, topNav } = useNavigationContext();
   const { names } = topNav.current;
   const [name, setName] = useState(names.get(place.href));
   const here = isAt(path, place);
   return (
     <View style={[styles.place, slim && styles.placeSlim, slim && name !== undefined && { width: styles.aroundName.width + name }, here && styles.over, moves('width', 'height')]}>
-      <Link href={place.href} onPress={pressed(place, path, jump)} asChild>
+      <Link href={place.href} onPress={pressed(place, path, jump, (stays) => top.current.go?.(stays))} asChild>
         <Press
           hover={here ? 'none' : slim ? 'shade' : 'edge'}
           role="link"
