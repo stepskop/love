@@ -30,7 +30,7 @@ export function Press({ hover, style, children, disabled, onHoverIn, onHoverOut,
   const calm = useReducedMotion();
   const [inside, setInside] = useState(false);
   const hovered = inside && !disabled;
-  const smooth = Platform.OS === 'web' && ({ transitionProperty: 'box-shadow, background-color', transitionDuration: calm ? '0s' : `${FADE_MS}ms` } as ViewStyle);
+  const smooth = Platform.OS === 'web' && ({ transitionProperty: 'box-shadow, background-color, border-radius', transitionDuration: calm ? '0s' : `${FADE_MS}ms` } as ViewStyle);
   // Shadows, because they are under the text and keep the round corners.
   const shadow = {
     shade: `inset 0 0 0 999px ${shades(colors).quiet}`,

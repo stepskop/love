@@ -28,6 +28,18 @@ export const fade = (to: number) => withTiming(to, { duration: FADE_MS, easing: 
 export const movedByBrowser = (property: 'transform' | 'opacity' | 'transform, opacity') =>
   ({ transitionProperty: property, transitionDuration: `${MOVE_MS}ms`, transitionTimingFunction: `cubic-bezier(${CURVE.join(', ')})`, willChange: property }) as ViewStyle;
 
+/**
+ * Styles for sizes and places that the browser changes by itself. Each property gets its share of the time of a
+ * move, so 1 is all of it. A view that takes over from another one goes on after the `passed` ms of that one.
+ */
+export const changedByBrowser = (shares: Record<string, number>, passed = 0) =>
+  ({
+    transitionProperty: Object.keys(shares).join(', '),
+    transitionDuration: Object.values(shares).map((share) => `${MOVE_MS * share}ms`).join(', '),
+    transitionTimingFunction: `cubic-bezier(${CURVE.join(', ')})`,
+    transitionDelay: `${-Math.round(passed)}ms`,
+  }) as ViewStyle;
+
 /** A page that appears in a browser from `x` and `y`, which it left `passed` ms ago. The browser moves it by itself. */
 export function appearOnWeb(view: unknown, { x, y }: { x: number; y: number }, passed: number) {
   const easing = `cubic-bezier(${CURVE.join(', ')})`;
@@ -264,7 +276,7 @@ function Arriving({ place, whereabouts, measure, style }: Pick<SlidingProps, 'pl
       away.value = move(0);
     }
     whereabouts.now = () => {
-      const box = whereabouts.places.get(place);
+      const box = measure(); // The place itself can be moving too.
       if (!box) return;
       const part = away.value;
       const { left, top, right, bottom } = by.value;
