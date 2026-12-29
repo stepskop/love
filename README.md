@@ -18,6 +18,7 @@ Then open http://localhost:8080 and create an account. It is only in the databas
 | `pnpm dev` | Starts the app, the server and Postgres |
 | `pnpm reset-password me@example.com` | Sets a new password while `pnpm dev` runs |
 | `pnpm run build` | Writes `dist`, with the server in one file and the web app |
+| `pnpm desktop` | Builds the desktop app, see below |
 | `pnpm test` | Builds, then runs every check and test |
 | `pnpm generate` | Updates the types after `api/openapi.yaml` changes, and the theme after `design/system` changes |
 
@@ -87,3 +88,16 @@ This needs a Mac with Xcode, and a free Apple account signed in to Xcode. The ap
 2. In `apps/app`, run `pnpm exec expo run:ios --device --configuration Release`. It asks for a bundle identifier the first time, any name that nobody else uses.
 
 Without `--device` it opens in the simulator on the Mac.
+
+## The Mac app
+
+It keeps its data on the Mac and works without a server. This needs Xcode's command line tools (`xcode-select --install`) and [Rust](https://rustup.rs) 1.94 or newer. The first build takes several minutes and about 2 GB of disk space.
+
+1. Run `pnpm desktop`.
+2. Drag `Love.app` from `apps/desktop/src-tauri/target/release/bundle/macos` to Applications.
+
+To update, get the new code and do the same again. Your data stays. If you use a server, macOS then asks once whether Love may use your keychain, because it can't tell that the new build is the same app.
+
+This `Love.app` is only for the Mac that built it. `pnpm desktop --bundles dmg` makes a `.dmg`, but other Macs refuse to open it without a paid Apple developer account.
+
+After changing the code in `apps/desktop/src-tauri`, run `cargo test` there. `pnpm test` doesn't include it.

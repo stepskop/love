@@ -18,7 +18,7 @@ One user per account. The phone and desktop apps work fully offline, and can opt
 ## Stack
 
 - **App:** TypeScript, React Native, Expo. One codebase for iOS, Android and web. SQLite on the phone and desktop, nothing in the browser.
-- **Desktop:** the web build in Tauri.
+- **Desktop:** the web build in Tauri, in `apps/desktop`.
 - **Server:** TypeScript, Node, Fastify and Postgres. It shares `packages/core` with the app, and also serves the web build.
 - **Between them:** `api/openapi.yaml`, which generates the types for both.
 

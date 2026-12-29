@@ -119,7 +119,14 @@ await store.save([
 
 ### Desktop
 
-Not built yet. It uses the web build in Tauri but works offline, so `connect.web.ts` must give it a `SyncedStore`, not the `RemoteStore`. `LocalStore` needs only the three functions in `data/sql.ts`, so Tauri has to offer SQLite through them. They must all use one connection, because a transaction goes over several calls. Check this for Tauri's own SQL plugin first, which uses several.
+- `apps/desktop` is the web build in a Tauri window. `pnpm desktop` builds it into `Love.app`. Windows should work too, but nobody tried it.
+- `src/bridge.ts` runs before the page and sets `window.loveDesktop` (`Desktop` in `data/desktop.ts`). With it, `connect.web.ts` keeps the data on the computer, like a phone. The browser tests set a made-up one.
+- `src-tauri/src` has what the page can't do: SQLite, the keychain, saving and choosing files, and sending requests.
+- **SQLite has one connection for everything,** because a transaction goes over several calls. Tauri's own SQL plugin uses several, so it can't be used. When a page loads, what the last page left open is rolled back.
+- **Requests are sent by the app and not by the page.** The server refuses other websites, and so does Trading 212.
+- The window shows only the app. Links open in the browser.
+- The data is in `~/Library/Application Support/xyz.stepskop.love/love.db`, and the session and keys are in the keychain. Changing the `identifier` in `tauri.conf.json` would lose both.
+- The app is signed only for the computer that built it ("ad hoc"). So after a new build, macOS asks for the password of the keychain once. A `.dmg` for others needs a paid Apple developer account.
 
 ## Sync
 
@@ -202,7 +209,7 @@ seq         given by the server, always increasing for the account
 - `Connections` runs one thing at a time for a person, counts every request before it is sent, and saves nothing when a refresh fails. Only the counts by month (in UTC) stay after disconnecting.
 - **With a server,** it keeps the keys and asks the services. Devices keep its last answer, so the portfolio is there offline too.
 - **Without a server,** a phone asks the services itself. The keys are in secure storage and the portfolio is in its own database. They are never synced and not in a backup. If the phone connects to a server later, they stay on the phone, and the server needs its own connection.
-- **Browsers can't ask Trading 212,** because it refuses requests from other websites. The desktop app has to send them from Tauri (`sendOut`). Until then, a computer without a server says that it needs one.
+- **Browsers can't ask Trading 212,** because it refuses requests from other websites. The desktop app sends them itself (`sendOut`), so it needs no server for this.
 - A problem with a service is answered with 422, never 401, which would sign the person out of Love.
 
 ## Outside services

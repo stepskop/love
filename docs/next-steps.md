@@ -31,7 +31,7 @@ It is done when all of these work and are covered by tests where possible:
 3. Incomes, Expenses, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices.
 4. Real accounts, first start, sign-in, first sync, backup and restore. **Built.** Try it on a real phone. "Hosted for you" is hidden until there is such a server (`EXPO_PUBLIC_HOSTED_URL`). The finished phone app will also need permission for `http://` in the home network, which Expo Go already has.
 5. Trading 212 and Investments. Fakturoid and Invoices. **Built:** connected apps, the portfolio from Trading 212, and AutoInvest with its projection and overrides, and what the Overview shows of them. Fakturoid and Invoices come later, as the owner decided in December 2026. They are written, in a draft pull request, but not in the navigation.
-6. Desktop app, then widgets.
+6. Desktop app, then widgets. **The Mac app is built,** for the Mac that builds it. A `.dmg` for others comes when it is shared.
 
 ## Not designed yet
 
