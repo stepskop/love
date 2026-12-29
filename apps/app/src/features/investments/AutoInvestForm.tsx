@@ -1,15 +1,19 @@
-import type { Portfolio } from '@love/connections';
+import type { InstrumentReturn, Portfolio } from '@love/connections';
 import { averageReturn, formatMoney, planYear, type AutoInvest, type Month } from '@love/core';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import { useApps } from '../../data/AppsProvider';
 import { today } from '../../data/today';
 import { Button, DateField, Field, Icon, makeStyles, Press, radius, size, space, Text } from '../../ui';
 import { FormWindow } from '../items/FormWindow';
 import { MonthSelect } from '../items/MonthSelect';
 import { useDraft } from '../items/useDraft';
 import { useSaving } from '../items/useSaving';
+import { AddInstrument } from './AddInstrument';
 import { AverageReturn } from './AutoInvest';
 import { addLine, toAutoInvest, toAutoInvestDraft, totalOf, usualUntil, type AutoInvestDraft } from './investments';
+import { captionOf, filledIn, missingFrom, returnOf, returnText } from './returns';
 
 interface AutoInvestFormProps {
   plan?: AutoInvest;
@@ -24,8 +28,20 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
   const styles = useStyles();
   const { currency } = portfolio;
   const { draft, unsaved, change } = useDraft(toAutoInvestDraft(plan, portfolio, first, today()));
-  const { split } = draft;
-  const { plan: typed, problems } = toAutoInvest(draft, currency, today());
+  const { now, updateReturns } = useApps();
+  const [asking, setAsking] = useState<string[]>([]);
+  const [adding, setAdding] = useState(false);
+  const get = async (symbols: string[]) => {
+    const missing = missingFrom(now?.returns, symbols, currency);
+    if (missing.length === 0) return;
+    setAsking((before) => [...before, ...missing]);
+    // When it fails, the instrument says so.
+    await updateReturns({ currency, symbols: missing }).catch(() => {});
+    setAsking((before) => before.filter((symbol) => !missing.includes(symbol)));
+  };
+  useEffect(() => void get(draft.split.flatMap(({ symbol }) => symbol ?? [])), []);
+  const split = filledIn(draft.split, now?.returns, currency);
+  const { plan: typed, problems } = toAutoInvest({ ...draft, split }, currency, today());
   const next = typed && { ...typed, ...(plan?.overrides && { overrides: plan.overrides }) };
   const form = useSaving({ unsaved, save: next && (() => onSave(next)), onClose });
   const shown = form.tried ? problems : { split: [] };
@@ -60,19 +76,24 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
           <Text color="inkMuted" style={styles.number}>Return, %</Text>
           <View style={styles.remove} />
         </View>
-        {split.map(({ name, share, yearlyReturn }, i) => {
+        {split.map((line, i) => {
+          const { name, share, yearlyReturn, symbol } = line;
           const wrong = shown.split[i] ?? {};
           const which = name.trim() || `instrument ${i + 1}`;
           return (
             <View key={i} style={styles.line}>
               <View style={styles.name}>
-                <Field hideLabel label={`Instrument ${i + 1}`} value={name} onChangeText={(name) => changeLine(i, { name })} error={wrong.name} />
+                {symbol === undefined ? (
+                  <Field hideLabel label={`Instrument ${i + 1}`} value={name} onChangeText={(name) => changeLine(i, { name })} error={wrong.name} />
+                ) : (
+                  <Known line={line} returned={returnOf(now?.returns, symbol, currency)} asking={asking.includes(symbol)} onUse={(yearlyReturn) => changeLine(i, { yearlyReturn, typed: false })} />
+                )}
               </View>
               <View style={styles.number}>
                 <Field hideLabel label={`Split of ${which}, %`} kind="amount" align="right" value={share} onChangeText={(share) => changeLine(i, { share })} error={wrong.share} />
               </View>
               <View style={styles.number}>
-                <Field hideLabel label={`5-year return of ${which}, %`} kind="signed" align="right" value={yearlyReturn} onChangeText={(yearlyReturn) => changeLine(i, { yearlyReturn })} error={wrong.yearlyReturn} />
+                <Field hideLabel label={`5-year return of ${which}, %`} kind="signed" align="right" value={yearlyReturn} onChangeText={(yearlyReturn) => changeLine(i, { yearlyReturn, ...(symbol !== undefined && { typed: true }) })} error={wrong.yearlyReturn} />
               </View>
               <View style={styles.remove}>{split.length > 1 && (
                 <Press hover="shade" role="button" aria-label={`Remove ${which}`} onPress={() => change({ split: split.filter((_, at) => at !== i) })} style={styles.cross}>
@@ -82,18 +103,55 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
             </View>
           );
         })}
+        {adding && (
+          <AddInstrument
+            holdings={portfolio.holdings}
+            taken={split.map(({ symbol }) => symbol)}
+            onPick={(picked) => {
+              change({ split: addLine(split, picked) });
+              setAdding(false);
+              void get([picked.symbol]);
+            }}
+            onType={() => {
+              change({ split: addLine(split) });
+              setAdding(false);
+            }}
+            onClose={() => setAdding(false)}
+          />
+        )}
         <View style={styles.under}>
-          <Button label="Add instrument" look="text" onPress={() => change({ split: addLine(split) })} />
+          {adding ? <View /> : <Button label="Add instrument" look="text" onPress={() => setAdding(true)} />}
           <Text type="bodyStrong" color={total === 100 ? 'inkMuted' : form.tried ? 'loss' : 'inkSoft'} role={form.tried && total !== 100 ? 'alert' : undefined}>
             {total === 100 ? '100% in total' : `${total}% in total, should be 100%`}
           </Text>
         </View>
         <Text type="small" color="inkMuted">
-          The return is the average for one year over the last 5 years, in {currency}. Many funds show it in their fact sheet.
+          Returns are the average for one year over the last 5 years, in {currency} and with dividends. They come from Yahoo Finance prices, and you can type your own.
         </Text>
       </View>
       <AverageReturn rate={lines && averageReturn(lines)} />
     </FormWindow>
+  );
+}
+
+interface KnownProps {
+  line: AutoInvestDraft['split'][number];
+  returned?: InstrumentReturn;
+  asking: boolean;
+  /** Goes back to the calculated return. */
+  onUse(yearlyReturn: string): void;
+}
+
+/** An instrument that Yahoo Finance knows. Its name isn't typed. */
+function Known({ line, returned, asking, onUse }: KnownProps) {
+  const { text, missing } = captionOf(line, returned, asking);
+  const calculated = returned?.yearlyReturn;
+  return (
+    <View>
+      <Text type="bodyStrong">{line.name}</Text>
+      <Text type="small" color={missing ? 'loss' : 'inkMuted'}>{text}</Text>
+      {line.typed && calculated !== undefined && <Button label={`Use ${returnText(calculated)}%`} fullLabel={`Use ${returnText(calculated)}% for ${line.name}`} look="text" onPress={() => onUse(returnText(calculated))} />}
+    </View>
   );
 }
 

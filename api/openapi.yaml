@@ -318,6 +318,32 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Connections' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/returns:
+    post:
+      operationId: updateReturns
+      summary: Gets the 5-year returns that are missing or old from Yahoo Finance
+      description: One that can't be fetched stays as it was, and is still `old` in the answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Instruments' }
+      responses:
+        '200': { $ref: '#/components/responses/Connections' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/instruments:
+    get:
+      operationId: findInstruments
+      summary: Searches Yahoo Finance by name, ticker or ISIN. Only when the person asks for it
+      parameters:
+        - { name: search, in: query, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: The best matches first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FoundInstruments' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     device: { type: http, scheme: bearer, description: For the apps. The token is in the answer to signing in }
@@ -518,10 +544,48 @@ components:
         keys: { type: object, additionalProperties: { type: string }, description: 'For Trading 212: `key` and `secret`' }
     ConnectionList:
       type: object
-      required: [canConnect, connections]
+      required: [canConnect, connections, returns]
       properties:
         canConnect: { type: boolean, description: Whether the server has a place for keys }
         connections: { type: array, items: { $ref: '#/components/schemas/Connection' } }
+        returns: { $ref: '#/components/schemas/ReturnList' }
+    Instruments:
+      type: object
+      required: [currency, symbols]
+      properties:
+        currency: { type: string, description: What the returns should be in }
+        symbols: { type: array, maxItems: 50, items: { type: string }, description: 'Of Yahoo Finance, such as SXR8.DE' }
+    FoundInstruments:
+      type: object
+      required: [found]
+      properties:
+        found:
+          type: array
+          items:
+            type: object
+            required: [symbol, name, exchange]
+            properties:
+              symbol: { type: string }
+              name: { type: string }
+              exchange: { type: string }
+    ReturnList:
+      type: object
+      required: [returns, requests]
+      properties:
+        returns:
+          type: array
+          items:
+            type: object
+            description: Without `yearlyReturn` there are no prices, or not for 5 years
+            required: [symbol, currency, old]
+            properties:
+              symbol: { type: string }
+              currency: { type: string }
+              yearlyReturn: { type: number, description: '0.125 is 12.5% a year, with dividends' }
+              through: { type: string, description: 'The last month that counts, such as 2026-11' }
+              since: { type: string, description: 'The month of the first price, when that is less than 5 years ago' }
+              old: { type: boolean, description: There should be a newer one }
+        requests: { type: integer, description: 'All to Yahoo Finance in this month, also the failed ones' }
     Connection:
       type: object
       required: [service, refreshedAt, refreshAgainAt, requests, lastRequests, data]

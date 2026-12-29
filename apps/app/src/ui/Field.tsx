@@ -15,6 +15,8 @@ export interface FieldProps extends LabelledProps {
   align?: 'left' | 'right';
   placeholder?: string;
   disabled?: boolean;
+  /** On something that has the color of the page, where the usual one can't be seen. */
+  onPage?: boolean;
   autoFocus?: boolean;
   /** What a password manager can fill in or save. */
   autoComplete?: 'email' | 'current-password' | 'new-password' | 'off';
@@ -38,7 +40,7 @@ const KIND: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 export function Field(props: FieldProps) {
-  const { label, hint, error, hideLabel, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, autoFocus, autoComplete, onSubmit, onLeave } = props;
+  const { label, hint, error, hideLabel, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, onPage = false, autoFocus, autoComplete, onSubmit, onLeave } = props;
   const id = useId();
   const theme = useTheme();
   const styles = useStyles();
@@ -68,6 +70,7 @@ export function Field(props: FieldProps) {
           textStyle(kind === 'formula' ? 'formula' : 'bodyStrong', theme),
           // Android and iOS place a single line badly when it has a line height.
           { lineHeight: undefined, textAlign: align },
+          onPage && styles.onPage,
           wrong && styles.wrong,
           focused && styles.focused,
           disabled && styles.disabled,
@@ -105,6 +108,7 @@ const useStyles = makeStyles(({ colors }) => ({
     outlineWidth: 0,
     outlineStyle: 'solid',
   },
+  onPage: { backgroundColor: colors.card, borderColor: colors.card },
   wrong: { borderWidth: 1, paddingHorizontal: space[14] - 1, borderColor: colors.loss },
   focused: { borderWidth: EDGE, paddingHorizontal: space[14] - EDGE, borderColor: colors.accent },
   disabled: { opacity: 0.6 },

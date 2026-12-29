@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { connectedTo, useApps, useKeptFresh } from '../../data/AppsProvider';
+import { useData } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { momentOf } from '../account/days';
@@ -10,7 +11,9 @@ import { ConnectTrading212 } from '../apps/ConnectTrading212';
 import { nameOf } from '../items/items';
 import { Page } from '../navigation/Page';
 import { AutoInvestCards } from './AutoInvest';
+import { readAutoInvest } from './investments';
 import { DistributionCard, ValueCard } from './PortfolioCards';
+import { calculatedIn } from './returns';
 
 /** The portfolio from Trading 212, in the currency of the account. */
 export function InvestmentsPage() {
@@ -18,7 +21,11 @@ export function InvestmentsPage() {
   const { wide } = useTheme();
   const { now, error, refreshing, problem, refresh } = useApps();
   const connected = connectedTo('trading212', now);
-  useKeptFresh('trading212', useIsFocused());
+  const { data, error: unread } = useData(readAutoInvest);
+  const plan = data?.plan?.currency === connected?.data.currency ? data?.plan : undefined;
+  const instruments = plan && { currency: plan.currency, symbols: calculatedIn(plan) };
+  // It has to know the plan first, to get its returns too.
+  useKeptFresh('trading212', useIsFocused() && (data !== undefined || unread !== undefined), instruments);
   if (!now) {
     return (
       <Page title="Investments">
@@ -32,7 +39,7 @@ export function InvestmentsPage() {
   const busy = refreshing === 'trading212';
   const updated = `Trading 212, ${portfolio.currency} account, updated ${momentOf(refreshedAt, Date.now())}`;
   const used = `${requests} ${requests === 1 ? 'request' : 'requests'} in ${nameOf(today().slice(0, 7))}, ${lastRequests} in the last refresh`;
-  const button = <Button label={busy ? 'Refreshing…' : 'Refresh'} disabled={busy} onPress={() => void refresh('trading212')} />;
+  const button = <Button label={busy ? 'Refreshing…' : 'Refresh'} disabled={busy} onPress={() => void refresh('trading212', instruments)} />;
   const failed = problem?.service === 'trading212' && (
     <Text role="alert" color="loss">
       {problem.message}

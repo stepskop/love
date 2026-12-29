@@ -30,7 +30,7 @@ const connect = () => ask('PUT', '/trading212', { keys: TRADING_212_KEYS });
 const later = () => server.query('UPDATE connections SET refreshed_at = refreshed_at - 60000');
 
 test('connects, refreshes and disconnects', async () => {
-  expect(await ask('GET')).toEqual({ status: 200, canConnect: true, connections: [] });
+  expect(await ask('GET')).toEqual({ status: 200, canConnect: true, connections: [], returns: { returns: [], requests: 0 } });
   const connected = await connect();
   expect(connected).toMatchObject({ status: 200, connections: [{ service: 'trading212', requests: 4, lastRequests: 4, data: { currency: 'EUR', value: 10_000_00, cash: 250_00, dividends: 12_40, gain: 1_000_00 } }] });
   expect(connected.connections[0].data.holdings).toHaveLength(5);
@@ -119,6 +119,29 @@ test('a backup has what was typed in, and nothing of a connected app', async () 
   } finally {
     await other.remove();
   }
+});
+
+test('returns come from Yahoo Finance once a month, for each person', async () => {
+  const headers = server.signedIn;
+  const update = (symbols: unknown, as: Record<string, string> = headers) => server.post('/returns', { currency: 'EUR', symbols }, as).then(async (response) => ({ status: response.status, ...(await response.json()) }));
+  const search = (text: string, as: Record<string, string> = headers) => fetch(`${server.url}/api/v1/instruments?${new URLSearchParams({ search: text })}`, { headers: as }).then(async (response) => ({ status: response.status, ...(await response.json()) }));
+  expect(await search('world')).toEqual({ status: 200, found: [{ symbol: 'WRLD.DE', name: 'World Shares UCITS ETF EUR (Acc)', exchange: 'XETRA' }] });
+  expect(await update(['WRLD.DE', 'YONG.MI'])).toMatchObject({ status: 200, returns: { requests: 3, returns: [{ symbol: 'YONG.MI', since: expect.any(String) }, { symbol: 'WRLD.DE', yearlyReturn: 0.1, old: false }] } });
+  expect(await update(['WRLD.DE'])).toMatchObject({ returns: { requests: 3 } });
+
+  // One that fails is still old, and the others stay.
+  server.trading212.yahooWorks = false;
+  expect(await update(['EURP.DE'])).toMatchObject({ status: 200, returns: { requests: 4, returns: [{}, {}] } });
+  expect(await search('world')).toMatchObject({ status: 422, message: expect.stringContaining('Yahoo Finance didn’t answer') });
+  expect((await update('WRLD.DE')).status).toBe(422);
+  expect([(await update(['WRLD.DE'], {})).status, (await search('world', {})).status]).toEqual([401, 401]);
+  expect(server.trading212.askedYahoo).toEqual(['search', 'WRLD.DE', 'YONG.MI', 'EURP.DE', 'search']);
+
+  await server.stop();
+  await server.start({ SIGN_UP: 'open' });
+  const { token } = await (await server.post('/account', { ...ACCOUNT, email: 'other@example.com', device: true })).json();
+  expect(await ask('GET', '', undefined, { Authorization: `Bearer ${token}` })).toMatchObject({ returns: { returns: [], requests: 0 } });
+  expect((await ask('GET')).returns.returns).toHaveLength(2);
 });
 
 test('the keys are encrypted, with a key that only the server can read', async () => {

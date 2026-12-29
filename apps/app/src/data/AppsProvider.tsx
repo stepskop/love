@@ -1,8 +1,14 @@
-import type { Connected, Keys, ServiceId } from '@love/connections';
+import type { Connected, FoundInstrument, Keys, ServiceId } from '@love/connections';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import type { AppsNow, ConnectedApps } from './apps';
+
+/** The instruments whose returns are calculated, for a refresh to get too. */
+export interface Instruments {
+  currency: string;
+  symbols: string[];
+}
 
 export interface Apps {
   /** Missing until it is known what is connected. */
@@ -15,14 +21,18 @@ export interface Apps {
   /** Why the last refresh didn't work. */
   problem?: { service: ServiceId; message: string };
   /** Never fails, `problem` says what went wrong. */
-  refresh(service: ServiceId): Promise<void>;
+  refresh(service: ServiceId, instruments?: Instruments): Promise<void>;
   /** For a refresh that nobody pressed. Asks the service only when no other device has refreshed since `seen`. */
-  refreshOld(service: ServiceId, seen: number): Promise<void>;
+  refreshOld(service: ServiceId, seen: number, instruments?: Instruments): Promise<void>;
   /** When this app last tried, also when it failed. */
   triedAt(service: ServiceId): number;
   /** Fails with a message for the person. */
   connect(service: ServiceId, keys: Keys): Promise<void>;
   disconnect(service: ServiceId): Promise<void>;
+  /** Gets the 5-year returns that are missing or old. Fails without a connection. */
+  updateReturns(instruments: Instruments): Promise<void>;
+  /** Asks Yahoo Finance. Fails with a message for the person. */
+  search(text: string): Promise<FoundInstrument[]>;
 }
 
 /** For a screen that keeps its data fresh by itself. */
@@ -50,7 +60,7 @@ export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
   const tried = useRef<Partial<Record<ServiceId, number>>>({});
   const busy = useRef(false);
 
-  const show = async (ask: Promise<AppsNow>) => {
+  const show = async (ask: Promise<AppsNow>): Promise<AppsNow> => {
     const turn = ++asked.current;
     const answer = await ask;
     if (current.current === apps && asked.current === turn) {
@@ -59,21 +69,37 @@ export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
     }
     return answer;
   };
-  const refresh = async (service: ServiceId, seen?: number) => {
+  /** For what changes something. If anything else was asked meanwhile, neither answer may have everything, so it looks again. */
+  const showChange = async (ask: Promise<AppsNow>) => {
+    const turn = asked.current + 1;
+    await show(ask);
+    if (current.current === apps && asked.current !== turn) await show(apps.list());
+  };
+  const updateReturns = async ({ currency, symbols }: Instruments) => {
+    if (symbols.length > 0) await showChange(apps.updateReturns(currency, symbols));
+  };
+  const refresh = async (service: ServiceId, instruments?: Instruments, seen?: number) => {
     tried.current[service] = Date.now();
     busy.current = true;
     setRefreshing(service);
     setProblem(undefined);
+    let fresh = false;
     try {
       if (seen !== undefined) {
         const found = connectedTo(service, await show(apps.list()));
-        if (!found || found.refreshedAt > seen) return;
+        fresh = !found || found.refreshedAt > seen;
       }
-      await show(apps.refresh(service));
+      if (!fresh) await showChange(apps.refresh(service));
     } catch (reason) {
       setProblem({ service, message: messageOf(reason) });
       // The failed requests count too.
       await show(apps.list()).catch(() => {});
+    }
+    try {
+      // Also when the service didn't answer. The page says when a return is old.
+      if (instruments) await updateReturns(instruments);
+    } catch {
+      // Nothing changed.
     } finally {
       busy.current = false;
       setRefreshing(undefined);
@@ -107,9 +133,9 @@ export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
       keptOn: apps.keptOn,
       refreshing,
       problem,
-      refresh: (service) => refresh(service),
-      refreshOld: async (service, seen) => {
-        if (opened) await refresh(service, seen);
+      refresh: (service, instruments) => refresh(service, instruments),
+      refreshOld: async (service, seen, instruments) => {
+        if (opened) await refresh(service, instruments, seen);
       },
       triedAt: (service) => tried.current[service] ?? 0,
       connect: async (service, keys) => {
@@ -120,6 +146,8 @@ export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
         await show(apps.disconnect(service));
         setProblem(undefined);
       },
+      updateReturns,
+      search: (text) => apps.search(text),
     }),
     [apps, opened, now, error, refreshing, problem],
   );
@@ -133,8 +161,10 @@ export function useApps(): Apps {
 }
 
 /** While `shown`, refreshes right away when the data is older than 5 minutes, and then every 5 minutes. Not while the app is in the background. */
-export function useKeptFresh(service: ServiceId, shown: boolean): void {
+export function useKeptFresh(service: ServiceId, shown: boolean, instruments?: Instruments): void {
   const { now, refreshing, refreshOld, triedAt } = useApps();
+  const latest = useRef(instruments);
+  latest.current = instruments;
   const [active, setActive] = useState(AppState.currentState !== 'background');
   useEffect(() => {
     const stop = AppState.addEventListener('change', (state) => setActive(state !== 'background'));
@@ -145,7 +175,7 @@ export function useKeptFresh(service: ServiceId, shown: boolean): void {
     if (!shown || !active || refreshedAt === undefined || refreshing) return;
     // The time of the refresh comes from the server, whose clock can be ahead.
     const age = Math.max(0, Date.now() - Math.max(refreshedAt, triedAt(service)));
-    const timer = setTimeout(() => void refreshOld(service, refreshedAt), Math.max(0, FRESH_FOR_MS - age));
+    const timer = setTimeout(() => void refreshOld(service, refreshedAt, latest.current), Math.max(0, FRESH_FOR_MS - age));
     return () => clearTimeout(timer);
   }, [service, shown, active, refreshedAt, refreshing, refreshOld, triedAt]);
 }
