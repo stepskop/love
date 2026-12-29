@@ -75,3 +75,12 @@ Without Docker, run `node dist/server.cjs` after `pnpm run build`, with these en
 3. Scan the code in the terminal. To sync it with the computer, choose "On this device and a server" and enter `http://192.168.1.20:8080`. To see the web app instead, open `http://192.168.1.20:8080` in the phone's browser, and reload it after changes.
 
 Everyone in that network can reach the server while this runs, so create your account first.
+
+### On an iPhone without Expo Go
+
+This needs a Mac with Xcode, and a free Apple account signed in to Xcode. The app stops opening after 7 days, and then has to be installed again. Your data on the phone stays if you install over it.
+
+1. Connect the iPhone with a cable.
+2. In `apps/app`, run `pnpm exec expo run:ios --device --configuration Release`. It asks for a bundle identifier the first time, any name that nobody else uses.
+
+Without `--device` it opens in the simulator on the Mac.
