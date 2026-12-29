@@ -86,6 +86,8 @@ test('a price can change from a month on, and yearly expenses are in their month
   await expect(row(page, 'Insurance')).toContainText('Every March');
   await expect(page.getByText(`${kc('500')} a month`)).toBeVisible();
 
+  // The browser changes the address a moment after the form closed, and the form would open again from it.
+  await expect(page).toHaveURL(/\/expenses$/);
   await page.reload();
   await row(page, 'Insurance').click();
   await expect(page.getByLabel('Group')).toHaveValue('Extras');
