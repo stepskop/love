@@ -24,11 +24,13 @@ export const isAt = (path: string, { href }: Place) => (href === '/' ? path === 
 /** Opens another screen as it was left, with what was typed there. The address alone would start it again. */
 export type Jump = (screen: string) => void;
 
-export function pressed(place: Place, path: string, jump: Jump): LinkProps['onPress'] {
+/** `toTop` is for a navigation that always shows a page from its top. */
+export function pressed(place: Place, path: string, jump: Jump, toTop?: (stays: boolean) => void): LinkProps['onPress'] {
   const { href } = place;
   return (event) => {
     if ('metaKey' in event && (event.metaKey || event.ctrlKey || event.shiftKey)) return; // A new tab or window.
     event.preventDefault(); // The link itself would load the whole page again.
+    if (isAt(path, place)) toTop?.(path === href);
     if (path === href) return;
     if (isAt(path, place)) router.dismissTo(href); // From a form back to its list.
     else jump(href === '/' ? 'index' : href.slice(1));

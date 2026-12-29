@@ -1,11 +1,15 @@
-Desktop navigation, at the top of every page after sign-in. It sits on `page`, without a bar behind it.
+Desktop navigation, at the top of every page after sign-in. It sits on `page`, without a bar behind it until the page scrolls.
 
 - First row: the symbol and “Love” on the left, Settings on the right. In a browser, the admin of the server has the round Server button before it, 8px apart.
 - Second row: six equal rectangles with an icon and a name. They wrap to more rows when the window is narrow.
 - Only Overview, Expenses and Investments show a number: free money, planned expenses a month, and portfolio value.
 - Invoices says how many are overdue, in `loss`. When none are, it shows only the name.
+- It stays at the top while the page scrolls. Once the page is scrolled by 88px it is one slim bar, 60px high: the symbol, the names with their icons in 44px pills 4px apart, and the round buttons. “Love” and the numbers are hidden, and how many invoices are overdue stays. Within 8px of the top it is whole again.
+- A page opened from it always starts at its top. Pressing the current place goes back up.
+- While the page is under it, it is filled with `page` and has a 1px line in `button-quiet` at the bottom.
 - The current page is an `ink` rectangle with `on-ink` text. Never the accent. In Settings and Server, their round button is `ink` instead.
 - A page inside a section, such as Tax setups, keeps its section selected, with `aria-current="true"`.
 - On the phone, use TabBar.
 - Class: `f-topnav`, with `aria-current="page"`.
-- Motion: the `ink` rectangle slides to the page people open. See Motion.
+- Motion: the `ink` rectangle slides to the page people open, and the bar shrinks and grows by itself in 280 ms. See Motion.
+- Class for the slim bar: `slim` beside `f-topnav`.

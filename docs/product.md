@@ -16,7 +16,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Navigation
 
-- Desktop: a tile for each of Overview, Incomes, Taxes, Expenses and Investments, on top of every page. It scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
+- Desktop: a tile for each of Overview, Incomes, Taxes, Expenses and Investments, on top of every page. It stays there while the page scrolls, and shrinks by itself into one slim bar without the numbers, so the page keeps its room. Near the top of the page it grows back. A page opened from it always starts at its top, and pressing the current place goes back up. The owner chose this in December 2026. On a tablet it scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
 - Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, and what the portfolio is worth. A tile has no number until there is something to count.
 - Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Taxes and Settings, and Server for the admin in a browser. In one of those, the tab has its name.
 

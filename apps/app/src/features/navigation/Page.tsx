@@ -1,5 +1,5 @@
 import { useIsFocused, useNavigation, usePathname, useSegments } from 'expo-router';
-import { useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
 import { appearOnWeb, byGesture, fade, makeStyles, move, MOVE_MS, size, space, Text, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
-import { TopNav } from './TopNav';
+import { SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
 
 interface PageProps {
   /** The Overview has none on a wide screen: its main number is the title. */
@@ -46,11 +46,19 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   const { top } = useSafeAreaInsets();
   const status = useStatus();
   const appearing = useAppearing(focused);
+  const { scroller, onScroll, slim, over } = useScrolled(focused || behind);
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView style={[styles.fill, ROOM_FOR_BAR]} contentContainerStyle={[styles.page, !wide && { paddingTop: top + space[16] }]} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scroller}
+        style={[styles.fill, ROOM_FOR_BAR, wide && styles.underNav]}
+        contentContainerStyle={!wide && { paddingTop: top }}
+        keyboardShouldPersistTaps="handled"
+        onScroll={wide && Platform.OS === 'web' ? onScroll : undefined}
+        scrollEventThrottle={16}
+      >
         {/* The screens under this one are still there, and would have it too. */}
-        {wide && (focused || behind) && <TopNav />}
+        {wide && (focused || behind) && <TopNav slim={slim} over={over} />}
         <Animated.View {...appearing}>
           {above}
           {title !== undefined && (
@@ -72,6 +80,35 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
       </ScrollView>
     </KeyboardAvoidingView>
   );
+}
+
+/** What the scrolled page means for the navigation over it. It stays slim until the page is nearly at its top, so it doesn't change back and forth. */
+function useScrolled(shown: boolean) {
+  const { scale, wide } = useTheme();
+  const calm = useReducedMotion();
+  const { top } = useNavigationContext();
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [now, setNow] = useState({ slim: false, over: false });
+  const onScroll = () => {
+    const { scrollTop } = scroller.current!.getScrollableNode() as unknown as HTMLElement;
+    const over = scrollTop > space[8] * scale;
+    setNow((last) => {
+      const slim = scrollTop >= SHRINKS_AT * scale || (last.slim && over);
+      return last.slim === slim && last.over === over ? last : { slim, over };
+    });
+  };
+  useLayoutEffect(() => {
+    if (!shown) return;
+    // On a wide screen, a page that is opened from the navigation starts at its top. With the browser's back button it is as it was left.
+    if (wide && top.current.next) scroller.current?.scrollTo({ y: 0, animated: false });
+    top.current.next = false;
+    top.current.go = (stays) => {
+      if (stays) scroller.current?.scrollTo({ y: 0, animated: !calm });
+      else top.current.next = true;
+    };
+    if (Platform.OS === 'web') onScroll();
+  }, [shown]);
+  return { ...now, scroller, onScroll };
 }
 
 /** Whether only a form is over this page, so it can still be seen. */
@@ -113,7 +150,7 @@ function useAppearing(focused: boolean) {
     }
   }, [focused, path]);
   const now = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ translateY: y.value }] }));
-  return { ref: view, style: [styles.content, now] };
+  return { ref: view, style: [styles.page, now] };
 }
 
 /** `width` is how far it slides, or 0. */
@@ -127,16 +164,17 @@ function comesFrom(before: string, path: string, width: number) {
 
 const useStyles = makeStyles(({ colors, wide, scale }) => ({
   fill: { flex: 1, backgroundColor: colors.page },
+  // The browser doesn't scroll a field or a button under the navigation. React Native doesn't know this style.
+  underNav: { scrollPaddingTop: (TOP_NAV + space[20]) * scale } as ViewStyle,
   page: {
     width: '100%',
     maxWidth: wide ? size.page + 2 * space[20] : size.phone / scale,
     alignSelf: 'center',
     paddingHorizontal: wide ? space[20] : space[16],
-    paddingTop: space[16],
+    paddingTop: wide ? TOP_NAV + space[20] + space[4] : space[16],
     paddingBottom: wide ? space[56] : space[28],
     gap: wide ? space[20] : space[16],
   },
-  content: { gap: wide ? space[20] : space[16] },
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space[20] },
   title: { flexShrink: 1, maxWidth: 760, gap: space[8] },
 }));
