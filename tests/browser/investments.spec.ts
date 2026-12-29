@@ -57,7 +57,7 @@ test('AutoInvest is typed in, and shows where it could lead', async ({ tab: page
   await click(page, 'Set up AutoInvest');
   const window = form(page, 'AutoInvest');
   await expect(page.getByLabel('Instrument 1')).toHaveValue('World shares');
-  await fill(page, { 'Every month, €': '200', 'Day of the month': '5', 'Goal, €': '100 000', 'Goal date': '8.4.2050' });
+  await fill(page, { 'Every month, €': '200', 'Day of the month': '5', 'Goal, €': '100 000', 'Goal date': '2050-04-08' });
   await fill(page, { 'Split of World shares, %': '70', '5-year return of World shares, %': '9', 'Split of Europe shares, %': '20', '5-year return of Europe shares, %': '6' });
   await click(page, 'Save');
   await expect(window.getByText('90% in total, should be 100%')).toBeVisible();

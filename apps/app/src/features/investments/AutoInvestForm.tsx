@@ -3,13 +3,13 @@ import { averageReturn, formatMoney, planYear, type AutoInvest, type Month } fro
 import { View } from 'react-native';
 
 import { today } from '../../data/today';
-import { Button, Field, Icon, makeStyles, Press, radius, size, space, Text } from '../../ui';
+import { Button, DateField, Field, Icon, makeStyles, Press, radius, size, space, Text } from '../../ui';
 import { FormWindow } from '../items/FormWindow';
 import { MonthSelect } from '../items/MonthSelect';
 import { useDraft } from '../items/useDraft';
 import { useSaving } from '../items/useSaving';
 import { AverageReturn } from './AutoInvest';
-import { addLine, toAutoInvest, toAutoInvestDraft, totalOf, type AutoInvestDraft } from './investments';
+import { addLine, toAutoInvest, toAutoInvestDraft, totalOf, usualUntil, type AutoInvestDraft } from './investments';
 
 interface AutoInvestFormProps {
   plan?: AutoInvest;
@@ -33,7 +33,7 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
   const sign = formatMoney({ minor: 0, currency }).replace(/[\d\s]/g, '');
   const changeLine = (index: number, part: Partial<AutoInvestDraft['split'][number]>) => change({ split: split.map((line, i) => (i === index ? { ...line, ...part } : line)) });
   // It doesn't need the rest of the form.
-  const lines = toAutoInvest({ monthly: '1', goal: '1', day: '1', from: '2000-01', until: '1.1.2050', split }, currency, '2000-01-01').plan?.split;
+  const lines = toAutoInvest({ monthly: '1', goal: '1', day: '1', from: '2000-01', until: '2050-01-01', split }, currency, '2000-01-01').plan?.split;
   return (
     <FormWindow title="AutoInvest" form={form}>
       <View style={styles.fields}>
@@ -50,7 +50,7 @@ export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: Auto
           <Field label={`Goal, ${sign}`} kind="amount" value={draft.goal} onChangeText={(goal) => change({ goal })} error={shown.goal} />
         </View>
         <View style={styles.half}>
-          <Field label="Goal date" kind="signed" value={draft.until} onChangeText={(until) => change({ until })} placeholder="8.4.2038" error={shown.until} />
+          <DateField label="Goal date" value={draft.until} onChange={(until) => change({ until })} min={today()} start={usualUntil(today())} error={shown.until} />
         </View>
       </View>
       <View style={styles.split}>

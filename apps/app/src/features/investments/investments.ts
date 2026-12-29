@@ -72,6 +72,7 @@ export interface AutoInvestDraft {
   /** The first month. */
   from: Month;
   goal: string;
+  /** "2038-04-08", or empty. */
   until: string;
   split: { name: string; share: string; yearlyReturn: string }[];
 }
@@ -90,6 +91,9 @@ export interface AutoInvestProblems {
 const EMPTY_LINE = { name: '', share: '', yearlyReturn: '' };
 /** How many holdings a new plan starts with. */
 const SUGGESTED = 3;
+/** Where the calendar of the goal date opens. */
+const USUAL_YEARS = 10;
+export const usualUntil = (today: IsoDate): IsoDate => `${Number(today.slice(0, 4)) + USUAL_YEARS}-12-31`;
 /** Later than this is a typing mistake. */
 const LATEST_YEARS = 60;
 
@@ -105,13 +109,12 @@ export function toAutoInvestDraft(plan: AutoInvest | undefined, { holdings }: Pi
     return { monthly: '', day: '', from: now > first ? now : first, goal: '', until: '', split: names.length > 0 ? names : [EMPTY_LINE] };
   }
   const { currency, monthly, day, from = first, goal, until, split } = plan;
-  const [year, month, date] = until.split('-').map(Number);
   return {
     monthly: formatAmount({ minor: monthly, currency }),
     day: String(day),
     from,
     goal: formatAmount({ minor: goal, currency }),
-    until: `${date}.${month}.${year}`,
+    until,
     split: split.map(({ name, share, yearlyReturn }) => ({ name, share: String(share), yearlyReturn: String(Math.round(yearlyReturn * 10_000) / 100).replace('-', '−') })),
   };
 }
@@ -133,19 +136,12 @@ function readReturn(text: string): number | undefined {
   return rate !== undefined && rate > -1 ? rate : undefined;
 }
 
-/** "8.4.2038", also with other signs between the numbers. */
-export function readDate(text: string): IsoDate | undefined {
-  const match = /^(\d{1,2})[. /-]+(\d{1,2})[. /-]+(\d{4})$/.exec(text.trim());
-  const date = match && `${match[3]}-${match[2]!.padStart(2, '0')}-${match[1]!.padStart(2, '0')}`;
-  return isDate(date) ? date : undefined;
-}
-
 /** What to save, or what is wrong. */
 export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: IsoDate): { plan?: AutoInvest; problems: AutoInvestProblems } {
   const monthly = parseMoney(draft.monthly, currency)?.minor;
   const goal = parseMoney(draft.goal, currency)?.minor;
   const day = readWhole(draft.day);
-  const until = readDate(draft.until);
+  const until = isDate(draft.until) ? draft.until : undefined;
   const split = draft.split.map(({ name, share, yearlyReturn }) => ({ name: name.trim(), share: readWhole(share), yearlyReturn: readReturn(yearlyReturn) }));
   const total = totalOf(draft.split);
   const latest = Number(today.slice(0, 4)) + LATEST_YEARS;
@@ -154,10 +150,10 @@ export function toAutoInvest(draft: AutoInvestDraft, currency: string, today: Is
     ...((goal === undefined || goal <= 0) && { goal: 'Enter an amount, such as 100 000' }),
     ...((day === undefined || day < 1 || day > LAST_DAY) && { day: `Enter a day from 1 to ${LAST_DAY}` }),
     ...(until === undefined
-      ? { until: 'Enter a date, such as 8.4.2038' }
+      ? { until: 'Pick a date' }
       : until <= today
-        ? { until: 'Enter a date in the future' }
-        : Number(until.slice(0, 4)) > latest && { until: `Enter a date before ${latest + 1}` }),
+        ? { until: 'Pick a date in the future' }
+        : Number(until.slice(0, 4)) > latest && { until: `Pick a date before ${latest + 1}` }),
     ...(until !== undefined && draft.from > until.slice(0, 7) && { from: 'Pick a month before the goal date' }),
     split: split.map(({ name, share, yearlyReturn }) => ({
       ...(!name && { name: 'Enter a name' }),
