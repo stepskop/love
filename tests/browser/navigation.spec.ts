@@ -1,0 +1,136 @@
+import type { Page } from '@playwright/test';
+
+import type { TestServer } from '../server';
+import { expect, row, sampleYear, seed, test } from './fixtures';
+
+const now = new Date();
+const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+const FULL = 128;
+const SLIM = 48;
+
+async function open(page: Page, server: TestServer, height = 500) {
+  await page.setViewportSize({ width: 1280, height });
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/income`);
+  await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
+}
+
+const bar = (page: Page) => page.getByTestId('top-nav').filter({ visible: true });
+const height = async (page: Page) => Math.round((await bar(page).boundingBox())!.height);
+const link = (page: Page, name: string) => bar(page).getByRole('link', { name: new RegExp(`^${name}`) });
+/** Scrolls with the mouse over the page, as a person does. */
+async function scroll(page: Page, by: number) {
+  await page.mouse.move(640, 400);
+  await page.mouse.wheel(0, by);
+}
+
+test('the navigation stays at the top, and is slim while the page is scrolled', async ({ tab: page, server }) => {
+  await open(page, server);
+  expect(await height(page)).toBe(FULL);
+  await expect(bar(page).getByText('Love')).toHaveCSS('opacity', '1');
+
+  // A little is not enough.
+  await scroll(page, 40);
+  await page.waitForTimeout(200);
+  expect(await height(page)).toBe(FULL);
+  await scroll(page, 60);
+  await expect.poll(() => height(page)).toBe(SLIM);
+  expect((await bar(page).boundingBox())!.y).toBe(0);
+
+  // Every place is still there, in one line, and nothing covers another one.
+  const boxes = [];
+  for (const name of ['Overview', 'Incomes', 'Taxes', 'Expenses', 'Investments', 'Settings']) boxes.push((await link(page, name).boundingBox())!);
+  for (const [i, box] of boxes.entries()) {
+    expect(box.y).toBeCloseTo(boxes[0]!.y, 0);
+    expect(box.height).toBeGreaterThanOrEqual(35);
+    if (i > 0) expect(box.x).toBeGreaterThan(boxes[i - 1]!.x + boxes[i - 1]!.width);
+  }
+  // No name is cut off.
+  for (const name of ['Overview', 'Incomes', 'Taxes', 'Expenses', 'Investments']) {
+    expect(await link(page, name).getByText(name, { exact: true }).evaluate((node) => node.scrollWidth <= node.parentElement!.clientWidth)).toBe(true);
+  }
+
+  // It scrolls with the mouse over it too, and is whole again only at the top.
+  await page.mouse.move(640, 20);
+  await page.mouse.wheel(0, -60);
+  await page.waitForTimeout(200);
+  expect(await height(page)).toBe(SLIM);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => height(page)).toBe(FULL);
+});
+
+test('a place opens from the slim navigation, and the next page starts at its top', async ({ tab: page, server }) => {
+  await open(page, server);
+  await scroll(page, 300);
+  await expect.poll(() => height(page)).toBe(SLIM);
+  await link(page, 'Expenses').click();
+  await expect(row(page, 'Rent')).toBeVisible();
+  await expect.poll(() => height(page)).toBe(FULL);
+  // The first page is where it was left, so its navigation is slim.
+  await link(page, 'Incomes').click();
+  await expect.poll(() => height(page)).toBe(SLIM);
+});
+
+test('the keyboard never ends up under the navigation', async ({ tab: page, server }) => {
+  await open(page, server);
+  await scroll(page, 3_000);
+  await expect.poll(() => height(page)).toBe(SLIM);
+  await page.getByRole('button', { name: /./ }).last().focus();
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Shift+Tab');
+    const at = await page.evaluate(() => {
+      const it = document.activeElement!;
+      return { inNav: !!it.closest('[data-testid=top-nav]'), y: it.getBoundingClientRect().y };
+    });
+    if (!at.inNav) expect(at.y).toBeGreaterThanOrEqual(await height(page));
+  }
+});
+
+test.describe('with motion', () => {
+  test.use({ motion: true });
+
+  /** How the navigation that is shown looks in each frame. */
+  async function watch(page: Page, act: () => Promise<void>) {
+    await page.evaluate(() => {
+      const seen: { height: number; taxes: number; logo: number; first: number; firstY: number }[] = [];
+      Object.assign(window, { bars: seen });
+      const look = () => {
+        const nav = [...document.querySelectorAll('[data-testid=top-nav]')].find((one) => one.getBoundingClientRect().width > 0);
+        if (nav) {
+          const [first, , taxes] = [...nav.querySelectorAll('[role=navigation] a, nav a')].map((one) => one.getBoundingClientRect());
+          const logo = nav.querySelector('svg')!.getBoundingClientRect();
+          seen.push({ height: nav.getBoundingClientRect().height, taxes: taxes!.width, logo: logo.right, first: first!.x, firstY: first!.y - logo.bottom });
+        }
+        if ((window as unknown as { bars: unknown }).bars === seen) requestAnimationFrame(look);
+      };
+      look();
+    });
+    await act();
+    await page.waitForTimeout(700);
+    return page.evaluate(() => (window as unknown as { bars: { height: number; taxes: number; logo: number; first: number; firstY: number }[] }).bars);
+  }
+  const oneWay = (all: number[], way: 1 | -1) => all.forEach((one, i) => i > 0 && expect((one - all[i - 1]!) * way).toBeGreaterThanOrEqual(-0.5));
+
+  test('it shrinks and grows smoothly, also into another page', async ({ tab: page, server }) => {
+    await open(page, server);
+    const apart = (all: Awaited<ReturnType<typeof watch>>) => {
+      // Its round corner may come this close to the corner of the logo, which is empty.
+      for (const { logo, first, firstY } of all) expect(Math.min(logo - first, -firstY)).toBeLessThan(7);
+    };
+    const between = (all: number[]) => all.filter((one) => one > SLIM + 1 && one < FULL - 1).length;
+
+    const smaller = await watch(page, () => scroll(page, 300));
+    expect([smaller[0]!.height, smaller.at(-1)!.height].map(Math.round)).toEqual([FULL, SLIM]);
+    oneWay(smaller.map((one) => one.height), -1);
+    oneWay(smaller.map((one) => one.taxes), -1);
+    expect(between(smaller.map((one) => one.height))).toBeGreaterThan(0);
+    apart(smaller);
+
+    // A new page takes over a slim bar, and it grows there.
+    const bigger = await watch(page, () => link(page, 'Expenses').click());
+    expect([bigger[0]!.height, bigger.at(-1)!.height].map(Math.round)).toEqual([SLIM, FULL]);
+    oneWay(bigger.map((one) => one.height), 1);
+    expect(between(bigger.map((one) => one.height))).toBeGreaterThan(0);
+    apart(bigger);
+  });
+});
