@@ -26,7 +26,7 @@ It is done when all of these work and are covered by tests where possible:
 
 ## 2. After that
 
-1. `packages/core`: port `reference/` with tests, then add income, postponing and free money by month. **Built.**
+1. `packages/core`: port the first calculations with tests, then add income, postponing and free money by month. **Built.**
 2. Theme generated from `design/system/tokens.json`: light, dark and eleven accents. Then the `ui/` components. **Built**, except for the table and charts.
 3. Incomes, Expenses, Taxes and Overview, since they need no outside service. **Built**, except for what the Overview shows from Invoices.
 4. Real accounts, first start, sign-in, first sync, backup and restore. **Built.** Try it on a real phone. "Hosted for you" is hidden until there is such a server (`EXPO_PUBLIC_HOSTED_URL`). The Android app allows `http://` for servers in the home network (`expo-build-properties`). The address field refuses it for any other.
@@ -77,9 +77,3 @@ The calculations use the assumption written in *italics* until the owner decides
 9. **Yearly expenses.** The design has "a year" without a month. *It is paid in one month, the one in “From”.*
 10. **Limit of paušální daň.** 1 500 000 Kč with the lowest payment is only for people with at least 75% of income from work with 80% or 60% expenses. For others the limit is 1 000 000 Kč, or 1 500 000 Kč with a payment of 16 745 Kč. *The template keeps 1 500 000 Kč and 9 661 Kč, as in the design.*
 11. **A job and freelance work at the same time.** Each has other taxes. *One setup is used for all income. The calculations can already use one for each income.*
-
-## Known differences between the screens and the design system
-
-- The screens use 22 text sizes and the design system has 10. **The design system wins.**
-- Light and Dark in Settings do nothing in the design, because it has separate dark screens. In the app they must work.
-- Some portfolio numbers on the Overview and Investments screens come from a **real account**. Don't use them in tests or examples, and don’t put `design/` in a public repository. The design system repeats a few of them.

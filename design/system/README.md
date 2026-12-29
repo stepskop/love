@@ -90,4 +90,4 @@ Simple line icons in `assets/Icons`, always with a word, except small arrows, `c
 ## Building with it
 
 - `tokens.json` is the source of every value. In the app, generate the theme for light, dark and each accent from it, and don't type colors or sizes by hand.
-- `components/bundle.css` has the same components as plain CSS classes for web mock-ups. The phone app builds them from the tokens and each component's guide.
+- Build components from the tokens and each component's guide in `components/`.
