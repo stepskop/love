@@ -3,12 +3,14 @@ import { useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAccount } from '../../data/StoreProvider';
 import { Icon, makeStyles, Press, radius, size, SlidingColor, space, Text, type IconName } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
-import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SETTINGS, SPENDING, TAXES } from './places';
+import { INCOME, INVESTMENTS, INVOICES, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES } from './places';
 
 const TABS = [OVERVIEW, INCOME, SPENDING, INVESTMENTS];
-export const IN_MENU = [INVOICES, TAXES, SETTINGS];
+/** The places behind More. */
+export const useMenu = () => (useAccount().people ? [INVOICES, TAXES, SERVER, SETTINGS] : [INVOICES, TAXES, SETTINGS]);
 
 /** Navigation on phones. Only the current place has its name. The last tab opens a menu, and has the name of a place that is in it. */
 export function TabBar() {
@@ -17,7 +19,7 @@ export function TabBar() {
   const { bottom } = useSafeAreaInsets();
   const { jump, menuOpen, setMenuOpen, setBarHeight, color } = useNavigationContext();
   const bar = useRef<ComponentRef<typeof View>>(null);
-  const inMenu = IN_MENU.find((place) => isAt(path, place));
+  const inMenu = useMenu().find((place) => isAt(path, place));
   return (
     <View
       ref={bar}

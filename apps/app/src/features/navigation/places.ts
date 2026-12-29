@@ -14,9 +14,11 @@ export const INVOICES: Place = { name: 'Invoices', href: '/invoices', icon: 'inv
 export const TAXES: Place = { name: 'Taxes', href: '/taxes', icon: 'taxes' };
 export const SPENDING: Place = { name: 'Expenses', href: '/expenses', icon: 'spending' };
 export const INVESTMENTS: Place = { name: 'Investments', href: '/investments', icon: 'investments' };
+/** Only for the admin of the server, in a browser. */
+export const SERVER: Place = { name: 'Server', href: '/server', icon: 'server' };
 export const SETTINGS: Place = { name: 'Settings', href: '/settings', icon: 'settings' };
 
-export const PLACES = [OVERVIEW, INCOME, INVOICES, TAXES, SPENDING, INVESTMENTS, SETTINGS];
+export const PLACES = [OVERVIEW, INCOME, INVOICES, TAXES, SPENDING, INVESTMENTS, SERVER, SETTINGS];
 
 export const isAt = (path: string, { href }: Place) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 

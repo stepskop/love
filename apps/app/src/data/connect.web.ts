@@ -7,6 +7,7 @@ import { readBackup, toBackup } from './backup';
 import type { Connection, Opened, SignIn } from './connection';
 import { connectDesktop } from './desktop';
 import { pickFile, saveFile } from './files.web';
+import { People } from './people';
 import { RemoteStore } from './remote';
 import { answer, problemWith, ServerError, timeout } from './request';
 
@@ -24,24 +25,29 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
   const api = createApi(window.location.origin);
   /** Tells the other tabs that someone signed in or out. */
   const tabs = new BroadcastChannel('love-session');
-  let current: { store: RemoteStore; apps: ServerApps; email: string } | undefined;
+  let current: { store: RemoteStore; apps: ServerApps; people?: People; email: string } | undefined;
   let signedIn = false;
   let answered = false;
   let opening: Promise<void> | undefined;
 
-  const ready = (email: string) => {
+  const ready = ({ email, admin }: { email: string; admin: boolean }) => {
     signedIn = answered = true;
     // Another person gets nothing of what the one before had open.
     if (current?.email !== email) {
       const signedOut = () => void open().catch(() => {});
-      current = { email, store: new RemoteStore(api, { now: Date.now, randomBytes: getRandomBytes }, signedOut), apps: new ServerApps(api, { signedOut }) };
+      current = {
+        email,
+        people: admin ? new People(api, signedOut) : undefined,
+        store: new RemoteStore(api, { now: Date.now, randomBytes: getRandomBytes }, signedOut),
+        apps: new ServerApps(api, { signedOut }),
+      };
     } else current.store.startAgain();
     void current.store.sync();
     show({ kind: 'ready', whose: email, ...current });
   };
   const ask = async () => {
     try {
-      ready(answer(await api.GET('/api/v1/session', { signal: timeout() })).email);
+      ready(answer(await api.GET('/api/v1/session', { signal: timeout() })));
     } catch (error) {
       if (!(error instanceof ServerError) || error.status !== 401) throw error;
       const { signUp } = answer(await api.GET('/api/v1/server', { signal: timeout() }));
@@ -52,11 +58,11 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
   };
   /** Many requests can fail at once when a session ends, and they ask only once. */
   const open = () => (opening ??= explained(ask).finally(() => (opening = undefined)));
-  const enter = (request: () => Promise<{ email: string }>) =>
+  const enter = (request: () => Promise<{ email: string; admin: boolean }>) =>
     explained(async () => {
-      const { email } = await request();
+      const session = await request();
       tabs.postMessage('changed');
-      ready(email);
+      ready(session);
     });
 
   const look = () => {
@@ -75,6 +81,17 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
     open,
     signIn: (body: SignIn) => enter(async () => answer(await api.POST('/api/v1/session', { body, signal: timeout() }))),
     createAccount: (body: SignIn) => enter(async () => answer(await api.POST('/api/v1/account', { body, signal: timeout() }))),
+    invite: async (code) => {
+      let found: { email?: string } | undefined;
+      await explained(async () => {
+        try {
+          found = answer(await api.GET('/api/v1/invites/{code}', { params: { path: { code } }, signal: timeout() }));
+        } catch (error) {
+          if (!(error instanceof ServerError) || error.status !== 404) throw error;
+        }
+      });
+      return found;
+    },
     signOut: () =>
       explained(async () => {
         const { error, response } = await api.DELETE('/api/v1/session', { signal: timeout() });

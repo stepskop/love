@@ -195,7 +195,7 @@ test('More slides up, and closes when it is pulled down', async ({ tab: page, se
   await pull(30);
   await page.waitForTimeout(400);
   expect((await menu.boundingBox())!.y).toBeCloseTo(box.y, 0);
-  await pull(120);
+  await pull(160);
   await expect(menu).toHaveCount(0);
 
   // It can turn around while it closes.

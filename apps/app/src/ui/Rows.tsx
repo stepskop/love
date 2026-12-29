@@ -18,8 +18,8 @@ interface RowProps {
   mark?: ReactNode;
   /** On the right: an Amount, a word or a button. */
   children?: ReactNode;
-  /** Just saved. Shown for a moment after its form closed. */
-  saved?: boolean;
+  /** Just saved. Shown for a moment after its form closed. A word replaces "Saved". */
+  saved?: boolean | string;
 }
 
 /** Name on the left, amount on the right, and a line under it. With `onPress` it can be changed, and says so. */
@@ -29,7 +29,7 @@ export function ListRow({ name, detail, mark, children, saved = false, onPress }
     <>
       {mark}
       <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />
-      {saved && <Saved />}
+      {saved && <Saved word={saved === true ? undefined : saved} />}
       <Right>{children}</Right>
       {onPress && <EditMark hovered={hovered} />}
     </>
@@ -44,8 +44,8 @@ export function ListRow({ name, detail, mark, children, saved = false, onPress }
 
 interface PickRowProps extends RowProps {
   picked?: boolean;
-  /** Opens a form instead of picking something. */
-  edit?: boolean;
+  /** Opens a form instead of picking something. A word replaces "Edit". */
+  edit?: boolean | string;
   onPress(): void;
 }
 
@@ -58,9 +58,9 @@ export function PickRow({ name, detail, mark, children, saved = false, picked = 
         <>
           {mark}
           <Words name={name} detail={detail} color="inkSoft" strong />
-          {saved && <Saved />}
+          {saved && <Saved word={saved === true ? undefined : saved} />}
           <Right>{children}</Right>
-          {edit && <EditMark hovered={hovered} />}
+          {edit && <EditMark hovered={hovered} word={edit === true ? undefined : edit} />}
         </>
       )}
     </Press>
@@ -94,7 +94,7 @@ export function ChoiceCard({ icon, name, detail, on = false, onPress }: ChoiceCa
 }
 
 /** Says for a moment that something was saved. */
-export function Saved() {
+export function Saved({ word = 'Saved' }: { word?: string }) {
   const styles = useStyles();
   return (
     <View role="status">
@@ -103,7 +103,7 @@ export function Saved() {
           <Icon name="check" color="accentText" />
         </Drawn>
         <Text type="small" color="accentText">
-          Saved
+          {word}
         </Text>
       </FadeIn>
     </View>
@@ -122,13 +122,13 @@ function Drawn({ children }: { children: ReactNode }) {
 }
 
 /** At the end of a line that can be changed. The phone has no space for the word. */
-function EditMark({ hovered }: { hovered: boolean }) {
+function EditMark({ hovered, word = 'Edit' }: { hovered: boolean; word?: string }) {
   const styles = useStyles();
   const { wide } = useTheme();
   if (!wide) return <Icon name="forward" color="inkMuted" />;
   return (
     <PressText hovered={hovered} type="bodyStrong" style={styles.edit}>
-      Edit
+      {word}
     </PressText>
   );
 }

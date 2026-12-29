@@ -5,7 +5,7 @@ import { Button, FoldingList, makeStyles, space, Text } from '../../ui';
 interface MessagesProps {
   error?: string;
   problem?: string;
-  removed?: { name: string };
+  removed?: { name: string; /** What that means. */ note?: string };
   undo(): Promise<void>;
 }
 
@@ -24,7 +24,7 @@ export function Messages({ error, problem, removed, undo }: MessagesProps) {
         <FoldingList>
           {removed && (
             <View key="removed" style={styles.removed}>
-              <Text role="status">{removed.name} was removed.</Text>
+              <Text role="status">{removed.name} was removed.{removed.note !== undefined && ` ${removed.note}`}</Text>
               <Button label="Undo" look="text" onPress={() => void undo()} />
             </View>
           )}

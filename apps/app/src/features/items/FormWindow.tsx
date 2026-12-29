@@ -58,7 +58,7 @@ export function Gone({ onClose }: { onClose(): void }) {
 }
 
 /** What was typed stays in the form while another screen is shown, and comes back with it. */
-function OverPage(props: Omit<Parameters<typeof Window>[0], 'back'>) {
+export function OverPage(props: Omit<Parameters<typeof Window>[0], 'back'>) {
   return useIsFocused() ? <Shown {...props} /> : null;
 }
 
