@@ -1,35 +1,39 @@
 import type { Portfolio } from '@love/connections';
-import { averageReturn, formatMoney, type AutoInvest } from '@love/core';
+import { averageReturn, formatMoney, planYear, type AutoInvest, type Month } from '@love/core';
 import { View } from 'react-native';
 
 import { today } from '../../data/today';
-import { Button, Field, Icon, makeStyles, Press, radius, size, space, Text } from '../../ui';
+import { Button, DateField, Field, Icon, makeStyles, Press, radius, size, space, Text } from '../../ui';
 import { FormWindow } from '../items/FormWindow';
+import { MonthSelect } from '../items/MonthSelect';
 import { useDraft } from '../items/useDraft';
 import { useSaving } from '../items/useSaving';
 import { AverageReturn } from './AutoInvest';
-import { addLine, toAutoInvest, toAutoInvestDraft, totalOf, type AutoInvestDraft } from './investments';
+import { addLine, toAutoInvest, toAutoInvestDraft, totalOf, usualUntil, type AutoInvestDraft } from './investments';
 
 interface AutoInvestFormProps {
   plan?: AutoInvest;
   portfolio: Portfolio;
+  /** The first month that free money is counted from. */
+  first: Month;
   onSave(plan: AutoInvest): Promise<void>;
   onClose(): void;
 }
 
-export function AutoInvestForm({ plan, portfolio, onSave, onClose }: AutoInvestFormProps) {
+export function AutoInvestForm({ plan, portfolio, first, onSave, onClose }: AutoInvestFormProps) {
   const styles = useStyles();
   const { currency } = portfolio;
-  const { draft, unsaved, change } = useDraft(toAutoInvestDraft(plan, portfolio));
+  const { draft, unsaved, change } = useDraft(toAutoInvestDraft(plan, portfolio, first, today()));
   const { split } = draft;
-  const { plan: next, problems } = toAutoInvest(draft, currency, today());
+  const { plan: typed, problems } = toAutoInvest(draft, currency, today());
+  const next = typed && { ...typed, ...(plan?.overrides && { overrides: plan.overrides }) };
   const form = useSaving({ unsaved, save: next && (() => onSave(next)), onClose });
   const shown = form.tried ? problems : { split: [] };
   const total = totalOf(split);
   const sign = formatMoney({ minor: 0, currency }).replace(/[\d\s]/g, '');
   const changeLine = (index: number, part: Partial<AutoInvestDraft['split'][number]>) => change({ split: split.map((line, i) => (i === index ? { ...line, ...part } : line)) });
   // It doesn't need the rest of the form.
-  const lines = toAutoInvest({ monthly: '1', goal: '1', day: '1', until: '1.1.2050', split }, currency, '2000-01-01').plan?.split;
+  const lines = toAutoInvest({ monthly: '1', goal: '1', day: '1', from: '2000-01', until: '2050-01-01', split }, currency, '2000-01-01').plan?.split;
   return (
     <FormWindow title="AutoInvest" form={form}>
       <View style={styles.fields}>
@@ -39,11 +43,14 @@ export function AutoInvestForm({ plan, portfolio, onSave, onClose }: AutoInvestF
         <View style={styles.half}>
           <Field label="Day of the month" kind="amount" value={draft.day} onChangeText={(day) => change({ day })} error={shown.day} />
         </View>
+        <View style={styles.whole}>
+          <MonthSelect label="First month" value={draft.from} year={planYear(today())} onChange={(from) => change({ from })} hint="Nothing is counted as invested before it." error={shown.from} />
+        </View>
         <View style={styles.half}>
           <Field label={`Goal, ${sign}`} kind="amount" value={draft.goal} onChangeText={(goal) => change({ goal })} error={shown.goal} />
         </View>
         <View style={styles.half}>
-          <Field label="Goal date" kind="signed" value={draft.until} onChangeText={(until) => change({ until })} placeholder="8.4.2038" error={shown.until} />
+          <DateField label="Goal date" value={draft.until} onChange={(until) => change({ until })} min={today()} start={usualUntil(today())} error={shown.until} />
         </View>
       </View>
       <View style={styles.split}>
@@ -93,6 +100,7 @@ export function AutoInvestForm({ plan, portfolio, onSave, onClose }: AutoInvestF
 const useStyles = makeStyles(({ wide }) => ({
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: space[14] },
   half: { flexGrow: 1, flexBasis: '45%' },
+  whole: { width: '100%' },
   split: { gap: space[8] },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: space[8] },
   name: { flex: 1 },

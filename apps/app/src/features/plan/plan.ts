@@ -95,7 +95,7 @@ export const canCount = ({ autoInvest, rates = {} }: Pick<PlanData, 'autoInvest'
 /** Throws a PlanError when the setup in use is missing. */
 export function toPlan({ streams, spending, setups, uses, postponements, start, autoInvest, rates = {} }: Omit<PlanData, 'unreadable'>, year: number): Plan {
   const first = `${year}-01`;
-  const investing = autoInvest && canCount({ autoInvest, rates }) && investingOf(autoInvest, start && start.month < first ? start.month : first);
+  const investing = autoInvest && canCount({ autoInvest, rates }) ? investingOf(autoInvest, start && start.month < first ? start.month : first) : [];
   return {
     currency: CURRENCY,
     rates,
@@ -105,7 +105,7 @@ export function toPlan({ streams, spending, setups, uses, postponements, start, 
     postponements,
     taxes: taxesInUse(uses, setups),
     spending,
-    investing: investing ? [investing] : [],
+    investing,
   };
 }
 

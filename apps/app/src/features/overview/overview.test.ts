@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { sample } from '../../../../../packages/core/src/sample';
 import type { PlanData } from '../plan/plan';
-import { afterWhat, chosenPeriod, columnsOf, endName, investedIn, notCounted, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, startOf } from './overview';
+import { afterWhat, chosenPeriod, columnsOf, describeInvesting, endName, investedIn, notCounted, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, startOf } from './overview';
 
 const { streams, spending, postponements, taxes } = sample();
 const data: PlanData = {
@@ -163,6 +163,25 @@ test('investing is taken off free money at the exchange rate, and only when ther
   expect(notCounted({ autoInvest })).toMatch(/^€1\u00a0000 of investing every month isn’t counted/);
   expect([notCounted({ autoInvest, rates }), notCounted({}), notCounted({ autoInvest: { ...autoInvest, currency: 'CZK' } })]).toEqual([undefined, undefined, undefined]);
   expect([afterWhat(false, false), afterWhat(true, false), afterWhat(true, true)]).toEqual(['After expenses', 'After taxes and expenses', 'After taxes, expenses and investing']);
+});
+
+test('says why investing is different in some months', () => {
+  const shown = { from: '2027-01', to: '2027-12' };
+  const auto = { ...autoInvest, from: '2027-02', overrides: [{ from: '2027-05', to: '2027-07', monthly: 0 }, { from: '2027-12', to: '2027-12', monthly: 3_000_00 }] };
+  const about = (period: string, range = shown) => describeInvesting(auto, period, range);
+  expect(about('2027-01')).toEqual({ detail: 'Starts in February 2027' });
+  expect(about('2027-02')).toEqual({ detail: 'Sent to your investments' });
+  expect(about('2027-05')).toEqual({ detail: 'Paused by an override', overridden: true });
+  expect(about('2027-12')).toEqual({ detail: '€3\u00a0000 instead of €1\u00a0000', overridden: true });
+  expect([about('2027'), about('2027', { from: '2027-07', to: '2030-12' }), about('2027', { from: '2027-08', to: '2030-12' }), about('2028', { from: '2027-01', to: '2030-12' })].map(({ detail }) => detail)).toEqual([
+    'Overrides in 4 months', 'Overrides in 2 months', 'An override in 1 month', 'Sent to your investments',
+  ]);
+  // An override without an end doesn't go on after the goal date.
+  expect(describeInvesting({ ...auto, overrides: [{ from: '2027-05', monthly: 0 }] }, '2039', { from: '2027-01', to: '2040-12' })).toEqual({ detail: 'Sent to your investments' });
+  expect(describeInvesting(undefined, '2027-05', shown)).toEqual({ detail: 'Sent to your investments' });
+  // The line stays, and says so, when nothing at all is invested in the range.
+  const page = over({ autoInvest: { ...auto, overrides: [{ from: '2027-01', monthly: 0 }] }, rates: { EUR: 24.47 } });
+  expect(linesOf(page, page.periods[0]!, true, [], describeInvesting({ ...auto, overrides: [{ from: '2027-01', monthly: 0 }] }, '2027-01', shown)).at(-1)).toMatchObject({ name: 'Investing', minor: 0, overridden: true });
 });
 
 test('total invested at the end of a month or a year', () => {
