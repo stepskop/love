@@ -173,6 +173,44 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/State' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v1/connections:
+    get:
+      operationId: fetchConnections
+      summary: The outside services that are connected, with what was fetched last. Asks none of them
+      responses:
+        '200': { $ref: '#/components/responses/Connections' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/connections/{service}:
+    parameters:
+      - { name: service, in: path, required: true, schema: { $ref: '#/components/schemas/ServiceId' } }
+    put:
+      operationId: connect
+      summary: Tries the keys by fetching the data, and connects only if that works
+      description: 422 says what is wrong with the key or the service. The keys are never sent back.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectKeys' }
+      responses:
+        '200': { $ref: '#/components/responses/Connections' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: disconnect
+      summary: Forgets the keys and the data
+      responses:
+        '200': { $ref: '#/components/responses/Connections' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/connections/{service}/refresh:
+    parameters:
+      - { name: service, in: path, required: true, schema: { $ref: '#/components/schemas/ServiceId' } }
+    post:
+      operationId: refresh
+      summary: Fetches what is new. Only when the person asks for it
+      description: Before `refreshAgainAt` it does nothing. 422 says what is wrong.
+      responses:
+        '200': { $ref: '#/components/responses/Connections' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     device: { type: http, scheme: bearer, description: For the apps. The token is in the answer to signing in }
@@ -189,6 +227,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/NewSession' }
+    Connections:
+      description: Everything that is connected
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ConnectionList' }
     Error:
       description: Something went wrong
       content:
@@ -319,6 +362,59 @@ components:
               id: { type: string, description: 'UUIDv7, lowercase' }
               fields: { type: object, additionalProperties: true }
               deleted: { type: boolean }
+    ServiceId: { type: string, enum: [trading212] }
+    ConnectKeys:
+      type: object
+      required: [keys]
+      properties:
+        keys: { type: object, additionalProperties: { type: string }, description: 'For Trading 212: `key` and `secret`' }
+    ConnectionList:
+      type: object
+      required: [canConnect, connections]
+      properties:
+        canConnect: { type: boolean, description: Whether the server has a place for keys }
+        connections: { type: array, items: { $ref: '#/components/schemas/Connection' } }
+    Connection:
+      type: object
+      required: [service, refreshedAt, refreshAgainAt, requests, lastRequests, data]
+      properties:
+        service: { $ref: '#/components/schemas/ServiceId' }
+        refreshedAt: { type: integer, description: Milliseconds since 1970 }
+        refreshAgainAt: { type: integer, description: Milliseconds since 1970 }
+        requests: { type: integer, description: 'All in this month, also the failed ones' }
+        lastRequests: { type: integer, description: In the last refresh }
+        data: { $ref: '#/components/schemas/Portfolio' }
+    Portfolio:
+      type: object
+      description: >
+        From Trading 212. Amounts are in the smallest unit of the account's currency. `gain` is missing
+        when something was deposited in another currency.
+      required: [currency, value, cash, deposited, dividends, holdings]
+      properties:
+        currency: { type: string }
+        value: { type: integer, description: With the cash }
+        cash: { type: integer }
+        deposited: { type: array, items: { $ref: '#/components/schemas/Money' } }
+        dividends: { type: integer }
+        gain: { type: integer }
+        holdings:
+          type: array
+          items:
+            type: object
+            required: [id, ticker, name, value, cost, gain]
+            properties:
+              id: { type: string }
+              ticker: { type: string }
+              name: { type: string }
+              value: { type: integer }
+              cost: { type: integer }
+              gain: { type: integer }
+    Money:
+      type: object
+      required: [minor, currency]
+      properties:
+        minor: { type: integer }
+        currency: { type: string }
     Error:
       type: object
       required: [message]

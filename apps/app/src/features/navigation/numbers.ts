@@ -10,6 +10,8 @@ export interface Numbers {
   freeMoney?: Money;
   /** Regular expenses in a month. */
   spending?: Money;
+  /** In the currency of the account, until there are exchange rates. */
+  portfolio?: Money;
   /** "9 661 Kč due 20 Jan" */
   taxes: string;
 }

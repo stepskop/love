@@ -7,20 +7,22 @@ type Values = (string | number | null)[];
 /** Gives the page what the desktop app will give it, so that it keeps its data itself, as on a phone. */
 export async function asDevice(page: Page) {
   const db = new DatabaseSync(':memory:');
-  let token: string | null = null;
+  const secrets = new Map<string, string>();
   const saved: { name: string; text: string }[] = [];
   let picked: string | undefined;
   await page.exposeFunction('nodeExec', (source: string) => db.exec(source));
   await page.exposeFunction('nodeRun', (source: string, values: Values) => void db.prepare(source).run(...values));
   await page.exposeFunction('nodeAll', (source: string, values: Values) => db.prepare(source).all(...values));
-  await page.exposeFunction('nodeToken', (value?: string | null) => (value === undefined ? token : void (token = value)));
+  await page.exposeFunction('nodeSecret', (name: string) => secrets.get(name) ?? null);
+  await page.exposeFunction('nodeKeep', (name: string, secret: string) => void secrets.set(name, secret));
+  await page.exposeFunction('nodeForget', (name: string) => void secrets.delete(name));
   await page.exposeFunction('nodeSave', (name: string, text: string) => void saved.push({ name, text }));
   await page.exposeFunction('nodePick', () => picked);
   await page.addInitScript(() => {
     const node = window as unknown as Record<string, (...values: unknown[]) => Promise<never>>;
     window.loveDesktop = {
       sql: { exec: (source) => node.nodeExec!(source), run: (source, values) => node.nodeRun!(source, values), all: (source, values) => node.nodeAll!(source, values) },
-      secret: { read: () => node.nodeToken!(), write: (token) => node.nodeToken!(token), remove: () => node.nodeToken!(null) },
+      secret: { read: (name) => node.nodeSecret!(name), write: (name, secret) => node.nodeKeep!(name, secret), remove: (name) => node.nodeForget!(name) },
       files: { save: (name, text) => node.nodeSave!(name, text), pick: () => node.nodePick!() },
     };
   });

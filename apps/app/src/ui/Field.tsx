@@ -9,15 +9,15 @@ import { radius, size, space } from './tokens';
 export interface FieldProps extends LabelledProps {
   value: string;
   onChangeText(value: string): void;
-  /** `amount` opens the number keyboard, `signed` one that also has a minus, `formula` uses the formula font. Put the unit in the label: "Goal, €". */
-  kind?: 'text' | 'amount' | 'signed' | 'formula' | 'email' | 'url' | 'password';
+  /** `amount` opens the number keyboard, `signed` one that also has a minus, `formula` uses the formula font, `key` is for what is pasted from another service. Put the unit in the label: "Goal, €". */
+  kind?: 'text' | 'amount' | 'signed' | 'formula' | 'email' | 'url' | 'password' | 'key';
   /** Numbers are aligned right in lists and left in forms. */
   align?: 'left' | 'right';
   placeholder?: string;
   disabled?: boolean;
   autoFocus?: boolean;
   /** What a password manager can fill in or save. */
-  autoComplete?: 'email' | 'current-password' | 'new-password';
+  autoComplete?: 'email' | 'current-password' | 'new-password' | 'off';
   onSubmit?(): void;
   /** Another field was chosen. */
   onLeave?(): void;
@@ -33,6 +33,7 @@ const KIND: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
   formula: NO_CORRECTIONS,
   email: { ...NO_CORRECTIONS, inputMode: 'email' },
   url: { ...NO_CORRECTIONS, inputMode: 'url' },
+  key: NO_CORRECTIONS,
   password: { ...NO_CORRECTIONS, secureTextEntry: true },
 };
 

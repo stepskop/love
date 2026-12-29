@@ -8,9 +8,9 @@ import { AppState } from 'react-native';
 import type { Connection, Opened } from './connection';
 import { DeviceData } from './device';
 import { LocalStore } from './local';
+import { timeout } from './request';
 
 const SYNC_EVERY_MS = 10_000;
-const TOKEN = 'love-session';
 
 /** Phones keep their data in SQLite. `show` gets what to show, now and after every change. Call it once. */
 export async function connect(show: (opened: Opened) => void): Promise<Connection> {
@@ -23,8 +23,9 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
     },
     { now: Date.now, randomBytes: getRandomBytes },
   );
-  const secret = { read: () => getItemAsync(TOKEN), write: (token: string) => setItemAsync(TOKEN, token), remove: () => deleteItemAsync(TOKEN) };
-  const device = new DeviceData({ local, now: Date.now, secret, files: { save, pick } }, show);
+  const secret = { read: getItemAsync, write: setItemAsync, remove: deleteItemAsync };
+  const sendOut = (url: string, headers: Record<string, string>) => fetch(url, { headers, signal: timeout() });
+  const device = new DeviceData({ local, now: Date.now, secret, files: { save, pick }, sendOut }, show);
   const look = () => {
     if (AppState.currentState === 'active') device.look();
   };

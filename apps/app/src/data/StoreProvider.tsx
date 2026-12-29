@@ -1,5 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { AppsProvider } from './AppsProvider';
 import { connect } from './connect';
 import type { Connection, Opened } from './connection';
 import type { Status, Store } from './store';
@@ -42,7 +43,11 @@ export function StoreProvider({ children, waiting, ask }: StoreProviderProps) {
         <Context.Provider value={shown.store}>
           <AccountContext.Provider value={{ connection, email: shown.email, server: shown.server }}>
             {/* Nothing of one person stays on the screen for the next one. */}
-            <Fragment key={shown.whose}>{children}</Fragment>
+            <Fragment key={shown.whose}>
+              <AppsProvider apps={shown.apps} opened={opened.kind === 'ready' ? opened : undefined}>
+                {children}
+              </AppsProvider>
+            </Fragment>
           </AccountContext.Provider>
         </Context.Provider>
       )}
