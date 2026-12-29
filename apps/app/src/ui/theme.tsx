@@ -25,6 +25,8 @@ export interface Theme {
   colors: Colors;
   /** The desktop layout, with its text sizes and spacing. */
   wide: boolean;
+  /** Not wider than a phone. Forms are pulled up here, and are windows on everything wider. */
+  phone: boolean;
   /** `makeStyles`, `Text` and `Icon` apply it. Needed only for sizes that are calculated somewhere else. */
   scale: number;
 }
@@ -50,9 +52,11 @@ export function ThemeProvider({ initial = DEFAULT_APPEARANCE, onChange, children
   const [appearance, setAppearance] = useState(initial);
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';
   const mode = appearance.mode === 'system' ? system : appearance.mode;
-  const wide = useWindowDimensions().width >= WIDE_FROM;
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE_FROM;
+  const phone = width <= size.phone;
 
-  const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide, scale: wide ? SCALE.wide : SCALE.narrow }), [mode, appearance.accent, wide]);
+  const theme = useMemo(() => ({ mode, colors: colorsFor(mode, appearance.accent), wide, phone, scale: wide ? SCALE.wide : SCALE.narrow }), [mode, appearance.accent, wide, phone]);
   useEffect(() => paintOutside(theme), [theme]);
 
   const value = useMemo(() => {

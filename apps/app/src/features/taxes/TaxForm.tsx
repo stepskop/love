@@ -3,8 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Amount, Checkbox, Field, makeStyles, Select, space, TabSwitch, Text } from '../../ui';
-import { FormButtons } from '../items/FormButtons';
-import { FormCard } from '../items/FormCard';
+import { FormWindow } from '../items/FormWindow';
 import { CURRENCY, longNames, nameOf } from '../items/items';
 import { Preview } from '../items/Preview';
 import { useDraft } from '../items/useDraft';
@@ -18,8 +17,7 @@ export interface SetupFormProps {
   setup: TaxSetup;
   data: PlanData;
   year: number;
-  /** Over the fields: "Editing Income tax". */
-  title?: string;
+  title: string;
   onSave(setup: TaxSetup): Promise<void>;
   onClose(): void;
 }
@@ -32,16 +30,30 @@ export function TaxForm({ setup, rule, data, year, title, onSave, onClose }: Set
   const read = readRule(draft, rule, setup);
   const next = read.rule && { ...setup, rules: put(setup.rules, rule?.key, read.rule) };
   const wrong = next && problemIn(next, data, year);
-  const { busy, tried, problem, save, remove, cancel } = useSaving({ unsaved, save: next && !wrong ? () => onSave(next) : undefined, onClose });
+  const form = useSaving({ unsaved, save: next && !wrong ? () => onSave(next) : undefined, onClose });
   // A mistake in a formula shows while typing. The empty fields of a new tax only after Save.
-  const shown = tried ? read.problems : {};
+  const shown = form.tried ? read.problems : {};
   const entries = next && !wrong ? entriesOf(yearWith(next, data, year).result, read.rule!.key) : undefined;
 
   const without = { ...setup, rules: setup.rules.filter((other) => other !== rule) };
   const [stuck, setStuck] = useState<string>();
   const monthly = draft.per === 'month';
   return (
-    <FormCard title={title}>
+    <FormWindow
+      title={title}
+      form={form}
+      // A fixed amount has no formula to show it at, so the mistake is in another tax.
+      problem={form.problem ?? stuck ?? (draft.kind === 'fixed' ? wrong : undefined)}
+      remove={`Remove ${title}`}
+      onRemove={
+        rule &&
+        (() => {
+          const used = problemIn(without, data, year);
+          setStuck(used && `Another tax uses this one. ${used}`);
+          if (!used) void form.remove(() => onSave(without));
+        })
+      }
+    >
       <View style={styles.top}>
         <View style={styles.name}>
           <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!rule} />
@@ -121,25 +133,7 @@ export function TaxForm({ setup, rule, data, year, title, onSave, onClose }: Set
           {year + 1}.
         </Text>
       )}
-
-      {/* A fixed amount has no formula to show it at, so the mistake is in another tax. */}
-      <FormButtons
-        problem={problem ?? stuck ?? (draft.kind === 'fixed' ? wrong : undefined)}
-        unsaved={unsaved}
-        busy={busy}
-        onSave={save}
-        onCancel={cancel}
-        remove="Remove this tax"
-        onRemove={
-          rule &&
-          (() => {
-            const used = problemIn(without, data, year);
-            setStuck(used && `Another tax uses this one. ${used}`);
-            if (!used) void remove(() => onSave(without));
-          })
-        }
-      />
-    </FormCard>
+    </FormWindow>
   );
 }
 

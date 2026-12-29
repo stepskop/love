@@ -65,20 +65,20 @@ love/
 
 ## Motion
 
-- The times, the places and the rules are in `design/system/Motion.md`. Moves use Reanimated, and all of them come from `ui/motion.tsx`, except how a page and the More menu appear, which are in `features/navigation/`.
-- `Amount` counts by itself. A list whose lines come and go is in a `FoldingList`, and a line that opens a form in its place is in a `LineOrForm`.
+- The times, the places and the rules are in `design/system/Motion.md`. Moves use Reanimated, and all of them come from `ui/motion.tsx`, except how a page appears, which is in `features/navigation/`. The More menu and the pull-ups with a form share `ui/sheet.ts`.
+- `Amount` counts by itself. A list whose lines come and go is in a `FoldingList`. A form is in a `Window`.
 - Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month.
 - With less motion set on the device, nothing is animated. `useReducedMotion` says so.
 - In a browser, Reanimated moves things from JavaScript, so they stutter while the app is busy. Whole pages and the More menu are moved by the browser itself there (`appearOnWeb`, `movedByBrowser`).
 - Going back with a gesture or the browser's own button plays nothing, because phones have their own animation for it.
-- On a wide screen, closing a form only changes the address (`setParams`). Opening the list again would replace the whole screen, and nothing could move.
+- A form is gone from the app as soon as it closes, so nothing waits for it. In a browser, a copy of it that can't be pressed leaves the screen (`goAwayOnWeb`). The list under it is never replaced, so its lines and amounts can move.
 - Keep the versions of `react-native-reanimated` and `react-native-worklets` that Expo asks for (`pnpm exec expo install --check` in `apps/app`).
 
 ## Navigation
 
 - Expo Router. A file in `src/app/` is an address. It only names the screen, which lives in `features/`. A new screen also has to be listed in its `_layout.tsx`, or it is never shown.
 - `Page` is the frame of every screen. On a wide screen it starts with `TopNav`, so the navigation scrolls away with it. Phones have `TabBar` under the screens, and `MoreMenu` over them. `NavigationProvider` has what they share, such as the numbers in the tiles.
-- **A form that opens inside its list on a wide screen is its own screen on a phone.** Both are the same component. What is open is in the address: `/income?open=<id>` when wide, `/income/<id>` when narrow. So the back button and a reload work.
+- **A form is a screen over its list**: a pull-up that covers the bottom bar on a phone (`phone` in the theme, up to 480px), a window on everything wider, also where the bottom bar is shown. Both are `ui/Window.tsx`, and `FormWindow` adds saving, removing and the question about unsaved changes. It has its own address, `/income/<id>`, so the back button and a reload work, and the list stays under it. The two forms on the Overview have no address, so there the browser's back button leaves the page.
 - The browser gets the app in one file (`asyncRoutes: false`). With one file for each screen, a tab that stays open during an update of the server would look for files that are gone.
 - `react-native-web` is pinned in the root `package.json` (`overrides`). Expo Router brings a newer copy otherwise, and two copies don't share the theme and the styles.
 

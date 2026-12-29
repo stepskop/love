@@ -1,20 +1,17 @@
 import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, FoldingList, IncomeMark, LineOrForm, ListRow, makeStyles, Saved, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, FoldingList, IncomeMark, ListRow, makeStyles, Saved, space, Text } from '../../ui';
 import { CURRENCY, firstAmount } from '../items/items';
 import { FormRow } from '../items/FormRow';
 import { delayName, describeIncome } from './income';
 import type { IncomePageState } from './useIncomePage';
 
-type Props = { stream: IncomePageState['streams'][number] } & Pick<IncomePageState, 'year' | 'open' | 'saved' | 'onOpen' | 'form'>;
+type Props = { stream: IncomePageState['streams'][number] } & Pick<IncomePageState, 'year' | 'saved' | 'onOpen'>;
 
-/** A stream with its items. On a wide screen, a form opens in the place of what it changes. */
-export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
+/** A stream with its items. */
+export function StreamCard({ stream, year, saved, onOpen }: Props) {
   const styles = useStyles();
-  const { wide } = useTheme();
-  const editing = wide && open?.what === 'stream' && open.id === stream.id;
-  const adding = wide && open?.what === 'new-item' && open.streamId === stream.id;
   const top = (
     <View style={styles.head}>
       <View style={styles.top}>
@@ -36,9 +33,9 @@ export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
   );
   return (
     <Card>
-      <LineOrForm form={editing && form?.content}>{top}</LineOrForm>
+      {top}
 
-      {(stream.items.length + stream.unreadable.length > 0 || adding) && (
+      {stream.items.length + stream.unreadable.length > 0 && (
         <View>
           <FoldingList>
             {stream.items.map((item) => (
@@ -49,7 +46,6 @@ export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
                 mark={<IncomeMark reachesBank={item.reachesBank} />}
                 saved={saved === item.id}
                 onPress={() => onOpen({ what: 'item', id: item.id })}
-                form={open?.what === 'item' && open.id === item.id && form?.content}
               >
                 <Amount money={{ minor: firstAmount(item, year), currency: CURRENCY }} />
               </FormRow>
@@ -57,12 +53,11 @@ export function StreamCard({ stream, year, open, saved, onOpen, form }: Props) {
             {stream.unreadable.map(({ id, name }) => (
               <ListRow key={id} name={name || 'An item'} detail="From a newer version of Love. Update the app to see it. It isn’t counted here." />
             ))}
-            {adding && form?.content}
           </FoldingList>
         </View>
       )}
 
-      {!adding && <Button label="Add pay or deduction" look="text" onPress={() => onOpen({ what: 'new-item', streamId: stream.id })} />}
+      <Button label="Add pay or deduction" look="text" onPress={() => onOpen({ what: 'new-item', streamId: stream.id })} />
     </Card>
   );
 }

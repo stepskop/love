@@ -110,6 +110,11 @@ export async function withFinger(page: Page) {
   await page.reload();
 }
 
+/** The window or the pull-up with the form. */
+export const form = (page: Page, title: string) => page.getByRole('dialog', { name: title, exact: true });
+/** Presses the page behind the form. */
+export const pressOutside = (page: Page) => page.getByTestId('outside').click({ position: { x: 4, y: 4 } });
+
 /** The question about unsaved changes. */
 export const dialog = (page: Page) => page.getByRole('dialog', { name: 'Save your changes?' });
 export const answer = async (page: Page, choice: 'Save' | 'Discard changes' | 'Keep editing') => {

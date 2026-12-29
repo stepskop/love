@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { Button, Field, makeStyles, space, TabSwitch, Text } from '../../ui';
 import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft, type Problems } from './draft';
-import { FormButtons } from './FormButtons';
+import { FormWindow } from './FormWindow';
 import { monthName, nameOf, type Planned } from './items';
 import { MonthSelect } from './MonthSelect';
 import { MonthsOfYear } from './MonthsOfYear';
@@ -17,12 +17,11 @@ export interface FormProps<T> {
   year: number;
   /** The current month. */
   now: Month;
-  /** Over the fields, where nothing else says what is edited: "Editing Rent". */
-  title?: string;
+  title: string;
   /** Gets only what was changed, and everything for a new item. */
   onSave(fields: Partial<T>): Promise<void>;
   onRemove?(): Promise<void>;
-  /** After saving, removing and Cancel. */
+  /** After saving, removing and leaving it. */
   onClose(): void;
 }
 
@@ -48,7 +47,7 @@ const REPEATS: Record<Draft['repeats'], string> = { monthly: 'Monthly', quarterl
 
 const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
-/** An amount that repeats and can change. The page puts it in a card. */
+/** The form of an amount that repeats and can change. */
 export function ItemForm<E extends object>(props: ItemFormProps<E>) {
   const { item, year, now, paidAfter = 0, title, repeats, start, month, signed, addChange, onSave, onRemove, onClose } = props;
   const styles = useStyles();
@@ -60,7 +59,7 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
   const unsaved = !same(draft, before.draft) || !same(more, before.more);
 
   const { fields, problems } = readDraft(draft, { item: before.item, signed: signed !== undefined });
-  const { busy, tried, problem, save, remove, cancel } = useSaving({
+  const form = useSaving({
     unsaved,
     save:
       fields &&
@@ -74,6 +73,8 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
     },
     onClose,
   });
+
+  const { busy, tried } = form;
 
   // An edit from another device shows up here, unless this person is in the middle of their own.
   const seen = useRef(item);
@@ -102,8 +103,7 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
   const yearly = draft.repeats === 'yearly' ? `Every ${nameOf(draft.amounts[0]!.from)}.` : undefined;
 
   return (
-    <View style={styles.form}>
-      {title !== undefined && <Text type="heading">{title}</Text>}
+    <FormWindow title={title} form={form} remove={`Remove ${title}`} onRemove={onRemove && (() => form.remove(onRemove))}>
       <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!item} />
 
       {repeats.length > 1 && (
@@ -161,14 +161,11 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
       )}
 
       {props.children(more, (part) => setMore({ ...more, ...part }), { fields, repeats: draft.repeats })}
-
-      <FormButtons problem={problem} unsaved={unsaved} busy={busy} onSave={save} onCancel={cancel} onRemove={onRemove && (() => remove(onRemove))} />
-    </View>
+    </FormWindow>
   );
 }
 
 const useStyles = makeStyles(({ wide }) => ({
-  form: { gap: space[20] },
   labelled: { gap: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[12] },
   cell: { flexGrow: 1, flexBasis: wide ? '40%' : '45%' },

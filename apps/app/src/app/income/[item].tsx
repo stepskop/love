@@ -1,9 +1,6 @@
-import { IncomePage } from '../../features/income/IncomePage';
+import { IncomeFormPage } from '../../features/income/IncomeFormPage';
 
-/**
- * On the phone, the form on its own screen. The name differs from `open`, because the list under
- * this screen gets the same values from the address and would show the form as well.
- */
+/** The form, over the list. */
 export default function IncomeItem() {
-  return <IncomePage param="item" />;
+  return <IncomeFormPage />;
 }

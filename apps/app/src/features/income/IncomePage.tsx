@@ -1,21 +1,16 @@
-import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { CURRENCY } from '../items/items';
 import { Messages } from '../items/Messages';
-import type { Param } from '../items/useForms';
-import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { StreamCard } from './StreamCard';
 import { Summary } from './Summary';
 import { useIncomePage, type IncomePageState } from './useIncomePage';
 
-/** `param` is the part of the address that says what is open. */
-export function IncomePage({ param }: { param: Param }) {
-  const address = useLocalSearchParams<{ open?: string; item?: string }>()[param];
+export function IncomePage() {
   const { wide } = useTheme();
-  const page = useIncomePage(address, param);
+  const page = useIncomePage();
   if (!page.loaded) {
     return (
       <Page title="Incomes">
@@ -26,17 +21,15 @@ export function IncomePage({ param }: { param: Param }) {
   return wide ? <Wide {...page} /> : <Narrow {...page} />;
 }
 
-/** The form opens in the list, in the place of its line. */
 function Wide(page: IncomePageState) {
   const styles = useStyles();
-  const { streams, form, alone, onOpen } = page;
+  const { streams, onOpen } = page;
   return (
     <Page title="Incomes" beside={<Button label="New income" look="main" onPress={() => onOpen({ what: 'stream' })} />}>
       <Messages {...page} />
       <View style={styles.columns}>
         <View style={styles.list}>
-          {alone && <View style={styles.alone}>{form?.content}</View>}
-          {streams.length === 0 && !alone && <Empty />}
+          {streams.length === 0 && <Empty />}
           {streams.map((stream) => (
             <StreamCard key={stream.id} stream={stream} {...page} />
           ))}
@@ -52,14 +45,7 @@ function Wide(page: IncomePageState) {
 }
 
 function Narrow(page: IncomePageState) {
-  const { streams, form, onOpen, totals, close } = page;
-  if (form) {
-    return (
-      <Page title={form.title} above={<BackLink label="Incomes" onPress={close} />}>
-        {form.content}
-      </Page>
-    );
-  }
+  const { streams, onOpen, totals } = page;
   return (
     <Page title="Incomes">
       <Messages {...page} />
@@ -106,8 +92,6 @@ function Empty() {
 }
 
 const useStyles = makeStyles(() => ({
-  // The form has space around it for a list. The page has its own.
-  alone: { marginVertical: -space[8] },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space[20] },
   list: { flex: 1, gap: space[20] },
   summary: { width: 360 },

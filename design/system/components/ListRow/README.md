@@ -6,4 +6,4 @@ Name on the left, amount on the right. The basic way this app shows money.
 - A second line is 14px and says when or what, not more numbers.
 - Amounts never wrap. Long names do.
 - Classes: `f-row`, `f-row edit` on a `button`, or `f-pick` with `aria-pressed`.
-- Motion: on desktop a row grows into its form and closes back after saving. A removed row folds up. See Motion.
+- Motion: the row stays where it is while its form is open over the page. A removed row folds up. See Motion.
