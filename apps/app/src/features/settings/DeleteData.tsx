@@ -87,7 +87,7 @@ export function DeleteData({ connection }: { connection: DeviceConnection }) {
         details={
           <>
             {synced && olderBackup && <Text color="inkSoft">The backup from before you connected is only here, so it is deleted for good.</Text>}
-            {!synced && <Text color="inkSoft">Backup files that you saved stay. They don’t include connected apps, such as Trading 212. Nothing changes in those apps.</Text>}
+            {!synced && <Text color="inkSoft">Backup files that you saved stay. They don’t include connected apps. Nothing changes in those apps.</Text>}
             {strong !== undefined && (
               <Text role="status" type="bodyStrong">
                 {strong}
