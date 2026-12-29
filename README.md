@@ -98,6 +98,27 @@ It keeps its data on the Mac and works without a server. This needs Xcode's comm
 
 To update, get the new code and do the same again. Your data stays. If you use a server, macOS then asks once whether Love may use your keychain, because it can't tell that the new build is the same app.
 
-This `Love.app` is only for the Mac that built it. `pnpm desktop --bundles dmg` makes a `.dmg`, but other Macs refuse to open it without a paid Apple developer account.
-
 After changing the code in `apps/desktop/src-tauri`, run `cargo test` there. `pnpm test` doesn't include it.
+
+## Files for all devices
+
+On GitHub, open Actions, **Build apps**, and press Run workflow. Choose what to build. After about 15 minutes the files are at the bottom of the run, each in a zip, for 7 days.
+
+| File | For |
+| --- | --- |
+| `love-mac` | `.dmg` for macOS 13 or newer, Apple silicon and Intel in one |
+| `love-windows-x64`, `love-windows-arm64` | `.exe` that installs Love, without admin rights. Most computers are x64 |
+| `love-linux-x64`, `love-linux-arm64` | `.AppImage`, which runs on most systems without installing, and `.deb` for Debian and Ubuntu |
+| `love-android` | `.apk` for Android phones and tablets |
+
+There is no file for the iPhone, because Apple allows that only with a paid developer account.
+
+None of them is signed by a known developer, so each system warns once:
+
+- **Mac:** open it, close the warning, then press Open Anyway in System Settings, Privacy & Security.
+- **Windows:** press More info, then Run anyway.
+- **Android:** allow the app that opens the file, such as the browser, to install apps.
+
+The `.apk` is signed with the test key that every Expo project has. Use it only for yourself and people you know. Before it is shared more widely, it needs its own key, and then everyone has to install it again.
+
+A private repository has a limited number of minutes for this each month, and on a Mac each counts as ten.

@@ -1,0 +1,99 @@
+# Builds the files that people install. Start it by hand: Actions, Build apps, Run workflow.
+name: Build apps
+on:
+  workflow_dispatch:
+    inputs:
+      mac: { description: 'Mac (.dmg)', type: boolean, default: true }
+      windows: { description: 'Windows (.exe)', type: boolean, default: true }
+      linux: { description: 'Linux (.AppImage and .deb)', type: boolean, default: true }
+      android: { description: 'Android (.apk)', type: boolean, default: true }
+permissions:
+  contents: read
+jobs:
+  choose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      computers: ${{ steps.choose.outputs.computers }}
+    steps:
+      - id: choose
+        env:
+          MAC: ${{ inputs.mac }}
+          WINDOWS: ${{ inputs.windows }}
+          LINUX: ${{ inputs.linux }}
+        # Windows and Linux are built on a computer of each kind. One Mac builds for both kinds, into one file.
+        # The older Ubuntu makes files that also start on older Linux versions.
+        run: |
+          jq -nc --arg mac "$MAC" --arg windows "$WINDOWS" --arg linux "$LINUX" '[
+            (select($mac == "true") | { name: "mac", runner: "macos-latest", options: "--target universal-apple-darwin --bundles dmg" }),
+            (select($windows == "true") | { name: "windows-x64", runner: "windows-latest", options: "--bundles nsis" }, { name: "windows-arm64", runner: "windows-11-arm", options: "--bundles nsis" }),
+            (select($linux == "true") | { name: "linux-x64", runner: "ubuntu-22.04", options: "--bundles appimage,deb" }, { name: "linux-arm64", runner: "ubuntu-22.04-arm", options: "--bundles appimage,deb" })
+          ] | "computers=\(.)"' -r >> "$GITHUB_OUTPUT"
+
+  computer:
+    needs: choose
+    if: needs.choose.outputs.computers != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.choose.outputs.computers) }}
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # Takes the version from package.json.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf xdg-utils
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run desktop ${{ matrix.options }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: love-${{ matrix.name }}
+          path: |
+            apps/desktop/src-tauri/target/**/bundle/dmg/*.dmg
+            apps/desktop/src-tauri/target/**/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/**/bundle/appimage/*.AppImage
+            apps/desktop/src-tauri/target/**/bundle/deb/*.deb
+          if-no-files-found: error
+          compression-level: 0 # They are compressed already.
+          retention-days: 7
+
+  android:
+    if: inputs.android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec expo prebuild --platform android --no-install
+        working-directory: apps/app
+      # One file for phones (both kinds of ARM) and for emulators and Chromebooks (x86_64).
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+        working-directory: apps/app/android
+        env:
+          NODE_ENV: production
+      - run: mv apps/app/android/app/build/outputs/apk/release/app-release.apk love.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: love-android
+          path: love.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
