@@ -12,14 +12,16 @@ import type { Status, Store } from './store';
 export class SyncedStore implements Store {
   #syncing: Promise<void> | undefined;
   #again = false;
-  #outcome: 'none' | 'ok' | 'unreachable' | { message: string } = 'none';
+  #outcome: 'none' | 'ok' | 'unreachable' | 'signedOut' | { message: string } = 'none';
   #listeners = new Set<() => void>();
+  #stopped = false;
+  readonly #stopListening: () => void;
 
   constructor(
     private readonly local: LocalStore,
     private readonly api: Api,
   ) {
-    local.subscribe(() => this.#changed());
+    this.#stopListening = local.subscribe(() => this.#changed());
   }
 
   list<K extends Kind>(kind: K, options?: { deleted?: boolean }) {
@@ -37,6 +39,7 @@ export class SyncedStore implements Store {
 
   async status(): Promise<Status> {
     const count = await this.local.countWaiting();
+    if (this.#outcome === 'signedOut') return { kind: 'signedOut' };
     if (typeof this.#outcome === 'object') return { kind: 'failed', message: this.#outcome.message };
     if (count > 0) return { kind: 'waiting', count };
     return { kind: this.#outcome === 'ok' ? 'synced' : 'saved' };
@@ -47,8 +50,15 @@ export class SyncedStore implements Store {
     return () => this.#listeners.delete(listener);
   }
 
+  /** Another store takes over. An answer that is still on its way changes nothing any more. */
+  stop() {
+    this.#stopped = true;
+    this.#stopListening();
+  }
+
   /** Sends what is waiting, then fetches what is new. */
   sync(): Promise<void> {
+    if (this.#stopped) return Promise.resolve();
     if (this.#syncing) {
       // Something may have been saved after the running sync read the queue.
       this.#again = true;
@@ -58,7 +68,7 @@ export class SyncedStore implements Store {
       do {
         this.#again = false;
         await this.#syncOnce();
-      } while (this.#again && this.#outcome === 'ok');
+      } while (this.#again && this.#outcome === 'ok' && !this.#stopped);
       this.#syncing = undefined;
     })();
     return this.#syncing;
@@ -71,7 +81,8 @@ export class SyncedStore implements Store {
       while (await this.#fetch());
       this.#outcome = 'ok';
     } catch (error) {
-      if (error instanceof ServerError) this.#outcome = { message: error.message };
+      if (error instanceof ServerError && error.status === 401) this.#outcome = 'signedOut';
+      else if (error instanceof ServerError) this.#outcome = { message: error.message };
       else if (isNetworkError(error)) this.#outcome = 'unreachable';
       else {
         // Such as a page of a public Wi-Fi sign-in instead of JSON, or the database refusing a write.
@@ -88,6 +99,7 @@ export class SyncedStore implements Store {
     if (changes.length === 0) return false;
     const accepted = answer(await this.api.POST('/api/v1/changes', { body: { changes }, signal: timeout() })).changes;
     if (accepted.length !== changes.length) throw new Error('The server did not answer for every change');
+    if (this.#stopped) return false;
     await this.local.markSent(changes, accepted);
     return true;
   }
@@ -96,6 +108,7 @@ export class SyncedStore implements Store {
   async #fetch(): Promise<boolean> {
     const query = { after: await this.local.lastSeq() };
     const { changes, hasMore } = answer(await this.api.GET('/api/v1/changes', { params: { query }, signal: timeout() }));
+    if (this.#stopped) return false;
     await this.local.receive(changes);
     return hasMore && changes.length > 0;
   }

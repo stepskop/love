@@ -193,6 +193,8 @@ export interface components {
             device?: boolean;
         };
         Session: {
+            /** @description The account */
+            id: string;
             email: string;
         };
         NewSession: components["schemas"]["Session"] & {

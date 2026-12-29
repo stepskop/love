@@ -1,4 +1,4 @@
-import { isChange, type Change } from '@love/core';
+import { isChange, objectsFrom, type Change } from '@love/core';
 
 const APP = 'Love';
 const VERSION = 1;
@@ -29,3 +29,8 @@ export function readBackup(text: string): { savedAt: number; changes: Change[] }
     changes: changes.map(({ id, editId, entity, entityId, field, value, editedAt, deviceId }) => ({ id, editId, entity, entityId, field, value, editedAt, deviceId })),
   };
 }
+
+/** Whether there is anything that a person would miss. */
+export const hasData = (changes: Change[]) => [...objectsFrom(changes).values()].some((objects) => [...objects.values()].some(({ deleted }) => !deleted));
+
+export const lastChanged = (changes: Change[]) => changes.reduce((last, { editedAt }) => Math.max(last, editedAt), 0);

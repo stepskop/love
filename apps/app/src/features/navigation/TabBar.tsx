@@ -79,7 +79,8 @@ const useStyles = makeStyles(({ colors }) => {
   const tab = { minHeight: size.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[8], borderRadius: radius.pill } as const;
   return {
     bar: { flexDirection: 'row', paddingTop: space[8], paddingHorizontal: space[8], backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.line },
-    tab: { ...tab, flex: 1 },
+    // Not `flex: 1`: on phones, a tab that was the current one would keep the width of its name.
+    tab: { ...tab, flexGrow: 1, flexShrink: 1, width: 0 },
     // Over the others, because its color slides here from one of them.
     here: { ...tab, paddingHorizontal: space[16], zIndex: 1 },
     pill: { borderRadius: radius.pill, backgroundColor: colors.ink },

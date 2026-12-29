@@ -16,6 +16,7 @@ export { MOVE_MS } from './between';
 export { appearOnWeb, byGesture, fade, FoldingList, move, movedByBrowser, SlidingColor, useMoved, type Whereabouts } from './motion';
 export * from './Press';
 export * from './Progress';
+export * from './RadioCards';
 export * from './RangePills';
 export * from './Rows';
 export { Select } from './Select';

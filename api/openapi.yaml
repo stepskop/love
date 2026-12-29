@@ -213,8 +213,9 @@ components:
         device: { type: boolean, description: Answers with a token instead of a cookie }
     Session:
       type: object
-      required: [email]
+      required: [id, email]
       properties:
+        id: { type: string, description: The account }
         email: { type: string }
     NewSession:
       allOf:

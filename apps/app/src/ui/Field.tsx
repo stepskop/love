@@ -10,7 +10,7 @@ export interface FieldProps extends LabelledProps {
   value: string;
   onChangeText(value: string): void;
   /** `amount` opens the number keyboard, `signed` one that also has a minus, `formula` uses the formula font. Put the unit in the label: "Goal, €". */
-  kind?: 'text' | 'amount' | 'signed' | 'formula' | 'email' | 'password';
+  kind?: 'text' | 'amount' | 'signed' | 'formula' | 'email' | 'url' | 'password';
   /** Numbers are aligned right in lists and left in forms. */
   align?: 'left' | 'right';
   placeholder?: string;
@@ -19,6 +19,8 @@ export interface FieldProps extends LabelledProps {
   /** What a password manager can fill in or save. */
   autoComplete?: 'email' | 'current-password' | 'new-password';
   onSubmit?(): void;
+  /** Another field was chosen. */
+  onLeave?(): void;
 }
 
 const NO_CORRECTIONS: TextInputProps = { autoCapitalize: 'none', autoCorrect: false, spellCheck: false };
@@ -30,11 +32,12 @@ const KIND: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
   // Without this the phone turns "base" into "Base", which is another name.
   formula: NO_CORRECTIONS,
   email: { ...NO_CORRECTIONS, inputMode: 'email' },
+  url: { ...NO_CORRECTIONS, inputMode: 'url' },
   password: { ...NO_CORRECTIONS, secureTextEntry: true },
 };
 
 export function Field(props: FieldProps) {
-  const { label, hint, error, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, autoFocus, autoComplete, onSubmit } = props;
+  const { label, hint, error, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, autoFocus, autoComplete, onSubmit, onLeave } = props;
   const id = useId();
   const theme = useTheme();
   const styles = useStyles();
@@ -48,7 +51,10 @@ export function Field(props: FieldProps) {
         value={value}
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          setFocused(false);
+          onLeave?.();
+        }}
         onSubmitEditing={onSubmit}
         editable={!disabled}
         autoFocus={autoFocus}

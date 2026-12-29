@@ -1,3 +1,4 @@
+import type { FirstSync } from './local';
 import type { Store } from './store';
 
 export interface SignIn {
@@ -5,34 +6,78 @@ export interface SignIn {
   password: string;
 }
 
-/** What can be shown now: the data, or first a sign-in. */
+/** Whether a server takes new accounts. `first` means that it has none yet. */
+export type SignUp = 'first' | 'anyone' | 'nobody';
+
+/** What can be shown now: the data, or first a question. */
 export type Opened =
-  | { kind: 'ready'; store: Store; email?: string }
+  | {
+      kind: 'ready';
+      store: Store;
+      /** Changes when the data is someone else's, and then nothing on the screen stays. */
+      whose: string;
+      email?: string;
+      /** Only on phones and the desktop, when they sync. */
+      server?: string;
+    }
+  /** Only in a browser. */
   | {
       kind: 'signIn';
-      /** Whether the server takes new accounts. `first` means that it has none yet. */
-      signUp: 'first' | 'anyone' | 'nobody';
+      signUp: SignUp;
       /** What was open when the server stopped knowing who this is. It stays under the sign-in, so that nothing typed is lost. */
       before?: { store: Store; email: string };
-    };
+    }
+  /** Only on phones and the desktop: nobody chose yet where the data should be. */
+  | { kind: 'start' };
 
 /** Where the data comes from. connect.ts and connect.web.ts make one. */
-export interface Connection {
+export type Connection = BrowserConnection | DeviceConnection;
+
+interface AnyConnection {
   /** Opens the data. Fails with a message for the person when that can't be done now. */
   open(): Promise<void>;
-  /** Fails with the reason, such as a wrong password. */
-  signIn(input: SignIn): Promise<void>;
-  createAccount(input: SignIn): Promise<void>;
-  signOut(): Promise<void>;
   /** Lets the person keep a file with everything. */
   saveBackup(): Promise<void>;
   /** Lets the person choose a backup. Nothing is replaced yet. */
   pickBackup(): Promise<Backup | undefined>;
 }
 
+/** The page and the data are from the same server. */
+export interface BrowserConnection extends AnyConnection {
+  on: 'browser';
+  /** Fails with the reason, such as a wrong password. */
+  signIn(input: SignIn): Promise<void>;
+  createAccount(input: SignIn): Promise<void>;
+  signOut(): Promise<void>;
+}
+
+/** When both places have data, and when each was last changed. */
+export interface BothHaveData {
+  server: number;
+  device: number;
+}
+
+/** The data is on this device, and maybe on a server too. */
+export interface DeviceConnection extends AnyConnection {
+  on: 'device';
+  /** Only on this device, for now. */
+  startHere(): Promise<void>;
+  /** Looks for a Love server at this address. */
+  find(server: string): Promise<SignUp>;
+  /** Signs in and connects. If both places have data, it returns that, and connects only after `choose`. */
+  connect(server: string, input: SignIn, create: boolean): Promise<BothHaveData | undefined>;
+  choose(how: FirstSync): Promise<void>;
+  /** Instead of `choose`. */
+  cancel(): void;
+  /** The data stays on both sides. */
+  disconnect(): Promise<void>;
+  /** The one from before the first sync. */
+  savedBackup(): Promise<Backup | undefined>;
+}
+
 export interface Backup {
   /** When it was made. */
   savedAt: number;
-  /** Replaces everything. */
+  /** Replaces everything, on this device and on the server. */
   restore(): Promise<void>;
 }

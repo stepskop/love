@@ -10,6 +10,8 @@ export function describeStatus(status: Status): string {
       return 'Synced';
     case 'failed':
       return `Sync failed: ${status.message}. Your data is saved on this device.`;
+    case 'signedOut':
+      return 'The server signed you out. Your data is saved on this device. Sign in again to sync it.';
     case 'online':
       return 'Everything is saved';
     case 'offline':

@@ -1,46 +1,52 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { connect } from './connect';
 import type { Connection, Opened } from './connection';
 import type { Status, Store } from './store';
 
 const Context = createContext<Store | undefined>(undefined);
-const AccountContext = createContext<{ email?: string; connection: Connection } | undefined>(undefined);
+type Ready = Extract<Opened, { kind: 'ready' }>;
+const AccountContext = createContext<{ connection: Connection; email?: string; server?: string } | undefined>(undefined);
 
 interface StoreProviderProps {
   /** The app. Shown when the data is ready. */
   children: ReactNode;
   waiting(error: string | undefined, tryAgain: () => void): ReactNode;
-  signIn(opened: Extract<Opened, { kind: 'signIn' }>, connection: Connection): ReactNode;
+  /** What to ask before there is anything to show, or over the app. */
+  ask(opened: Exclude<Opened, Ready>, connection: Connection): ReactNode;
 }
 
-/** Opens the data once for the whole app, and asks for a sign-in when that is needed. */
-export function StoreProvider({ children, waiting, signIn }: StoreProviderProps) {
+/** Opens the data once for the whole app, and asks what it needs for that. */
+export function StoreProvider({ children, waiting, ask }: StoreProviderProps) {
   const [connection, setConnection] = useState<Connection>();
   const [opened, setOpened] = useState<Opened>();
   const [error, setError] = useState<string>();
-  const open = useCallback((connection?: Connection) => {
+  const open = async () => {
     setError(undefined);
-    connection?.open().catch((reason) => setError(messageOf(reason)));
-  }, []);
-  useEffect(() => {
-    const made = connect(setOpened);
-    setConnection(made);
-    open(made);
-  }, []);
-  if (!connection || !opened) return waiting(error, () => open(connection));
-  const shown = opened.kind === 'ready' ? opened : opened.before;
+    try {
+      const made = connection ?? (await connect(setOpened));
+      setConnection(made);
+      await made.open();
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  useEffect(() => void open(), []);
+  if (!connection || !opened) return waiting(error, open);
+  let shown: Omit<Ready, 'kind'> | undefined;
+  if (opened.kind === 'ready') shown = opened;
+  else if (opened.kind === 'signIn' && opened.before) shown = { ...opened.before, whose: opened.before.email };
   return (
     <>
       {shown && (
         <Context.Provider value={shown.store}>
-          <AccountContext.Provider value={{ email: shown.email, connection }}>
+          <AccountContext.Provider value={{ connection, email: shown.email, server: shown.server }}>
             {/* Nothing of one person stays on the screen for the next one. */}
-            <Fragment key={shown.email}>{children}</Fragment>
+            <Fragment key={shown.whose}>{children}</Fragment>
           </AccountContext.Provider>
         </Context.Provider>
       )}
-      {opened.kind === 'signIn' && signIn(opened, connection)}
+      {opened.kind !== 'ready' && ask(opened, connection)}
     </>
   );
 }
