@@ -8,7 +8,12 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "icon": { "light": "./assets/icon.png", "dark": "./assets/icon.png", "tinted": "./assets/icon-tinted.png" }
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon.png",
+        "tinted": "./assets/icon-tinted.png"
+      },
+      "bundleIdentifier": "xyz.stepskop.love"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,8 +23,22 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
-    "web": { "bundler": "metro", "output": "single" },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
     "scheme": "love",
-    "plugins": [["expo-router", { "asyncRoutes": false, "sitemap": false }], "expo-sqlite", "expo-font", "expo-system-ui"]
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "asyncRoutes": false,
+          "sitemap": false
+        }
+      ],
+      "expo-sqlite",
+      "expo-font",
+      "expo-system-ui"
+    ]
   }
 }
