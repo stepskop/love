@@ -25,6 +25,15 @@ export function isNetworkError(error: unknown): boolean {
   return error instanceof TypeError || (error as Error | undefined)?.name === 'AbortError';
 }
 
+/** What went wrong, for the person. */
+export function problemWith(error: unknown): string {
+  if (error instanceof ServerError) return error.message;
+  if (isNetworkError(error)) return 'There is no connection to the server.';
+  // Such as a page of a public Wi-Fi sign-in instead of JSON.
+  console.error('The answer could not be read', error);
+  return 'The server’s answer could not be read.';
+}
+
 /** React Native has no AbortSignal.timeout. */
 export function timeout(): AbortSignal {
   const controller = new AbortController();

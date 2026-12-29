@@ -2,22 +2,33 @@ import httpProxy from '@fastify/http-proxy';
 import fastifyStatic from '@fastify/static';
 import type { components } from '@love/api-client';
 import { MOST_AT_ONCE } from '@love/core';
-import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 
+import { SESSION_DAYS, type Accounts, type Session } from './accounts';
 import { BadRequest, checkChanges, checkEdits, checkKind, checkSeq, uuid } from './check';
 import type { Store } from './store';
 
 type Answers = components['schemas'];
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Who asks. Missing only in routes that are open to everyone. */
+    session: Session;
+  }
+  interface FastifyContextConfig {
+    /** Works without signing in. */
+    everyone?: boolean;
+  }
+}
+
 interface Options {
   store: Store;
-  /** There is no sign-in yet, so everyone who can reach the server shares this one account. */
-  userId: string;
+  accounts: Accounts;
   /** The folder with the web build, or the address of Expo's development server. */
   web: { folder: string } | { address: string };
 }
 
-export async function createApp({ store, userId, web }: Options): Promise<FastifyInstance> {
+export async function createApp({ store, accounts, web }: Options): Promise<FastifyInstance> {
   // 10 MB is enough for the most changes of the largest size.
   const app = Fastify({ bodyLimit: 10 * 1024 * 1024, logger: { level: 'warn' } });
 
@@ -32,37 +43,62 @@ export async function createApp({ store, userId, web }: Options): Promise<Fastif
     api.addHook('onRequest', async (request, reply) => {
       refuseOtherWebsites(request);
       reply.header('Cache-Control', 'no-store');
+      if (request.routeOptions.config.everyone) return;
+      const { token, cookie } = tokenOf(request);
+      const session = await accounts.find(token);
+      if (!session) throw Object.assign(new BadRequest('Sign in to continue.'), { statusCode: 401 });
+      request.session = session;
+      if (cookie && session.renewed) setCookie(request, reply, token!);
     });
     api.setNotFoundHandler((_, reply) =>
       reply.code(404).send({ message: 'This address doesn’t exist. The app and the server may be different versions.' }),
     );
 
+    const everyone = { config: { everyone: true }, bodyLimit: 10 * 1024 };
+    api.get('/server', everyone, async (): Promise<Answers['Server']> => ({ name: 'Love', signUp: await accounts.signUpFor() }));
+    const start = (signIn: (input: unknown) => Promise<Session & { token: string }>) =>
+      async (request: FastifyRequest, reply: FastifyReply): Promise<Answers['NewSession']> => {
+        const { email, token } = await signIn(request.body);
+        // The apps keep the token themselves. In a browser no script should ever see it.
+        if ((request.body as Answers['SignIn']).device) return { email, token };
+        setCookie(request, reply, token);
+        return { email };
+      };
+    api.post('/account', everyone, start((input) => accounts.signUp(input)));
+    api.post('/session', everyone, start((input) => accounts.signIn(input)));
+    api.get('/session', async ({ session }): Promise<Answers['Session']> => ({ email: session.email }));
+    api.delete('/session', async (request, reply) => {
+      await accounts.signOut(tokenOf(request).token!);
+      setCookie(request, reply, undefined);
+      return reply.code(204).send();
+    });
+
     // For phones and the desktop app, which keep their own copy of the data.
-    api.get<{ Querystring: { after?: string } }>('/changes', async ({ query }): Promise<Answers['FetchedChanges']> =>
-      store.after(userId, checkSeq(query.after), MOST_AT_ONCE),
+    api.get<{ Querystring: { after?: string } }>('/changes', async ({ session, query }): Promise<Answers['FetchedChanges']> =>
+      store.after(session.userId, checkSeq(query.after), MOST_AT_ONCE),
     );
-    api.post('/changes', async ({ body }): Promise<Answers['AcceptedChanges']> => ({
-      changes: await store.append(userId, checkChanges(body)),
+    api.post('/changes', async ({ session, body }): Promise<Answers['AcceptedChanges']> => ({
+      changes: await store.append(session.userId, checkChanges(body)),
     }));
 
     // For the browser.
-    api.get('/state', async (): Promise<Answers['State']> => ({ seq: await store.lastSeq(userId) }));
+    api.get('/state', async ({ session }): Promise<Answers['State']> => ({ seq: await store.lastSeq(session.userId) }));
     api.get<{ Params: { kind: string }; Querystring: { deleted?: string } }>(
       '/objects/:kind',
-      async ({ params, query }): Promise<Answers['ObjectList']> => ({
-        objects: await store.list(userId, checkKind(params.kind), query.deleted === 'true'),
+      async ({ session, params, query }): Promise<Answers['ObjectList']> => ({
+        objects: await store.list(session.userId, checkKind(params.kind), query.deleted === 'true'),
       }),
     );
     api.get<{ Params: { kind: string; id: string } }>(
       '/objects/:kind/:id/history',
-      async ({ params }): Promise<Answers['History']> => ({
-        values: await store.history(userId, checkKind(params.kind), uuid(params.id, 'id')),
+      async ({ session, params }): Promise<Answers['History']> => ({
+        values: await store.history(session.userId, checkKind(params.kind), uuid(params.id, 'id')),
       }),
     );
-    api.post('/edits', async ({ body }): Promise<Answers['State']> => {
+    api.post('/edits', async ({ session, body }): Promise<Answers['State']> => {
       const { editId, edits } = checkEdits(body);
-      await store.save(userId, editId, edits);
-      return { seq: await store.lastSeq(userId) };
+      await store.save(session.userId, editId, edits);
+      return { seq: await store.lastSeq(session.userId) };
     });
   }, { prefix: '/api/v1' });
 
@@ -92,6 +128,24 @@ export async function createApp({ store, userId, web }: Options): Promise<Fastif
     });
   }
   return app;
+}
+
+const COOKIE = 'love_session';
+
+/** The apps send the token themselves, and browsers send the cookie. */
+function tokenOf({ headers }: FastifyRequest): { token?: string; cookie: boolean } {
+  const sent = headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
+  if (sent) return { token: sent, cookie: false };
+  const cookies = (headers.cookie ?? '').split('; ');
+  return { token: cookies.find((cookie) => cookie.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1), cookie: true };
+}
+
+/** Keeps the token in a cookie that no script can read and no other website can use. Without a token it is removed. */
+function setCookie(request: FastifyRequest, reply: FastifyReply, token: string | undefined) {
+  // A home server is often plain http, and there a browser refuses a cookie that is only for https.
+  const https = request.protocol === 'https' || request.headers['x-forwarded-proto'] === 'https';
+  const lasts = token ? SESSION_DAYS * 24 * 60 * 60 : 0;
+  reply.header('Set-Cookie', `${COOKIE}=${token ?? ''}; Path=/api; Max-Age=${lasts}; HttpOnly; SameSite=Strict${https ? '; Secure' : ''}`);
 }
 
 /** Refuses changes sent by another website that is open in the same browser. Only browsers send these headers. */

@@ -39,4 +39,17 @@ export const MIGRATIONS = [
     PRIMARY KEY (user_id, kind, id)
   );
   `,
+
+  // 2. Accounts. Before them everyone shared one user, who has no email until the first account takes it over.
+  `
+  ALTER TABLE users ADD COLUMN email text UNIQUE, ADD COLUMN password text;
+
+  -- Every place where someone is signed in. Only a hash is saved, so a copy of the database signs nobody in.
+  CREATE TABLE sessions (
+    token_hash bytea  PRIMARY KEY,
+    user_id    uuid   NOT NULL REFERENCES users ON DELETE CASCADE,
+    used_at    bigint NOT NULL
+  );
+  CREATE INDEX sessions_user ON sessions (user_id);
+  `,
 ];

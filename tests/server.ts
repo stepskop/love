@@ -7,18 +7,39 @@ import pg from 'pg';
 
 const SERVER = join(import.meta.dirname, '../dist/server.cjs');
 
+export const ACCOUNT = { email: 'me@example.com', password: 'a good long password' };
+
 /** The real, built server with its own empty database. It can be stopped and started again. */
 export class TestServer {
   #process: ChildProcess | undefined;
   readonly #name = `love_${randomBytes(8).toString('hex')}`;
+  /** Signs in as the test account. */
+  token = '';
+  userId = '';
 
   private constructor(readonly port: number) {}
 
-  static async start(): Promise<TestServer> {
+  /** With one account, unless `account` is false. */
+  static async start({ account = true } = {}): Promise<TestServer> {
     const server = new TestServer(await freePort());
     await admin(`CREATE DATABASE ${server.#name}`);
     await server.start();
+    if (account) {
+      const answer = await server.post('/account', { ...ACCOUNT, device: true });
+      server.token = (await answer.json()).token;
+      server.userId = (await server.query<{ id: string }>('SELECT id FROM users'))[0]!.id;
+    }
     return server;
+  }
+
+  /** What the apps send with every request. */
+  get signedIn() {
+    return { Authorization: `Bearer ${this.token}` };
+  }
+
+  /** Sends it without signing in, unless the headers do. */
+  post(path: string, body: unknown, headers: Record<string, string> = {}) {
+    return fetch(`${this.url}/api/v1${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
   }
 
   get url() {
@@ -29,14 +50,14 @@ export class TestServer {
     return databaseUrl(this.#name);
   }
 
-  async start() {
+  async start(env: Record<string, string> = {}) {
     const child = spawn(process.execPath, [SERVER], {
-      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port) },
+      env: { ...process.env, DATABASE_URL: this.databaseUrl, PORT: String(this.port), ...env },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     this.#process = child;
     for (let attempt = 0; attempt < 200 && child.exitCode === null; attempt++) {
-      if (await fetch(`${this.url}/api/v1/state`).then((r) => r.ok, () => false)) return;
+      if (await fetch(`${this.url}/api/v1/server`).then((r) => r.ok, () => false)) return;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     throw new Error('The server did not start. Run "pnpm run build" first.');

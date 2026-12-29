@@ -2,10 +2,9 @@ import type { Api } from '@love/api-client';
 import { uuidv7, type Edit, type Kind, type OlderValue, type Stored } from '@love/core';
 
 import type { Device } from './local';
-import { answer, isNetworkError, ServerError, timeout } from './request';
+import { answer, problemWith, ServerError, timeout } from './request';
 import type { Status, Store } from './store';
 
-const NO_CONNECTION = 'There is no connection to the server.';
 const TRY_AGAIN_AFTER_MS = 1_000;
 
 /** Reads and saves on the server, and keeps nothing here. For the browser, which is always online. */
@@ -18,6 +17,8 @@ export class RemoteStore implements Store {
   constructor(
     private readonly api: Api,
     private readonly device: Device,
+    /** The server doesn't know any more who this is. */
+    private readonly onSignedOut: () => void = () => {},
   ) {}
 
   async list<K extends Kind>(kind: K, { deleted = false } = {}): Promise<Stored<K>[]> {
@@ -64,6 +65,11 @@ export class RemoteStore implements Store {
     }
   }
 
+  /** After signing in again. The next sync reads everything again, because the last reads may have failed. */
+  startAgain() {
+    this.#seq = undefined;
+  }
+
   async status(): Promise<Status> {
     return this.#problem === undefined ? { kind: 'online' } : { kind: 'offline', message: this.#problem };
   }
@@ -81,9 +87,12 @@ export class RemoteStore implements Store {
       return result;
     } catch (error) {
       // The server works, but doesn't accept this request. That is not about the connection.
-      if (error instanceof ServerError && error.status < 500) throw error;
+      if (error instanceof ServerError && error.status < 500) {
+        if (error.status === 401) this.onSignedOut();
+        throw error;
+      }
       const before = this.#problem;
-      this.#problem = describe(error);
+      this.#problem = problemWith(error);
       if (this.#problem !== before) this.#changed();
       throw new Error(`${this.#problem} Try again later.`, { cause: error });
     }
@@ -92,12 +101,4 @@ export class RemoteStore implements Store {
   #changed() {
     for (const listener of this.#listeners) listener();
   }
-}
-
-function describe(error: unknown): string {
-  if (error instanceof ServerError) return error.message;
-  if (isNetworkError(error)) return NO_CONNECTION;
-  // Such as a page of a public Wi-Fi sign-in instead of JSON.
-  console.error('The answer could not be read', error);
-  return 'The server’s answer could not be read.';
 }

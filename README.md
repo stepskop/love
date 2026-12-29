@@ -4,18 +4,19 @@ A personal finance app. Start with [CLAUDE.md](CLAUDE.md) and [docs/](docs/). Th
 
 ## Run it
 
-You need Node 24 or newer, and pnpm. `corepack enable` gets you the pnpm that `package.json` names. pnpm installs everything else, including Postgres for development. The commands are the same on Windows, macOS and Linux.
+You need Node 24.7 or newer, and pnpm. `corepack enable` gets you the pnpm that `package.json` names. pnpm installs everything else, including Postgres for development. The commands are the same on Windows, macOS and Linux.
 
 ```
 pnpm install
 pnpm dev
 ```
 
-Then open http://localhost:8080. Changes to the app and the server show up at once. The data is in `data/postgres`. Delete that folder to start again.
+Then open http://localhost:8080 and create an account. It is only in the database on your computer. Changes to the app and the server show up at once. The data is in `data/postgres`. Delete that folder to start again.
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | Starts the app, the server and Postgres |
+| `pnpm reset-password me@example.com` | Sets a new password while `pnpm dev` runs |
 | `pnpm run build` | Writes `dist`, with the server in one file and the web app |
 | `pnpm test` | Builds, then runs every check and test |
 | `pnpm generate` | Updates the types after `api/openapi.yaml` changes, and the theme after `design/system` changes |
@@ -30,7 +31,17 @@ You need Docker.
 docker compose up -d
 ```
 
-Then open http://localhost:8080. Only that computer can reach it, because there is no sign-in yet. To update, get the new code and run `docker compose up -d --build`.
+Then open http://localhost:8080 and create your account. Nobody else can create one after that. To let everyone who reaches the server have an account, set `SIGN_UP=open`.
+
+Only that computer can reach it. **To use it from other devices,** put a proxy with https in front of it, such as Caddy, and let it pass on `X-Forwarded-Proto`. Create your account before you do that, because the first person to open a new server gets it. In your home network it also works without https: change the port in `compose.yaml` to `8080:8080`. Everyone in that network could then read what is sent, passwords included.
+
+**Forgot the password?** This asks for a new one, and signs out every device:
+
+```
+docker compose exec love node server.cjs reset-password me@example.com
+```
+
+To update, get the new code and run `docker compose up -d --build`.
 
 **Back up** to the file `love.dump`:
 
@@ -55,11 +66,12 @@ Without Docker, run `node dist/server.cjs` after `pnpm run build`, with these en
 | `DATABASE_URL` | Your Postgres, such as `postgres://love:password@localhost:5432/love`. Required |
 | `HOST` | Address to listen on. `127.0.0.1` if not set, which only this computer can reach |
 | `PORT` | `8080` if not set |
+| `SIGN_UP` | `open` lets everyone create an account. Otherwise only the first person can |
 
 ## Try it on a phone
 
 1. Install Expo Go on the phone, and connect it to the same Wi-Fi as the computer.
 2. Run `pnpm dev --phone 192.168.1.20` with your computer's address. `ipconfig` shows it on Windows.
-3. Scan the code in the terminal. To see the web app instead, open `http://192.168.1.20:8080` in the phone's browser, and reload it after changes.
+3. Scan the code in the terminal. The app can't sign in yet, so it keeps its data on the phone. To see the web app instead, with the same data as on the computer, open `http://192.168.1.20:8080` in the phone's browser, and reload it after changes.
 
-There is no sign-in yet, so everyone in that network can reach the test data while this runs.
+Everyone in that network can reach the server while this runs, so create your account first.

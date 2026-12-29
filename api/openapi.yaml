@@ -5,7 +5,57 @@ info:
   description: >
     Phones and the desktop app send and fetch changes. The browser reads and saves objects.
     The rules are in docs/architecture.md, under "Sync".
+security:
+  - device: []
+  - browser: []
 paths:
+  /api/v1/server:
+    get:
+      operationId: fetchServer
+      summary: Shows that this is a Love server, and whether it takes new accounts
+      security: []
+      responses:
+        '200':
+          description: About the server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Server' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/account:
+    post:
+      operationId: createAccount
+      summary: Creates an account and signs in
+      description: Only the first person can, unless the server is open to everyone.
+      security: []
+      requestBody: { $ref: '#/components/requestBodies/SignIn' }
+      responses:
+        '200': { $ref: '#/components/responses/SignedIn' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/session:
+    get:
+      operationId: fetchSession
+      summary: Who is signed in. 401 if nobody is
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: signIn
+      summary: Signs in
+      security: []
+      requestBody: { $ref: '#/components/requestBodies/SignIn' }
+      responses:
+        '200': { $ref: '#/components/responses/SignedIn' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: signOut
+      summary: Signs out here. Other devices stay signed in
+      responses:
+        '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Error' }
   /api/v1/changes:
     get:
       operationId: fetchChanges
@@ -101,13 +151,54 @@ paths:
               schema: { $ref: '#/components/schemas/State' }
         default: { $ref: '#/components/responses/Error' }
 components:
+  securitySchemes:
+    device: { type: http, scheme: bearer, description: For the apps. The token is in the answer to signing in }
+    browser: { type: apiKey, in: cookie, name: love_session, description: Scripts can't read it }
+  requestBodies:
+    SignIn:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SignIn' }
   responses:
+    SignedIn:
+      description: Signed in
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/NewSession' }
     Error:
       description: Something went wrong
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    Server:
+      type: object
+      required: [name, signUp]
+      properties:
+        name: { type: string, enum: [Love] }
+        signUp:
+          type: string
+          enum: [first, anyone, nobody]
+          description: Who can create an account. `first` means that there is none yet.
+    SignIn:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string, description: At least 12 characters in a new account }
+        device: { type: boolean, description: Answers with a token instead of a cookie }
+    Session:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string }
+    NewSession:
+      allOf:
+        - $ref: '#/components/schemas/Session'
+        - type: object
+          properties:
+            token: { type: string, description: 'Only for `device`. Send it as "Authorization: Bearer …"' }
     Change:
       type: object
       description: One field of one item

@@ -7,6 +7,7 @@ import {
   KINDS,
   makeChanges,
   olderValues,
+  uuidv7,
   type Change,
   type Current,
   type Edit,
@@ -21,8 +22,9 @@ import { MIGRATIONS } from './migrations';
 // counters, which stay far below that.
 pg.types.setTypeParser(pg.types.builtins.INT8, Number);
 
-/** Any fixed number. Two servers that start together wait for each other on it. */
+/** Any fixed numbers. Two servers that start together wait for each other on the first one, and two new accounts on the other. */
 const MIGRATING = 5683;
+const ADDING_ACCOUNT = 5684;
 
 interface ObjectRow {
   kind: Kind;
@@ -37,8 +39,8 @@ export interface Clock {
 }
 
 /**
- * All SQL is in this file. Every method takes the user, and every query must filter by it, because
- * all users share the same tables.
+ * All SQL is in this file. Every method for data takes the user, and every query must filter by it,
+ * because all users share the same tables.
  */
 export class Store {
   private constructor(
@@ -65,8 +67,73 @@ export class Store {
     return this.pool.end();
   }
 
-  async addUser(userId: string): Promise<void> {
-    await this.pool.query('INSERT INTO users (id) VALUES ($1) ON CONFLICT DO NOTHING', [userId]);
+  /** Whether anyone has an account here. */
+  async hasAccounts(): Promise<boolean> {
+    const { rowCount } = await this.pool.query('SELECT 1 FROM users WHERE email IS NOT NULL LIMIT 1');
+    return rowCount !== 0;
+  }
+
+  /**
+   * Adds an account and returns its user, or says why not. The first one takes over what was saved
+   * before there were accounts. `onlyFirst` refuses everyone after it.
+   */
+  addAccount({ email, password, onlyFirst }: { email: string; password: string; onlyFirst: boolean }): Promise<{ id: string } | 'closed' | 'taken'> {
+    return this.#transaction(async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock($1)', [ADDING_ACCOUNT]);
+      const { rows } = await client.query<{ email: string | null; id: string }>(
+        'SELECT id, email FROM users WHERE email IS NULL OR email = $1 OR id = (SELECT id FROM users WHERE email IS NOT NULL LIMIT 1)',
+        [email],
+      );
+      const first = rows.every((row) => row.email === null);
+      if (!first && onlyFirst) return 'closed';
+      if (rows.some((row) => row.email === email)) return 'taken';
+      const before = first ? rows[0] : undefined;
+      const id = before?.id ?? uuidv7(this.clock.now(), this.clock.randomBytes(10));
+      await client.query(
+        'INSERT INTO users (id, email, password) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET email = excluded.email, password = excluded.password',
+        [id, email, password],
+      );
+      return { id };
+    });
+  }
+
+  async findAccount(email: string): Promise<{ id: string; password: string } | undefined> {
+    const { rows } = await this.pool.query('SELECT id, password FROM users WHERE email = $1', [email]);
+    return rows[0];
+  }
+
+  /** Changes the password and signs out everywhere. Returns whether there is such an account. */
+  setPassword(email: string, password: string): Promise<boolean> {
+    return this.#transaction(async (client) => {
+      const { rows } = await client.query('UPDATE users SET password = $2 WHERE email = $1 RETURNING id', [email, password]);
+      if (!rows[0]) return false;
+      await client.query('DELETE FROM sessions WHERE user_id = $1', [rows[0].id]);
+      return true;
+    });
+  }
+
+  async addSession(userId: string, tokenHash: Buffer): Promise<void> {
+    await this.pool.query('INSERT INTO sessions (token_hash, user_id, used_at) VALUES ($1, $2, $3)', [tokenHash, userId, this.clock.now()]);
+  }
+
+  /** Whose session it is, if it was used after `since`. */
+  async findSession(tokenHash: Buffer, since: number): Promise<{ userId: string; email: string; usedAt: number } | undefined> {
+    const { rows } = await this.pool.query(
+      `SELECT user_id AS "userId", email, used_at AS "usedAt" FROM sessions JOIN users ON users.id = user_id
+       WHERE token_hash = $1 AND used_at > $2`,
+      [tokenHash, since],
+    );
+    return rows[0];
+  }
+
+  /** Notes that the session was used now, and removes the ones nobody used since `since`. */
+  async keepSession(tokenHash: Buffer, since: number): Promise<void> {
+    await this.pool.query('UPDATE sessions SET used_at = $2 WHERE token_hash = $1', [tokenHash, this.clock.now()]);
+    await this.pool.query('DELETE FROM sessions WHERE used_at <= $1', [since]);
+  }
+
+  async removeSession(tokenHash: Buffer): Promise<void> {
+    await this.pool.query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash]);
   }
 
   /** The number of the last change of this user. */

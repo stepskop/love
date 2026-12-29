@@ -1,10 +1,10 @@
 // Starts Postgres, the server and the app together. Open http://localhost:8080.
 //
 // To test on a phone in the same Wi-Fi, pass this computer's address: pnpm dev --phone 192.168.1.20
-// Everyone in that network can then reach the test data, because there is no sign-in yet.
+// The Expo app on the phone can't sign in yet, so it keeps its data on the phone. The browser there can.
 import { join } from 'node:path';
 
-import { startPostgres } from './postgres.mjs';
+import { DEV_PORT, startPostgres } from './postgres.mjs';
 import { root, start } from './run.mjs';
 
 const at = process.argv.indexOf('--phone');
@@ -15,12 +15,11 @@ if (at !== -1 && !phone) {
 }
 
 // The data stays in this folder. Delete it to start with an empty database.
-const postgres = await startPostgres(join(root, 'data/postgres'), { port: 54329 });
+const postgres = await startPostgres(join(root, 'data/postgres'), { port: DEV_PORT });
 
 const children = [
   start('pnpm', ['exec', 'expo', 'start', '--port', '8081'], {
     cwd: join(root, 'apps/app'),
-    env: phone && { EXPO_PUBLIC_SERVER_URL: `http://${phone}:8080` },
   }),
   start('pnpm', ['exec', 'tsx', 'watch', 'server/src/main.ts'], {
     env: { DATABASE_URL: postgres.url, HOST: phone ? '0.0.0.0' : '127.0.0.1', EXPO_ADDRESS: 'http://localhost:8081' },

@@ -131,8 +131,12 @@ Two separate parts:
 
 - **First start:** "Only on this device" or "On this device and a server". This can be changed later. In a browser there is no choice: the data is on the server that the page comes from.
 - **Connect to a server:** "Hosted for you" or "My own server" with an address. Require `https://`, except for addresses on the home network, which only work at home. Sign in or create an account with a password of at least 12 characters.
+- **Sign-in in a browser:** no choice of a server and nothing to go back to, only "Sign in" or "Create an account".
+- **Who can create an account:** the first person on a server, and nobody after. The person who runs it can open it to everyone.
+- **A forgotten password:** the person who runs the server sets a new one with a command. That signs out every device.
+- **When a session ends while the app is open,** the sign-in covers the app, and what was typed is still there after it.
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first.
-- **Data:** sync status, sync now, disconnect. Save a backup to one file, and restore it. A browser shows only whether it is connected.
+- **Data:** sync status, sync now, disconnect. Save a backup to one file, and restore it. A browser shows whether it is connected, who is signed in, and "Sign out".
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.

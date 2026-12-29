@@ -5,6 +5,10 @@ import { join } from 'node:path';
 
 import EmbeddedPostgres from 'embedded-postgres';
 
+export const DEV_PORT = 54329;
+const addressOf = (port) => `postgres://love:love@localhost:${port}/postgres`;
+export const DEV_DATABASE = addressOf(DEV_PORT);
+
 /**
  * Starts it with its data in this folder. Without a port, it takes a free one.
  * @param {string} folder
@@ -34,7 +38,7 @@ export async function startPostgres(folder, { port, keep = true, flags = [] } = 
     throw new Error(`Postgres did not start.\n${log.slice(-20).join('')}`, { cause: error });
   }
   return {
-    url: `postgres://love:love@localhost:${postgres.options.port}/postgres`,
+    url: addressOf(postgres.options.port),
     stop: () => postgres.stop(),
   };
 }
