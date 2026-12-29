@@ -109,7 +109,7 @@ jobs:
         working-directory: apps/app/android
         env:
           NODE_ENV: production
-      - run: mv apps/app/android/app/build/outputs/apk/release/app-release.apk "Love_$VERSION_android.apk"
+      - run: mv apps/app/android/app/build/outputs/apk/release/app-release.apk "Love_${VERSION}_android.apk"
         env:
           VERSION: ${{ inputs.version }}
       - uses: actions/upload-artifact@v7
@@ -164,6 +164,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: files
+          pattern: love-* # Without the record of the Docker build.
           merge-multiple: true
       - run: |
           shopt -s globstar nullglob
