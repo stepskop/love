@@ -1,7 +1,8 @@
+import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { connectedTo, useApps } from '../../data/AppsProvider';
+import { connectedTo, useApps, useKeptFresh } from '../../data/AppsProvider';
 import { today } from '../../data/today';
 import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { momentOf } from '../account/days';
@@ -17,6 +18,7 @@ export function InvestmentsPage() {
   const { wide } = useTheme();
   const { now, error, refreshing, problem, refresh } = useApps();
   const connected = connectedTo('trading212', now);
+  useKeptFresh('trading212', useIsFocused());
   if (!now) {
     return (
       <Page title="Investments">

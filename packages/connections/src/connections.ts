@@ -38,7 +38,7 @@ export type Connected = {
 
 /**
  * The outside services of one person. The server and a phone without a server use the same code.
- * Nothing here runs by itself: a service is asked only when the person connects it or presses Refresh.
+ * Nothing here runs by itself: a service is asked only when the person connects it, presses Refresh, or has a screen open that keeps itself fresh.
  */
 export class Connections {
   #last: Promise<unknown> = Promise.resolve();
