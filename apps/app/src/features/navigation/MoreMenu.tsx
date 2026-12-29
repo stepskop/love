@@ -24,7 +24,7 @@ export function MoreMenu() {
   const veil = useAnimatedStyle(() => ({ opacity: 1 - down.value }));
   if (!there) return null;
 
-  const details: Record<string, string> = { Invoices: 'What is waiting and what is late', Taxes: numbers.taxes, Server: 'Users and invites', Settings: 'Sync, appearance, connected apps' };
+  const details: Record<string, string> = { Taxes: numbers.taxes, Server: 'Users and invites', Settings: 'Sync, appearance, connected apps' };
   const row = (place: Place, last: boolean) => {
     const go = pressed(place, path, jump);
     return (
