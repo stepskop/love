@@ -5,6 +5,7 @@ import { getRandomBytes } from 'expo-crypto';
 import { ServerApps } from './apps';
 import { readBackup, toBackup } from './backup';
 import type { Connection, Opened, SignIn } from './connection';
+import { deleteOnServer } from './delete-data';
 import { connectDesktop } from './desktop';
 import { pickFile, saveFile } from './files.web';
 import { People } from './people';
@@ -45,7 +46,7 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
     void current.store.sync();
     show({ kind: 'ready', whose: email, ...current });
   };
-  const ask = async () => {
+  const ask = async (deleted = false) => {
     try {
       ready(answer(await api.GET('/api/v1/session', { signal: timeout() })));
     } catch (error) {
@@ -53,11 +54,11 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
       const { signUp } = answer(await api.GET('/api/v1/server', { signal: timeout() }));
       signedIn = false;
       answered = true;
-      show({ kind: 'signIn', signUp, before: current });
+      show({ kind: 'signIn', signUp, before: current, deleted });
     }
   };
   /** Many requests can fail at once when a session ends, and they ask only once. */
-  const open = () => (opening ??= explained(ask).finally(() => (opening = undefined)));
+  const open = () => (opening ??= explained(() => ask()).finally(() => (opening = undefined)));
   const enter = (request: () => Promise<{ email: string; admin: boolean }>) =>
     explained(async () => {
       const session = await request();
@@ -100,6 +101,13 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
         tabs.postMessage('changed');
         await ask();
       }),
+    deleteOnServer: async (password) => {
+      await deleteOnServer(api, password);
+      current = undefined;
+      tabs.postMessage('changed');
+      // Without an answer now, nobody can create an account here until the page is loaded again.
+      await ask(true).catch(() => show({ kind: 'signIn', signUp: 'nobody', deleted: true }));
+    },
     saveBackup: () =>
       explained(async () => {
         const all: Change[] = [];

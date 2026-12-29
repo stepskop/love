@@ -16,6 +16,7 @@ const HOSTED = process.env.EXPO_PUBLIC_HOSTED_URL;
 const DELETED = {
   everything: 'Everything on this device is deleted.',
   here: 'The data is deleted from this device. Your server still has it.',
+  both: 'Your data is deleted from this device and the server.',
 };
 
 interface StartPageProps {

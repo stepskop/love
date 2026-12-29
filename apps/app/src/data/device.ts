@@ -4,6 +4,8 @@ import type { Change } from '@love/core';
 import { DeviceApps, ServerApps, type AppsNow, type Secrets } from './apps';
 import { hasData, lastChanged, readBackup, toBackup } from './backup';
 import type { Backup, BothHaveData, DeviceConnection, Opened, SignIn, SignUp } from './connection';
+import { deleteOnServer } from './delete-data';
+import { whyNotSynced } from './describe';
 import type { Account, FirstSync, LocalStore } from './local';
 import { answer, isNetworkError, problemWith, ServerError, timeout } from './request';
 import { SyncedStore } from './synced';
@@ -133,6 +135,34 @@ export class DeviceData implements DeviceConnection {
   }
 
   async deleteData(): Promise<void> {
+    await this.#deleteHere((await this.parts.local.account()) ? 'here' : 'everything');
+  }
+
+  async deleteOnServer(password: string, alsoHere: boolean): Promise<void> {
+    const { local, secret } = this.parts;
+    const account = await local.account();
+    if (!account) throw new Error('Nothing was deleted. This device isn’t connected to a server.');
+    let seq: number | undefined;
+    if (!alsoHere) {
+      // This becomes the only copy, so it has to have everything.
+      await this.#synced?.sync();
+      const status = await this.#synced?.status();
+      if (status?.kind !== 'synced') throw new Error(`Nothing was deleted. ${whyNotSynced(status ?? { kind: 'saved' })}`);
+      seq = await local.lastSeq();
+    }
+    await deleteOnServer(this.#api(account.server, (await secret.read(TOKEN)) ?? ''), password, seq);
+    // The session is gone with the data.
+    await local.disconnect();
+    await secret.remove(TOKEN).catch((error) => console.error('The old session is still saved', error));
+    if (!alsoHere) return this.#open();
+    try {
+      await this.#deleteHere('both');
+    } catch (error) {
+      throw new Error(`Your data is deleted from the server, but not from this device. ${problemOf(error)}`, { cause: error });
+    }
+  }
+
+  async #deleteHere(deleted: 'everything' | 'here' | 'both'): Promise<void> {
     this.cancel();
     const { local, secret } = this.parts;
     const account = await local.account();
@@ -150,7 +180,7 @@ export class DeviceData implements DeviceConnection {
     this.#synced = undefined;
     this.#ownApps = new DeviceApps(this.parts, this.parts.sendOut);
     if (account && token) this.#signOut({ account, token });
-    this.show({ kind: 'start', deleted: account ? 'here' : 'everything' });
+    this.show({ kind: 'start', deleted });
   }
 
   async saveBackup(): Promise<void> {
@@ -237,6 +267,8 @@ export class DeviceData implements DeviceConnection {
     });
   }
 }
+
+const problemOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 async function explained<T>(work: () => Promise<T>): Promise<T> {
   try {

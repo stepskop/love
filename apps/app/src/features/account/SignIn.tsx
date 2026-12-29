@@ -8,13 +8,17 @@ import { InvitedPage } from './InvitedPage';
 import { SignInCard } from './SignInCard';
 
 /** In a browser, before anything of the app is shown. */
-export function SignInPage({ signUp, connection }: { signUp: SignUp; connection: BrowserConnection }) {
+export function SignInPage({ signUp, deleted = false, connection }: { signUp: SignUp; deleted?: boolean; connection: BrowserConnection }) {
   const [creating, setCreating] = useState(signUp === 'first');
   const code = usePathname().match(/^\/invite\/([^/]+)$/)?.[1];
   const [hasAccount, setHasAccount] = useState(false);
   if (code !== undefined && !hasAccount) return <InvitedPage code={code} connection={connection} onSignIn={() => setHasAccount(true)} />;
   return (
-    <AccountPage title={creating ? 'Create an account' : 'Sign in'} intro={creating && signUp === 'first' ? 'This server has no account yet. The first one is yours.' : undefined}>
+    <AccountPage
+      title={creating ? 'Create an account' : 'Sign in'}
+      done={deleted ? 'Your data is deleted from the server. Your account is still here.' : undefined}
+      intro={creating && signUp === 'first' ? 'This server has no account yet. The first one is yours.' : undefined}
+    >
       <SignInCard
         // A password that was typed to sign in isn't the one for a new account.
         key={String(creating)}

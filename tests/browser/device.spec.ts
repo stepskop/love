@@ -159,7 +159,10 @@ test('deletes only the copy of a device that syncs, and warns about what wasn’
   await page.route('**/api/v1/changes*', (route) => route.abort());
   await addStream(page, 'Not sent yet');
   await go(page, 'Settings');
-  await click(page, 'Delete from this device');
+  await click(page, 'Delete data');
+  await expect(page.getByRole('radio', { name: 'Only from this device' })).toBeChecked();
+  // A second click must not delete anything.
+  await page.getByRole('button', { name: 'Continue' }).dblclick();
   const question = page.getByRole('dialog', { name: 'Delete your data from this device?' });
   await expect(question.getByRole('status')).toContainText('sent to the server yet');
   await expect(question.getByRole('button', { name: 'Delete anyway' })).toBeVisible();
@@ -177,4 +180,81 @@ test('deletes only the copy of a device that syncs, and warns about what wasn’
   await page.getByLabel('Password').press('Enter');
   await go(page, 'Incomes');
   await expect(page.getByRole('heading', { name: 'Not sent yet' })).toBeVisible();
+});
+
+const connect = async (page: Page, url: string) => {
+  await start(page, /^On this device and a server/);
+  await fill(page, { 'Server address': url, Email: ACCOUNT.email, Password: ACCOUNT.password });
+  await page.getByText('Works at home only.').waitFor();
+  await page.getByLabel('Password').press('Enter');
+};
+const PASSWORD = 'Your password for this account';
+
+test('deletes only from the server, and then also here', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  const device = await asDevice(page);
+  await page.goto(server.url);
+  await connect(page, server.url);
+  await go(page, 'Settings');
+  await expect(status(page)).toHaveText('Synced');
+  await click(page, 'Delete data');
+  await page.getByRole('radio', { name: 'Only from the server' }).click();
+  await click(page, 'Continue');
+  const question = page.getByRole('dialog', { name: 'Delete your data from the server?' });
+  const yes = question.getByRole('button', { name: 'Delete from the server' });
+  await expect(yes).toBeDisabled();
+  await question.getByLabel(PASSWORD).fill('wrong');
+  await expect(yes).toBeEnabled();
+  await yes.click();
+  await expect(question.getByRole('alert')).toHaveText('Nothing was deleted. The password is wrong.');
+  await question.getByLabel(PASSWORD).fill(ACCOUNT.password);
+  await yes.click();
+  await expect(page.getByText('This device still has it.')).toBeVisible();
+  await expect(status(page)).toHaveText('Only on this device');
+  expect(await server.query('SELECT 1 FROM changes')).toHaveLength(0);
+  await go(page, 'Incomes');
+  await expect(page.getByRole('heading', { name: 'Northwind' })).toBeVisible();
+
+  // Connecting puts the copy back.
+  await go(page, 'Settings');
+  await click(page, 'Connect to a server');
+  await fill(page, { 'Server address': server.url, Email: ACCOUNT.email, Password: ACCOUNT.password });
+  await page.getByText('Works at home only.').waitFor();
+  await page.getByLabel('Password').press('Enter');
+  await expect(status(page)).toHaveText('Synced');
+  await expect(page.getByText('This device still has it.')).toHaveCount(0);
+
+  await click(page, 'Delete data');
+  await page.getByRole('radio', { name: 'From both' }).click();
+  await click(page, 'Continue');
+  const both = page.getByRole('dialog', { name: 'Delete your data here and on the server?' });
+  await both.getByRole('button', { name: 'Save a backup first' }).click();
+  await expect(both.getByRole('status')).toHaveText('Check that the backup file is where you saved it.');
+  expect(device.saved).toHaveLength(1);
+  await both.getByLabel(PASSWORD).fill(ACCOUNT.password);
+  await both.getByRole('button', { name: 'Delete from both' }).click();
+  await expect(page.getByText('Your data is deleted from this device and the server.')).toBeVisible();
+  expect(await server.query('SELECT 1 FROM changes')).toHaveLength(0);
+  await start(page, /^Only on this device/);
+  await go(page, 'Incomes');
+  await expect(page.getByRole('heading', { name: 'Northwind' })).toHaveCount(0);
+});
+
+test('a browser deletes from the server, and the account stays', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/settings`);
+  await click(page, 'Delete data');
+  const question = page.getByRole('dialog', { name: 'Delete your data from the server?' });
+  const file = page.waitForEvent('download');
+  await question.getByRole('button', { name: 'Save a backup first' }).click();
+  await file;
+  await question.getByLabel(PASSWORD).fill(ACCOUNT.password);
+  await question.getByRole('button', { name: 'Delete from the server' }).click();
+  await expect(title(page, 'Sign in')).toBeVisible();
+  await expect(page.getByText('Your data is deleted from the server. Your account is still here.')).toBeVisible();
+  await fill(page, { Email: ACCOUNT.email, Password: ACCOUNT.password });
+  await click(page, 'Sign in');
+  await go(page, 'Incomes');
+  await expect(title(page, 'Incomes')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Northwind' })).toHaveCount(0);
 });

@@ -145,10 +145,15 @@ Two separate parts:
 - **First sync, when both sides have data:** combine both (default), use the server's data, or use this device's data. Save a backup of the device first, which Settings can restore. If only one side has data, nothing is asked. Connecting again to the same account also asks nothing.
 - **Data:** sync status, sync now, disconnect. A browser shows whether it is connected, who is signed in, and "Sign out".
 - **Backup:** one file with everything that was typed in, also what was replaced or deleted. Connected apps aren't in it: not their keys, and not what was fetched. On the same account they stay connected, and on another one they have to be connected again. Restoring it replaces everything in the account that is signed in, so it can also move the data to another account, server or computer. It asks first. On a device that syncs, it also replaces the data on the server and the other devices.
-- **Delete data:** only on phones and the desktop, because a browser keeps nothing. It asks first, and then the app starts from the beginning, with "Where should your data live?".
-   - Without a server it deletes everything: what was typed in, connected apps with their keys, and the backup from before connecting. It offers to save a backup first.
-   - With a server it deletes only this device's copy and signs out. The server keeps everything. If some changes weren't sent yet, it says how many and offers to sync first.
-   - The look stays. Emptying the account on the server is not possible in the app.
+- **Delete data** always asks first.
+   - On a device without a server it deletes everything: what was typed in, connected apps with their keys, and the backup from before connecting. It offers to save a backup first. Then the app starts from the beginning, with "Where should your data live?".
+   - On a device that syncs it first asks where: only from this device, only from the server, or from both.
+      - *This device:* the server keeps everything, and the app starts from the beginning. If some changes weren't sent yet, it says how many and offers to sync first.
+      - *The server:* this device gets what is new, keeps its copy and stops syncing. If it can't get everything, nothing is deleted.
+      - *Both:* it offers to save a backup first. The server goes first, so without a connection nothing is deleted.
+   - In a browser there is only the server. It offers to save a backup first, because the server can have the only copy.
+   - Deleting on the server needs the password. It deletes everything in the account and the connected apps with their keys, and signs out everywhere. The account stays, also as the admin. Other devices keep their copies, and one that signs in again puts its copy back.
+   - The look stays.
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect. Connecting tries the key first and keeps it only if it works. Disconnecting asks, and forgets the key and what was fetched. Fakturoid is listed once it is built.
 - **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.

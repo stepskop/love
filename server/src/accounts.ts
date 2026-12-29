@@ -129,21 +129,7 @@ export class Accounts {
 
   async signIn(input: unknown): Promise<Session & { token: string }> {
     const { email, password } = checkSignIn(input);
-    // One at a time, so that many tries at once can't get past the limit.
-    const userId = await this.#oneAtATime(async () => {
-      const account = await this.store.findAccount(email);
-      // A new password starts the count again.
-      const key = `${email} ${account?.password}`;
-      this.#refuseTooMany(key);
-      // Without an account it takes as long, so the time doesn't tell which emails have one.
-      const right = await matches(password, account?.password ?? (await NOBODY));
-      if (account && right) {
-        this.#wrong.delete(key);
-        return account.id;
-      }
-      this.#wrong.set(key, { until: this.now() + WRONG_WITHIN_MS, ...this.#wrong.get(key), count: (this.#wrong.get(key)?.count ?? 0) + 1 });
-      throw refuse(401, 'The email or the password is wrong.');
-    });
+    const userId = await this.#check(email, password, () => refuse(401, 'The email or the password is wrong.'));
     return this.#start(userId, email);
   }
 
@@ -164,12 +150,42 @@ export class Accounts {
     await this.store.removeSession(digest(token));
   }
 
+  /** Deletes all data of the person who is signed in, and signs them out everywhere. The account stays. */
+  async deleteData({ email }: Session, input: unknown): Promise<void> {
+    const { password, seq } = (input ?? {}) as Record<string, unknown>;
+    if (typeof password !== 'string' || password.length > LONGEST_PASSWORD) throw new BadRequest('Enter your password.');
+    if (seq !== undefined && !(Number.isSafeInteger(seq) && (seq as number) >= 0)) throw new BadRequest('seq must be a whole number');
+    // Not 401, which would mean that the session ended.
+    const userId = await this.#check(email, password, () => refuse(403, 'The password is wrong.'));
+    if (!(await this.store.deleteData(userId, seq as number | undefined))) {
+      throw refuse(409, 'Another device just sent something that isn’t here yet. Try again.');
+    }
+  }
+
   /** Sets a new password and signs out everywhere. For the person who runs the server. */
   async resetPassword(email: string, password: string): Promise<void> {
     const wrong = passwordProblem(password);
     if (wrong) throw new Error(wrong);
     const account = await this.store.findAccount(normalize(email));
     if (!account || !(await this.store.setPassword(account.id, await hash(password)))) throw new Error(`There is no account with the email ${email}.`);
+  }
+
+  /** Returns whose password it is, or fails with `wrong`. One at a time, so that many tries at once can't get past the limit. */
+  #check(email: string, password: string, wrong: () => Error): Promise<string> {
+    return this.#oneAtATime(async () => {
+      const account = await this.store.findAccount(email);
+      // A new password starts the count again.
+      const key = `${email} ${account?.password}`;
+      this.#refuseTooMany(key);
+      // Without an account it takes as long, so the time doesn't tell which emails have one.
+      const right = await matches(password, account?.password ?? (await NOBODY));
+      if (account && right) {
+        this.#wrong.delete(key);
+        return account.id;
+      }
+      this.#wrong.set(key, { until: this.now() + WRONG_WITHIN_MS, ...this.#wrong.get(key), count: (this.#wrong.get(key)?.count ?? 0) + 1 });
+      throw wrong();
+    });
   }
 
   async #start(userId: string, email: string): Promise<Session & { token: string }> {

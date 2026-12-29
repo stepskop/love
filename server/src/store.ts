@@ -164,6 +164,26 @@ export class Store {
     return rowCount !== 0;
   }
 
+  /**
+   * Deletes everything of this person and signs them out everywhere. The account stays, with a new id:
+   * a device that has the old one then sees that nothing of its copy is here. `seq` is the last change
+   * that the person's device has. If there are newer ones, this deletes nothing and returns false.
+   */
+  deleteData(userId: string, seq?: number): Promise<boolean> {
+    return this.#write(userId, async (client, lastSeq) => {
+      if (seq !== undefined && seq !== lastSeq) return false;
+      const id = uuidv7(this.clock.now(), this.clock.randomBytes(10));
+      await client.query('INSERT INTO users (id) VALUES ($1)', [id]);
+      // The limit of a service for this month goes on.
+      await client.query('UPDATE service_requests SET user_id = $2 WHERE user_id = $1', [userId, id]);
+      for (const table of ['changes', 'objects']) await client.query(`DELETE FROM ${table} WHERE user_id = $1`, [userId]);
+      // The sessions and the connections go with it.
+      const { rows } = await client.query('DELETE FROM users WHERE id = $1 RETURNING email, password, admin, used_at', [userId]);
+      await client.query('UPDATE users SET email = $2, password = $3, admin = $4, used_at = $5 WHERE id = $1', [id, rows[0].email, rows[0].password, rows[0].admin, rows[0].used_at]);
+      return true;
+    });
+  }
+
   async addSession(userId: string, tokenHash: Buffer): Promise<void> {
     const now = this.clock.now();
     await this.pool.query('INSERT INTO sessions (token_hash, user_id, used_at) VALUES ($1, $2, $3)', [tokenHash, userId, now]);

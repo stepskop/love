@@ -31,6 +31,7 @@ function InBrowser({ connection }: { connection: BrowserConnection }) {
       <Button label="Sign out" onPress={() => leave(() => void run(connection.signOut, 'You are still signed in.'))} />
       <Problem text={error} />
       <Backups connection={connection} synced={false} />
+      <DeleteData connection={connection} />
     </>
   );
 }
