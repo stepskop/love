@@ -1,6 +1,6 @@
 import { formatMoney, yearOf, type PlanPeriod } from '@love/core';
 import { useEffect, useRef, type ComponentRef } from 'react';
-import { PanResponder, Platform, Pressable, ScrollView, View } from 'react-native';
+import { PanResponder, Platform, Pressable, ScrollView, View, type PointerEvent as MoveEvent } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { chosen } from '../../ui/choice';
@@ -33,20 +33,17 @@ interface ChartProps {
   onPoint(period: string, inside: boolean): void;
 }
 
-/** Whether the mouse came to a place itself. When a form closes, a column can appear under a mouse that didn't move, and that isn't pointing at it. */
+/** Whether the mouse really moved. When a form closes, a column can appear under a mouse that didn't, and that isn't pointing at it. */
 function useMouse() {
   const last = useRef<{ x: number; y: number }>(undefined);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const onMove = ({ clientX, clientY }: MouseEvent) => void (last.current = { x: clientX, y: clientY });
-    window.addEventListener('pointermove', onMove, true);
-    return () => window.removeEventListener('pointermove', onMove, true);
+    window.addEventListener('pointermove', onMove);
+    return () => window.removeEventListener('pointermove', onMove);
   }, []);
-  // The browser says that the mouse is over something before it says that it moved.
-  return (event: unknown) => {
-    const { clientX, clientY } = event as MouseEvent;
-    return Platform.OS !== 'web' || clientX !== last.current?.x || clientY !== last.current.y;
-  };
+  // The window hears about a move after what is in it.
+  return ({ nativeEvent: { clientX, clientY, pointerType } }: MoveEvent) => pointerType === 'mouse' && (clientX !== last.current?.x || clientY !== last.current.y);
 }
 
 /**
@@ -57,7 +54,7 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
   const styles = useStyles();
   const { wide, scale: themeScale } = useTheme();
   const slide = useSlide(periods, onPick);
-  const movedTo = useMouse();
+  const moved = useMouse();
   const height = (wide ? HEIGHT.wide : HEIGHT.narrow) * themeScale;
   // Deductions can be more than the income of a month. There is nothing to draw then.
   const barsOf = (all: typeof IN, period: PlanPeriod) => all.map(([bar, size]) => [bar, Math.max(0, size(period))] as const).filter(([, minor]) => minor > 0);
@@ -98,10 +95,12 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
             {...chosen(name === picked)}
             aria-current={now.startsWith(name) ? 'date' : undefined}
             onPress={() => onPick(name)}
-            onHoverIn={wide ? (event) => movedTo(event) && onPoint(name, true) : undefined}
+            // Every move and not only the first one, so that a month is never missed.
+            onPointerMove={wide ? (event) => moved(event) && onPoint(name, true) : undefined}
             onHoverOut={wide ? () => onPoint(name, false) : undefined}
             style={[styles.column, { minWidth }]}
           >
+            {i > 0 && <View style={styles.reach} />}
             <Animated.View style={[styles.up, pale && styles.pale, upHeight]}>{bars(IN)}</Animated.View>
             <View style={styles.line} />
             <Animated.View style={[styles.down, pale && styles.pale, downHeight]}>{bars(OUT)}</Animated.View>
@@ -278,6 +277,8 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   phase: { paddingHorizontal: space[8], paddingBottom: space[4] },
   center: { textAlign: 'center' },
   column: { flex: 1, alignItems: 'center', paddingTop: space[8], paddingBottom: space[12], borderRadius: radius.row },
+  // Columns end between two pixels, where some browsers find neither of them. So each one starts a bit over the one before.
+  reach: { position: 'absolute', top: 0, bottom: 0, left: -1, right: 0 },
   // The space above a column is over the message here.
   emptyColumn: { paddingTop: 0 },
   message: { marginTop: space[8], alignItems: 'center', justifyContent: 'center', gap: space[4], paddingHorizontal: space[12] },

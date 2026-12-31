@@ -68,7 +68,7 @@ love/
 
 - The times, the places and the rules are in `design/system/Motion.md`. Moves use Reanimated, and all of them come from `ui/motion.tsx`, except how a page appears, which is in `features/navigation/`. The More menu and the pull-ups with a form share `ui/sheet.ts`.
 - `Amount` counts by itself. A list whose lines come and go is in a `FoldingList`. A form is in a `Window`.
-- Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month.
+- Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month. What is beside the main amount has the place it would have beside the longest one of the range, so it doesn't move when the amount gets a digit.
 - With less motion set on the device, nothing is animated. `useReducedMotion` says so.
 - In a browser, Reanimated moves things from JavaScript, so they stutter while the app is busy. Whole pages and the More menu are moved by the browser itself there (`appearOnWeb`, `movedByBrowser`), and so is the navigation at the top.
 - Going back with a gesture or the browser's own button plays nothing, because phones have their own animation for it.
