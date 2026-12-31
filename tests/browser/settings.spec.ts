@@ -35,8 +35,6 @@ test('a see-through frame of a browser extension stays see-through in dark mode'
   await page.goto(`${server.url}/settings`);
   await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => background(page)).toBe(DARK);
-  await page.evaluate(() => document.fonts.ready);
-  const before = await page.screenshot();
   // Bitwarden's pop-ups are made like this: "auto" for the one that saves a login, "normal" for the one at a field.
   await page.evaluate(async () => {
     for (const colorScheme of ['auto', 'normal']) {
@@ -48,7 +46,12 @@ test('a see-through frame of a browser extension stays see-through in dark mode'
       await loaded;
     }
   });
-  expect((await page.screenshot()).equals(before)).toBe(true);
+  // With the frames and without them, until the page itself has stopped changing.
+  await expect(async () => {
+    const shown = await page.screenshot();
+    const hidden = await page.screenshot({ style: 'iframe { visibility: hidden }' });
+    expect(shown.equals(hidden)).toBe(true);
+  }).toPass({ timeout: 10_000 });
 });
 
 test('a look from another version of the app is not a problem', async ({ tab: page, server }) => {
