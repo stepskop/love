@@ -109,14 +109,13 @@ test('pointing at a month shows it, and a click keeps it', async ({ tab: page, s
 test('there is no gap between two months', async ({ tab: page, server }) => {
   await open(page, server);
   // Columns end between two pixels, where some browsers find neither of them. So each one starts a bit over the one before.
-  const overlaps = await page.evaluate(() => {
-    const columns = [...document.querySelectorAll('[role=button][aria-label*="free money"]')];
-    return columns.slice(1).map((column) => {
-      const { left, top, height } = column.getBoundingClientRect();
-      return document.elementFromPoint(Math.round(left) - 1, top + height / 2)?.closest('[role=button]') === column;
-    });
+  const overlaps = await column(page, 'January').locator('..').evaluate((all) => {
+    const columns = [...all.querySelectorAll(':scope > [role=button]')];
+    const start = (column: Element) => Math.min(...[column, ...column.children].map((one) => one.getBoundingClientRect().left));
+    return columns.slice(1).map((column, i) => columns[i]!.getBoundingClientRect().right - start(column));
   });
-  expect(overlaps).toEqual(Array(11).fill(true));
+  expect(overlaps).toHaveLength(11);
+  expect(Math.min(...overlaps)).toBeCloseTo(1, 1);
 
   // The mouse goes slowly from one to the next.
   await column(page, 'January').click();
