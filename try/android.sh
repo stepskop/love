@@ -7,7 +7,8 @@ adb shell locksettings set-pin 1111
 m try/a.yaml; m try/pin.yaml; m try/form.yaml
 adb shell input keyevent KEYCODE_APP_SWITCH; sleep 2; show 05-recents; adb shell input keyevent KEYCODE_APP_SWITCH; sleep 1
 adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 3; adb shell input keyevent KEYCODE_APP_SWITCH; sleep 2; adb shell input swipe 300 1000 900 1000 300; sleep 2; show 05-recents-other
-adb shell input keyevent KEYCODE_HOME; sleep 66; go; for i in 0 1 2 3; do show 06-back$i; done; sleep 2; show 06-back
+adb shell input keyevent KEYCODE_HOME; sleep 2; go; sleep 3; show 05-returned
+adb shell input keyevent KEYCODE_HOME; sleep 66; go; for i in 0 1 2 3 4 5 6 7; do show 06-back$i; done; sleep 2; show 06-back
 m -e NAME=07 try/unlock.yaml
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell am force-stop $A; go; sleep 5; show 07-start-pin
 # The phone's own lock: the setup again, this time without a PIN for Love.
