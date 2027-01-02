@@ -15,8 +15,8 @@ const STOPPED_MS = 50;
 const STIFF = 0.2;
 /** A phone is busy for a moment when the next page comes in after a tap. Without the wait, most of the way would be over in the first frame. */
 const COMES_IN_MS = 16;
-/** Browsers go back when a finger starts this close to the side. */
-const SIDE = 24;
+/** A page that a finger opened has this long to come in after the slide. After that, it didn't open, and the slide goes back. */
+const LATE_MS = 1000;
 
 /** Titles don't change evenly, so the browser gets a few steps of the way. */
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -82,7 +82,7 @@ interface Options {
   go(name: string): void;
 }
 
-/** Slides from one place to the next, by itself or with a finger. */
+/** Slides from one place to the next by itself, and in the phone apps also with a finger. */
 export function useSliding(options: Options) {
   const { here } = options;
   const { wide } = useTheme();
@@ -98,7 +98,7 @@ export function useSliding(options: Options) {
   const at = useSharedValue(0);
   const places = useSharedValue<Record<string, number>>({ [here]: 0 });
   // What `places` has, and where `at` goes, without asking the other thread.
-  const own = useRef({ places: { [here]: 0 } as Record<string, number>, to: 0, before: here });
+  const own = useRef({ places: { [here]: 0 } as Record<string, number>, to: 0, before: here, opening: false, late: undefined as ReturnType<typeof setTimeout> | undefined });
   const browser = useBrowserSliding(own, width);
 
   const place = (next: Record<string, number>) => {
@@ -111,11 +111,13 @@ export function useSliding(options: Options) {
     place({ ...Object.fromEntries(Object.entries(own.current.places).filter(([other, one]) => one !== to && other !== name)), [name]: to });
   };
   const follow = (to: number) => {
+    clearTimeout(own.current.late);
     own.current.to = to;
     if (ON_WEB) browser.put(to);
     else at.value = to;
   };
   const settle = (to: number, wait = 0) => {
+    clearTimeout(own.current.late);
     own.current.to = to;
     if (ON_WEB) browser.slide(to, () => latest.current.rest());
     else at.value = withDelay(wait, move(to, () => latest.current.rest()));
@@ -123,8 +125,14 @@ export function useSliding(options: Options) {
   /** Alone in the middle. */
   const rest = () => {
     const mine = own.current.places[here] ?? 0;
-    // It slid to a page that then didn't open.
-    if (own.current.to !== mine) return settle(mine);
+    const { opening } = own.current;
+    own.current.opening = false;
+    if (own.current.to !== mine) {
+      // A busy phone can be done with the slide before the page it opened is the current one. Going back at once would flicker.
+      if (opening) own.current.late = setTimeout(() => latest.current.rest(), LATE_MS);
+      else settle(mine);
+      return;
+    }
     place({ [here]: mine });
     setSeen([]);
   };
@@ -163,12 +171,9 @@ export function useSliding(options: Options) {
     };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
-        const { beside, width, moves } = latest.current;
+        const { beside, moves } = latest.current;
         const { pageX, touches } = nativeEvent;
-        // A mouse selects text.
-        const mouse = ON_WEB && !(nativeEvent as unknown as { type: string }).type.startsWith('touch');
-        const atSide = ON_WEB && (pageX < SIDE || pageX > width - SIDE);
-        const blocked = !moves || mouse || atSide || touches.length > 1;
+        const blocked = !moves || touches.length > 1;
         // Nothing is beside this page. The finger is still taken, or it would press what is under it.
         const alone = beside.every((name) => name === undefined);
         finger.current = { ...finger.current, x: pageX, blocked, alone };
@@ -179,7 +184,8 @@ export function useSliding(options: Options) {
       onPanResponderGrant: (_, { moveX }) => {
         if (finger.current.alone) return;
         const { here, beside, putBeside } = latest.current;
-        finger.current.from = ON_WEB ? browser.now() : at.value;
+        clearTimeout(own.current.late);
+        finger.current.from = at.value;
         for (const [i, name] of beside.entries()) if (name !== undefined) putBeside(name, here, i === 0 ? -1 : 1);
         setSeen((before) => [...new Set([...before, ...beside.filter((name) => name !== undefined)])]);
         if (moveX > 0) pull(moveX);
@@ -199,6 +205,7 @@ export function useSliding(options: Options) {
         const way = Math.sign(part);
         const next = beside[way < 0 ? 0 : 1];
         const opens = next !== undefined && speed * way > -FAST && (Math.abs(part) > FAR || speed * way > FAST);
+        own.current.opening = opens;
         settle(opens ? placeOf(next)! : middle);
         if (opens) go(next);
       },
@@ -208,8 +215,10 @@ export function useSliding(options: Options) {
       },
     });
   });
+  // Only for the apps. In a browser, a finger on the side goes back, and sideways it may be meant for the page.
+  const fingers = !ON_WEB && !wide && panHandlers;
   const sliding = useMemo<Sliding>(() => ({ at, places, moves, add: browser.add, keep: () => void (finger.current.blocked = true) }), [moves]);
-  return { sliding, seen, panHandlers };
+  return { sliding, seen, fingers };
 }
 
 /** Browsers move pages by themselves, so it stays smooth while the next one is drawn. */
@@ -247,7 +256,6 @@ function useBrowserSliding(own: RefObject<{ places: Record<string, number> }>, w
       for (const [views, name] of pages) draw(name, views);
     };
     return {
-      now,
       put(to: number) {
         way = { from: to, to, since: -Infinity };
         drawAll();
