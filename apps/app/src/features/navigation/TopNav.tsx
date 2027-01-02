@@ -5,7 +5,7 @@ import { Platform, StyleSheet, View, type DimensionValue, type ViewStyle } from 
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { useAccount } from '../../data/StoreProvider';
-import { changedByBrowser, Icon, makeStyles, MOVE_MS, Press, PRESSED_IN_TITLE_BAR, radius, size, SlidingColor, space, Text, textTokens, TITLE_BAR, WINDOW_BUTTONS } from '../../ui';
+import { changedByBrowser, Icon, MAC_BUTTONS, makeStyles, MOVE_MS, Press, PRESSED_IN_TITLE_BAR, radius, scrollBarWidth, size, SlidingColor, space, Text, textTokens, TITLE_BAR, WINDOW_BUTTONS } from '../../ui';
 import { LogoInPlace } from '../opening/Opening';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES, type Place } from './places';
@@ -16,7 +16,7 @@ const LOGO = 34;
 const ICON = 24;
 const TILE = 74;
 const SLIM = size.touch + 2 * space[8];
-/** In the desktop app on Windows, the first row is the title bar: from edge to edge, and always as high as the slim bar. */
+/** In the desktop app on Windows and on the Mac, the first row is the title bar: from edge to edge, and always as high as the slim bar. */
 const IN_TITLE_BAR = TITLE_BAR > 0;
 const TILES_TOP = IN_TITLE_BAR ? SLIM : space[16] + size.touch + space[14];
 /** The scroll bar is beside the navigation, and under the buttons of the window. */
@@ -40,7 +40,7 @@ interface TopNavProps {
 /**
  * On top of every wide screen: the places, with the number that matters most in each. In a browser and in the
  * desktop app it stays there while the page scrolls, and shrinks into a slim bar. On a tablet it scrolls away.
- * On Windows, its first row is the title bar of the window, beside `WindowButtons`.
+ * On Windows and on the Mac, its first row is the title bar, beside the buttons of the window.
  */
 export function TopNav({ slim: wanted, over }: TopNavProps) {
   const styles = useStyles();
@@ -67,7 +67,7 @@ export function TopNav({ slim: wanted, over }: TopNavProps) {
             <View style={styles.circles}>
               {people && <Circle place={SERVER} nav={nav} />}
               <Circle place={SETTINGS} nav={nav} />
-              {IN_TITLE_BAR && <View style={styles.divider} />}
+              {WINDOW_BUTTONS > 0 && <View style={styles.divider} />}
             </View>
           </View>
           <View role="navigation" aria-label="Main" style={[styles.tiles, slim && styles.tilesSlim, !inTop && styles.over, moves('left', 'top', 'gap')]}>
@@ -79,6 +79,15 @@ export function TopNav({ slim: wanted, over }: TopNavProps) {
       </View>
     </View>
   );
+}
+
+/** The line under the navigation goes on over the scroll bar, up to the edge of the window. The navigation itself is inside what scrolls, so it can't draw there. */
+export function LineOverScrollBar({ slim, over }: TopNavProps) {
+  const styles = useStyles();
+  const calm = useReducedMotion();
+  const width = ON_WEB ? scrollBarWidth() : 0;
+  if (width === 0) return null;
+  return <View testID="line-over-scroll-bar" style={[styles.beside, { width }, slim && styles.besideSlim, over && styles.lineSeen, !calm && changedByBrowser({ top: 1, opacity: AHEAD }, 0)]} />;
 }
 
 type Nav = RefObject<ComponentRef<typeof View> | null>;
@@ -190,15 +199,18 @@ const useStyles = makeStyles(({ colors, scale }) => {
   const share = { width: `calc((100% - ${gaps}px) / ${TILES.length})` as DimensionValue };
   // The tiles are as wide as the page under them, and the first row is as wide as the window.
   const beside = IN_TITLE_BAR ? (`max(${space[20] * scale}px, calc((100% - ${size.page * scale}px) / 2))` as DimensionValue) : space[20];
-  const edge = IN_TITLE_BAR ? space[16] : space[20];
+  const left = MAC_BUTTONS > 0 ? MAC_BUTTONS / scale : IN_TITLE_BAR ? space[16] : space[20];
+  const right = WINDOW_BUTTONS > 0 ? (WINDOW_BUTTONS - SCROLL_BAR) / scale : MAC_BUTTONS > 0 ? space[4] : space[20];
   return {
     stays: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
     bar: { position: 'absolute', top: 0, left: 0, right: 0, height: FULL, backgroundColor: colors.page },
     barSlim: { height: SLIM },
     line: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1, backgroundColor: colors.buttonQuiet, opacity: 0 },
     lineSeen: { opacity: 1 },
+    beside: { position: 'absolute', right: 0, top: FULL - 1, height: 1, backgroundColor: colors.buttonQuiet, opacity: 0, pointerEvents: 'none' },
+    besideSlim: { top: SLIM - 1 },
     nav: { flex: 1, width: '100%', maxWidth: IN_TITLE_BAR ? '100%' : size.page + 2 * space[20], alignSelf: 'center' },
-    top: { position: 'absolute', top: IN_TITLE_BAR ? space[8] : space[16], left: edge, right: IN_TITLE_BAR ? (WINDOW_BUTTONS - SCROLL_BAR) / scale : edge, flexDirection: 'row', alignItems: 'center', gap: space[16], pointerEvents: 'box-none' },
+    top: { position: 'absolute', top: IN_TITLE_BAR ? space[8] : space[16], left, right, flexDirection: 'row', alignItems: 'center', gap: space[16], pointerEvents: 'box-none' },
     topSlim: { top: space[8] },
     brand: { flexDirection: 'row', alignItems: 'center', gap: space[8], flex: 1, pointerEvents: 'none' },
     unseen: { opacity: 0 },
@@ -209,7 +221,7 @@ const useStyles = makeStyles(({ colors, scale }) => {
     // The color slides from one place to another, over what is between them.
     over: { zIndex: 1 },
     tiles: { position: 'absolute', top: TILES_TOP, left: beside, right: beside, flexDirection: 'row', gap: space[12], pointerEvents: 'box-none' },
-    tilesSlim: { top: space[8], left: edge + LOGO + space[16], gap: space[4] },
+    tilesSlim: { top: space[8], left: left + LOGO + space[16], gap: space[4] },
     place: { height: TILE, minWidth: 0, ...PRESSED_IN_TITLE_BAR, ...(ON_WEB ? share : { flexGrow: 1, flexBasis: 0 }) },
     placeSlim: { height: size.touch },
     aroundName: { width: 2 * space[14] + ICON + space[8] },
