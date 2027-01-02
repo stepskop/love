@@ -2,7 +2,7 @@ import { SETTINGS_ID } from '@love/core';
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { addItem, addStream, answer, click, expect, fill, form, open as openIncome, row, seed, test } from './fixtures';
+import { addItem, addStream, answer, click, expect, fill, form, open as openIncome, row, sampleYear, seed, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -81,14 +81,14 @@ test('nothing is taxed until a preset is used, and taxes can end again', async (
   await expect(page.getByText('After expenses', { exact: true })).toHaveCount(0);
 });
 
-test('the limit, the next payments, and expenses after tax', async ({ tab: page, server }) => {
+test('the limit, the next payment, and expenses after tax', async ({ tab: page, server }) => {
   await start(page, server, 'Paušální daň');
   await expect(page.getByText(`${kc('300 000')} below the limit`)).toBeVisible();
   await expect(page.getByRole('img', { name: '80% of the limit' })).toBeVisible();
   await expect(page.getByText(`${kc('9 661')} a month`)).toBeVisible();
   await expect(page.getByText(`${kc('115 932')} for ${year}, 9.7% of income`)).toBeVisible();
   await expect(limit(page)).toContainText(`${kc('300 000')} left in ${year}`);
-  await expect(page.getByText(/^20 \w+( \d+)?$/)).toHaveCount(3);
+  await expect(row(page, 'Monthly payment')).toContainText(/Every month, next on 20 \w+/);
 
   await page.goto(`${server.url}/expenses`);
   await expect(page.getByText('Average income after tax').locator('..')).toContainText(kc('90 339'));
@@ -229,7 +229,7 @@ test('your own rules start from nothing, and can be removed', async ({ tab: page
   await click(page, 'Save');
   await expect(row(page, 'Srážková daň')).toContainText(kc('15 000'));
   await expect(page.getByText('15.0% of income')).toBeVisible();
-  await expect(page.getByText('You have nothing to pay yourself in the next 18 months.')).toBeVisible();
+  await expect(row(page, 'Srážková daň')).toContainText('taken before you’re paid');
   await row(page, 'Srážková daň').click();
   await click(page, 'Remove Srážková daň');
   await expect(row(page, 'Srážková daň')).toHaveCount(0);
@@ -286,48 +286,91 @@ test('without a connection a preset is not used, and says so', async ({ tab: pag
   await server.start();
   await click(page, 'Use this preset');
   await expect(title(page, 'Employee')).toBeVisible();
-  await expect(page.getByText('You have nothing to pay yourself in the next 18 months.')).toBeVisible();
+  await expect(row(page, 'Income tax')).toContainText('Every month, taken before you’re paid');
 });
 
-test('a payment is postponed, in part and back', async ({ tab: page, server }) => {
+test('a month of income is postponed, in part and back', async ({ tab: page, server }) => {
   await start(page, server, 'Paušální daň');
-  const pay = (month: string) => page.getByRole('checkbox', { name: `Northwind, Base pay, ${kc('100 000')}, planned for ${month}` });
+  const tick = (month: string) => page.getByRole('checkbox', { name: `Postpone Northwind, ${month}` });
+  const line = (month: string) => page.getByRole('button', { name: new RegExp(`^Edit Northwind, ${month}`) });
   await expect(page.getByRole('checkbox')).toHaveCount(3);
-  await pay('December').click();
+  await tick('December').click();
+  await expect(tick('December')).toBeChecked();
   await expect(page.getByText(`${kc('400 000')} below the limit`)).toBeVisible();
   await expect(page.getByText(`${kc('100 000')} postponed to a later year`)).toBeVisible();
-  await expect(page.getByLabel('To', { exact: true })).toHaveValue(`${year + 1}-01`);
+  await expect(line('December')).toContainText(`Paid in January ${year + 1}`);
 
-  await fill(page, { 'Move, Kč': '0' });
-  await expect(page.getByText('Enter a number above 0')).toBeVisible();
-  await fill(page, { 'Move, Kč': '30 000' });
-  await click(page, 'Cancel');
-  await expect(page.getByLabel('Move, Kč')).toHaveValue('100\u00a0000');
-  await fill(page, { 'Move, Kč': '30 000' });
-  await click(page, 'Change how you’re taxed');
+  await line('December').click();
+  const window = form(page, 'Northwind, December');
+  await expect(window).toBeVisible();
+  await expect(window.getByLabel('Paid in')).toHaveValue(`${year + 1}-01`);
+  await fill(page, { 'Base pay, how much in Kč': '0' });
+  await expect(window.getByText('Enter a number above 0')).toBeVisible();
+  await expect(window.getByText('the limit')).toHaveCount(0);
+  await fill(page, { 'Base pay, how much in Kč': '30 000' });
+  await expect(window.getByText(`${kc('330 000')} below the limit`)).toBeVisible(); // Before it is saved.
+  await click(page, 'Close');
   await answer(page, 'Keep editing');
-  await click(page, 'Save amount');
+  await click(page, 'Save');
+  await expect(window).toHaveCount(0);
   await expect(page.getByText(`${kc('330 000')} below the limit`)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save amount' })).toBeHidden();
+  await expect(tick('December')).toHaveAttribute('aria-checked', 'mixed');
+  await expect(line('December')).toContainText(`${kc('30 000')} to January ${year + 1}`);
 
   // Moving inside the year doesn't help with the limit.
-  await click(page, 'Show earlier months (9)');
-  await pay('March').click();
-  await expect(page.getByLabel('To', { exact: true })).toHaveCount(2);
-  await page.getByLabel('To', { exact: true }).first().selectOption(`${year}-05`);
+  await click(page, 'Show earlier months');
+  await expect(page.getByRole('checkbox')).toHaveCount(12);
+  await line('March').click();
+  await page.getByLabel('Paid in').selectOption(`${year}-05`);
+  await expect(form(page, 'Northwind, March').getByText(`${kc('330 000')} below the limit`)).toBeVisible();
+  await click(page, 'Save');
+  await expect(line('March')).toContainText(`Paid in May ${year}`);
   await expect(page.getByText(`${kc('330 000')} below the limit`)).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('checkbox')).toHaveCount(4); // The postponed one isn't folded.
-  await expect(page.getByLabel('Move, Kč').last()).toHaveValue('30\u00a0000');
-  await pay('December').click();
+  await expect(tick('December')).toHaveAttribute('aria-checked', 'mixed');
+  await tick('December').press('Space'); // From a part to all of it.
+  await expect(page.getByText(`${kc('400 000')} below the limit`)).toBeVisible();
+  await line('December').click();
+  await click(page, 'Don’t postpone it');
+  await expect(window).toHaveCount(0);
   await expect(page.getByText(`${kc('300 000')} below the limit`)).toBeVisible();
+  await expect(tick('December')).not.toBeChecked();
 });
 
-test('on a phone everything of a postponed payment fits', async ({ tab: page, server }) => {
+test('an invoice with several items is one line, and the form has each of them', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/taxes`);
+  const october = page.getByRole('button', { name: /^Edit Northwind, October/ });
+  await expect(october).toContainText(`${kc('28 500')} to January ${year + 1}`);
+  await expect(october).toContainText(kc('131 500'));
+  await october.click();
+  const window = form(page, 'Northwind, October');
+  await expect(window.getByRole('checkbox')).toHaveCount(3);
+  await expect(window.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await expect(window.getByText(`${kc('17 500')} below the limit`)).toBeVisible();
+  await window.getByRole('checkbox', { checked: true }).click();
+  await expect(window.getByText(`${kc('11 000')} over the limit`)).toBeVisible();
+  await window.getByRole('checkbox').first().click();
+  await click(page, 'Save');
+  await expect(october).toContainText(`${kc('95 000')} to January ${year + 1}`);
+});
+
+test('an invoice that is gone says so', async ({ tab: page, server }) => {
+  await start(page, server, 'Paušální daň');
+  await page.goto(`${server.url}/taxes/postpone-${year}-10-nothing`);
+  await expect(page.getByText('Not here any more')).toBeVisible();
+});
+
+test('on a phone everything of a postponed month fits', async ({ tab: page, server }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await start(page, server, 'Paušální daň');
+  const right = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((one) => one.getBoundingClientRect().right)));
   await page.getByRole('checkbox').last().click();
-  await expect(page.getByLabel('Move, Kč')).toBeVisible();
-  expect(await page.evaluate(() => Math.max(...[...document.querySelectorAll('*')].map((one) => one.getBoundingClientRect().right)))).toBeLessThanOrEqual(320);
+  await expect(page.getByText(`Paid in January ${year + 1}`)).toBeVisible();
+  expect(await right()).toBeLessThanOrEqual(320);
+  await page.getByRole('button', { name: /^Edit Northwind, December/ }).click();
+  await expect(page.getByLabel('Base pay, how much in Kč')).toBeVisible();
+  expect(await right()).toBeLessThanOrEqual(320);
 });

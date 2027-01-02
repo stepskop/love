@@ -1,10 +1,12 @@
 import { NO_TAXES } from '@love/core';
 import { router } from 'expo-router';
 
+import { today } from '../../data/today';
 import { useFormsContext } from '../items/FormsProvider';
 import { openForm } from '../items/useForms';
+import { attempt } from '../plan/plan';
 import { writeOpen, type Open } from './open';
-import { NO_SETUP, periodIn, periodsOf, taxesIn, type Period } from './taxes';
+import { NO_SETUP, paymentsFrom, periodIn, periodsOf, taxesIn, type Invoice, type Period } from './taxes';
 import { useTaxes } from './TaxesProvider';
 
 type Taxes = Pick<ReturnType<typeof useTaxes>, 'data' | 'year' | 'now'>;
@@ -43,11 +45,15 @@ export function useTaxesPage(from: string | undefined) {
     year,
     current: current && shown(current),
     others: all.filter((one) => one !== current).map(shown),
+    /** What is paid next. A mistake in the taxes is shown with their numbers. */
+    payments: (data && attempt(() => paymentsFrom(data, today())).result) ?? [],
     /** The first month of the period that is unfolded. */
     unfolded: from,
     saved,
     /** Opens a form of a period. */
     onOpen: (one: Period, next: Open) => openForm('/taxes', writeOpen(next), paramsOf(one)),
+    /** Opens the form that postpones parts of an invoice. */
+    openInvoice: ({ streamId, month }: Invoice) => openForm('/taxes', writeOpen({ what: 'postpone', streamId, month })),
     /** Unfolds another period, or folds it. */
     show: (one: Period | undefined) => router.setParams({ from: one?.from }),
   };

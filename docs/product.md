@@ -100,8 +100,12 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - **At first there are no taxes.** It is for people who enter their pay after tax, or don't want taxes in the plan. What is under Incomes then counts as money they keep. "Set up taxes" leads to the presets.
 - Income counts towards a tax year by the date it is **paid**, not issued.
 - **Yearly income limit** with a bar: counted, postponed, and the limit. Says how much is left or by how much it is over.
-- **Postpone income:** move all or part of a payment to a later month. Only amounts paid in the next year leave this year's total. The original income item is not changed, so this can be undone. Every item is its own line, because an invoice can have parts that never reach the bank. The last three months are shown, and the rest is folded. All of a payment stays all of it when its amount changes later.
-- Next tax payments with dates.
+- **Postpone income** lists what arrives by month. One line is everything that one client or job pays in that month, because people postpone an invoice, not its items. The last three months and what is postponed are shown, and earlier ones are behind "Show earlier months". The owner chose this in January 2027.
+  - A tick moves the whole invoice to next January and is saved at once. Another one brings it back. A dash in the box means that only a part is postponed, and a tick then moves the rest to the same month.
+  - Deductions move with the whole invoice, because the client pays it as one amount. An invoice with only deductions isn't listed.
+  - The line opens a form: which items, how much of each, and the month in which they are paid. It shows what the year is against the limit before saving.
+  - Only amounts paid in the next year leave this year's total. The original income isn't changed, so this can always be undone. All of an item stays all of it when its amount changes later.
+- **Each tax says when it is paid next**, such as "Every month, next on 20 January". There is no separate list of payments, because it only repeated the amounts.
 
 ### One way to be taxed at a time
 
@@ -109,7 +113,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - **Taxes are used from a month on**, until other ones start. “New rates from a month” makes a copy that starts later, for the new numbers every January. “Change how you're taxed” opens the presets. Neither changes the months before, which are folded under **Other months** and can still be corrected.
 - Name, limit and start are one form, "Edit taxes". Removing the taxes gives their months back to the ones before them.
 - Taxes that no month uses any more are removed. Undo brings them back.
-- On a wide screen, what is kept in the year, where the income goes, and the next payments are beside the card.
+- On a wide screen, what is kept in the year and where the income goes are beside the card.
 - A tax has a name, a fixed amount or a formula, a period (every month or once a year), and "Taken before I'm paid" for jobs where the employer pays it.
 - `income` means that month's income in a monthly tax and the whole year's in a yearly one. `income_year` is always the whole year.
 - **Shared values** are named formulas worked out first, such as `profit = income * 40%`. Later formulas can also use the results of earlier ones by name. They run in order, so they can't form a loop.

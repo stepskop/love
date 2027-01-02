@@ -47,7 +47,7 @@ Ask before inventing these. Incomes and Expenses needed some of them, so they ha
 - Editing expenses on a wide screen. The design has fields in every row, with no place for from, to and changes. *Rows show text, and pressing one opens the form in a window over the page.* Incomes and Taxes work the same way, with a summary beside the list. The owner chose this in December 2026.
 - Choosing how to be taxed, and changing it. *No taxes at first. A preset is used from its own page, with the month it starts in. New rates are a copy that starts later.* The owner approved the design in December 2026.
 - The day and month when a tax is paid. *Two fields under “Taken before I’m paid”.*
-- Postponing a whole invoice at once, as in “Northwind invoice”. *Each item of the invoice has its own line.*
+- Postponing a whole invoice at once, as in “Northwind invoice”. *One line for each client and month, by month. The form under it has the items. The owner chose this in January 2027.*
 - Entering what someone already has. *“Edit” after the note under the chart of the Overview.*
 - The Overview before there is any data, or taxes. *It says what to add first, and that no taxes are taken off.*
 - Editing the taxes. *The name, limit and start have one form, and every tax and shared value its own, so that one form is open at a time.*
