@@ -3,7 +3,7 @@ import { getRandomBytes } from 'expo-crypto';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Field, makeStyles, space, TabSwitch, Text } from '../../ui';
+import { Field, Icon, makeStyles, Press, size, space, TabSwitch, Text } from '../../ui';
 import { AmountRows } from '../items/AmountRows';
 import { pastAmounts, startMonths, type Draft } from '../items/draft';
 import { FormWindow } from '../items/FormWindow';
@@ -75,11 +75,6 @@ export function SavingsForm({ savings, year, now, onSave, onRemove, onPayments, 
       {savings && draft.mode === 'set' && (
         <Field label="Saved now, in Kč" kind="amount" value={draft.have} onChangeText={(have) => change({ have })} hint="For interest or a mistake. Free money stays as it is." error={shown.have} />
       )}
-      {savings && onPayments && (
-        <View style={styles.payments}>
-          <Button label={`Earlier payments (${savings.moves.length})`} look="text" onPress={() => form.leave(onPayments)} />
-        </View>
-      )}
       <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!savings} />
       {!savings && <Field label="Already saved, in Kč" kind="amount" placeholder="0" value={draft.have} onChangeText={(have) => change({ have })} hint="What is there today. Free money stays as it is." error={shown.have} />}
       <Field label="Goal in Kč (optional)" kind="amount" value={draft.goal} onChangeText={(goal) => change({ goal })} error={shown.goal} />
@@ -107,12 +102,21 @@ export function SavingsForm({ savings, year, now, onSave, onRemove, onPayments, 
           {planned}
         </Text>
       )}
+      {savings && onPayments && (
+        <Press hover="line" role="button" onPress={() => form.leave(onPayments)} style={styles.payments}>
+          <Text type="bodyStrong" style={styles.name}>
+            Earlier payments
+          </Text>
+          <Text color="inkMuted">{String(savings.moves.length)}</Text>
+          <Icon name="forward" color="inkMuted" />
+        </Press>
+      )}
     </FormWindow>
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(({ colors }) => ({
   group: { gap: 6 },
-  // The button is higher than its text, so that a finger can press it.
-  payments: { marginVertical: -space[12] },
+  payments: { flexDirection: 'row', alignItems: 'center', gap: space[12], minHeight: size.control, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
+  name: { flex: 1 },
 }));
