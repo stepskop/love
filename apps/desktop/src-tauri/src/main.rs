@@ -72,7 +72,7 @@ fn open(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let window = window.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(true);
     // The page draws the title bar, see `WindowButtons` in the app. The shadow also brings the round corners.
     #[cfg(windows)]
-    let window = window.decorations(false).shadow(true);
+    let window = window.decorations(false).shadow(true).additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222");
     window.build()?;
     Ok(())
 }

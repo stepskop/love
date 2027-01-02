@@ -4,11 +4,17 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
 mkdirSync('shots', { recursive: true });
 const exe = ['debug', 'release'].map((kind) => `apps/desktop/src-tauri/target/${kind}/love.exe`).find(existsSync);
-spawn(exe, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' }, stdio: 'inherit' });
+const child = spawn(exe, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' }, stdio: 'inherit' });
+let ended; child.on('exit', (code) => { ended = code; console.log('the app ended', code); });
 const ps = (name, ...args) => { const r = spawnSync('pwsh', ['-NoProfile', '-File', 'try/hit.ps1', '-Do', name, ...args.map(String)], { encoding: 'utf8' }); return (r.stdout + r.stderr).trim(); };
 const say = (...a) => console.log(...a);
 let browser;
 for (let i = 0; i < 30 && !browser; i++) { await wait(1000); browser = await chromium.connectOverCDP('http://127.0.0.1:9222').catch(() => {}); }
+if (!browser) {
+  say('not reachable, ended:', ended, ps('state', '-Out', 'unreachable'));
+  say(spawnSync('pwsh', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'love|webview' } | Select-Object -Property ProcessId, CommandLine | Format-List | Out-String -Width 2000; netstat -ano | findstr 9222"], { encoding: 'utf8' }).stdout);
+  process.exit(1);
+}
 const page = browser.contexts()[0].pages()[0];
 page.setDefaultTimeout(15000);
 say(await page.evaluate(() => ({ ua: navigator.userAgent, url: location.href, dpr: devicePixelRatio, size: [innerWidth, innerHeight], supports: Object.fromEntries(['drag', 'no-drag', 'maximize', 'minimize', 'close', 'maximize-button', 'caption', 'top-left-corner'].map((v) => [v, CSS.supports('app-region', v)])) })));
@@ -19,6 +25,12 @@ const middle = async (role, name) => { const b = await page.getByRole(role, { na
 const at = (p) => ['-X', p[0], '-Y', p[1]];
 const spots = { empty: [600, 24], logo: [30, 24], minimize: await middle('button', 'Minimize'), maximize: await middle('button', 'Maximize'), close: await middle('button', 'Close window'), settings: await middle('link', 'Settings'), taxes: await middle('link', 'Taxes'), corner: [(await page.evaluate(() => innerWidth)) - 1, 1], top: [600, 1] };
 for (const [name, p] of Object.entries(spots)) say('hit', name, p.join(), ps('hit', ...at(p)));
+const regions = (on) => page.evaluate((on) => { for (const [name, region] of [['Minimize', 'minimize'], ['Maximize', 'maximize'], ['Close window', 'close']]) document.querySelector(`[aria-label="${name}"]`).style.setProperty('app-region', on ? region : 'no-drag'); return [...document.querySelectorAll('[aria-label]')].filter((e) => /Minimize|Maximize|Close w/.test(e.ariaLabel)).map((e) => getComputedStyle(e).getPropertyValue('app-region')); }, on);
+say('with regions', await regions(true)); await wait(500);
+for (const name of ['minimize', 'maximize', 'close']) say('region hit', name, ps('hit', ...at(spots[name])));
+ps('move', ...at(spots.maximize), '-Out', 'region-hover-maximize'); say('hovered', await page.evaluate(() => document.querySelector('[aria-label="Maximize"]').matches(':hover')));
+ps('click', ...at(spots.maximize)); say('region click', ps('state')); ps('restore');
+await regions(false); await wait(500);
 ps('move', ...at(spots.maximize), '-Out', 'hover-maximize');
 ps('move', ...at(spots.close), '-Out', 'hover-close');
 ps('drag', ...at(spots.empty), '-X2', 60, '-Y2', 40); say('dragged', ps('state'));
