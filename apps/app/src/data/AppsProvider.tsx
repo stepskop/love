@@ -130,6 +130,11 @@ export function AppsProvider({ apps, opened, children }: AppsProviderProps) {
       if (!busy.current) show(apps.list()).catch((reason: unknown) => setError(messageOf(reason)));
     };
     look();
+    // The screen doesn't wait for a server when this device knows its last answer. A newer one is never replaced by it.
+    apps.last?.().then(
+      (last) => last && current.current === apps && setNow((known) => known ?? last),
+      () => {}, // The answer itself is still on its way.
+    );
     // Another device may have refreshed since.
     const stop = AppState.addEventListener('change', (state) => state === 'active' && look());
     return () => stop.remove();

@@ -486,6 +486,8 @@ describe('connected apps', () => {
     phone.offline = true;
     await phone.restart();
     expect(await values(phone)).toEqual([10_000_00]);
+    // The screen starts with it, and doesn't wait for the server.
+    expect((await phone.apps.last!())?.connections).toMatchObject([{ service: 'trading212', data: { value: 10_000_00 } }]);
     await expect(phone.apps.refresh('trading212')).rejects.toThrow('There is no connection to the server. Try again later.');
 
     // The next account must not see it.
@@ -496,6 +498,7 @@ describe('connected apps', () => {
       expect(await values(phone)).toEqual([]);
       await phone.connect(false, other.url);
       phone.offline = true;
+      expect(await phone.apps.last!()).toBeUndefined();
       await expect(phone.apps.list()).rejects.toThrow('no connection');
     } finally {
       await other.remove();

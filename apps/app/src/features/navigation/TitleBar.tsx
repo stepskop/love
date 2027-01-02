@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
-import { Logo, makeStyles, space, Text, TITLE_BAR } from '../../ui';
+import { makeStyles, space, Text, TITLE_BAR } from '../../ui';
+import { LogoInPlace } from '../opening/Opening';
 
 /** Keeps the room of the title bar over a page without `TopNav`, in the desktop app on Windows. */
 export function TitleBar({ named = false }: { /** With the logo, where the page doesn't have it. */ named?: boolean }) {
@@ -10,7 +11,7 @@ export function TitleBar({ named = false }: { /** With the logo, where the page 
     <View style={[{ height: TITLE_BAR }, styles.bar]}>
       {named && (
         <>
-          <Logo size={28} />
+          <LogoInPlace size={28} />
           <Text type="subheading" role="none">
             Love
           </Text>

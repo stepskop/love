@@ -8,6 +8,7 @@ import { CURRENCY, nameOf } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
 import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
+import { Waiting } from '../opening/Opening';
 import { attempt, type PlanData } from '../plan/plan';
 import { useLayout } from './layout';
 import { LimitBar } from './LimitBar';
@@ -28,7 +29,7 @@ export function TaxesPage() {
   if (!data) {
     return (
       <Page title="Taxes">
-        <Text role="status">{error ?? 'Opening your data…'}</Text>
+        <Waiting error={error} />
       </Page>
     );
   }

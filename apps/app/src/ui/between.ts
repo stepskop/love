@@ -5,6 +5,9 @@ export const FADE_MS = 180;
 /** An amount counts to its new value. */
 export const COUNT_MS = 420;
 
+/** The logo stays at least this long when the app starts, because a shorter look at it is only a flash. */
+export const OPENING_MS = 600;
+
 /** In the smallest unit of a currency that has a hundred of them. */
 const WHOLE = 100;
 
