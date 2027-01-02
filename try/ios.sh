@@ -7,8 +7,8 @@ D=$(xcrun simctl get_app_container $ID $A data); mkdir -p "$D/Documents/SQLite"
 pnpm exec tsx try/seed.ts "$D/Documents/SQLite/love.db"
 xcrun simctl spawn $ID log stream --style compact --predicate 'process == "Love"' > /tmp/love.log 2>&1 &
 ( while sleep 1; do P=$(pgrep -x Love | head -1); [ -n "$P" ] && echo "$(date +%T) $(ps -o %cpu=,rss= -p $P)"; done ) > /tmp/cpu.log &
-for f in try/[0-9]*.yaml; do
-  n=$(basename $f .yaml); S=$(wc -l < /tmp/love.log); C=$(wc -l < /tmp/cpu.log); T=$(date +%s)
+for f in $(ls try/[0-9]*.yaml | sort -t/ -k2 -r); do
+  n=$(basename $f .yaml); S=$(($(wc -l < /tmp/love.log)+1)); C=$(($(wc -l < /tmp/cpu.log)+1)); T=$(date +%s)
   echo "=== $n"
   if maestro --device $ID test $f > /tmp/out.txt 2>&1; then echo "PASSED $n"; else
     echo "FAILED $n"; grep -vE 'COMPLETED|^\s*$' /tmp/out.txt | tail -25; xcrun simctl io $ID screenshot shots/$n.png > /dev/null

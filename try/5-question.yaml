@@ -11,7 +11,9 @@ appId: xyz.stepskop.love
       - extendedWaitUntil: { visible: 'Back to Incomes', timeout: 5000 }
       - tapOn: 'Name'
       - inputText: 'x'
+      - takeScreenshot: shots/5a-typed
       - tapOn: 'Back to Incomes'
+      - takeScreenshot: shots/5b-back
       - extendedWaitUntil: { visible: 'Discard changes', timeout: 5000 }
       - tapOn: 'Discard changes'
       - extendedWaitUntil: { visible: 'Edit Lumen Studio', timeout: 5000 }

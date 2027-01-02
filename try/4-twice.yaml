@@ -9,7 +9,7 @@ appId: xyz.stepskop.love
     commands:
       - tapOn: { text: 'Retainer.*', repeat: 2, delay: 60, waitToSettleTimeoutMs: 50 }
       - extendedWaitUntil: { visible: 'Back to Incomes', timeout: 5000 }
-      - tapOn: { text: 'Back to Incomes', repeat: 2, delay: 60, waitToSettleTimeoutMs: 50 }
+      - tapOn: 'Back to Incomes'
       - extendedWaitUntil: { visible: 'Edit Lumen Studio', timeout: 5000 }
 - tapOn: 'Expenses'
 - extendedWaitUntil: { visible: 'Add one-time expense', timeout: 5000 }
