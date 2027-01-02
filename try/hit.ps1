@@ -26,6 +26,14 @@ $h = [W]::FindWindow([NullString]::Value, 'Love')
 $o = New-Object W+P; [W]::ClientToScreen($h, [ref]$o) | Out-Null
 $sx = $o.X + $X; $sy = $o.Y + $Y
 switch ($Do) {
+ 'control' {
+  (Get-CimInstance Win32_OperatingSystem).Caption + ' ' + [Environment]::OSVersion.Version
+  "snap setting: $((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name EnableSnapAssistFlyout -ErrorAction SilentlyContinue).EnableSnapAssistFlyout)"
+  $n = Start-Process notepad -PassThru; Start-Sleep 4; $q = (Get-Process notepad | ? MainWindowHandle -ne 0 | select -First 1).MainWindowHandle
+  [W]::SetForegroundWindow($q) | Out-Null; $r = New-Object W+R; [W]::GetWindowRect($q, [ref]$r) | Out-Null; $found = $false
+  for ($x = $r.Ri - 10; $x -gt $r.Ri - 200 -and -not $found; $x -= 4) { $y = $r.T + 18; $c = [W]::SendMessage($q, 0x84, [IntPtr]::Zero, [IntPtr](($y -shl 16) -bor ($x -band 0xffff))); if ($c -eq 9) { $found = $true; 1..6 | % { [W]::SetCursorPos($x - 6 + $_, $y) | Out-Null; Start-Sleep -Milliseconds 30 } } }
+  "notepad $($r.L),$($r.T),$($r.Ri),$($r.B) maximize found: $found"; Start-Sleep 3
+ }
  'hit' {
   $p = New-Object W+P; $p.X = $sx; $p.Y = $sy
   $w = [W]::WindowFromPoint($p); $s = New-Object Text.StringBuilder 200; [W]::GetClassName($w, $s, 200) | Out-Null

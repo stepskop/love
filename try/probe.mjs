@@ -35,7 +35,7 @@ say('color', await shade()); ps('rest', ...at(spots.maximize), '-Out', 'snap'); 
 ps('move', '-X', 400, '-Y', 500); await page.waitForTimeout(600); say('color after', await shade());
 ps('move', ...at(spots.maximize), '-Out', 'hover-maximize');
 ps('move', ...at(spots.close), '-Out', 'hover-close');
-ps('drag', ...at(spots.empty), '-X2', 60, '-Y2', 40); say('dragged', ps('state'));
+ps('drag', ...at(spots.empty), '-X2', 4, '-Y2', 40); say('dragged', ps('state'));
 ps('double', ...at(spots.empty)); say('double', ps('state', '-Out', 'maximized'), await page.getByRole('button', { name: 'Restore', exact: true }).count());
 const back = await middle('button', /Restore|Maximize/); ps('click', ...at(await middle('button', 'Restore').catch(() => back))); say('restored', ps('state'));
 ps('click', ...at(await middle('button', 'Maximize'))); say('maximize click', ps('state')); 
@@ -43,7 +43,7 @@ ps('click', ...at(await middle('button', 'Restore'))); say('restore click', ps('
 ps('right', ...at(spots.empty), '-Out', 'menu'); await page.keyboard.press('Escape'); ps('click', '-X', 600, '-Y', 500);
 ps('click', ...at(await middle('link', 'Settings'))); say('settings', page.url(), ps('state', '-Out', 'settings'));
 ps('click', ...at(await middle('button', 'Minimize'))); say('minimized', ps('state')); ps('restore'); await wait(500); say('back', ps('state'));
-ps('click', ...at(await middle('button', 'Close window'))); await wait(1500); say('closed', ps('state'));
+ps('click', ...at(await middle('button', 'Close window'))); await wait(1500); say('closed', ps('state'), 'ended with', ended); say(ps('control', '-Out', 'control'));
 
 
 process.exit(0);
