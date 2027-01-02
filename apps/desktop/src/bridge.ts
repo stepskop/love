@@ -106,5 +106,5 @@ const named = (name: string) => [...document.querySelectorAll<HTMLElement>('butt
 window.addEventListener('load', () => {
   later(5000, () => named('Only on this device')?.click());
   later(9000, () => named('Settings')?.click());
-  later(16000, () => document.querySelectorAll('[data-testid=under-nav]').forEach((one) => one.scrollTo(0, 300)));
+  later(13000, () => document.querySelectorAll('[data-testid=under-nav]').forEach((one) => one.scrollTo(0, 300)));
 });

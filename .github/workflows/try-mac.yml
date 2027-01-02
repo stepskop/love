@@ -23,7 +23,7 @@ jobs:
           show() { screencapture -x /tmp/$1.png; sips -Z 1600 -s format jpeg -s formatOptions 70 /tmp/$1.png --out /tmp/$1.jpg > /dev/null; echo "IMAGE-$1-START"; base64 -i /tmp/$1.jpg | fold -w 1000; echo "IMAGE-$1-END"; }
           where() { osascript -e 'tell application "System Events" to tell process "love" to get {position, size} of window 1' || true; }
           sleep 13; where; show top
-          sleep 8; show scrolled
+          sleep 14; show scrolled
           P=$(where | tr -d ' ' | cut -d, -f1,2); X=${P%,*}; Y=${P#*,}
           echo "at $X $Y"
           if [ -n "$X" ]; then
