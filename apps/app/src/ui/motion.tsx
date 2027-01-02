@@ -83,7 +83,9 @@ export const partOfMove = (time: number) => (time >= 1 ? 1 : curve(Math.max(0, t
 
 /** The browser moves `element` by itself, as if that had started `passed` ms ago. */
 export function movedOnWeb(element: HTMLElement, steps: Keyframe[], passed: number): Animation {
-  const one = element.animate(steps, { duration: MOVE_MS, easing: `cubic-bezier(${CURVE.join(', ')})` });
+  // Safari draws one frame from the middle of the way when a move without `fill` ends.
+  const one = element.animate(steps, { duration: MOVE_MS, easing: `cubic-bezier(${CURVE.join(', ')})`, fill: 'forwards' });
+  one.onfinish = () => one.cancel();
   one.currentTime = passed;
   return one;
 }
