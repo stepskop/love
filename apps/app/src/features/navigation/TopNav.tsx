@@ -5,7 +5,8 @@ import { Platform, StyleSheet, View, type DimensionValue, type ViewStyle } from 
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { useAccount } from '../../data/StoreProvider';
-import { changedByBrowser, Icon, Logo, makeStyles, MOVE_MS, Press, PRESSED_IN_TITLE_BAR, radius, size, SlidingColor, space, Text, textTokens, TITLE_BAR, WINDOW_BUTTONS } from '../../ui';
+import { changedByBrowser, Icon, makeStyles, MOVE_MS, Press, PRESSED_IN_TITLE_BAR, radius, size, SlidingColor, space, Text, textTokens, TITLE_BAR, WINDOW_BUTTONS } from '../../ui';
+import { LogoInPlace } from '../opening/Opening';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
@@ -58,7 +59,7 @@ export function TopNav({ slim: wanted, over }: TopNavProps) {
         <View ref={nav} style={styles.nav}>
           <View style={[styles.top, slim && styles.topSlim, inTop && styles.over, moves('top')]}>
             <View style={styles.brand}>
-              <Logo size={LOGO} />
+              <LogoInPlace size={LOGO} />
               <Text type="heading" role="none" aria-hidden={slim} style={[slim && styles.unseen, moves('opacity')]}>
                 Love
               </Text>

@@ -17,6 +17,8 @@ export interface AppsNow {
 export interface ConnectedApps {
   /** Who keeps the keys and asks the services. */
   keptOn: 'server' | 'device';
+  /** The last answer, if this device keeps one. Much faster than asking a server, and it can be old. */
+  last?(): Promise<AppsNow | undefined>;
   /** Asks no service. */
   list(): Promise<AppsNow>;
   connect(service: ServiceId, keys: Keys): Promise<AppsNow>;
@@ -45,11 +47,15 @@ export class ServerApps implements ConnectedApps {
     } = {},
   ) {}
 
+  async last(): Promise<AppsNow | undefined> {
+    return this.on.last?.read();
+  }
+
   async list(): Promise<AppsNow> {
     try {
       return await this.#ask(async () => answer(await this.api.GET('/api/v1/connections', { signal: timeout() })));
     } catch (error) {
-      const last = await this.on.last?.read();
+      const last = await this.last();
       if (last) return last;
       throw error;
     }

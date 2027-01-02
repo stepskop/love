@@ -5,6 +5,7 @@ import { useApps } from '../../data/AppsProvider';
 import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
+import { Waiting } from '../opening/Opening';
 import type { PlanData } from '../plan/plan';
 import { useSpending } from '../spending/SpendingProvider';
 import { ComingUpCard, LimitCard, PortfolioCard } from './Cards';
@@ -24,7 +25,7 @@ export function OverviewPage() {
   // One page for all of them. With another one, a click on the navigation is lost when the data comes during it.
   return (
     <Page title={filled ? undefined : 'Overview'}>
-      {waiting ? <Text role="status">{error ?? 'Opening your data…'}</Text> : filled ? <Wide data={data} /> : <Empty />}
+      {waiting ? <Waiting error={error} /> : filled ? <Wide data={data} /> : <Empty />}
     </Page>
   );
 }

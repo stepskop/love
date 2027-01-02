@@ -4,6 +4,7 @@ import { Amount, Button, Card, makeStyles, space, Text, useTheme } from '../../u
 import { CURRENCY } from '../items/items';
 import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
+import { Waiting } from '../opening/Opening';
 import { StreamCard } from './StreamCard';
 import { Summary } from './Summary';
 import { useIncomePage, type IncomePageState } from './useIncomePage';
@@ -15,7 +16,7 @@ export function IncomePage() {
   // One page for both. With another one, a click on the navigation is lost when the data comes during it.
   return (
     <Page title="Incomes" beside={page.loaded && <Button label="New income" look="main" onPress={() => page.onOpen({ what: 'stream' })} />}>
-      {page.loaded ? <Wide {...page} /> : <Text role="status">{page.error ?? 'Opening your data…'}</Text>}
+      {page.loaded ? <Wide {...page} /> : <Waiting error={page.error} />}
     </Page>
   );
 }

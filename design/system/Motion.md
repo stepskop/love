@@ -18,13 +18,15 @@ Smooth: things move to their new place and slow down at the end. Nothing bounces
 4. **Scrolling on a computer.** The navigation stays at the top. Once the page is scrolled by 88px it shrinks by itself into one slim bar in 280 ms, and it grows back within 8px of the top. The tiles move beside the symbol while “Love” and the numbers fade out. Moving in, they go to the side a little faster than up, so no tile passes over the symbol.
 5. **Postponing income.** The bar towards the yearly limit shrinks or grows and the total counts. The bar changes to `loss-fill` past the limit.
 
-The color of a TabSwitch slides to the chosen option. Everything else changes at once, including the first start.
+6. **Opening the app.** The logo is alone in the middle, 88px high, for at least 600 ms. Then the page fades in, and the logo moves to its place in the navigation. On the phone, which has no logo there, it fades out with the page coming in. It is the only thing with a minimum time, because a shorter look at it is only a flash.
+
+The color of a TabSwitch slides to the chosen option. Everything else changes at once.
 
 ## Rules
 
-- Nothing waits for an animation. People can press the next thing right away, and a move turns around from where it is.
+- Nothing waits for an animation, except for the logo when the app opens. People can press the next thing right away, and a move turns around from where it is.
 - Nothing plays by itself when people come back to a page, and nothing moves under the pointer.
-- When a phone or computer asks for less motion, everything changes at once.
+- When a phone or computer asks for less motion, everything changes at once. The logo still has its 600 ms.
 - Screen readers get the final amount, not the numbers in between.
 
 The playable version is on the Motion page of the “Love app” design.
