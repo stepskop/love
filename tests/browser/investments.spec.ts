@@ -263,7 +263,8 @@ test('the Overview takes investing off free money, and shows the portfolio in KÄ
 });
 
 test('overrides pause the invest plan or change its amount, also on the Overview', async ({ tab: page, server }) => {
-  const year = new Date().getFullYear() + 1;
+  const now = new Date();
+  const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
   await seed(server, [
     ...sampleYear(year),
     { kind: 'settings', id: SETTINGS_ID, fields: { autoInvest: { currency: 'EUR', monthly: 200_00, day: 5, from: `${year}-02`, goal: 100_000_00, until: `${year + 20}-04-08`, split: [{ name: 'World shares', share: 100, yearlyReturn: 0.08 }] } } },
