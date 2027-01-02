@@ -330,6 +330,9 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
   expect(top).toBeCloseTo(28, 0);
 
   const head = page.getByRole('heading', { name: 'Base pay' });
+  const rest = (await head.boundingBox())!.y;
+  /** On a slow machine the form can still be coming up after any fixed time. */
+  const isUp = () => expect.poll(async () => (await head.boundingBox())?.y).toBe(rest);
   const pull = async (by: number) => {
     const before = (await head.boundingBox())!.y;
     await page.mouse.move(195, top + 12);
@@ -370,7 +373,7 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
 
   await page.waitForTimeout(400);
   await row(page, 'Base pay').click();
-  await page.waitForTimeout(400);
+  await isUp();
   const closing = await form(page, () => click(page, 'Back to Incomes'));
   const closed = closing.map(({ y }) => y);
   expectSteady(steps(closed), moved(closing));
@@ -378,7 +381,7 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
 
   // Phones have their own animation for going back. Two would play.
   await row(page, 'Base pay').click();
-  await page.waitForTimeout(400);
+  await isUp();
   expect(steps((await form(page, async () => void (await page.goBack()))).map(({ y }) => y))).toHaveLength(1);
   await expect(page.getByLabel('Name')).toHaveCount(0);
 });
@@ -414,7 +417,7 @@ test('on a phone a preset slides in, and the list comes back from the other side
 
   // Browsers have their own animation for going back.
   await preset.click();
-  await page.waitForTimeout(400);
+  await expect.poll(async () => (await page.getByRole('heading', { name: 'Paušální výdaje', level: 1 }).boundingBox())?.x).toBe(opened.at(-1)!);
   const swiped = xOf(await watch(async () => void (await page.goBack())), 'How are you taxed?');
   expect(new Set(swiped.map(Math.round)).size).toBe(1);
 });
