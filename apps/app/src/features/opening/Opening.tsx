@@ -21,7 +21,7 @@ interface Opening {
   setProblem(problem: Problem | undefined): void;
   /** Whether the app is on the screen, and the logo in its place. */
   done: boolean;
-  /** The logo in the navigation, where this one moves to. Phones have none. */
+  /** The logo at the top of the page, where this one moves to. Phones have none. */
   place: RefObject<ComponentRef<typeof View> | null>;
 }
 
@@ -31,6 +31,17 @@ export function useOpening(): Opening {
   const opening = useContext(Context);
   if (!opening) throw new Error('Put an OpeningProvider around the app');
   return opening;
+}
+
+/** The logo at the top of the page. It isn't there until the one over the app has moved to it. */
+export function LogoInPlace({ size }: { size: number }) {
+  const styles = useStyles();
+  const { done, place } = useOpening();
+  return (
+    <View ref={place} style={!done && styles.unseen}>
+      <Logo size={size} />
+    </View>
+  );
 }
 
 /** Keeps the logo on the screen while `waiting`, when the app starts. Does nothing later. */
@@ -161,6 +172,7 @@ function Cover({ leaving, problem, place, onGone }: CoverProps) {
 
 const useStyles = makeStyles(({ colors, scale }) => ({
   all: { ...StyleSheet.absoluteFill, zIndex: 2, alignItems: 'center', justifyContent: 'center' },
+  unseen: { opacity: 0 },
   leaving: { pointerEvents: 'none' },
   page: { ...StyleSheet.absoluteFill, backgroundColor: colors.page },
   under: { position: 'absolute', top: '50%', left: 0, right: 0, alignItems: 'center', gap: space[16], paddingHorizontal: space[16], paddingTop: LOGO / 2 / scale + space[20] },

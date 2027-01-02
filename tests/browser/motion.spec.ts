@@ -1,3 +1,4 @@
+import { SETTINGS_ID } from '@love/core';
 import type { Locator, Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
@@ -59,7 +60,7 @@ function expectSteady(all: number[], moving?: boolean) {
 }
 
 const kc = (text: string) => Number(text.replace('−', '-').replace(/[^\d-]/g, ''));
-const title = (page: Page) => page.getByText('Free money at the end of');
+const title = (page: Page) => page.getByText('Free money at the end of').first();
 const main = (page: Page) => title(page).locator('xpath=following-sibling::*[1]');
 const column = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (projected )?free money`) });
 const highlight = (page: Page) => column(page, 'January').locator('xpath=preceding-sibling::*[1]');
@@ -82,7 +83,24 @@ test('free money counts to the picked month, and the highlight slides there', as
   const bar = column(page, 'January').locator('> div > div').first();
   expect((await frames(highlight(page), () => click(page, 'Next 5 years'))).length).toBeGreaterThan(AT_ONCE);
   await expect(bar).toHaveCount(0);
-  await expect(page.getByText(`Free money at the end of ${year}`)).toBeVisible();
+  await expect(page.getByText(`Free money at the end of ${year}`, { exact: true })).toBeVisible();
+});
+
+test('what is beside free money stays in place when the amount gets longer', async ({ tab: page, server }) => {
+  const split = [{ name: 'World shares', share: 100, yearlyReturn: 0.08 }];
+  const autoInvest = { currency: 'CZK', monthly: 1_000_00, day: 5, invested: { minor: 98_000_00, on: `${year - 1}-12-01` }, goal: 10_000_000_00, until: `${year + 20}-04-08`, split };
+  await seed(server, [{ kind: 'settings', id: SETTINGS_ID, fields: { autoInvest } }]);
+  await open(page, server, '/', title(page));
+  await column(page, 'January').click();
+  await page.waitForTimeout(700);
+  expect(await main(page).innerText()).toMatch(/^\d\d\s\d{3}\sKč$/);
+  for (const [beside, month] of [['Lowest in this range', 'December'], ['Total invested', 'January']] as const) {
+    const seen = await frames(page.getByText(beside), () => column(page, month).hover());
+    expect(new Set(seen.map(({ x }) => x)).size).toBe(1);
+  }
+  await column(page, 'December').click();
+  await page.waitForTimeout(700);
+  expect(await main(page).innerText()).toMatch(/^\d{3}\s\d{3}\sKč$/);
 });
 
 /** Where the window or the pull-up is in every frame, also while a copy of it leaves the screen. */

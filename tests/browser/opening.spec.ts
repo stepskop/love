@@ -111,6 +111,16 @@ test('a device starts with the last answer of its server, and doesn’t wait for
   await expect(page.getByTestId('opening')).toHaveCount(0);
 });
 
+test('on Windows the window can be closed while the app opens', async ({ tab: page, server }) => {
+  const device = await asDevice(page, { windows: true });
+  await page.route('**/*.ttf*', () => {}); // The fonts never come, so the logo stays.
+  await page.goto(server.url);
+  await expect(page.getByTestId('opening')).toBeVisible();
+  await click(page, 'Close window');
+  await expect.poll(() => device.pressed).toEqual(['close']);
+  await expect(page.getByTestId('opening')).toBeVisible();
+});
+
 test.describe('with motion', () => {
   test.use({ motion: true });
 

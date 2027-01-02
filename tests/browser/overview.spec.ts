@@ -11,7 +11,7 @@ const kc = (text: string) => `${text.replaceAll(' ', '\u00a0')}\u00a0Kč`;
 async function open(page: Page, server: TestServer) {
   await seed(server, sampleYear(year));
   await page.goto(server.url);
-  await expect(page.getByText('Free money at the end of')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Free money at the end of').first()).toBeVisible({ timeout: 15_000 });
 }
 const column = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (projected )?free money`) });
 /** A line of where the money goes. */
@@ -20,9 +20,9 @@ const line = (page: Page, name: string) => page.getByText(name, { exact: true })
 test('free money, and where a month and a year go', async ({ tab: page, server }) => {
   await open(page, server);
   await column(page, 'December').click();
-  await expect(page.getByText('Free money at the end of December')).toBeVisible();
+  await expect(page.getByText('Free money at the end of December', { exact: true })).toBeVisible();
   await expect(column(page, 'December')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText(kc('747 568'))).toBeVisible();
+  await expect(page.getByText(kc('747 568'), { exact: true })).toBeVisible();
   await expect(line(page, 'Reaches your bank')).toContainText(kc('22 000'));
   await expect(page.getByText('Taken from free money').locator('..')).toContainText(kc('−26 661'));
   await expect(line(page, `Postponed to ${year + 1}`)).toContainText(kc('103 000'));
@@ -43,19 +43,19 @@ test('free money, and where a month and a year go', async ({ tab: page, server }
   // By year. The other ranges start this month, so what they have depends on the day.
   await click(page, 'Choose months');
   await page.getByLabel('To', { exact: true }).selectOption(`${year + 2}-12`);
-  await expect(page.getByText(`Free money at the end of ${year}`)).toBeVisible();
+  await expect(page.getByText(`Free money at the end of ${year}`, { exact: true })).toBeVisible();
   await expect(page.getByText('this is a projection')).toBeVisible();
   await expect(page.getByText(`Taxes ${kc('115 932')}, regular ${kc('468 000')}`)).toBeVisible();
   await expect(page.getByText('Plan', { exact: true })).toBeVisible();
   await expect(page.getByText('Projected', { exact: true })).toBeVisible();
   await column(page, String(year + 2)).click();
-  await expect(page.getByText('After taxes and expenses, projected')).toBeVisible();
+  await expect(page.getByText('After taxes and expenses, projected', { exact: true })).toBeVisible();
   await expect(column(page, String(year + 2))).toBeVisible();
 
   await page.getByText('Lowest in this range').hover(); // Away from the chart.
   await page.getByLabel('From').selectOption(`${year + 1}-02`);
   await page.getByLabel('To', { exact: true }).selectOption(`${year + 1}-04`);
-  await expect(page.getByText(`Free money at the end of February ${year + 1}`)).toBeVisible();
+  await expect(page.getByText(`Free money at the end of February ${year + 1}`, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /free money/ })).toHaveCount(3);
 });
 
@@ -104,6 +104,27 @@ test('pointing at a month shows it, and a click keeps it', async ({ tab: page, s
   // A form is about the chosen month.
   await click(page, 'Add one-time expense');
   await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-04`);
+});
+
+test('there is no gap between two months', async ({ tab: page, server }) => {
+  await open(page, server);
+  // Columns end between two pixels, where some browsers find neither of them. So each one starts a bit over the one before.
+  const overlaps = await column(page, 'January').locator('..').evaluate((all) => {
+    const columns = [...all.querySelectorAll(':scope > [role=button]')];
+    const start = (column: Element) => Math.min(...[column, ...column.children].map((one) => one.getBoundingClientRect().left));
+    return columns.slice(1).map((column, i) => columns[i]!.getBoundingClientRect().right - start(column));
+  });
+  expect(overlaps).toHaveLength(11);
+  expect(Math.min(...overlaps)).toBeCloseTo(1, 1);
+
+  // The mouse goes slowly from one to the next.
+  await column(page, 'January').click();
+  const { x, y } = (await column(page, 'June').boundingBox())!;
+  for (let by = -2; by <= 2; by += 0.25) {
+    await page.mouse.move(x + by, y + 100);
+    await expect(page.getByText(/^Where (May|June) goes$/)).toBeVisible();
+  }
+  await expect(page.getByText('Where June goes')).toBeVisible();
 });
 
 test('the cards say what is left to the limit and what comes next', async ({ tab: page, server }) => {

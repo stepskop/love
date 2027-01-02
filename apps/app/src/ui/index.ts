@@ -27,4 +27,6 @@ export * from './TabSwitch';
 export { Text, type TextProps, type TextType } from './Text';
 export { makeStyles, ThemeProvider, useAppearance, useTheme, WIDE_FROM, type Theme } from './theme';
 export { radius, size, space, textTokens } from './tokens';
+export * from './titleBar';
 export * from './Window';
+export { WindowButtons } from './WindowButtons';

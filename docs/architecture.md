@@ -68,7 +68,7 @@ love/
 
 - The times, the places and the rules are in `design/system/Motion.md`. Moves use Reanimated, and all of them come from `ui/motion.tsx`, except how a page appears, which is in `features/navigation/`. The More menu and the pull-ups with a form share `ui/sheet.ts`.
 - `Amount` counts by itself. A list whose lines come and go is in a `FoldingList`. A form is in a `Window`.
-- Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month.
+- Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month. What is beside the main amount has the place it would have beside the longest one of the range, so it doesn't move when the amount gets a digit.
 - With less motion set on the device, nothing is animated. `useReducedMotion` says so.
 - In a browser, Reanimated moves things from JavaScript, so they stutter while the app is busy. Whole pages and the More menu are moved by the browser itself there (`appearOnWeb`, `movedByBrowser`), and so is the navigation at the top.
 - While the app starts, `OpeningProvider` in `features/opening/` shows the logo over it. The logo stays for at least `OPENING_MS`, and as long as anything holds it with `useHold`: the fonts, the store, the numbers of the navigation, or a page with `Waiting` in it. So a page that has no data yet always shows `Waiting`, never its own text. The launch screen of phones is made by `expo-splash-screen` from `app.json`, with the same logo in the same size and place. Changing it needs a new build. Its pictures are `apps/app/assets/launch-*.png`.
@@ -120,12 +120,13 @@ await store.save([
 
 ### Desktop
 
-- `apps/desktop` is the web build in a Tauri window. `pnpm desktop` builds it into `Love.app`. Windows should work too, but nobody tried it.
+- `apps/desktop` is the web build in a Tauri window. `pnpm desktop` builds it into `Love.app`. It runs on Windows too.
 - `src/bridge.ts` runs before the page and sets `window.loveDesktop` (`Desktop` in `data/desktop.ts`). With it, `connect.web.ts` keeps the data on the computer, like a phone. The browser tests set a made-up one.
 - `src-tauri/src` has what the page can't do: SQLite, the keychain, saving and choosing files, and sending requests.
 - **SQLite has one connection for everything,** because a transaction goes over several calls. Tauri's own SQL plugin uses several, so it can't be used. When a page loads, what the last page left open is rolled back.
 - **Requests are sent by the app and not by the page.** The server refuses other websites, and so does Trading 212.
 - The window shows only the app. Links open in the browser.
+- **On Windows the page draws the title bar** (`WindowButtons` and `titleBar.ts` in `ui/`), and `loveDesktop.frame` has what its buttons do. What moves the window has the style `app-region: drag`, which the browser inside the window turns into a real title bar. It looks only at the place and not at what covers it, so nothing else that can be pressed may be in the top 48 px, unless it comes later in the page and has `no-drag`. The menu of window layouts of Windows 11 needs a real window over the maximize button (`src-tauri/src/snap.rs`), which sends the page what the mouse does there. Its size and place are those of the button in `titleBar.ts`, so change both.
 - The data is in `~/Library/Application Support/xyz.stepskop.love/love.db`, and the session and keys are in the keychain. Changing the `identifier` in `tauri.conf.json` would lose both.
 - The app is signed only for the computer that built it ("ad hoc"). So after a new build, macOS asks for the password of the keychain once. On other Macs, macOS warns until there is a paid Apple developer account.
 - The action “Release” (`.github/workflows/release.yml`) makes the files for all systems and the image of the server. It is started by hand, and writes the version into the apps without committing it.

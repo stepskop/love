@@ -17,6 +17,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 ## Navigation
 
 - Desktop: a tile for each of Overview, Incomes, Taxes, Expenses and Investments, on top of every page. It stays there while the page scrolls, and shrinks by itself into one slim bar without the numbers, so the page keeps its room. Near the top of the page it grows back. A page opened from it always starts at its top, and pressing the current place goes back up. The owner chose this in December 2026. On a tablet it scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
+- Desktop app on Windows: the window has no title bar of its own. The row with the logo and Settings is the title bar, from edge to edge, with minimize, maximize and close in the corner, and the tiles move up into it when the page scrolls. A narrow window has the logo and the three buttons over the page. The buttons stay over an open form. The owner chose this in January 2027. The Mac app keeps the Mac's own buttons.
 - Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, and what the portfolio is worth. A tile has no number until there is something to count.
 - Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Taxes and Settings, and Server for the admin in a browser. In one of those, the tab has its name.
 
@@ -24,7 +25,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Opening the app
 
-- The logo is in the middle of an empty page for at least 0.6 s, because anything shorter is only a flash. When the data is ready, the page fades in. On a computer the logo moves to its place at the top left, and on the phone it fades out. The owner chose this in January 2027.
+- The logo is in the middle of an empty page for at least 0.6 s, because anything shorter is only a flash. When the data is ready, the page fades in. On a computer the logo moves to its place at the top left, and on the phone it fades out. A narrow window on Windows has the logo at the top too, so it moves there. The owner chose this in January 2027.
 - It is there only at the start, in browsers too. If it takes more than a second, “Still opening your data…” is under the logo. An error is there as well, with “Try again”.
 - The launch screen of the phone has the same logo in the same place.
 - On a device with a server, the app starts with the last known portfolio and exchange rate, and updates them when the server answers.
