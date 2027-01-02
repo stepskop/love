@@ -78,7 +78,7 @@ test('a narrow window has the title bar over the page', async ({ tab: page, serv
 });
 
 test('on the Mac, the navigation is beside the buttons of the window', async ({ tab: page, server }) => {
-  const BUTTONS = 86;
+  const BUTTONS = 94;
   await page.setViewportSize({ width: 900, height: 500 });
   await asDevice(page, { mac: true });
   await page.goto(server.url);

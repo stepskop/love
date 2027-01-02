@@ -69,12 +69,12 @@ fn open(app: &AppHandle) -> Result<(), Box<dyn Error>> {
                 eprintln!("The last page left the database open: {error}");
             }
         });
-    // The page goes up under the buttons, which are in the middle of its top 48 points, see `titleBar.ts` in the app.
+    // The page goes up under the buttons. At this height they are in the middle of its top 48 points, see `titleBar.ts` in the app.
     #[cfg(target_os = "macos")]
     let window = window
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(18.0, 24.0));
+        .traffic_light_position(tauri::LogicalPosition::new(18.0, 26.0));
     // The page draws the title bar, see `WindowButtons` in the app. The shadow also brings the round corners.
     #[cfg(windows)]
     let window = window.decorations(false).shadow(true);
