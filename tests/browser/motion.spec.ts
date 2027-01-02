@@ -205,34 +205,57 @@ test('the bar towards the limit follows what is postponed, and changes its color
   expect(list[1]!.color).toBe(list[0]!.color);
 });
 
-test('More slides up, and closes when it is pulled down', async ({ tab: page, server }) => {
+test('on a phone the color of the current place moves to Settings and back, in one move', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server, '/income', row(page, 'Base pay'));
-  await click(page, 'More');
-  const menu = page.getByRole('menu', { name: 'More' });
-  await page.waitForTimeout(400);
-  const box = (await menu.boundingBox())!;
-  const pull = async (by: number) => {
-    await page.mouse.move(195, box.y + 12);
-    await page.mouse.down();
-    await page.mouse.move(195, box.y + 12 + by, { steps: 3 });
-    await page.waitForTimeout(100); // It was fast, but then it stopped.
-    await page.mouse.up();
+  const settings = page.getByRole('link', { name: 'Settings' });
+  // The color is the only thing in the navigation as dark as the text.
+  const color = async (act: () => Promise<void>) => {
+    await page.evaluate(() => {
+      const seen: { x: number; y: number }[] = [];
+      Object.assign(window, { seen });
+      const ink = getComputedStyle(document.querySelector('h1')!).color;
+      const look = () => {
+        const all = [...document.querySelectorAll('a[aria-label] div')].filter((one) => getComputedStyle(one).backgroundColor === ink);
+        if (all.length === 1) seen.push(all[0]!.getBoundingClientRect());
+        if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
+      };
+      look();
+    });
+    await act();
+    await page.waitForTimeout(600);
+    return page.evaluate(() => (window as unknown as { seen: DOMRect[] }).seen.map(({ x, y }) => ({ x, y })));
   };
-  await pull(30);
-  await page.waitForTimeout(400);
-  expect((await menu.boundingBox())!.y).toBeCloseTo(box.y, 0);
-  await pull(160);
-  await expect(menu).toHaveCount(0);
+  const up = await color(() => settings.click());
+  expect(up[0]!.y).toBeGreaterThan(700);
+  expectSteady(steps(up.map(({ y }) => y)), true);
+  const box = (await settings.boundingBox())!;
+  expect(up.at(-1)).toEqual({ x: box.x, y: box.y });
+  expect(box.width).toBe(44);
 
-  // It can turn around while it closes.
-  await click(page, 'More');
-  await click(page, 'More');
-  await click(page, 'More');
-  await page.waitForTimeout(400);
-  expect((await menu.boundingBox())!.y).toBeCloseTo(box.y, 0);
-  await page.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
+  const down = await color(() => page.getByRole('link', { name: 'Taxes' }).click());
+  expectSteady(steps(down.map(({ y }) => y)), true);
+  expect(down.at(-1)!.y).toBeGreaterThan(700);
+});
+
+test('on a phone the title stays and gets smaller when the page is scrolled, and nothing under it moves', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/taxes', page.getByRole('heading', { name: 'Postpone income' }));
+  const head = page.getByRole('heading', { level: 1, name: 'Taxes' });
+  const before = (await head.boundingBox())!;
+  const content = page.getByTestId('under-title').filter({ visible: true });
+  const top = (await content.boundingBox())!.y;
+  await page.mouse.move(195, 500);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(600);
+  const after = (await head.boundingBox())!;
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.height).toBeLessThan(before.height * 0.75);
+  // Only by what it was scrolled.
+  expect((await content.boundingBox())!.y).toBeCloseTo(top - 300, 0);
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeInViewport();
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => (await head.boundingBox())!.height).toBeCloseTo(before.height, 0);
 });
 
 test('on a phone a form slides up and down, and a finger can pull it down', async ({ tab: page, server }) => {
@@ -333,6 +356,83 @@ test('on a phone a preset slides in, and the list comes back from the other side
   await page.waitForTimeout(400);
   const swiped = xOf(await watch(async () => void (await page.goBack())), 'How are you taxed?');
   expect(new Set(swiped.map(Math.round)).size).toBe(1);
+});
+
+/** Where the two parts of each page that can be seen are, in every frame. Pages are named after what is first under their title. */
+async function pages(page: Page, act: () => Promise<void>) {
+  await page.evaluate(() => {
+    const seen: Record<string, number>[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const now: Record<string, number> = {};
+      for (const title of document.querySelectorAll('h1')) {
+        const content = title.closest('[style*="opacity"]')?.parentElement!.querySelector('[data-testid=under-title]');
+        if (!content || !content.checkVisibility({ visibilityProperty: true }) || title.textContent === '') continue;
+        now[title.textContent!] = Math.round(content.getBoundingClientRect().x);
+        now[`${title.textContent!} title`] = Math.round(title.getBoundingClientRect().x);
+      }
+      if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
+      if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await act();
+  await page.waitForTimeout(700);
+  const all = await page.evaluate(() => (window as unknown as { seen: Record<string, number>[] }).seen);
+  return { all, of: (name: string) => all.filter((one) => name in one).map((one) => one[name]!) };
+}
+
+/** A finger, which Playwright only has in Chromium. */
+async function finger(page: Page, way: [number, number][]) {
+  const touch = (type: string, [x, y]: [number, number]) =>
+    page.evaluate(
+      ([type, x, y]) => {
+        const target = type === 'touchstart' ? document.elementFromPoint(x, y)! : (window as unknown as { touched: Element }).touched;
+        Object.assign(window, { touched: target });
+        const one = { identifier: 1, target, clientX: x, clientY: y, pageX: x, pageY: y, screenX: x, screenY: y, force: 1 };
+        target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: type === 'touchend' ? [] : [one], changedTouches: [one] }));
+      },
+      [type, x, y] as const,
+    );
+  await touch('touchstart', way[0]!);
+  for (const at of way.slice(1)) await touch('touchmove', at);
+  await touch('touchend', way.at(-1)!);
+}
+const line = (from: number, to: number) => Array.from({ length: 7 }, (_, i): [number, number] => [from + ((to - from) * i) / 6, 500]);
+
+test('on a phone the pages slide beside each other, and their titles stay', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/', title(page));
+  await page.getByRole('link', { name: 'Incomes' }).click();
+  await page.waitForTimeout(800); // The pages beside it are drawn.
+  const to = await pages(page, () => page.getByRole('link', { name: 'Expenses' }).click());
+  expectSteady(to.of('Incomes'), true);
+  expect(to.of('Incomes').at(-1)).toBeLessThan(-PHONE.width * 0.8);
+  expectSteady(to.of('Expenses'), true);
+  expect(to.of('Expenses')[0]).toBeGreaterThan(16); // From the right. A slow machine draws its first frame when it is well on its way.
+  expect(to.of('Expenses').at(-1)).toBe(16);
+  expect(new Set([...to.of('Incomes title'), ...to.of('Expenses title')])).toEqual(new Set([16]));
+  expect(Object.keys(to.all.at(-1)!)).toEqual(['Expenses', 'Expenses title']);
+
+  // Phones have their own animation for going back.
+  const back = await pages(page, async () => void (await page.goBack()));
+  expect(back.all.flatMap((one) => Object.values(one)).every((x) => x === 16)).toBe(true);
+});
+
+test('in a browser a finger does not slide between the pages', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/income', row(page, 'Base pay'));
+  await page.waitForTimeout(800); // The pages beside it are drawn.
+  const pulled = await pages(page, () => finger(page, line(350, 100)));
+  expect(pulled.all).toEqual([{ Incomes: 16, 'Incomes title': 16 }]);
+  await expect(page).toHaveURL(/income$/);
+});
+
+test('on a computer the next page is just there', async ({ tab: page, server }) => {
+  await open(page, server, '/income', row(page, 'Base pay'));
+  const to = await pages(page, () => page.getByRole('link', { name: /^Expenses/ }).click());
+  for (const name of ['Incomes', 'Expenses']) expect(new Set(to.of(name)).size).toBeLessThanOrEqual(1);
+  expect(to.all.filter((one) => 'Incomes' in one && 'Expenses' in one)).toEqual([]);
 });
 
 test('the color of a switch slides to the chosen option', async ({ tab: page, server }) => {

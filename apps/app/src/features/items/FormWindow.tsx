@@ -28,6 +28,7 @@ export function FormWindow({ title, small, form, save = 'Save', remove, onRemove
       title={title}
       small={small}
       onClose={form.leave}
+      sendAway={form.sendAway}
       onRemove={onRemove}
       removeLabel={remove}
       busy={form.busy}

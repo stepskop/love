@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { PanResponder, Platform, type LayoutChangeEvent, type View } from 'react-native';
-import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import { useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { MOVE_MS } from './between';
-import { move } from './motion';
+import { leaveWithKeyboard, move } from './motion';
 
 /** Pulled down this far, or this fast, a pull-up closes. */
 const FAR = 0.3;
@@ -15,8 +15,9 @@ const ON_WEB = Platform.OS === 'web';
 /**
  * Something that comes up over the screen, and that a finger can pull down. In a browser, the styles of
  * the two views need `movedByBrowser`, so that they move while the app is busy.
+ * `below` is how far its bottom is from the one of the screen. It has to go down by that too.
  */
-export function useSheet(open: boolean, close: () => void) {
+export function useSheet(open: boolean, close: () => void, below?: SharedValue<number>) {
   const [closing, setClosing] = useState(false);
   const wasOpen = useRef(open);
   if (wasOpen.current !== open) {
@@ -48,26 +49,31 @@ export function useSheet(open: boolean, close: () => void) {
   }, [open]);
 
   /** Not from `dy`, which leaves out the first move. That one is long when the phone is busy. */
-  const partDown = (y: number) => Math.min(1, Math.max(0, (y - startY.current) / height.current));
-  const latest = useRef({ close, settle, follow });
-  latest.current = { close, settle, follow };
+  const partDown = (y: number) => Math.min(1, Math.max(0, (y - startY.current) / (height.current + (below?.value ?? 0))));
+  const pull = (y: number) => {
+    if (!pulled.current) follow(false);
+    pulled.current = true;
+    down.value = partDown(y);
+  };
+  const latest = useRef({ close, settle, pull });
+  latest.current = { close, settle, pull };
   const [{ panHandlers }] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
         startY.current = nativeEvent.pageY;
         return (pulled.current = false);
       },
+      // On phones, a modal takes every touch that nothing in it wants, and then the header isn't asked when the finger moves.
+      onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => dy > 6 && dy > Math.abs(dx),
-      onPanResponderGrant: (_, { moveY }) => {
-        pulled.current = true;
-        latest.current.follow(false);
-        down.value = partDown(moveY);
-      },
+      // `moveY` is 0 when the finger hasn't moved yet. It may still only press.
+      onPanResponderGrant: (_, { moveY }) => void (moveY > 0 && latest.current.pull(moveY)),
       onPanResponderMove: (_, { moveY }) => {
         movedAt.current = Date.now();
-        down.value = partDown(moveY);
+        latest.current.pull(moveY);
       },
       onPanResponderRelease: (_, { moveY, vy }) => {
+        if (!pulled.current) return;
         // `vy` stays at the speed of the last move, also when the finger then stops.
         const speed = Date.now() - movedAt.current < STOPPED_MS ? vy : 0;
         if (partDown(moveY) > FAR || speed > FAST) latest.current.close();
@@ -75,7 +81,7 @@ export function useSheet(open: boolean, close: () => void) {
       },
       // Safari selects text while a finger or the mouse moves, and that would let go of it.
       onPanResponderTerminationRequest: () => false,
-      onPanResponderTerminate: () => latest.current.settle(0),
+      onPanResponderTerminate: () => void (pulled.current && latest.current.settle(0)),
     }),
   );
   return {
@@ -85,6 +91,8 @@ export function useSheet(open: boolean, close: () => void) {
     there: open || closing,
     /** A finger pulled it, so it didn't press what is under it. */
     pulled,
+    /** Sends it away from where it is now. `then` is called when it is gone. Only on phones, where nothing else can show it leaving. */
+    sendAway: (then: () => void) => void (down.value = (below?.value ? leaveWithKeyboard : move)(1, then)),
     /** Puts it back up, when it was pulled down and then didn't close. */
     back: () => latest.current.settle(0),
     sheetView,

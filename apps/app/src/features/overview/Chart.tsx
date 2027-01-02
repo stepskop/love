@@ -1,11 +1,12 @@
 import { formatMoney, yearOf, type PlanPeriod } from '@love/core';
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useContext, useEffect, useRef, type ComponentRef } from 'react';
 import { PanResponder, Platform, Pressable, ScrollView, View, type PointerEvent as MoveEvent } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { chosen } from '../../ui/choice';
 import { makeStyles, radius, space, Stripes, Text, useMoved, useTheme } from '../../ui';
 import { CURRENCY, shortName } from '../items/items';
+import { SlidingPage } from '../navigation/sliding';
 import { IN, inWholeThousands, OUT, periodName, type Bar, type Span } from './overview';
 
 const HEIGHT = { wide: 260, narrow: 190 };
@@ -151,8 +152,14 @@ function useSlide(periods: PlanPeriod[], onPick: (period: string) => void) {
   const last = useRef('');
   const area = useRef({ x: 0, width: 1 });
   const view = useRef<ComponentRef<typeof View>>(null);
+  const keep = useContext(SlidingPage)?.sliding.keep;
   const responder = useRef(
     PanResponder.create({
+      // Not for sliding to another page.
+      onStartShouldSetPanResponderCapture: () => {
+        keep?.();
+        return false;
+      },
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy),
       onPanResponderGrant: () => {
         last.current = '';

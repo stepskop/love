@@ -17,7 +17,16 @@ export const INVESTMENTS: Place = { name: 'Investments', href: '/investments', i
 export const SERVER: Place = { name: 'Server', href: '/server', icon: 'server' };
 export const SETTINGS: Place = { name: 'Settings', href: '/settings', icon: 'settings' };
 
-export const PLACES = [OVERVIEW, INCOME, TAXES, SPENDING, INVESTMENTS, SERVER, SETTINGS];
+export const PLACES = [OVERVIEW, INCOME, TAXES, SPENDING, INVESTMENTS, SETTINGS, SERVER];
+
+/** In the bar of phones, and next to each other when a finger slides between them. */
+export const TABS = [OVERVIEW, INCOME, SPENDING, INVESTMENTS, TAXES];
+const ALL = [...TABS, ...PLACES.filter((place) => !TABS.includes(place))].map(({ href }) => href);
+/** The address of a screen of the tabs. */
+export const hrefOf = (screen: string) => (screen === 'index' ? '/' : `/${screen}`);
+export const screenOf = ({ href }: Place) => (href === '/' ? 'index' : href.slice(1));
+/** From left to right on phones. Settings is after the bar, and Server, which opens from it, after that. */
+export const orderOf = (screen: string) => ALL.indexOf(hrefOf(screen)) + 1 || ALL.length + 1;
 
 export const isAt = (path: string, { href }: Place) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 
@@ -33,6 +42,6 @@ export function pressed(place: Place, path: string, jump: Jump, toTop?: (stays: 
     if (isAt(path, place)) toTop?.(path === href);
     if (path === href) return;
     if (isAt(path, place)) router.dismissTo(href); // From a form back to its list.
-    else jump(href === '/' ? 'index' : href.slice(1));
+    else jump(screenOf(place));
   };
 }

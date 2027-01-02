@@ -16,11 +16,12 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 ## Navigation
 
-- Desktop: a tile for each of Overview, Incomes, Taxes, Expenses and Investments, on top of every page. It stays there while the page scrolls, and shrinks by itself into one slim bar without the numbers, so the page keeps its room. Near the top of the page it grows back. A page opened from it always starts at its top, and pressing the current place goes back up. The owner chose this in December 2026. On a tablet it scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser.
+- Desktop: a tile for each of Overview, Incomes, Taxes, Expenses and Investments, on top of every page. It stays there while the page scrolls, and shrinks by itself into one slim bar without the numbers, so the page keeps its room. Near the top of the page it grows back. A page opened from it always starts at its top, and pressing the current place goes back up. The owner chose this in December 2026. On a tablet it scrolls away with the page. Settings is a round button above it, and so is Server, for the admin in a browser. Neither has a background until it is the current page.
 - Desktop app on Windows: the window has no title bar of its own. The row with the logo and Settings is the title bar, from edge to edge, with minimize, maximize and close in the corner, and the tiles move up into it when the page scrolls. A narrow window has the logo and the three buttons over the page. The buttons stay over an open form. The owner chose this in January 2027. The Mac app keeps the Mac's own buttons.
 - Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, and what the portfolio is worth. A tile has no number until there is something to count.
-- Phone: bottom tabs Overview, Incomes, Expenses, Investments, More. Only the open one has its name. More opens a menu over the screen with Taxes and Settings, and Server for the admin in a browser. In one of those, the tab has its name.
-
+- Phone: bottom tabs Overview, Incomes, Expenses, Investments and Taxes. Only the open one has its name. Settings is an icon in the top right corner of every page, and the background of the current tab moves to it when it opens. The owner chose this in January 2027, instead of a menu.
+- Phone: Server, for the admin in a browser, opens from Settings. A page that opened from another one has an arrow back beside its title.
+- Phone: the title and Settings stay at the top while the page scrolls, and the title gets smaller.
 - Invoices isn't in the navigation until it is released.
 
 ## Opening the app

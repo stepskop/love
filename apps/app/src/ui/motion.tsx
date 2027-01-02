@@ -1,5 +1,5 @@
 import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -21,8 +21,43 @@ export const move = (to: number, onEnd?: () => void) =>
     if (finished && onEnd) scheduleOnRN(onEnd);
   });
 
+const startingSlowly = Easing.bezier(0.4, 0, 0.6, 1);
+
+/**
+ * For a form that leaves together with the keyboard of an iPhone. That is a longer way, and the app is busy in the
+ * first frames. With `move`, which is fastest at the start, the form would be half gone in the next one.
+ */
+export const leaveWithKeyboard = (to: number, onEnd: () => void) =>
+  withTiming(to, { duration: MOVE_MS, easing: startingSlowly }, (finished) => {
+    'worklet';
+    if (finished) scheduleOnRN(onEnd);
+  });
+
 /** Something appears or goes away. */
 export const fade = (to: number) => withTiming(to, { duration: FADE_MS, easing: slowingDown });
+
+/** Close to how the keyboard of an iPhone moves. */
+const asKeyboard = Easing.bezier(0.38, 0.7, 0.125, 1);
+
+/**
+ * How much of the screen the keyboard of an iPhone covers, while it moves too. `KeyboardAvoidingView` is there
+ * at once, which shows when something else moves as well. Stays as it is while `held`. 0 everywhere else.
+ */
+export function useKeyboard(held: RefObject<boolean>): SharedValue<number> {
+  const height = useSharedValue(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const to = (next: number, duration: number) => {
+      if (!held.current) height.value = withTiming(next, { duration, easing: asKeyboard });
+    };
+    const events = [
+      Keyboard.addListener('keyboardWillShow', ({ duration, endCoordinates }) => to(endCoordinates.height, duration)),
+      Keyboard.addListener('keyboardWillHide', ({ duration }) => to(0, duration)),
+    ];
+    return () => events.forEach((event) => event.remove());
+  }, []);
+  return height;
+}
 
 /** Styles for a move that the browser does by itself, also while the app is busy. Not used on phones, which do that with `move`. */
 export const movedByBrowser = (property: 'transform' | 'opacity' | 'transform, opacity') =>
@@ -43,12 +78,24 @@ export const changedByBrowser = (shares: Record<string, number>, passed = 0) =>
     transitionDelay: `${-Math.round(passed)}ms`,
   }) as ViewStyle;
 
-/** A page that appears in a browser from `x` and `y`, which it left `passed` ms ago. The browser moves it by itself. */
-export function appearOnWeb(view: unknown, { x, y }: { x: number; y: number }, passed: number) {
+/** How far a move is after a part of its time. */
+export const partOfMove = (time: number) => (time >= 1 ? 1 : curve(Math.max(0, time)));
+
+/** The browser moves `element` by itself, as if that had started `passed` ms ago. */
+export function movedOnWeb(element: HTMLElement, steps: Keyframe[], passed: number): Animation {
+  // Without `fill`, Safari shows a place from the middle of the way for a frame when the move is over.
+  const one = element.animate(steps, { duration: MOVE_MS, easing: `cubic-bezier(${CURVE.join(', ')})`, fill: 'forwards' });
+  one.currentTime = passed;
+  one.onfinish = () => one.cancel();
+  return one;
+}
+
+/** A page that appears in a browser from `x`, which it left `passed` ms ago. The browser moves it by itself. */
+export function appearOnWeb(view: unknown, x: number, passed: number) {
   const easing = `cubic-bezier(${CURVE.join(', ')})`;
   const element = view as HTMLElement;
   const moves = [
-    element.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing }),
+    element.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing }),
     element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing }),
   ];
   for (const one of moves) one.currentTime = passed;
@@ -85,9 +132,15 @@ export function goAwayOnWeb(view: unknown, { sheet, veil }: { sheet: unknown; ve
 }
 
 let browserMoved = -Infinity;
-if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => (browserMoved = performance.now()), true);
-/** Whether the browser itself went back or forward just now. A button in the app changes the page first, and the browser follows. */
-export const byGesture = () => Platform.OS === 'web' && performance.now() - browserMoved < 100;
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => (browserMoved = performance.now()), true);
+  for (const input of ['pointerdown', 'keydown']) window.addEventListener(input, () => (browserMoved = -Infinity), true);
+}
+/**
+ * Whether the browser itself went back or forward just now. A button in the app changes the page first, and the
+ * browser follows. A slow phone needs a while to draw the page, so this stays true until something is pressed.
+ */
+export const byGesture = () => Platform.OS === 'web' && performance.now() - browserMoved < 1000;
 
 /** A number that moves to `target` whenever that changes, from where it is. It starts there too, unless `from` says otherwise. */
 export function useMoved(target: number, from = target): SharedValue<number> {

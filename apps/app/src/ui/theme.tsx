@@ -168,6 +168,19 @@ ${of}::-webkit-scrollbar-thumb:hover,${of}::-webkit-scrollbar-thumb:active{backg
 }`;
 }
 
+let barWidth: number | undefined;
+/** How much room the bar of a scrolled page takes beside it. Nothing on phones, which draw it over the page. */
+export function scrollBarWidth(): number {
+  if (Platform.OS !== 'web') return 0;
+  if (barWidth === undefined) {
+    const box = document.body.appendChild(document.createElement('div'));
+    box.style.cssText = 'position:absolute;width:100px;height:0;overflow-y:scroll;visibility:hidden';
+    barWidth = box.offsetWidth - box.clientWidth;
+    box.remove();
+  }
+  return barWidth;
+}
+
 /** Colors what React doesn't draw: the space behind the app, scroll bars, and the browser's own controls. */
 function paintOutside({ mode, colors, scale }: Theme) {
   if (Platform.OS !== 'web') {
