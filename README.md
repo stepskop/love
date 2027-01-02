@@ -87,7 +87,8 @@ Everyone in that network can reach the server while this runs, so create your ac
 This needs a Mac with Xcode, and a free Apple account signed in to Xcode. The app stops opening after 7 days, and then has to be installed again. Your data on the phone stays if you install over it.
 
 1. Connect the iPhone with a cable.
-2. In `apps/app`, run `pnpm exec expo run:ios --device --configuration Release`. It asks for a bundle identifier the first time, any name that nobody else uses.
+2. In `apps/app`, run `pnpm exec expo prebuild --platform ios`. It makes the `ios` folder again. Without this, an older folder misses what came since, such as the permission for Face ID.
+3. Run `pnpm exec expo run:ios --device --configuration Release`. It may ask which Apple account signs the app.
 
 Without `--device` it opens in the simulator on the Mac.
 

@@ -1,9 +1,10 @@
-import { AuthenticationType, authenticateAsync, getEnrolledLevelAsync, isEnrolledAsync, SecurityLevel, supportedAuthenticationTypesAsync, type LocalAuthenticationError } from 'expo-local-authentication';
+import { AuthenticationType, authenticateAsync, getEnrolledLevelAsync, isEnrolledAsync, SecurityLevel, supportedAuthenticationTypesAsync } from 'expo-local-authentication';
 import { Platform } from 'react-native';
 
 import type { Owner, System } from './lock';
 
-const CANNOT_ASK: LocalAuthenticationError[] = ['not_enrolled', 'not_available', 'passcode_not_set'];
+/** The last one isn't in the types: the iPhone app was built without the permission for Face ID. */
+const CANNOT_ASK: string[] = ['not_enrolled', 'not_available', 'passcode_not_set', 'missing_usage_description'];
 const system: System = Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' && Platform.isPad ? 'ipad' : 'iphone';
 
 /** Face ID, Touch ID or the fingerprint of a phone, and its passcode. */
