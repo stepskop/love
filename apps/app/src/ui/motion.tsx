@@ -298,7 +298,7 @@ export function SlidingColor({ place, here, whereabouts, inside, style }: Slidin
   };
   return (
     <View ref={own} onLayout={measure} style={[FILL, UNDER]}>
-      {here && <Arriving place={place} whereabouts={whereabouts} measure={measure} style={style} />}
+      {here && <Arriving whereabouts={whereabouts} measure={measure} style={style} />}
     </View>
   );
 }
@@ -314,34 +314,35 @@ const sides = (from: Box, to: Box) => {
   return { left, top, right: to.width - from.width - left, bottom: to.height - from.height - top };
 };
 
-function Arriving({ place, whereabouts, measure, style }: Pick<SlidingProps, 'place' | 'whereabouts' | 'style'> & { measure(): Box | undefined }) {
+/**
+ * Where the color comes from is known before the places change, and how far away that is only after it: in `TabBar`,
+ * the new place gets wider and can move. So the color comes in a second step. Both are drawn in the same frame.
+ */
+function Arriving({ whereabouts, measure, style }: Pick<SlidingProps, 'whereabouts' | 'style'> & { measure(): Box | undefined }) {
   const calm = useReducedMotion();
-  const way = () => {
-    const [from, to] = [whereabouts.now?.(), measure()];
-    return from && to && !calm ? sides(from, to) : undefined;
-  };
-  // Known before the first frame, or the color would be in the new place for a moment.
-  const [first] = useState(way);
-  const by = useSharedValue(first ?? NOWHERE);
-  const away = useSharedValue(first ? 1 : 0);
+  const [from] = useState(() => (calm ? undefined : whereabouts.now?.()));
+  const [by, setBy] = useState(from ? undefined : NOWHERE);
   useLayoutEffect(() => {
-    const next = way();
-    if (next) {
-      by.value = next;
-      away.value = 1;
-      away.value = move(0);
-    }
+    if (!from) return;
+    const to = measure();
+    setBy(to ? sides(from, to) : NOWHERE);
+  }, []);
+  return by && <Color by={by} whereabouts={whereabouts} measure={measure} style={style} />;
+}
+
+/** Starts `by` away from its place, and slides there. */
+function Color({ by, whereabouts, measure, style }: Pick<SlidingProps, 'whereabouts' | 'style'> & { by: typeof NOWHERE; measure(): Box | undefined }) {
+  const away = useSharedValue(by === NOWHERE ? 0 : 1);
+  useLayoutEffect(() => {
+    if (by !== NOWHERE) away.value = move(0);
     whereabouts.now = () => {
       const box = measure(); // The place itself can be moving too.
       if (!box) return;
       const part = away.value;
-      const { left, top, right, bottom } = by.value;
+      const { left, top, right, bottom } = by;
       return { x: box.x + left * part, y: box.y + top * part, width: box.width - (left + right) * part, height: box.height - (top + bottom) * part };
     };
   }, []);
-  const moved = useAnimatedStyle(() => {
-    const { left, top, right, bottom } = by.value;
-    return { left: left * away.value, top: top * away.value, right: right * away.value, bottom: bottom * away.value };
-  });
+  const moved = useAnimatedStyle(() => ({ left: by.left * away.value, top: by.top * away.value, right: by.right * away.value, bottom: by.bottom * away.value }));
   return <Animated.View style={[FILL, style, moved]} />;
 }

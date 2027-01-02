@@ -205,6 +205,39 @@ test('the bar towards the limit follows what is postponed, and changes its color
   expect(list[1]!.color).toBe(list[0]!.color);
 });
 
+test('on a phone both ends of the color start where it was, also when the places in the bar move', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/income', row(page, 'Base pay'));
+  const bar = page.getByRole('navigation', { name: 'Main' });
+  for (const name of ['Investments', 'Overview', 'Expenses', 'Incomes']) {
+    const from = (await bar.locator('[aria-current]').boundingBox())!;
+    await bar.evaluate((node) => {
+      const seen: { left: number; right: number }[] = [];
+      Object.assign(window, { seen });
+      const ink = getComputedStyle(document.querySelector('h1')!).color;
+      const look = () => {
+        const all = [...node.querySelectorAll('div')].filter((one) => getComputedStyle(one).backgroundColor === ink);
+        const { left, right } = all[0]?.getBoundingClientRect() ?? { left: NaN, right: NaN };
+        seen.push({ left, right });
+        if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
+      };
+      look();
+    });
+    await bar.getByRole('link', { name }).click();
+    await page.waitForTimeout(600);
+    const seen = await page.evaluate(() => (window as unknown as { seen: { left: number; right: number }[] }).seen);
+    const to = (await bar.locator('[aria-current]').boundingBox())!;
+    for (const [side, first, last] of [
+      ['left', from.x, to.x],
+      ['right', from.x + from.width, to.x + to.width],
+    ] as const) {
+      const all = [first, ...seen.map((one) => one[side])];
+      expect(all.at(-1)).toBeCloseTo(last, 0);
+      if (Math.abs(last - first) > 1) expectSteady(all, true);
+    }
+  }
+});
+
 test('on a phone the color of the current place moves to Settings and back, in one move', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server, '/income', row(page, 'Base pay'));
@@ -358,7 +391,7 @@ test('on a phone a preset slides in, and the list comes back from the other side
   expect(new Set(swiped.map(Math.round)).size).toBe(1);
 });
 
-/** Where the two parts of each page that can be seen are, in every frame. Pages are named after what is first under their title. */
+/** Where the two parts of each page that can be seen are, and how much of the title, in every frame. Pages are named after what is first under their title. */
 async function pages(page: Page, act: () => Promise<void>) {
   await page.evaluate(() => {
     const seen: Record<string, number>[] = [];
@@ -369,7 +402,8 @@ async function pages(page: Page, act: () => Promise<void>) {
         const content = title.closest('[style*="opacity"]')?.parentElement!.querySelector('[data-testid=under-title]');
         if (!content || !content.checkVisibility({ visibilityProperty: true }) || title.textContent === '') continue;
         now[title.textContent!] = Math.round(content.getBoundingClientRect().x);
-        now[`${title.textContent!} title`] = Math.round(title.getBoundingClientRect().x);
+        const head = title.closest('[style*="opacity"]')!;
+        if (getComputedStyle(head).opacity !== '0') now[`${title.textContent!} title ${getComputedStyle(head).opacity}`] = Math.round(title.getBoundingClientRect().x);
       }
       if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
       if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
@@ -400,7 +434,7 @@ async function finger(page: Page, way: [number, number][]) {
 }
 const line = (from: number, to: number) => Array.from({ length: 7 }, (_, i): [number, number] => [from + ((to - from) * i) / 6, 500]);
 
-test('on a phone the pages slide beside each other, and their titles stay', async ({ tab: page, server }) => {
+test('on a phone the pages slide beside each other, and the title changes at once', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server, '/', title(page));
   await page.getByRole('link', { name: 'Incomes' }).click();
@@ -411,8 +445,12 @@ test('on a phone the pages slide beside each other, and their titles stay', asyn
   expectSteady(to.of('Expenses'), true);
   expect(to.of('Expenses')[0]).toBeGreaterThan(16); // From the right. A slow machine draws its first frame when it is well on its way.
   expect(to.of('Expenses').at(-1)).toBe(16);
-  expect(new Set([...to.of('Incomes title'), ...to.of('Expenses title')])).toEqual(new Set([16]));
-  expect(Object.keys(to.all.at(-1)!)).toEqual(['Expenses', 'Expenses title']);
+  // One title in each frame, never a half of one, and the new one from the start of the slide.
+  const titles = to.all.map((one) => Object.keys(one).filter((name) => name.includes(' title')));
+  expect(titles.every((one) => one.length === 1)).toBe(true);
+  expect(new Set(titles.flat())).toEqual(new Set(['Incomes title 1', 'Expenses title 1']));
+  expect(to.all.filter((one) => 'Expenses' in one).every((one) => one['Expenses title 1'] === 16)).toBe(true);
+  expect(Object.keys(to.all.at(-1)!)).toEqual(['Expenses', 'Expenses title 1']);
 
   // Phones have their own animation for going back.
   const back = await pages(page, async () => void (await page.goBack()));
@@ -424,7 +462,7 @@ test('in a browser a finger does not slide between the pages', async ({ tab: pag
   await open(page, server, '/income', row(page, 'Base pay'));
   await page.waitForTimeout(800); // The pages beside it are drawn.
   const pulled = await pages(page, () => finger(page, line(350, 100)));
-  expect(pulled.all).toEqual([{ Incomes: 16, 'Incomes title': 16 }]);
+  expect(pulled.all).toEqual([{ Incomes: 16, 'Incomes title 1': 16 }]);
   await expect(page).toHaveURL(/income$/);
 });
 

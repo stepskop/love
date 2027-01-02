@@ -18,9 +18,6 @@ const COMES_IN_MS = 16;
 /** A page that a finger opened has this long to come in after the slide. After that, it didn't open, and the slide goes back. */
 const LATE_MS = 1000;
 
-/** Titles don't change evenly, so the browser gets a few steps of the way. */
-const STEPS = [0, 0.25, 0.5, 0.75, 1];
-
 interface PageViews {
   title: RefObject<ComponentRef<typeof View> | null>;
   content: RefObject<ComponentRef<typeof View> | null>;
@@ -44,10 +41,10 @@ export interface Sliding {
 /** Around each place, with the name of its screen. */
 export const SlidingPage = createContext<{ name: string; sliding: Sliding } | undefined>(undefined);
 
-/** How much of the title is there when its page is `away` from the middle. One title is gone before the next one comes. */
-const titleSeen = (away: number) => {
+/** Titles don't move or fade. The one of the page nearest to the middle is there. */
+const hasTitle = (away: number) => {
   'worklet';
-  return Math.max(0, 1 - 2 * Math.abs(away));
+  return away > -0.5 && away <= 0.5;
 };
 
 /** How far a page is from the middle. Undefined when it has no place, so it can't be seen. */
@@ -66,7 +63,7 @@ export function useSlidingStyles() {
   // Both read the shared values themselves. Reanimated doesn't see the ones that a function in them reads, and would draw only one frame.
   const title = useAnimatedStyle(() => {
     const by = awayFrom(at.value, places.value[name], moves);
-    return { opacity: by === undefined ? 0 : titleSeen(by) };
+    return { opacity: by !== undefined && hasTitle(by) ? 1 : 0 };
   });
   const content = useAnimatedStyle(() => {
     const by = awayFrom(at.value, places.value[name], moves);
@@ -232,22 +229,18 @@ function useBrowserSliding(own: RefObject<{ places: Record<string, number> }>, w
     let moving: Animation[] = [];
     let end: ReturnType<typeof setTimeout> | undefined;
     const now = () => way.from + (way.to - way.from) * partOfMove((performance.now() - way.since) / MOVE_MS);
-    const draw = (name: string, { title, content }: PageViews) => {
+    const draw = (name: string, views: PageViews) => {
       const mine = own.current.places[name];
       const passed = performance.now() - way.since;
-      for (const [view, look] of [
-        [title, (by: number) => ({ opacity: String(titleSeen(by)), transform: 'none' })],
-        [content, (by: number) => ({ opacity: '1', transform: by === 0 ? 'none' : `translateX(${by * size.current}px)` })],
-      ] as const) {
-        const element = view.current as unknown as HTMLElement | null;
-        if (!element) continue;
-        if (mine === undefined) {
-          element.style.opacity = '0';
-          continue;
-        }
-        Object.assign(element.style, look(mine - way.to));
-        if (passed < MOVE_MS && way.from !== way.to) moving.push(movedOnWeb(element, STEPS.map((part) => look(mine - way.from - (way.to - way.from) * part)), passed));
-      }
+      const [title, content] = [views.title, views.content].map((view) => view.current as unknown as HTMLElement | null);
+      // The title changes as soon as the page is on its way.
+      if (title) title.style.opacity = mine === way.to ? '1' : '0';
+      if (!content) return;
+      content.style.opacity = mine === undefined ? '0' : '1';
+      if (mine === undefined) return;
+      const look = (by: number) => ({ transform: by === 0 ? 'none' : `translateX(${by * size.current}px)` });
+      Object.assign(content.style, look(mine - way.to));
+      if (passed < MOVE_MS && way.from !== way.to) moving.push(movedOnWeb(content, [look(mine - way.from), look(mine - way.to)], passed));
     };
     const drawAll = () => {
       for (const one of moving) one.cancel();
