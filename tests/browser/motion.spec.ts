@@ -344,7 +344,7 @@ async function pages(page: Page, act: () => Promise<void>) {
       const now: Record<string, number> = {};
       for (const title of document.querySelectorAll('h1')) {
         const content = title.closest('[style*="opacity"]')?.nextElementSibling;
-        if (!content || !content.checkVisibility() || title.textContent === '') continue;
+        if (!content || !content.checkVisibility({ visibilityProperty: true }) || title.textContent === '') continue;
         now[title.textContent!] = Math.round(content.getBoundingClientRect().x);
         now[`${title.textContent!} title`] = Math.round(title.getBoundingClientRect().x);
       }

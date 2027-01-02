@@ -78,5 +78,6 @@ const useStyles = makeStyles(({ colors }) => ({
   fill: { flex: 1 },
   // The pages have no color of their own, because two of them are over each other while they slide.
   screens: { flex: 1, overflow: 'hidden', backgroundColor: colors.page },
-  away: { display: 'none' },
+  // Not `display`, because Safari would bring back how far the page was scrolled, after it was opened at its top.
+  away: { visibility: 'hidden' } as ViewStyle,
 }));
