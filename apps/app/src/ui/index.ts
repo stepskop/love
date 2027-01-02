@@ -18,6 +18,7 @@ export * from './Logo';
 export * from './Mark';
 export { MOVE_MS, OPENING_MS } from './between';
 export { appearOnWeb, byGesture, changedByBrowser, fade, fadedByBrowser, FoldingList, move, movedByBrowser, movedOnWeb, partOfMove, SlidingColor, Turning, useMoved, type Whereabouts } from './motion';
+export * from './NoticeBar';
 export { OverAll } from './OverAll';
 export { PinInput } from './PinInput';
 export * from './Press';

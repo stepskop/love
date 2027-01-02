@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { addItem, addStream, answer, click, expect, fill, open as openIncome, row, sampleYear, saveItem, seed, test } from './fixtures';
+import { addItem, addStream, answer, click, expect, fill, open as openIncome, row, sampleYear, saveItem, scrollUp, seed, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -63,6 +63,7 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await addStream(page, 'Northwind');
   await addItem(page, { name: 'Base pay', amount: '100000' });
   await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
+  await scrollUp(page);
   await page.getByRole('link', { name: 'Expenses' }).click();
   await expect(page.getByText(kc('55 750'), { exact: true })).toBeVisible();
   await expect(page.getByText(/No taxes are taken off/)).toBeVisible();

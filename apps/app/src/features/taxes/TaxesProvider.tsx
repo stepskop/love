@@ -52,9 +52,6 @@ function useTaxesState() {
       },
       /** The months then have the taxes from before them. */
       removePeriod: (from: Month) => saveUses(uses.filter((use) => use.from !== from)),
-      removed: removal.removed,
-      undo: removal.undo,
-      problem: removal.problem,
     };
   }, [store, data, error, removal]);
 }

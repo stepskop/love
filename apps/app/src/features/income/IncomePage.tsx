@@ -1,8 +1,8 @@
 import { View } from 'react-native';
 
 import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
-import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
+import { useProblemNotice } from '../notice/NoticeProvider';
 import { Waiting } from '../opening/Opening';
 import { LimitCard } from '../taxes/LimitCard';
 import { MonthsCard } from './MonthsCard';
@@ -16,12 +16,12 @@ export function IncomePage() {
   const styles = useStyles();
   const { wide } = useTheme();
   const loaded = page.plan !== undefined;
+  useProblemNotice(loaded ? page.error : undefined);
   const add = <Button label="New income" look="main" wide={!wide} onPress={() => page.onOpen({ what: 'stream' })} />;
   return (
     <Page title="Incomes" beside={wide && loaded && add}>
       {loaded ? (
         <>
-          <Messages {...page} />
           {page.empty ? (
             <Card title="Who pays you?">
               <Text color="inkSoft">Add an income for each client or job. Then add what they pay you, such as monthly pay, a bonus or a deduction.</Text>

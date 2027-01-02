@@ -5,6 +5,7 @@ import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Screen, ScreenContainer } from 'react-native-screens';
 
 import { makeStyles, useTheme } from '../../ui';
+import { NoticePlace } from '../notice/NoticeProvider';
 import { useOpening } from '../opening/Opening';
 import { useNavigationContext } from './NavigationProvider';
 import { hrefOf, screenOf, TABS } from './places';
@@ -65,6 +66,7 @@ function Places({ state, descriptors, actions, preload }: Props) {
             );
           })}
         </Frame>
+        <NoticePlace />
       </View>
       {/* On a wide screen, the navigation is on top of each page. */}
       {!wide && (

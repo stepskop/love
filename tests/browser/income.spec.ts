@@ -521,6 +521,52 @@ test('without a connection nothing is lost: the form stays, and saving works onc
   await expect(page.getByText('Changes can’t be saved until it is back.')).toBeHidden();
 });
 
+// High enough that nothing has to scroll.
+for (const [name, size] of [['a computer', { width: 1280, height: 1200 }], ['a phone', { width: 390, height: 1400 }]] as const) {
+  test(`on ${name}, what was removed is said over the bottom of the page, and goes away by itself`, async ({ tab: page, server }) => {
+    await page.setViewportSize(size);
+    await open(page, server);
+    await addStream(page, 'Northwind');
+    await addItem(page, { name: 'Base pay', amount: '95000' });
+    const first = page.getByText(/^One-time in /).first();
+    const before = await first.boundingBox();
+    await row(page, 'Base pay').click();
+    await click(page, 'Remove Base pay');
+    const notice = page.getByTestId('notice');
+    await expect(notice).toContainText('Base pay was removed.');
+    expect((await first.boundingBox())!.y).toBe(before!.y);
+    const { y, height } = (await notice.boundingBox())!;
+    const bar = await page.getByRole('navigation', { name: 'Main' }).boundingBox();
+    const end = name === 'a phone' ? bar!.y : size.height;
+    expect(y).toBeGreaterThan(end - 100);
+    expect(y + height).toBeLessThan(end);
+
+    // Not while it is being used.
+    await notice.hover();
+    await page.waitForTimeout(11_000);
+    await expect(notice).toBeVisible();
+    await page.mouse.move(5, 5);
+    await expect(notice).toBeHidden({ timeout: 15_000 });
+    await expect(row(page, 'Base pay')).toHaveCount(0);
+  });
+}
+
+test('without a connection, Undo says so and can be pressed again', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await addItem(page, { name: 'Base pay', amount: '95000' });
+  await row(page, 'Base pay').click();
+  await click(page, 'Remove Base pay');
+  await expect(page.getByText('Base pay was removed.')).toBeVisible();
+  await server.stop();
+  await click(page, 'Undo');
+  await expect(page.getByTestId('notice')).toHaveText(/^Base pay was not brought back\. There is no connection to the server\./);
+  await server.start();
+  await click(page, 'Undo');
+  await expect(row(page, 'Base pay')).toBeVisible();
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+});
+
 test('says when a removal was not saved', async ({ tab: page, server }) => {
   await open(page, server);
   await addStream(page, 'Northwind');

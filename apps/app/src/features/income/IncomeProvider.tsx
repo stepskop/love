@@ -50,9 +50,6 @@ function useIncomeState() {
       removeItem: (item: { id: string; name: string }) => removal.remove(item.name, [{ kind: 'income_item', id: item.id }]),
       /** Its items stay as they are. Without their stream they aren't shown or counted. */
       removeStream: ({ id, name }: Stream) => removal.remove(name, [{ kind: 'income_stream', id }]),
-      removed: removal.removed,
-      undo: removal.undo,
-      problem: removal.problem,
     };
   }, [store, data, error, removal, year, now, picked]);
 }

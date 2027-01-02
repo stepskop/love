@@ -9,6 +9,7 @@ import { FormsProvider } from '../features/items/FormsProvider';
 import { LockProvider } from '../features/lock/LockProvider';
 import { NavigationProvider } from '../features/navigation/NavigationProvider';
 import { Screens } from '../features/navigation/Screens';
+import { NoticeProvider } from '../features/notice/NoticeProvider';
 import { OpeningProvider, Unopened, useHold } from '../features/opening/Opening';
 import { ThemeProvider, useTheme, WindowButtons } from '../ui';
 import { useAppFonts } from '../ui/fonts';
@@ -55,17 +56,19 @@ function App() {
       }}
     >
       <LockProvider>
-        <FormsProvider>
-          <NavigationProvider>
-            <RouterTheme value={NO_COLOR}>
-              <Screens>
-                {SCREENS.map((name) => (
-                  <Screens.Screen key={name} name={name} />
-                ))}
-              </Screens>
-            </RouterTheme>
-          </NavigationProvider>
-        </FormsProvider>
+        <NoticeProvider>
+          <FormsProvider>
+            <NavigationProvider>
+              <RouterTheme value={NO_COLOR}>
+                <Screens>
+                  {SCREENS.map((name) => (
+                    <Screens.Screen key={name} name={name} />
+                  ))}
+                </Screens>
+              </RouterTheme>
+            </NavigationProvider>
+          </FormsProvider>
+        </NoticeProvider>
       </LockProvider>
     </StoreProvider>
   );

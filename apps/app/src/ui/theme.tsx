@@ -208,5 +208,5 @@ function paintOutside({ mode, colors, scale }: Theme) {
     sheet.id = 'love-focus';
   }
   // React Native styles can't tell a keyboard focus from a click. Fields show their own.
-  sheet.textContent = `:focus-visible:not(input,textarea,select,option){outline:3px solid ${colors.ink};outline-offset:2px}${scrollBars({ colors })}${dropdowns({ colors, scale })}`;
+  sheet.textContent = `:focus-visible:not(input,textarea,select,option){outline:3px solid ${colors.ink};outline-offset:2px}[data-testid=notice] :focus-visible{outline-color:${colors.onInk};outline-offset:-2px}${scrollBars({ colors })}${dropdowns({ colors, scale })}`;
 }

@@ -40,7 +40,7 @@ export function useOverview(saved: PlanData) {
     // In the currency of the plan, because the payments are too.
     return value === undefined ? portfolio : { value, currency: plan.currency };
   }, [data, portfolio, apps, day]);
-  const { add, change, remove, removeCorrection, removeSavings, removePayment, ...messages } = useSpending();
+  const { add, change, remove, removeCorrection, removeSavings, removePayment } = useSpending();
   const now = day.slice(0, 7);
   const year = planYear(day);
   const [range, setRange] = useState<RangeName>('year');
@@ -97,7 +97,6 @@ export function useOverview(saved: PlanData) {
   };
 
   return {
-    ...messages,
     data,
     year,
     now,
