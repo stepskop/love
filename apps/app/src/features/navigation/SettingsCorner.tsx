@@ -3,7 +3,7 @@ import type { ComponentRef, RefObject } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FadeIn, Icon, makeStyles, Press, radius, scrollBarWidth, size, SlidingColor, space, TITLE_BAR, useTheme } from '../../ui';
+import { Icon, makeStyles, Press, radius, scrollBarWidth, size, SlidingColor, space, TITLE_BAR, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { isAt, pressed, SERVER, SETTINGS } from './places';
 
@@ -29,20 +29,12 @@ export function SettingsCorner({ inside }: { inside: RefObject<ComponentRef<type
       <View pointerEvents="box-none" style={styles.page}>
         <Link href={SETTINGS.href} onPress={pressed(SETTINGS, path, jump)} asChild>
           <Press hover={here ? 'none' : 'shade'} role="link" aria-label={SETTINGS.name} aria-current={at ? 'page' : here || undefined} style={styles.button}>
-            <SlidingColor place={SETTINGS.href} here={here} whereabouts={color} inside={inside} style={styles.pill} />
-            {/* Until the color is there, the icon is as it was. */}
-            {here && (
-              <View style={styles.before}>
-                <Icon name={SETTINGS.icon} />
-              </View>
-            )}
-            {here ? (
-              <FadeIn>
+            <Icon name={SETTINGS.icon} />
+            <SlidingColor place={SETTINGS.href} here={here} whereabouts={color} inside={inside} style={styles.pill}>
+              <View style={styles.button}>
                 <Icon name={SETTINGS.icon} color="onInk" />
-              </FadeIn>
-            ) : (
-              <Icon name={SETTINGS.icon} />
-            )}
+              </View>
+            </SlidingColor>
           </Press>
         </Link>
       </View>
@@ -56,6 +48,5 @@ const useStyles = makeStyles(({ colors, scale }) => ({
   onTop: { zIndex: 1 },
   page: { width: '100%', maxWidth: size.phone / scale, alignSelf: 'center', alignItems: 'flex-end', paddingHorizontal: space[16] - AROUND },
   button: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
-  before: { position: 'absolute', zIndex: -2 },
   pill: { borderRadius: radius.pill, backgroundColor: colors.ink },
 }));
