@@ -7,6 +7,7 @@ import { useData } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { useTheme, type Whereabouts } from '../../ui';
 import { useFormsContext } from '../items/FormsProvider';
+import { useHold } from '../opening/Opening';
 import { readPlan, withRate } from '../plan/plan';
 import { NO_NUMBERS, numbersOf, type Numbers } from './numbers';
 import type { Jump } from './places';
@@ -51,12 +52,13 @@ export function useNavigationContext(): Navigation {
 /** What the navigation of wide screens and of phones have in common. Calculated once, not on every screen. */
 export function NavigationProvider({ children }: { children: ReactNode }) {
   const { leave } = useFormsContext();
-  const { data } = useData(readPlan);
+  const { data, error: unread } = useData(readPlan);
   const day = today();
   const { now, error } = useApps();
   const portfolio = connectedTo('trading212', now)?.data;
   // Without the exchange rate, free money would jump a moment later.
   const known = data && (!data.autoInvest || now || error !== undefined) ? data : undefined;
+  useHold(!known && unread === undefined);
   const numbers = useMemo<Numbers>(
     () => (known ? numbersOf(withRate(known, portfolio), planYear(day), day, portfolio) : NO_NUMBERS),
     [known, day, portfolio],

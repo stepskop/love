@@ -71,6 +71,7 @@ love/
 - Pointing at a month counts the amounts and marks its name, but the blue highlight stays on the picked month.
 - With less motion set on the device, nothing is animated. `useReducedMotion` says so.
 - In a browser, Reanimated moves things from JavaScript, so they stutter while the app is busy. Whole pages and the More menu are moved by the browser itself there (`appearOnWeb`, `movedByBrowser`), and so is the navigation at the top.
+- While the app starts, `OpeningProvider` in `features/opening/` shows the logo over it. The logo stays for at least `OPENING_MS`, and as long as anything holds it with `useHold`: the fonts, the store, the numbers of the navigation, or a page with `Waiting` in it. So a page that has no data yet always shows `Waiting`, never its own text. The launch screen of phones is made by `expo-splash-screen` from `app.json`, with the same logo in the same size and place. Changing it needs a new build. Its pictures are `apps/app/assets/launch-*.png`.
 - Going back with a gesture or the browser's own button plays nothing, because phones have their own animation for it.
 - A form is gone from the app as soon as it closes, so nothing waits for it. In a browser, a copy of it that can't be pressed leaves the screen (`goAwayOnWeb`). The list under it is never replaced, so its lines and amounts can move.
 - Keep the versions of `react-native-reanimated` and `react-native-worklets` that Expo asks for (`pnpm exec expo install --check` in `apps/app`).
@@ -208,7 +209,7 @@ seq         given by the server, always increasing for the account
 
 - **`packages/connections` has everything about outside services**, for the server and for a phone without one. A service says which keys it needs, how to refresh, and what the app may show. To add one, such as Fakturoid, write a `Service` and add it in `services.ts`, `ServiceId` in `api/openapi.yaml`, and its form in the app.
 - `Connections` runs one thing at a time for a person, counts every request before it is sent, and saves nothing when a refresh fails. Only the counts by month (in UTC) stay after disconnecting.
-- **With a server,** it keeps the keys and asks the services. Devices keep its last answer, so the portfolio is there offline too.
+- **With a server,** it keeps the keys and asks the services. Devices keep its last answer, so the portfolio is there offline too. When the app starts, it shows that answer first (`last`), and the one from the server when it comes, so the Overview doesn't wait for a server to know the exchange rate.
 - **Without a server,** a phone asks the services itself. The keys are in secure storage and the portfolio is in its own database. They are never synced and not in a backup. If the phone connects to a server later, they stay on the phone, and the server needs its own connection.
 - **Browsers can't ask Trading 212,** because it refuses requests from other websites. The desktop app sends them itself (`sendOut`), so it needs no server for this.
 - A problem with a service is answered with 422, never 401, which would sign the person out of Love.

@@ -1,6 +1,5 @@
 import { Tabs } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
 
 import { readAppearance, saveAppearance } from '../data/appearance';
 import { StoreProvider } from '../data/StoreProvider';
@@ -10,7 +9,8 @@ import { FormsProvider } from '../features/items/FormsProvider';
 import { MoreMenu } from '../features/navigation/MoreMenu';
 import { Connect, NavigationProvider } from '../features/navigation/NavigationProvider';
 import { TabBar } from '../features/navigation/TabBar';
-import { Button, space, Text, ThemeProvider, useTheme } from '../ui';
+import { OpeningProvider, Unopened, useHold } from '../features/opening/Opening';
+import { ThemeProvider, useTheme } from '../ui';
 import { useAppFonts } from '../ui/fonts';
 
 /** A screen that isn't here is never shown. */
@@ -19,21 +19,25 @@ const SCREENS = ['index', 'income', 'taxes', 'expenses', 'investments', 'server'
 const appearance = readAppearance();
 
 export default function Layout() {
-  if (!useAppFonts()) return null;
   return (
     <ThemeProvider initial={appearance} onChange={saveAppearance}>
-      <Inside />
+      <OpeningProvider>
+        <Inside />
+      </OpeningProvider>
     </ThemeProvider>
   );
 }
 
 function Inside() {
   const { mode, wide, colors } = useTheme();
+  const fonts = useAppFonts();
+  useHold(!fonts);
+  if (!fonts) return null;
   return (
     <>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <StoreProvider
-        waiting={(error, tryAgain) => <Waiting error={error} tryAgain={tryAgain} />}
+        waiting={(error, tryAgain) => <Unopened error={error} tryAgain={tryAgain} />}
         ask={(opened, connection) => {
           if (connection.on === 'device') return <StartPage connection={connection} deleted={opened.kind === 'start' ? opened.deleted : undefined} />;
           if (opened.kind !== 'signIn') return null;
@@ -61,19 +65,5 @@ function Inside() {
         </FormsProvider>
       </StoreProvider>
     </>
-  );
-}
-
-function Waiting({ error, tryAgain }: { error: string | undefined; tryAgain(): void }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space[16], padding: space[16], backgroundColor: colors.page }}>
-      <Text role="status">{error ?? 'Opening your data…'}</Text>
-      {error !== undefined && (
-        <View>
-          <Button label="Try again" onPress={tryAgain} />
-        </View>
-      )}
-    </View>
   );
 }

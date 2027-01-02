@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
+import { Waiting } from '../opening/Opening';
 import { SectionList, Unreadable } from './SectionList';
 import { Summary } from './Summary';
 import { useSpendingPage, type SpendingPageState } from './useSpendingPage';
@@ -12,7 +13,7 @@ export function SpendingPage() {
   const page = useSpendingPage();
   if (page.loaded && !wide) return <Narrow {...page} />;
   // One page for both. With another one, a click on the navigation is lost when the data comes during it.
-  return <Page title="Expenses">{page.loaded ? <Wide {...page} /> : <Text role="status">{page.error ?? 'Opening your data…'}</Text>}</Page>;
+  return <Page title="Expenses">{page.loaded ? <Wide {...page} /> : <Waiting error={page.error} />}</Page>;
 }
 
 function Wide(page: SpendingPageState) {

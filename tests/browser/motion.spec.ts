@@ -23,6 +23,7 @@ async function open(page: Page, server: TestServer, path: string, ready: Locator
   await seed(server, sampleYear(year));
   await page.goto(server.url + path);
   await expect(ready).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('opening')).toHaveCount(0);
 }
 
 /** What something looks like in each frame while `act` changes it. Only frames that differ from the one before. */

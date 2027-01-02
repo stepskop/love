@@ -9,6 +9,7 @@ import { useFormsContext } from '../items/FormsProvider';
 import { CURRENCY } from '../items/items';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
+import { Waiting } from '../opening/Opening';
 import type { PlanData } from '../plan/plan';
 import { useLayout } from './layout';
 import { PresetExplained, UseFrom } from './Preset';
@@ -23,7 +24,7 @@ export const WITHOUT_TAXES = 'no-taxes';
 /** One way to be taxed, and from when to use it. */
 export function PresetPage({ id }: { id: string }) {
   const { data, error, year } = useTaxes();
-  const loaded = (content: (data: PlanData) => ReactNode) => (data ? content(data) : <Text role="status">{error ?? 'Opening your data…'}</Text>);
+  const loaded = (content: (data: PlanData) => ReactNode) => (data ? content(data) : <Waiting error={error} />);
   const above = <BackLink label="How are you taxed?" onPress={() => router.dismissTo('/taxes/presets')} />;
   if (id === OWN_RULES) {
     return (

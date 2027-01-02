@@ -6,6 +6,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { useAccount } from '../../data/StoreProvider';
 import { changedByBrowser, Icon, Logo, makeStyles, MOVE_MS, Press, radius, size, SlidingColor, space, Text, textTokens } from '../../ui';
+import { useOpening } from '../opening/Opening';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
@@ -41,6 +42,7 @@ export function TopNav({ slim: wanted, over }: TopNavProps) {
   const path = usePathname();
   const { numbers } = useNavigationContext();
   const { people } = useAccount();
+  const { done, place } = useOpening();
   const nav = useRef<ComponentRef<typeof View>>(null);
   const { slim, passed } = useShrinking(wanted, nav);
   const moves = useMoves(slim, passed);
@@ -53,7 +55,10 @@ export function TopNav({ slim: wanted, over }: TopNavProps) {
         <View ref={nav} style={styles.nav}>
           <View style={[styles.top, slim && styles.topSlim, inTop && styles.over, moves('top')]}>
             <View style={styles.brand}>
-              <Logo size={LOGO} />
+              {/* Until the one that is there while the app starts has moved here. */}
+              <View ref={place} style={!done && styles.unseen}>
+                <Logo size={LOGO} />
+              </View>
               <Text type="heading" role="none" aria-hidden={slim} style={[slim && styles.unseen, moves('opacity')]}>
                 Love
               </Text>

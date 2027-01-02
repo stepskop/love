@@ -22,6 +22,13 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 
 - Invoices isn't in the navigation until it is released.
 
+## Opening the app
+
+- The logo is in the middle of an empty page for at least 0.6 s, because anything shorter is only a flash. When the data is ready, the page fades in. On a computer the logo moves to its place at the top left, and on the phone it fades out. The owner chose this in January 2027.
+- It is there only at the start, in browsers too. If it takes more than a second, “Still opening your data…” is under the logo. An error is there as well, with “Try again”.
+- The launch screen of the phone has the same logo in the same place.
+- On a device with a server, the app starts with the last known portfolio and exchange rate, and updates them when the server answers.
+
 ## Overview
 
 - Free money at the end of the chosen month, the lowest point in the range, and total invested with its growth.

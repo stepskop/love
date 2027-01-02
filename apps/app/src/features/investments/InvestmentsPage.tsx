@@ -10,6 +10,7 @@ import { momentOf } from '../account/days';
 import { ConnectTrading212 } from '../apps/ConnectTrading212';
 import { nameOf } from '../items/items';
 import { Page } from '../navigation/Page';
+import { Waiting } from '../opening/Opening';
 import { AutoInvestCards } from './AutoInvest';
 import { readAutoInvest, worthIn } from './investments';
 import { DistributionCard, ValueCard } from './PortfolioCards';
@@ -32,7 +33,7 @@ export function InvestmentsPage() {
   if (!now) {
     return (
       <Page title="Investments">
-        <Text role="status">{error ?? 'Opening your data…'}</Text>
+        <Waiting error={error} />
       </Page>
     );
   }

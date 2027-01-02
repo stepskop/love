@@ -28,6 +28,9 @@ export const fade = (to: number) => withTiming(to, { duration: FADE_MS, easing: 
 export const movedByBrowser = (property: 'transform' | 'opacity' | 'transform, opacity') =>
   ({ transitionProperty: property, transitionDuration: `${MOVE_MS}ms`, transitionTimingFunction: `cubic-bezier(${CURVE.join(', ')})`, willChange: property }) as ViewStyle;
 
+/** The same for something that appears or goes away. */
+export const fadedByBrowser: ViewStyle = { ...movedByBrowser('opacity'), transitionDuration: `${FADE_MS}ms` } as ViewStyle;
+
 /**
  * Styles for sizes and places that the browser changes by itself. Each property gets its share of the time of a
  * move, so 1 is all of it. A view that takes over from another one goes on after the `passed` ms of that one.
