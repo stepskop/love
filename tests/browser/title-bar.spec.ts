@@ -104,7 +104,10 @@ test('on the Mac, the navigation is beside the buttons of the window', async ({ 
   await page.setViewportSize({ width: 420, height: 700 });
   const name = page.getByText('Love', { exact: true }).filter({ visible: true }).first();
   await expect.poll(async () => (await name.boundingBox())?.x ?? 0).toBeGreaterThan(BUTTONS);
-  expect((await page.getByRole('heading', { name: 'Settings', level: 1 }).boundingBox())!.y).toBeGreaterThanOrEqual(TITLE_BAR);
+  // Firefox keeps the page scrolled when the window gets narrow, so go back to its top first.
+  await page.mouse.move(210, 400);
+  await page.mouse.wheel(0, -1000);
+  await expect.poll(async () => (await page.getByRole('heading', { name: 'Settings', level: 1 }).boundingBox())!.y).toBeGreaterThanOrEqual(TITLE_BAR);
 });
 
 test('other systems keep their own title bar', async ({ tab: page, server }) => {
