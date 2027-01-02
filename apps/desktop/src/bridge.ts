@@ -41,6 +41,25 @@ const tell = (command: string) => void run(command).catch(warn);
 
 const WITHIN_MS = 15_000;
 
+const onMac = navigator.userAgent.includes('Macintosh');
+/** `TITLE_BAR` in the app. */
+const TITLE_BAR = 48;
+/** What is used with the mouse, and doesn't move the window. */
+const USED = 'a, button, input, select, textarea, label, [role=button], [role=link], [tabindex="0"]';
+
+// The browser inside the Mac app doesn't know `app-region`, so this moves the window where the title bar would be.
+if (onMac) {
+  const inTitleBar = ({ button, clientY, target }: MouseEvent) => button === 0 && clientY < TITLE_BAR && !(target instanceof Element && target.closest(USED));
+  window.addEventListener('mousedown', (event) => {
+    if (!inTitleBar(event)) return;
+    event.preventDefault(); // An open form keeps its focus, and no text gets selected.
+    if (event.detail === 1) tell('window_drag');
+  });
+  window.addEventListener('mouseup', (event) => {
+    if (event.detail === 2 && inTitleBar(event)) tell('window_maximize');
+  });
+}
+
 window.loveDesktop = {
   sql: {
     exec: (source) => run('sql_exec', { source }),
@@ -76,6 +95,7 @@ window.loveDesktop = {
         },
       }
     : undefined,
+  underButtons: onMac,
   send,
   sendOut: (url, headers) => send(new Request(url, { headers, signal: AbortSignal.timeout(WITHIN_MS) })),
 } satisfies Desktop;
