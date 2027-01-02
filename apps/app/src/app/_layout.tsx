@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { ThemeProvider as RouterTheme, DefaultTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { readAppearance, saveAppearance } from '../data/appearance';
@@ -6,15 +6,17 @@ import { StoreProvider } from '../data/StoreProvider';
 import { StartPage } from '../features/account/ConnectFlow';
 import { SignInPage, SignInWindow } from '../features/account/SignIn';
 import { FormsProvider } from '../features/items/FormsProvider';
-import { MoreMenu } from '../features/navigation/MoreMenu';
-import { Connect, NavigationProvider } from '../features/navigation/NavigationProvider';
-import { TabBar } from '../features/navigation/TabBar';
+import { NavigationProvider } from '../features/navigation/NavigationProvider';
+import { Screens } from '../features/navigation/Screens';
 import { OpeningProvider, Unopened, useHold } from '../features/opening/Opening';
 import { ThemeProvider, useTheme, WindowButtons } from '../ui';
 import { useAppFonts } from '../ui/fonts';
 
 /** A screen that isn't here is never shown. */
 const SCREENS = ['index', 'income', 'taxes', 'expenses', 'investments', 'server', 'settings', 'invite/[code]', 'components', '+not-found'];
+
+/** Pages have our own color. Expo Router would put its own behind them. */
+const NO_COLOR = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } };
 
 const appearance = readAppearance();
 
@@ -42,7 +44,6 @@ function Inside() {
 }
 
 function App() {
-  const { wide, colors } = useTheme();
   return (
     <StoreProvider
       waiting={(error, tryAgain) => <Unopened error={error} tryAgain={tryAgain} />}
@@ -54,21 +55,13 @@ function App() {
     >
       <FormsProvider>
         <NavigationProvider>
-          <Tabs
-            tabBar={({ state, navigateToTab }) => (
-              <>
-                <Connect jump={(screen) => navigateToTab(state.routes.find(({ name }) => name === screen)!.key)} />
-                {/* On a wide screen it is on top of each page. */}
-                {!wide && <TabBar />}
-              </>
-            )}
-            screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.page } }}
-          >
-            {SCREENS.map((name) => (
-              <Tabs.Screen key={name} name={name} />
-            ))}
-          </Tabs>
-          {!wide && <MoreMenu />}
+          <RouterTheme value={NO_COLOR}>
+            <Screens>
+              {SCREENS.map((name) => (
+                <Screens.Screen key={name} name={name} />
+              ))}
+            </Screens>
+          </RouterTheme>
         </NavigationProvider>
       </FormsProvider>
     </StoreProvider>

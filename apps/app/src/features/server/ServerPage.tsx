@@ -9,7 +9,9 @@ import { dateOf, dayOf } from '../account/days';
 import { FormRow } from '../items/FormRow';
 import { useFormsContext } from '../items/FormsProvider';
 import { Messages } from '../items/Messages';
+import { useNavigationContext } from '../navigation/NavigationProvider';
 import { Page } from '../navigation/Page';
+import { screenOf, SETTINGS } from '../navigation/places';
 import { InviteWindow, NewInviteForm } from './InviteForms';
 import { NewUserForm, UserForm } from './UserForms';
 import { usePeople } from './usePeople';
@@ -27,6 +29,7 @@ function PeoplePage({ people }: { people: People }) {
   const { wide } = useTheme();
   const { now, error, problem, removed, undo, ...change } = usePeople(people);
   const { saved, showSaved } = useFormsContext();
+  const { jump } = useNavigationContext();
   const [open, setOpen] = useState<Open>();
   const close = () => setOpen(undefined);
   const time = Date.now();
@@ -34,7 +37,7 @@ function PeoplePage({ people }: { people: People }) {
   const done = (key: string, word: string) => (saved === `${key} ${word}` ? word : undefined);
   const column = wide && styles.column;
   return (
-    <Page title="Server">
+    <Page title="Server" back={wide ? undefined : { label: SETTINGS.name, onPress: () => jump(screenOf(SETTINGS)) }}>
       <Messages error={error} problem={problem} removed={removed} undo={undo} />
       {!now && error === undefined && <Text role="status">Looking for the users…</Text>}
       {now && (

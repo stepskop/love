@@ -39,9 +39,10 @@ export function InvestmentsPage() {
   }
   if (!connected) {
     const asking = refreshing !== undefined;
+    const button = instruments && missing && <Button label={asking ? 'Refreshing…' : 'Refresh'} disabled={asking} onPress={() => void refreshReturns(instruments)} />;
     return (
-      <Page title="Investments" beside={instruments && missing ? <Button label={asking ? 'Refreshing…' : 'Refresh'} disabled={asking} onPress={() => void refreshReturns(instruments)} /> : undefined}>
-        <AutoInvestCards />
+      <Page title="Investments" beside={wide && button}>
+        <AutoInvestCards refresh={!wide && button} />
         <NotConnected cannot={now.cannotConnect} />
       </Page>
     );
@@ -49,8 +50,8 @@ export function InvestmentsPage() {
 
   const { data: portfolio, refreshedAt, requests, lastRequests } = connected;
   const busy = refreshing === 'trading212';
-  const updated = `Trading 212, ${portfolio.currency} account, updated ${momentOf(refreshedAt, Date.now())}`;
-  const used = `${requests} ${requests === 1 ? 'request' : 'requests'} in ${nameOf(today().slice(0, 7))}, ${lastRequests} in the last refresh`;
+  const moment = momentOf(refreshedAt, Date.now());
+  const used = `${requests} ${requests === 1 ? 'request' : 'requests'} in ${nameOf(today().slice(0, 7))}`;
   const button = <Button label={busy ? 'Refreshing…' : 'Refresh'} disabled={busy} onPress={() => void refresh('trading212', instruments)} />;
   const failed = problem?.service === 'trading212' && (
     <Text role="alert" color="loss">
@@ -59,9 +60,22 @@ export function InvestmentsPage() {
   );
   if (!wide) {
     return (
-      <Page title="Investments" beside={button}>
+      <Page title="Investments">
         {failed}
-        <ValueCard portfolio={portfolio} about={`${updated}. ${used}.`} />
+        <ValueCard
+          portfolio={portfolio}
+          footer={
+            <View style={styles.footer}>
+              <View style={styles.fill}>
+                <Text type="small" color="inkMuted">{`Updated ${moment}`}</Text>
+                <Text type="small" color="inkMuted">
+                  {used}
+                </Text>
+              </View>
+              {button}
+            </View>
+          }
+        />
         <DistributionCard portfolio={portfolio} />
         <AutoInvestCards portfolio={portfolio} />
       </Page>
@@ -73,8 +87,8 @@ export function InvestmentsPage() {
       beside={
         <View style={styles.beside}>
           <View style={styles.about}>
-            <Text color="inkMuted">{updated}</Text>
-            <Text color="inkMuted">{used}</Text>
+            <Text color="inkMuted">{`Trading 212, ${portfolio.currency} account, updated ${moment}`}</Text>
+            <Text color="inkMuted">{`${used}, ${lastRequests} in the last refresh`}</Text>
           </View>
           {button}
         </View>
@@ -109,6 +123,7 @@ function NotConnected({ cannot }: { cannot?: string }) {
 
 const useStyles = makeStyles(() => ({
   beside: { flexDirection: 'row', alignItems: 'center', gap: space[16] },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   about: { alignItems: 'flex-end' },
   row: { flexDirection: 'row', alignItems: 'stretch', gap: space[20] },
   side: { width: 340 },
