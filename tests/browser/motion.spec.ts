@@ -131,6 +131,7 @@ const steps = (all: number[]) => all.filter((one, i) => one !== all[i - 1]);
 test('a form fades in and rises, and leaves the same way, over a page that stays', async ({ tab: page, server }) => {
   await open(page, server, '/income', row(page, 'Base pay'));
   const below = row(page, 'Office rental');
+  await below.scrollIntoViewIfNeeded(); // The press would scroll to it.
   let opened: Awaited<ReturnType<typeof form>> = [];
   expect(await frames(below, async () => void (opened = await form(page, () => row(page, 'Base pay').click())))).toHaveLength(1);
   expectSteady(steps(opened.map(({ opacity }) => opacity)), moved(opened));

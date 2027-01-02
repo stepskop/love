@@ -1,7 +1,6 @@
-import { formatMoney } from '@love/core';
 import { View } from 'react-native';
 
-import { Card, makeStyles, Progress, space, Text } from '../../ui';
+import { Amount, Card, makeStyles, Progress, space, Text } from '../../ui';
 import { CURRENCY } from '../items/items';
 import type { IncomePageState } from './useIncomePage';
 
@@ -25,7 +24,7 @@ export function PayersCard({ payers, picked, shown: { toBank, invoiced, invoiceO
         {sums.map(([name, minor]) => (
           <View key={name} style={[styles.row, styles.sum]}>
             <Text style={styles.name}>{name}</Text>
-            <Text type="bodyStrong">{formatMoney({ minor, currency: CURRENCY })}</Text>
+            <Amount money={{ minor, currency: CURRENCY }} />
           </View>
         ))}
       </View>
