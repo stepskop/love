@@ -216,6 +216,16 @@ export function useSliding(options: Options) {
         settle(opens ? placeOf(next)! : middle);
         if (opens) go(next);
       },
+      // A list that already scrolls keeps the finger. It says so only after the grant, and then neither a release nor a
+      // terminate comes. Without this, the page would stay beside its place, with the next one over it, taking every touch.
+      onPanResponderReject: () => {
+        latest.current.said('Reject');
+        if (finger.current.alone) return;
+        finger.current.blocked = true;
+        const { here, settle, follow } = latest.current;
+        follow(finger.current.from);
+        settle(placeOf(here)!);
+      },
       onPanResponderTerminationRequest: () => false,
       onPanResponderTerminate: () => {
         latest.current.said('Terminate');
