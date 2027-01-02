@@ -25,7 +25,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 - Text is `ink`. Second lines are `ink-soft`, labels and hints `ink-muted`.
 - A selected tab, filter or page is `ink` with `on-ink`. The accent is for the main button, links, checkboxes, progress and focus.
 - The accent has eleven versions. Blue is the default. For another one, such as violet, swap `accent` and `accent-text` for `accent-violet`, `accent-tint` for `accent-violet-tint`, `chart-band` for `accent-violet-band`, and `chart-income-once` for `accent-violet-pale`. Green and yellow have their own `accent-text`, and yellow also its own `on-accent`. For links under the pointer, use the text color with an underline, except in blue, which has `accent-text-hover`.
-- Charts use the accent and its paler shade, `chart-band`, plus neutral greys. One-time income on Incomes is `chart-income-once`, which is the paler shade in light mode and a much lighter one in dark mode. The other chart colors follow by themselves. Only yellow needs a swap: `chart-once` becomes `accent-yellow-once`.
+- Charts use the accent and its paler shade, `chart-band`, plus neutral greys. One-time income on Incomes is `chart-income-once`, which is the paler shade in light mode and a much lighter one in dark mode. The other chart colors follow by themselves. Two accents need a swap: with yellow, `chart-once` becomes `accent-yellow-once`, and with green, `chart-savings` becomes `accent-green-savings`.
 - Greys are neutral in both modes, never tinted. Dark mode has a black `page` and near-black cards. In both modes the page is darker than the cards, never the other way round. Use the same names; the values change.
 
 ## Type

@@ -9,7 +9,7 @@ import { CURRENCY, shortName } from '../items/items';
 import { SlidingPage } from '../navigation/sliding';
 import { IN, inWholeThousands, OUT, periodName, type Bar, type Span } from './overview';
 
-const HEIGHT = { wide: 260, narrow: 190 };
+const HEIGHT = { wide: 275, narrow: 190 };
 /** Bars don't get wider than this when there are only a few. */
 const WIDEST = 64;
 const GAP = 2;

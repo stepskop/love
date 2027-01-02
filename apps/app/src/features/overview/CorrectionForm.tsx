@@ -42,7 +42,7 @@ export function CorrectionForm({ month, correction, freeMoney, before, endWith, 
           kind="signed"
           value={set}
           onChangeText={(set) => change({ set })}
-          hint={`${before.back ? 'Counted back' : 'Planned'}: ${formatMoney({ minor: before.planned, currency: CURRENCY })}. Without your investments.`}
+          hint={`${before.back ? 'Counted back' : 'Planned'}: ${formatMoney({ minor: before.planned, currency: CURRENCY })}. Without your investments and savings.`}
           error={error}
         />
       ) : (

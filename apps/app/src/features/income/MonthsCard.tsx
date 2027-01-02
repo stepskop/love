@@ -3,8 +3,8 @@ import { View } from 'react-native';
 
 import { Amount, Button, Card, FoldingList, IncomeMark, makeStyles, space, Text } from '../../ui';
 import { FormRow } from '../items/FormRow';
-import { CURRENCY, monthName, nameOf } from '../items/items';
-import { Years } from '../spending/MonthsCard';
+import { CURRENCY, nameOf } from '../items/items';
+import { PickedMonth } from '../items/PickedMonth';
 import { Key, MonthsChart, type Column } from '../spending/MonthsChart';
 import { describeOnce } from './income';
 import type { IncomePageState } from './useIncomePage';
@@ -25,15 +25,9 @@ export function MonthsCard(page: IncomePageState) {
   const total = paid.regular + paid.oneTime;
   return (
     <Card>
-      <View style={styles.top}>
-        <View style={styles.month}>
-          <Text color="inkMuted" role="heading" aria-level={2}>
-            {wide ? `In the bank in ${monthName(picked)}` : monthName(picked)}
-          </Text>
-          <Amount type="amount" money={money(total)} color={total < 0 ? 'loss' : 'profit'} />
-        </View>
-        <Years {...page} />
-      </View>
+      <PickedMonth intro="In the bank in" {...page}>
+        <Amount type="amount" money={money(total)} color={total < 0 ? 'loss' : 'profit'} />
+      </PickedMonth>
       <View style={styles.legend}>
         <Key bar="chartIncome" name="Regular" minor={paid.regular} />
         <Key bar="chartIncomeOnce" name="One-time" minor={paid.oneTime} />
@@ -81,8 +75,6 @@ export function MonthsCard(page: IncomePageState) {
 }
 
 const useStyles = makeStyles(({ colors, wide }) => ({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12] },
-  month: { flexShrink: 1 },
   legend: { flexDirection: 'row', gap: wide ? space[20] : space[12] },
   once: { paddingTop: wide ? 0 : space[8] },
   title: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space[16], paddingBottom: space[12], borderBottomWidth: 1, borderBottomColor: colors.line },

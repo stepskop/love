@@ -179,6 +179,18 @@ test('a one-time expense of an earlier year is shown there', async ({ tab: page,
   await expect(page.getByText('No one-time expenses')).toBeVisible();
 });
 
+test('on a phone the name of the month opens the years', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server);
+  await month(page, `May ${year}`).click();
+  await expect(page.getByRole('button', { name: 'Next year' })).toHaveCount(0);
+  const years = page.getByLabel('Year', { exact: true });
+  expect((await years.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await years.selectOption(String(year + 3));
+  await expect(page.getByRole('heading', { name: `May ${year + 3}` })).toBeVisible();
+  await expect(page.getByText(`Share of ${year + 3}`)).toBeVisible();
+});
+
 test('nothing moves when the month changes', async ({ tab: page, server }) => {
   await seed(server, sampleYear(year));
   for (const size of [{ width: 1280, height: 1000 }, PHONE]) {

@@ -2,7 +2,7 @@ import { SETTINGS_ID, taxTemplates, type SpendingItem, type Stored, type TaxSetu
 import { expect, test } from 'vitest';
 
 import { rulesOf } from '../taxes/taxes';
-import { attempt, averageOf, toPlanData } from './plan';
+import { attempt, averageOf, toPlanData, toSavings } from './plan';
 
 const flat: TaxSetup = { id: 'flat', ...taxTemplates.flat };
 const saved = { id: 'flat', name: flat.name, currency: 'CZK', taxes: rulesOf(flat) };
@@ -43,4 +43,15 @@ test('a payment is postponed once, also when two devices did it, and never to an
   const { postponements } = toPlanData(streams, [], [], [], [move, { ...move, id: 'b', part: 'all' }, { ...move, id: 'c', month: '2027-11', to: '2027-11' }, { ...move, id: 'd', month: '2027-10', part: undefined }]);
   expect(postponements).toEqual([{ ...move, id: 'b', part: 'all' }]);
   expect(averageOf({ streams, spending: [], setups: [], uses: [], postponements }, 2027).income).toBe(45_833_33); // 11 of 12
+});
+
+test('savings have their own payments, and only what this version can count', () => {
+  const car = { id: 'car', name: 'Car', currency: 'CZK', opening: 5, goal: undefined };
+  const move = { id: 'm', savingsId: 'car', month: '2027-02', minor: -3, fromFreeMoney: false };
+  const plan = { id: 'p', savingsId: 'car', amount: { minor: 7 }, schedule: rent.schedule, until: undefined };
+  expect(toSavings(
+    [car, { ...car, id: 'euro', currency: 'EUR' }, { ...car, id: 'unnamed', name: undefined }],
+    [move, { ...move, id: 'n', savingsId: 'removed' }, { ...move, id: 'o', minor: undefined }],
+    [plan, { ...plan, id: 'q', savingsId: 'removed' }, { ...plan, id: 'r', amount: undefined }],
+  )).toEqual([{ id: 'car', name: 'Car', currency: 'CZK', opening: 5, goal: 0, moves: [{ id: 'm', month: '2027-02', minor: -3, fromFreeMoney: false }], plans: [{ id: 'p', amount: { minor: 7 }, schedule: rent.schedule, until: 0 }] }]);
 });

@@ -12,6 +12,7 @@ import { PortfolioCard } from './PortfolioCard';
 import { FreeMoney } from './FreeMoney';
 import { OnceCard } from './OnceCard';
 import { Period } from './Period';
+import { SavingsCard } from '../savings/SavingsCard';
 import { periodName, spanName } from './overview';
 import { FirstStart } from './FirstStart';
 import { allDone, canShow, stepsOf } from './steps';
@@ -49,6 +50,7 @@ function Narrow({ data }: { data: PlanData }) {
       <FreeMoney {...page} />
       <OnceCard {...page} />
       <PortfolioCard {...page} />
+      <SavingsCard {...page} />
     </Page>
   );
 }
@@ -82,6 +84,7 @@ function Wide({ data }: { data: PlanData }) {
           </View>
         )}
       </View>
+      <SavingsCard {...page} />
     </>
   );
 }

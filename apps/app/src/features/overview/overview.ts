@@ -117,11 +117,13 @@ export function spanName({ from, to }: Span): string {
 export const inWholeThousands = (minor: number) => inThousands(Math.round(minor / 100_000) * 100_000).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 
 /** What a color in the chart stands for. */
-export type Bar = 'chartIncome' | 'stripes' | 'dashed' | 'chartSpending' | 'chartOnce' | 'chartInvesting' | 'ink';
+export type Bar = 'chartIncome' | 'stripes' | 'dashed' | 'chartSpending' | 'chartOnce' | 'chartInvesting' | 'chartSavings' | 'ink';
 
 /** Above the line of the chart, from the top. */
 export const IN: [Bar, (period: PlanPeriod) => number][] = [
   ['ink', ({ correction }) => Math.max(0, correction)],
+  // Taken out, so that it is there to spend.
+  ['chartSavings', ({ savings }) => Math.max(0, 0 - savings)],
   ['dashed', ({ postponed }) => postponed],
   ['stripes', ({ invoiceOnly }) => invoiceOnly],
   ['chartIncome', ({ toBank }) => toBank],
@@ -131,11 +133,12 @@ export const OUT: [Bar, (period: PlanPeriod) => number][] = [
   ['chartSpending', ({ taxes, regularSpending }) => taxes + regularSpending],
   ['chartOnce', ({ oneTimeSpending }) => oneTimeSpending],
   ['chartInvesting', ({ investing }) => investing],
+  ['chartSavings', ({ savings }) => Math.max(0, savings)],
   ['ink', ({ correction }) => Math.max(0, 0 - correction)],
 ];
 
-/** What a color of the chart has in a month or a year. Never below zero, except for what reaches the bank and a correction. */
-export const sizeOf = (bar: Bar, period: PlanPeriod): number => (bar === 'ink' ? period.correction : [...IN, ...OUT].find(([one]) => one === bar)![1](period));
+/** What a color of the chart has in a month or a year. Never below zero, except for what reaches the bank, savings and a correction. */
+export const sizeOf = (bar: Bar, period: PlanPeriod): number => (bar === 'ink' ? period.correction : bar === 'chartSavings' ? period.savings : [...IN, ...OUT].find(([one]) => one === bar)![1](period));
 
 export interface Invested {
   value: number;
@@ -156,9 +159,9 @@ export function investedIn(data: Pick<Data, 'autoInvest' | 'rates'>, portfolio: 
   return { value: main(invested.value), growth: main(invested.value - invested.paid) };
 }
 
-/** "After taxes, expenses and investing" */
-export function afterWhat(taxed: boolean, investing: boolean): string {
-  return `After ${inWords([...(taxed ? ['taxes'] : []), 'expenses', ...(investing ? ['investing'] : [])])}`;
+/** "After taxes, expenses, investing and savings" */
+export function afterWhat(taxed: boolean, investing: boolean, savings = false): string {
+  return `After ${inWords([...(taxed ? ['taxes'] : []), 'expenses', ...(investing ? ['investing'] : []), ...(savings ? ['savings'] : [])])}`;
 }
 
 /** "taxes, expenses and investing" */
@@ -185,7 +188,7 @@ export interface Line {
 }
 
 /** The colors that the person's data can have. They don't depend on the range, so that the list is as tall in every one. */
-export function usedBars(data: Pick<Data, 'streams' | 'postponements' | 'autoInvest' | 'rates'>): Bar[] {
+export function usedBars(data: Pick<Data, 'streams' | 'postponements' | 'autoInvest' | 'savings' | 'rates'>): Bar[] {
   const used: Record<Bar, boolean> = {
     dashed: data.postponements.length > 0,
     stripes: data.streams.some(({ items }) => items.some(({ reachesBank }) => !reachesBank)),
@@ -193,10 +196,12 @@ export function usedBars(data: Pick<Data, 'streams' | 'postponements' | 'autoInv
     chartSpending: true,
     chartOnce: true,
     chartInvesting: data.autoInvest !== undefined && canCount(data),
+    chartSavings: data.savings !== undefined,
     ink: true,
   };
-  // A correction can be above or below the line, and is the last one in the list.
-  return [...[...IN, ...OUT].flatMap(([bar]) => (used[bar] && bar !== 'ink' ? [bar] : [])), 'ink'];
+  // Savings and a correction can be above or below the line, and are the last ones in the list.
+  const inList = [...IN.filter(([bar]) => bar !== 'chartSavings'), ...OUT].map(([bar]) => bar).filter((bar) => bar !== 'ink');
+  return [...inList.filter((bar) => used[bar]), 'ink'];
 }
 
 /** Why a month or a year has the investing that it has. `shown` are the months of the range. */
@@ -225,7 +230,7 @@ export function linesOf(
   invested: Pick<Line, 'detail' | 'overridden'> = { detail: 'Sent to your investments' },
   corrected: Pick<Line, 'detail' | 'correct'> = { detail: 'None yet' },
 ): Line[] {
-  const { postponed, invoiceOnly, toBank, withheld, taxes, regularSpending, oneTimeSpending, investing, correction } = period;
+  const { postponed, invoiceOnly, toBank, withheld, taxes, regularSpending, oneTimeSpending, investing, savings, correction } = period;
   // The amount of the line has the currency, and this has to fit in one line.
   const plain = (minor: number) => formatAmount({ minor, currency: CURRENCY });
   // "0 - x", because "-x" would show nothing as −0.
@@ -247,10 +252,14 @@ export function linesOf(
       : { name: 'Regular expenses', detail: 'Repeat, such as rent', minor: 0 - regularSpending },
     chartOnce: { name: 'One-time expenses', detail: 'Paid once, or until a month', minor: 0 - oneTimeSpending },
     chartInvesting: { name: 'Investing', ...invested, minor: 0 - investing },
+    chartSavings: { name: 'Savings', detail: savings < 0 ? 'Taken out of savings' : 'Put into savings', minor: 0 - savings },
     ink: { name: 'Correction', ...corrected, minor: correction },
   };
   return bars.map((bar) => ({ bar, ...lines[bar] }));
 }
+
+/** Whether a line is in the list of this month or year: what the chart has, an override with its button, and always the correction. */
+export const isShown = ({ bar, minor, overridden }: Pick<Line, 'bar' | 'minor' | 'overridden'>): boolean => minor !== 0 || overridden === true || bar === 'ink';
 
 /** A one-time expense in a month or a year. */
 export interface Once {
@@ -283,7 +292,7 @@ export function describeMonths(months: readonly Month[]): string {
 
 /**
  * How much of what is left the one-time expenses take. Left is what comes in without taxes, regular
- * expenses and investing. `share` is for the bar, and is over 1 when they take more than that.
+ * expenses, investing and savings. `share` is for the bar, and is over 1 when they take more than that.
  */
 export function describeOnce({ period, added, oneTimeSpending: total }: Pick<PlanPeriod, 'period' | 'added' | 'oneTimeSpending'>, short = false): { share: number; text: string } {
   const left = added + total;

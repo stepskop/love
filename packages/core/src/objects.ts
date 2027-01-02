@@ -11,6 +11,8 @@ export interface FieldTypes {
   /** A number of months, from 0 to 12. */
   months: number;
   month: Month;
+  /** Money in the smallest unit. Negative when it is taken. */
+  minor: number;
   amount: ChangingAmount;
   schedule: Schedule;
   part: Postponement['part'];
@@ -35,6 +37,12 @@ export const KINDS = {
   postponement: { itemId: 'text', month: 'month', part: 'part', to: 'month' },
   /** See Correction. There is one for each month, with the id from `correctionId`. */
   correction: { month: 'month', amount: 'correction' },
+  /** See Savings. `goal` is 0 without one. What is saved is never stored, only added up from the two kinds below. */
+  savings: { name: 'text', currency: 'text', opening: 'minor', goal: 'minor' },
+  /** See SavingsMove. Each time is its own object, so that two devices can both add one. */
+  savings_move: { savingsId: 'text', month: 'month', minor: 'minor', fromFreeMoney: 'boolean' },
+  /** See SavingsPlan. Another one starts when the goal changes, so that the one before keeps what it put in. */
+  savings_plan: { savingsId: 'text', amount: 'amount', schedule: 'schedule', until: 'minor' },
   /** Its taxes are one value, so that a formula never comes without the name it uses. */
   tax_setup: { name: 'text', currency: 'text', taxes: 'taxes' },
   /** Only one, with SETTINGS_ID. */
