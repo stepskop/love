@@ -11,7 +11,7 @@ const HEIGHT = 48;
 /** How much of the top of the window belongs to the title bar. Nothing else may be there, because pressing it moves the window. */
 export const TITLE_BAR = frame || underButtons ? HEIGHT : 0;
 /** What the buttons of the Mac need on the left, with the space around them. Their place is in main.rs. */
-export const MAC_BUTTONS = underButtons ? 86 : 0;
+export const MAC_BUTTONS = underButtons ? 94 : 0;
 export const WINDOW_BUTTON = 46;
 /** What the buttons of Windows need on the right. */
 export const WINDOW_BUTTONS = frame ? 3 * WINDOW_BUTTON : 0;
