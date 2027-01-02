@@ -72,7 +72,7 @@ love/
 - With less motion set on the device, nothing is animated. `useReducedMotion` says so.
 - In a browser, Reanimated moves things from JavaScript, so they stutter while the app is busy. Whole pages and the More menu are moved by the browser itself there (`appearOnWeb`, `movedByBrowser`), and so is the navigation at the top.
 - Going back with a gesture or the browser's own button plays nothing, because phones have their own animation for it.
-- In a browser, a form is gone from the app as soon as it closes, and a copy of it that can't be pressed leaves the screen (`goAwayOnWeb`). The phone apps can't copy it. There the form is saved first, then leaves the screen, and only then closes (`sendAway` in `ui/Window.tsx`). The list under it is never replaced, so its lines and amounts can move.
+- In a browser, a form is gone from the app as soon as it closes, and a copy of it that can't be pressed leaves the screen (`goAwayOnWeb`). The phone apps can't copy it. There the form is saved first, then leaves the screen, and only then closes (`sendAway` in `ui/Window.tsx`). A form makes room for the keyboard with `useKeyboard` and not with `KeyboardAvoidingView`, which changes at once and would make a moving form jump. The list under it is never replaced, so its lines and amounts can move.
 - Keep the versions of `react-native-reanimated` and `react-native-worklets` that Expo asks for (`pnpm exec expo install --check` in `apps/app`).
 
 ## Navigation

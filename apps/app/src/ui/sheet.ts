@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { PanResponder, Platform, type LayoutChangeEvent, type View } from 'react-native';
-import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import { useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { MOVE_MS } from './between';
 import { move } from './motion';
@@ -15,8 +15,9 @@ const ON_WEB = Platform.OS === 'web';
 /**
  * Something that comes up over the screen, and that a finger can pull down. In a browser, the styles of
  * the two views need `movedByBrowser`, so that they move while the app is busy.
+ * `below` is how far its bottom is from the one of the screen. It has to go down by that too.
  */
-export function useSheet(open: boolean, close: () => void) {
+export function useSheet(open: boolean, close: () => void, below?: SharedValue<number>) {
   const [closing, setClosing] = useState(false);
   const wasOpen = useRef(open);
   if (wasOpen.current !== open) {
@@ -48,7 +49,7 @@ export function useSheet(open: boolean, close: () => void) {
   }, [open]);
 
   /** Not from `dy`, which leaves out the first move. That one is long when the phone is busy. */
-  const partDown = (y: number) => Math.min(1, Math.max(0, (y - startY.current) / height.current));
+  const partDown = (y: number) => Math.min(1, Math.max(0, (y - startY.current) / (height.current + (below?.value ?? 0))));
   const pull = (y: number) => {
     if (!pulled.current) follow(false);
     pulled.current = true;

@@ -1,5 +1,5 @@
 import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -23,6 +23,29 @@ export const move = (to: number, onEnd?: () => void) =>
 
 /** Something appears or goes away. */
 export const fade = (to: number) => withTiming(to, { duration: FADE_MS, easing: slowingDown });
+
+/** Close to how the keyboard of an iPhone moves. */
+const asKeyboard = Easing.bezier(0.38, 0.7, 0.125, 1);
+
+/**
+ * How much of the screen the keyboard of an iPhone covers, while it moves too. `KeyboardAvoidingView` is there
+ * at once, which shows when something else moves as well. Stays as it is while `held`. 0 everywhere else.
+ */
+export function useKeyboard(held: RefObject<boolean>): SharedValue<number> {
+  const height = useSharedValue(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const to = (next: number, duration: number) => {
+      if (!held.current) height.value = withTiming(next, { duration, easing: asKeyboard });
+    };
+    const events = [
+      Keyboard.addListener('keyboardWillShow', ({ duration, endCoordinates }) => to(endCoordinates.height, duration)),
+      Keyboard.addListener('keyboardWillHide', ({ duration }) => to(0, duration)),
+    ];
+    return () => events.forEach((event) => event.remove());
+  }, []);
+  return height;
+}
 
 /** Styles for a move that the browser does by itself, also while the app is busy. Not used on phones, which do that with `move`. */
 export const movedByBrowser = (property: 'transform' | 'opacity' | 'transform, opacity') =>
