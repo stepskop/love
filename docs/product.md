@@ -131,6 +131,8 @@ Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `
 
 ## Investments
 
+Until one of these parts is set up, its card has a picture without numbers and a button as wide as the card. On a wide screen the two cards are beside each other, and a single one has its picture on the left.
+
 Two separate parts:
 
 1. **Portfolio, from the Trading 212 API:** value, total return, deposited, dividends, free cash, and the split between holdings with value and return.
