@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { PanResponder, Platform, useWindowDimensions, type View } from 'react-native';
 import { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, type SharedValue } from 'react-native-reanimated';
 

@@ -68,6 +68,9 @@ const check = async (name: string) => {
   console.log(`DEAD ${name}: tap again ${second ? 'works' : 'DEAD'}, after another flick ${await tapRow()}`);
 };
 const SCENES: Record<string, () => Promise<unknown>> = {
+  'seen before': () => touch(['down',227,618,0],['up'],['wait',368],['down',127,281,0],['move',104,424,290],['wait',349],['up'],['wait',185],['down',166,556,0],['move',145,691,175],['move',49,688,79],['move',321,250,305],['wait',88],['up'],['wait',94]),
+  'slide caught by a finger': () => touch(['down', 300, 500, 0], ['move', 200, 500, 100], ['up'], ['wait', 60], ['down', 200, 500, 0], ['wait', 300], ['up']),
+  'slide caught and pulled down': () => touch(['down', 300, 500, 0], ['move', 200, 500, 100], ['up'], ['wait', 60], ['down', 200, 400, 0], ['move', 200, 600, 200], ['up']),
   plain: () => touch(...flick()),
   'tap stops it': () => touch(...flick(), ['wait', 200], ...tapAt(200, 500)),
   'caught, held, let go': () => touch(...flick(), ['wait', 200], ['down', 200, 500, 0], ['wait', 300], ['move', 200, 470, 500], ['wait', 400], ['up']),
