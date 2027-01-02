@@ -12,10 +12,15 @@ const AnimatedBlur = Animated.createAnimatedComponent(BlurView);
 /** Older versions of Android blur too slowly for a page that scrolls. They only get the color. */
 const CAN_BLUR = Platform.OS !== 'android' || Number(Platform.Version) >= 31;
 const INTENSITY = 40;
-/** From here to its end, the blur gets weaker in steps. Phones can't fade it. */
+/**
+ * From here to its end, the blur gets weaker in steps, because phones can't fade it. Each step is a blur from the top
+ * down to where it ends, over the weaker ones. Beside each other, each would only know its own strip, and cut the text.
+ */
 const FADES = 54;
-const STEPS = [0.8, 0.6, 0.42, 0.27, 0.15, 0.06];
-const STEP = FADES / STEPS.length;
+const STEPS = [0.06, 0.15, 0.27, 0.42, 0.6, 0.8, 1];
+const STEP = FADES / (STEPS.length - 1);
+/** iOS also blurs the weaker ones under it again, so there each only adds what is missing. Android blurs the page itself. */
+const ADDS = Platform.OS === 'ios' ? STEPS.map((strength, i) => Math.sqrt(strength ** 2 - (STEPS[i - 1] ?? 0) ** 2)) : STEPS;
 
 /** What the page looks like behind a title over it: blurred, and less and less towards the end. */
 export function Glass({ shown, height, behind }: GlassProps) {
@@ -31,14 +36,7 @@ export function Glass({ shown, height, behind }: GlassProps) {
   const part = { seen, behind, tint: mode };
   return (
     <View aria-hidden style={[styles.glass, { height: all }]}>
-      {CAN_BLUR && (
-        <>
-          <Blur {...part} strength={1} top={0} height={all - FADES} />
-          {STEPS.map((strength, i) => (
-            <Blur key={strength} {...part} strength={strength} top={all - FADES + i * STEP} height={STEP} />
-          ))}
-        </>
-      )}
+      {CAN_BLUR && ADDS.map((strength, i) => <Blur key={i} {...part} strength={strength} height={all - i * STEP} />)}
       <Animated.View style={[StyleSheet.absoluteFill, color]}>
         <Svg width="100%" height={all}>
           <Defs>
@@ -56,9 +54,9 @@ export function Glass({ shown, height, behind }: GlassProps) {
 }
 
 /** Its strength changes, and not its opacity: iOS doesn't blur what is only half there. On Android, its own gray stays as strong as it was at first, so that is none. */
-function Blur({ seen, behind, tint, strength, top, height }: Pick<GlassProps, 'behind' | 'height'> & { seen: SharedValue<number>; tint: 'dark' | 'light'; strength: number; top: number }) {
+function Blur({ seen, behind, tint, strength, height }: Pick<GlassProps, 'behind' | 'height'> & { seen: SharedValue<number>; tint: 'dark' | 'light'; strength: number }) {
   const intensity = useAnimatedProps(() => ({ intensity: seen.value * strength * INTENSITY }));
-  return <AnimatedBlur intensity={0} animatedProps={intensity} tint={tint} blurTarget={behind} blurMethod="dimezisBlurViewSdk31Plus" style={[styles.blur, { top, height }]} />;
+  return <AnimatedBlur intensity={0} animatedProps={intensity} tint={tint} blurTarget={behind} blurMethod="dimezisBlurViewSdk31Plus" style={[styles.blur, { height }]} />;
 }
 
 /** Around what `Glass` blurs. Only Android needs it. */
@@ -72,5 +70,5 @@ export function BehindGlass({ ref, style, children }: { ref?: Ref<ComponentRef<t
 
 const styles = StyleSheet.create({
   glass: { position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' },
-  blur: { position: 'absolute', left: 0, right: 0 },
+  blur: { position: 'absolute', top: 0, left: 0, right: 0 },
 });
