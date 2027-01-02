@@ -323,7 +323,8 @@ test('a month of income is postponed, in part and back', async ({ tab: page, ser
   await page.getByLabel('Paid in').selectOption(`${year}-05`);
   await expect(form(page, 'Northwind, March').getByText(`${kc('330 000')} below the limit`)).toBeVisible();
   await click(page, 'Save');
-  await expect(form(page, 'Northwind, March')).toHaveCount(0); // Its address would open it again after the reload.
+  await expect(form(page, 'Northwind, March')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/taxes(\?|$)/); // A moment after the form is gone. Its address would open it again after the reload.
   await expect(line('March')).toContainText(`Paid in May ${year}`);
   await expect(page.getByText(`${kc('330 000')} below the limit`)).toBeVisible();
 
