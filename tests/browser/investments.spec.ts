@@ -50,6 +50,26 @@ test('connects Trading 212, shows the portfolio, refreshes and disconnects', asy
   await expect(page.getByRole('navigation', { name: 'Main' })).not.toContainText('245');
 });
 
+test('what is not set up is in two cards, beside each other only on a wide screen', async ({ tab: page, server }) => {
+  const boxes = async () => {
+    const [plan, connect] = await Promise.all(['Set up invest plan', 'Connect Trading 212'].map((name) => page.getByRole('button', { name }).boundingBox()));
+    return { plan: plan!, connect: connect! };
+  };
+  await page.goto(`${server.url}/investments`);
+  await expect(page.getByRole('button', { name: 'Connect Trading 212' })).toBeVisible({ timeout: 15_000 });
+  const wide = await boxes();
+  expect(wide.plan.y).toBeCloseTo(wide.connect.y, 0);
+  expect(wide.plan.width).toBeCloseTo(wide.connect.width, 0);
+  expect(wide.connect.x).toBeGreaterThan(wide.plan.x + wide.plan.width);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await boxes()).connect.y).toBeGreaterThan(300);
+  const phone = await boxes();
+  expect(phone.plan.x).toBeCloseTo(phone.connect.x, 0);
+  expect(phone.plan.width).toBeCloseTo(phone.connect.width, 0);
+  expect(phone.plan.width).toBeGreaterThan(300);
+});
+
 test('Investments refreshes by itself when the last update is over 5 minutes old', async ({ tab: page, server }) => {
   const older = (minutes: number) => server.query(`UPDATE connections SET refreshed_at = refreshed_at - ${minutes * 60_000}`);
   const gain = (text: string) => expect(page.getByText(new RegExp(`^\\+€${text}`)).first()).toBeVisible();

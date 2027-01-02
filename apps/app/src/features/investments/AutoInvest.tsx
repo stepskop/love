@@ -18,6 +18,7 @@ import { dateName, inThousands, inWhole, monthOfDate, rateText, readAutoInvest, 
 import { OverrideList } from './OverrideList';
 import { firstCounted } from './overrides';
 import { returnsNote, withReturns } from './returns';
+import { PlanPicture, StartCard } from './StartCard';
 
 const toEdit = (autoInvest: AutoInvest): Edit => ({ kind: 'settings', id: SETTINGS_ID, fields: { autoInvest } });
 
@@ -61,15 +62,23 @@ export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio;
   );
   if (!plan || value === undefined) {
     return (
-      <Card title="Invest plan">
-        <Text color="inkSoft">
-          Add what you invest every month and your goal, to see where it could lead.
-          {portfolio && ' Trading 212 doesn’t share its AutoInvest settings, so you type them in.'}
-          {data.plan && portfolio && ` What you had is in ${data.plan.currency}, and your account is in ${portfolio.currency}.`}
-        </Text>
-        <Button label="Set up invest plan" look="main" onPress={edit} />
+      <>
+        <StartCard
+          title="Invest plan"
+          about={[
+            'Add what you invest every month and your goal, to see where it could lead.',
+            portfolio && 'Trading 212 doesn’t share its AutoInvest settings, so you type them in.',
+            data.plan && portfolio && `What you had is in ${data.plan.currency}, and your account is in ${portfolio.currency}.`,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          picture={<PlanPicture />}
+          alone={portfolio !== undefined}
+        >
+          <Button label="Set up invest plan" look="main" wide onPress={edit} />
+        </StartCard>
         {form}
-      </Card>
+      </>
     );
   }
   const overrides = (
