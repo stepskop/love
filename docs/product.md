@@ -189,7 +189,7 @@ Two separate parts:
 
 ## Settings, start and sign-in
 
-- **First start:** "Only on this device" or "On this device and a server". This can be changed later. In a browser there is no choice: the data is on the server that the page comes from.
+- **First start:** "Only on this device" or "On this device and a server". This can be changed later. Then it asks about the app lock. In a browser there is no choice: the data is on the server that the page comes from.
 - **Connect to a server:** "Hosted for you" or "My own server" with an address. Require `https://`, except for addresses on the home network, which only work at home. Sign in or create an account with a password of at least 12 characters.
 - **Sign-in in a browser:** no choice of a server and nothing to go back to, only "Sign in" or "Create an account".
 - **Who can create an account:** the first person on a server, and after that only people with an invite. The person who runs it can open it to everyone. The first person is its admin, see “Server”.
@@ -209,7 +209,16 @@ Two separate parts:
    - The look stays.
 - **Appearance:** System, Light or Dark, and eleven accent colors. Blue is the default. It changes at once and is remembered on each device, not synced.
 - **Connected apps:** Trading 212 and Fakturoid, connect and disconnect. Connecting tries the key first and keeps it only if it works. Disconnecting asks, and forgets the key and what was fetched. Fakturoid is listed once it is built.
-- **General:** main currency, used on the Overview, and locking the app with fingerprint, face or passcode.
+- **App lock:** hides the app until the person proves who they are. Only on phones and in the desktop app, because in a browser signing out does that. It is off until it is turned on, and belongs to one device.
+   - *Unlock with:* the device's own lock, such as Face ID or the passcode (default), its fingerprint or face or a four-digit PIN for Love, or only the PIN. Linux, and devices without a passcode, only have the PIN.
+   - *Lock again:* phones after another app was in front for a minute, computers after 15 minutes without use. This can be changed, also to “Only when Love starts”. What was typed in an open form is still there after unlocking.
+   - *Setup:* asked once on each device, after “Where should your data live?” or the first sync.
+   - *After five wrong PINs* the next one has to wait a minute, then 5, 15 and 60 minutes. Nothing is deleted.
+   - *Forgotten PIN:* sign in to the server again, or use the passcode or password of the device. Without any of them, everything on the device has to be deleted, and a backup restored.
+   - Turning it off, or changing how it unlocks, first asks to unlock.
+   - On phones, the lock and the list of open apps show a blurred picture with made-up numbers, never the real ones. On Android, the list shows an empty card once another app was in front. Before that, Android shows the app itself. Computers have a plain page.
+   - It is honest about what it does: it hides the numbers, and doesn't encrypt them.
+- **General:** main currency, used on the Overview.
 
 ## Server
 

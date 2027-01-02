@@ -125,11 +125,14 @@ test('the keyboard never ends up under the navigation', async ({ tab: page, serv
   await page.getByRole('button', { name: /./ }).last().focus();
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Shift+Tab');
-    const at = await page.evaluate(() => {
-      const it = document.activeElement!;
-      return { inNav: !!it.closest('[data-testid=top-nav]'), y: it.getBoundingClientRect().y };
-    });
-    if (!at.inNav) expect(at.y).toBeGreaterThanOrEqual((await height(page))!);
+    // Safari scrolls a moment after the focus.
+    await expect(async () => {
+      const at = await page.evaluate(() => {
+        const it = document.activeElement!;
+        return { inNav: !!it.closest('[data-testid=top-nav]'), y: it.getBoundingClientRect().y };
+      });
+      if (!at.inNav) expect(at.y).toBeGreaterThanOrEqual((await height(page))!);
+    }).toPass({ timeout: 5_000 });
   }
 });
 

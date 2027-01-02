@@ -1,5 +1,6 @@
 import type { ConnectedApps } from './apps';
 import type { FirstSync } from './local';
+import type { AppLock } from './lock';
 import type { People } from './people';
 import type { Store } from './store';
 
@@ -77,6 +78,10 @@ export interface BothHaveData {
 /** The data is on this device, and maybe on a server too. */
 export interface DeviceConnection extends AnyConnection {
   on: 'device';
+  /** Missing where the device can't have one. */
+  readonly lock?: AppLock;
+  /** Fails with the reason if this isn't the password of the account that this device syncs with. */
+  prove(password: string): Promise<void>;
   /** Only on this device, for now. */
   startHere(): Promise<void>;
   /** Looks for a Love server at this address. */

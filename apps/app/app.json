@@ -50,6 +50,7 @@
         }
       ],
       ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }],
+      ["expo-local-authentication", { "faceIDPermission": "To unlock Love, if you turn on the app lock." }],
       "./plugins/blurWithoutGrain"
     ]
   }

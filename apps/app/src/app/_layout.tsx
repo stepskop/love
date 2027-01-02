@@ -6,6 +6,7 @@ import { StoreProvider } from '../data/StoreProvider';
 import { StartPage } from '../features/account/ConnectFlow';
 import { SignInPage, SignInWindow } from '../features/account/SignIn';
 import { FormsProvider } from '../features/items/FormsProvider';
+import { LockProvider } from '../features/lock/LockProvider';
 import { NavigationProvider } from '../features/navigation/NavigationProvider';
 import { Screens } from '../features/navigation/Screens';
 import { OpeningProvider, Unopened, useHold } from '../features/opening/Opening';
@@ -53,17 +54,19 @@ function App() {
         return opened.before ? <SignInWindow email={opened.before.email} connection={connection} /> : <SignInPage signUp={opened.signUp} deleted={opened.deleted} connection={connection} />;
       }}
     >
-      <FormsProvider>
-        <NavigationProvider>
-          <RouterTheme value={NO_COLOR}>
-            <Screens>
-              {SCREENS.map((name) => (
-                <Screens.Screen key={name} name={name} />
-              ))}
-            </Screens>
-          </RouterTheme>
-        </NavigationProvider>
-      </FormsProvider>
+      <LockProvider>
+        <FormsProvider>
+          <NavigationProvider>
+            <RouterTheme value={NO_COLOR}>
+              <Screens>
+                {SCREENS.map((name) => (
+                  <Screens.Screen key={name} name={name} />
+                ))}
+              </Screens>
+            </RouterTheme>
+          </NavigationProvider>
+        </FormsProvider>
+      </LockProvider>
     </StoreProvider>
   );
 }

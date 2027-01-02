@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod database;
+mod owner;
 #[cfg(windows)]
 mod snap;
 
@@ -32,7 +33,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         // Its script would ask for the right to open links from the page. `on_new_window` does it instead.
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-        .invoke_handler(tauri::generate_handler![window_paint, window_drag, window_minimize, window_maximize, window_maximized, window_close, sql_exec, sql_run, sql_all, secret_read, secret_write, secret_remove, file_save, file_pick, send])
+        .invoke_handler(tauri::generate_handler![window_paint, window_drag, window_minimize, window_maximize, window_maximized, window_close, sql_exec, sql_run, sql_all, secret_read, secret_write, secret_remove, owner::owner_look, owner::owner_ask, file_save, file_pick, send])
         .setup(|app| Ok(open(app.handle())?))
         .run(tauri::generate_context!())
         .expect("Love could not start");

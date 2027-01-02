@@ -134,6 +134,17 @@ await store.save([
 - The app is signed only for the computer that built it ("ad hoc"). So after a new build, macOS asks for the password of the keychain once. On other Macs, macOS warns until there is a paid Apple developer account.
 - The action “Release” (`.github/workflows/release.yml`) makes the files for all systems and the image of the server. It is started by hand, and writes the version into the apps without committing it.
 
+### App lock
+
+- The rules are in `data/lock.ts`. `LockProvider` covers the app, and mounts nothing of it until the setup is answered.
+- **It is a screen, not encryption.** `love.db` stays readable for whoever can read the files of the device. Phones encrypt them with the passcode, computers only with FileVault or BitLocker.
+- The settings and the wrong tries are in `localStorage`, like the appearance, because they are needed before the data is open. The PIN is in the secure storage, next to the session. It isn't hashed, because all 10 000 PINs can be tried against a hash in a moment.
+- **`Owner` asks the system** (`data/owner.ts` with `expo-local-authentication`, `src-tauri/src/owner.rs` with `LAContext` and `UserConsentVerifier`). If the device has no passcode or password any more, its own lock lets everyone in, because only its owner could have removed it.
+- The lock is over open forms too (`OverAll` in `ui/`). On an iPhone that needs a window of its own, because a second modal can't be opened from the page.
+- While a phone asks for a face, it says that the app isn't in front. That doesn't count as leaving Love.
+- The background on phones is a picture (`assets/lock-*.png`), drawn once with made-up numbers.
+- Android takes its picture for the list of open apps before the app can cover itself, so `modules/recents` turns that picture off. Before Android 13 this also stops the person's own screenshots. React Native draws nothing while the app is away, so the same module empties the app's windows when another app comes in front. Otherwise the numbers would be seen for a moment before the lock.
+
 ## Sync
 
 This is for phones and desktop. One way to save, always:
@@ -181,7 +192,7 @@ seq         given by the server, always increasing for the account
 
 - Totals and anything else that can be calculated.
 - Data from Trading 212 and Fakturoid is fetched by the server when there is one, saved there and read-only for devices.
-- App lock and hidden amounts belong to one device.
+- App lock and hidden amounts belong to one device. See “App lock”.
 
 ## Server
 

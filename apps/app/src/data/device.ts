@@ -7,6 +7,7 @@ import type { Backup, BothHaveData, DeviceConnection, Opened, SignIn, SignUp } f
 import { deleteOnServer } from './delete-data';
 import { whyNotSynced } from './describe';
 import type { Account, FirstSync, LocalStore } from './local';
+import type { AppLock } from './lock';
 import { answer, isNetworkError, problemWith, ServerError, timeout } from './request';
 import { SyncedStore } from './synced';
 
@@ -22,6 +23,7 @@ export interface DeviceParts {
   send?(request: Request): Promise<Response>;
   /** To an outside service, such as Trading 212. Missing where only a server can ask them. */
   sendOut?(url: string, headers: Record<string, string>): Promise<Response>;
+  lock?: AppLock;
 }
 
 const TOKEN = 'love-session';
@@ -49,6 +51,10 @@ export class DeviceData implements DeviceConnection {
     this.#ownApps = new DeviceApps(parts, parts.sendOut);
   }
 
+  get lock() {
+    return this.parts.lock;
+  }
+
   async open(): Promise<void> {
     if (await this.parts.local.hasStarted()) return this.#open();
     this.show({ kind: 'start' });
@@ -61,6 +67,7 @@ export class DeviceData implements DeviceConnection {
 
   async startHere(): Promise<void> {
     await this.parts.local.setStarted();
+    this.lock?.askInSetup();
     await this.#open();
   }
 
@@ -113,6 +120,16 @@ export class DeviceData implements DeviceConnection {
     if (!pending) throw new Error('Sign in again.');
     await this.#finish(pending, how);
     this.#pending = undefined;
+  }
+
+  async prove(password: string): Promise<void> {
+    const account = await this.parts.local.account();
+    if (!account) throw new Error('This device isn’t connected to a server.');
+    await explained(async () => {
+      const { token } = answer(await this.#api(account.server).POST('/api/v1/session', { body: { email: account.email, password, device: true }, signal: timeout() }));
+      // Only the answer matters. The device keeps the session it has.
+      if (token) this.#signOut({ account, token });
+    });
   }
 
   cancel() {
@@ -177,6 +194,7 @@ export class DeviceData implements DeviceConnection {
       await this.#open();
       throw error;
     }
+    await this.lock?.forget().catch((error) => console.error('The old PIN is still saved', error));
     this.#synced = undefined;
     this.#ownApps = new DeviceApps(this.parts, this.parts.sendOut);
     if (account && token) this.#signOut({ account, token });
@@ -235,9 +253,11 @@ export class DeviceData implements DeviceConnection {
   async #finish({ account, token, changes }: Pending, how?: FirstSync): Promise<void> {
     // A running sync must not mix the numbers of two servers.
     this.#synced?.stop();
+    const first = !(await this.parts.local.hasStarted());
     try {
       await this.parts.local.connect(account, how && { how, changes });
       await this.parts.secret.write(TOKEN, token);
+      if (first) this.lock?.askInSetup();
     } finally {
       await this.#open();
     }

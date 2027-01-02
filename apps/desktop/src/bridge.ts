@@ -71,6 +71,11 @@ window.loveDesktop = {
     write: (name, secret) => run('secret_write', { name, secret }),
     remove: (name) => run('secret_remove', { name }),
   },
+  owner: {
+    system: onMac ? 'mac' : navigator.userAgent.includes('Windows') ? 'windows' : 'linux',
+    look: () => run('owner_look'),
+    ask: (reason, onlyBiometrics) => run('owner_ask', { reason, onlyBiometrics }),
+  },
   files: {
     save: (name, text) => run('file_save', { name, text }),
     pick: async () => (await run<string | null>('file_pick')) ?? undefined,

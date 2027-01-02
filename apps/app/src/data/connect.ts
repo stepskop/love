@@ -8,6 +8,9 @@ import { AppState } from 'react-native';
 import type { Connection, Opened } from './connection';
 import { DeviceData } from './device';
 import { LocalStore } from './local';
+import { AppLock } from './lock';
+import { savedLock } from './lock-saved';
+import { owner } from './owner';
 import { timeout } from './request';
 
 const SYNC_EVERY_MS = 10_000;
@@ -25,7 +28,8 @@ export async function connect(show: (opened: Opened) => void): Promise<Connectio
   );
   const secret = { read: getItemAsync, write: setItemAsync, remove: deleteItemAsync };
   const sendOut = (url: string, headers: Record<string, string>) => fetch(url, { headers, signal: timeout() });
-  const device = new DeviceData({ local, now: Date.now, secret, files: { save, pick }, sendOut }, show);
+  const lock = new AppLock({ owner, secret, now: Date.now, saved: savedLock });
+  const device = new DeviceData({ local, now: Date.now, secret, files: { save, pick }, sendOut, lock }, show);
   const look = () => {
     if (AppState.currentState === 'active') device.look();
   };
