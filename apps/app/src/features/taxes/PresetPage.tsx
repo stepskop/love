@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { Card, Field, Text, useTheme } from '../../ui';
 import { useFormsContext } from '../items/FormsProvider';
 import { CURRENCY } from '../items/items';
+import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { Waiting } from '../opening/Opening';
 import type { PlanData } from '../plan/plan';
@@ -24,10 +25,10 @@ export const WITHOUT_TAXES = 'no-taxes';
 export function PresetPage({ id }: { id: string }) {
   const { data, error, year } = useTaxes();
   const loaded = (content: (data: PlanData) => ReactNode) => (data ? content(data) : <Waiting error={error} />);
-  const back = { label: 'How are you taxed?', onPress: () => router.dismissTo('/taxes/presets') };
+  const above = <BackLink label="How are you taxed?" onPress={() => router.dismissTo('/taxes/presets')} />;
   if (id === OWN_RULES) {
     return (
-      <Page title="Your own rules" intro="Start from nothing, and add fixed amounts or formulas." back={back}>
+      <Page title="Your own rules" intro="Start from nothing, and add fixed amounts or formulas." above={above}>
         {loaded(() => (
           <OwnRules year={year} />
         ))}
@@ -36,7 +37,7 @@ export function PresetPage({ id }: { id: string }) {
   }
   if (id === WITHOUT_TAXES) {
     return (
-      <Page title="No taxes" intro="You enter your pay after tax, or don’t want taxes in your plan." back={back}>
+      <Page title="No taxes" intro="You enter your pay after tax, or don’t want taxes in your plan." above={above}>
         {loaded(() => (
           <WithoutTaxes year={year} />
         ))}
@@ -44,9 +45,9 @@ export function PresetPage({ id }: { id: string }) {
     );
   }
   const preset = taxPresets.find((one) => one.id === id);
-  if (!preset) return <Page title="Not a preset" intro="There is no preset at this address. Go back to choose one." back={back} children={null} />;
+  if (!preset) return <Page title="Not a preset" intro="There is no preset at this address. Go back to choose one." above={above} children={null} />;
   return (
-    <Page title={preset.template.name} intro={`Preset for the Czech tax system. ${preset.who}`} back={back}>
+    <Page title={preset.template.name} intro={`Preset for the Czech tax system. ${preset.who}`} above={above}>
       {loaded((data) => (
         <Explained preset={preset} data={data} year={year} />
       ))}

@@ -1,15 +1,15 @@
 Desktop navigation, at the top of every page after sign-in. It sits on `page`, without a bar behind it until the page scrolls.
 
-- First row: the symbol and “Love” on the left, Settings on the right. In a browser, the admin of the server has Server before it, 8px apart. Both are round 44px buttons without a background, and get a little of `ink` behind them under the mouse.
+- First row: the symbol and “Love” on the left, Settings on the right. In a browser, the admin of the server has the round Server button before it, 8px apart.
 - Second row: six equal rectangles with an icon and a name. They wrap to more rows when the window is narrow.
 - Only Overview, Expenses and Investments show a number: free money, planned expenses a month, and portfolio value.
 - Invoices says how many are overdue, in `loss`. When none are, it shows only the name.
 - It stays at the top while the page scrolls. Once the page is scrolled by 88px it is one slim bar, 60px high: the symbol, the names with their icons in 44px pills 4px apart, and the round buttons. “Love” and the numbers are hidden, and how many invoices are overdue stays. Within 8px of the top it is whole again.
 - A page opened from it always starts at its top. Pressing the current place goes back up.
 - While the page is under it, it is filled with `page` and has a 1px line in `button-quiet` at the bottom.
-- The current page is an `ink` rectangle with `on-ink` text. Never the accent. In Settings and Server, their round button is an `ink` circle instead.
+- The current page is an `ink` rectangle with `on-ink` text. Never the accent. In Settings and Server, their round button is `ink` instead.
 - A page inside a section, such as Tax setups, keeps its section selected, with `aria-current="true"`.
-- **Desktop app on Windows:** the first row is the title bar of the window, 60px high and from edge to edge. The symbol and “Love” are 16px from the left edge. Settings is 8px and a 1px `button-quiet` line before the buttons of the window, which have the size and the red close button that Windows gives them. The rectangles are right under it, as wide as the page, and the bar shrinks once the page is scrolled by 74px. In a narrow window, the same bar with only the symbol, “Love” and the buttons is over the page.
+- **Desktop app on Windows:** the first row is the title bar of the window, 60px high and from edge to edge. The symbol and “Love” are 16px from the left edge. Settings has no background, and is 8px and a 1px `button-quiet` line before the buttons of the window, which have the size and the red close button that Windows gives them. The rectangles are right under it, as wide as the page, and the bar shrinks once the page is scrolled by 74px. In a narrow window, the same bar with only the symbol, “Love” and the buttons is over the page.
 - On the phone, use TabBar.
 - Class: `f-topnav`, with `aria-current="page"`.
 - Motion: the `ink` rectangle slides to the page people open, and the bar shrinks and grows by itself in 280 ms. See Motion.

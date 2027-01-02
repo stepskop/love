@@ -23,7 +23,7 @@ const toEdit = (autoInvest: AutoInvest): Edit => ({ kind: 'settings', id: SETTIN
 const range = `${rateText(LONG_TERM_GROWTH.low)} to ${rateText(LONG_TERM_GROWTH.high)}`;
 
 /** What the person invests every month, and where that could lead. Without a portfolio it starts from what they typed. */
-export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio; /** Under what is missing, on phones. */ refresh?: ReactNode }) {
+export function AutoInvestCards({ portfolio }: { portfolio?: Portfolio }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const store = useStore();
@@ -82,7 +82,7 @@ export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio;
           <Growth plan={plan} value={value} />
         </Card>
         <Card>
-          <Plan plan={plan} refresh={refresh} already={portfolio ? undefined : value} onEdit={edit} />
+          <Plan plan={plan} already={portfolio ? undefined : value} onEdit={edit} />
           {overrides}
         </Card>
         {form}
@@ -108,7 +108,7 @@ export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio;
   );
 }
 
-function Plan({ plan, already, refresh, onEdit }: { plan: AutoInvest; already?: number; refresh?: ReactNode; onEdit(): void }) {
+function Plan({ plan, already, onEdit }: { plan: AutoInvest; already?: number; onEdit(): void }) {
   const { currency, monthly, day, from, goal, until, split, invested } = plan;
   const { now, refreshing } = useApps();
   const note = returnsNote(plan, now?.returns, refreshing !== undefined, today().slice(0, 7));
@@ -150,7 +150,6 @@ function Plan({ plan, already, refresh, onEdit }: { plan: AutoInvest; already?: 
           {note.text}
         </Text>
       )}
-      {refresh}
       <AverageReturn rate={averageReturn(split)} />
     </>
   );

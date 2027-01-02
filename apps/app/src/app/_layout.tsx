@@ -6,6 +6,7 @@ import { StoreProvider } from '../data/StoreProvider';
 import { StartPage } from '../features/account/ConnectFlow';
 import { SignInPage, SignInWindow } from '../features/account/SignIn';
 import { FormsProvider } from '../features/items/FormsProvider';
+import { MoreMenu } from '../features/navigation/MoreMenu';
 import { NavigationProvider } from '../features/navigation/NavigationProvider';
 import { Screens } from '../features/navigation/Screens';
 import { OpeningProvider, Unopened, useHold } from '../features/opening/Opening';
@@ -44,6 +45,7 @@ function Inside() {
 }
 
 function App() {
+  const { wide } = useTheme();
   return (
     <StoreProvider
       waiting={(error, tryAgain) => <Unopened error={error} tryAgain={tryAgain} />}
@@ -62,6 +64,7 @@ function App() {
               ))}
             </Screens>
           </RouterTheme>
+          {!wide && <MoreMenu />}
         </NavigationProvider>
       </FormsProvider>
     </StoreProvider>

@@ -60,9 +60,9 @@ test('a finger leaves nothing behind', async ({ browser, server }) => {
   expect(await shadow(once)).toBe('none');
   expect(await shadow(monthly)).toBe('none');
   await page.getByRole('button', { name: 'Back to Incomes' }).tap();
-  await page.getByRole('link', { name: 'Settings' }).tap();
-  await page.getByRole('link', { name: 'Incomes' }).tap();
-  expect(await shadow(page.getByRole('link', { name: 'Settings' }))).toBe('none');
+  await page.getByRole('button', { name: 'More' }).tap();
+  await page.getByRole('button', { name: 'More' }).tap();
+  expect(await shadow(page.getByRole('button', { name: 'More' }))).toBe('none');
   await context.close();
 });
 

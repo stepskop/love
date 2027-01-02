@@ -1,5 +1,5 @@
 import { planYear } from '@love/core';
-import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { connectedTo, useApps } from '../../data/AppsProvider';
 import { useData } from '../../data/StoreProvider';
@@ -18,12 +18,18 @@ interface Appearing {
 }
 
 interface Navigation {
-  /** Asks first when something on this screen isn't saved. */
+  /** Asks first when something on this screen isn't saved. Closes the menu. */
   jump: Jump;
   /** Set by `Screens`, because only they know their screens. */
   connect(jump: Jump): void;
   numbers: Numbers;
-  /** Where the color of the current place is, on wide screens in `TopNav` and on phones in `TabBar` and `SettingsCorner`. */
+  /** The menu of the phone. */
+  menuOpen: boolean;
+  setMenuOpen(open: boolean): void;
+  /** How high the bar under the menu is. */
+  barHeight: number;
+  setBarHeight(height: number): void;
+  /** Where the color of the current place is, on wide screens in `TopNav` and on phones in `TabBar`. */
   color: Whereabouts;
   /** How `TopNav` looks and since when, because each page has its own. And how wide the names in it are. */
   topNav: RefObject<{ slim: boolean; at: number; names: Map<string, number> }>;
@@ -55,6 +61,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     () => (known ? numbersOf(withRate(known, portfolio), planYear(day), day, portfolio) : NO_NUMBERS),
     [known, day, portfolio],
   );
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [barHeight, setBarHeight] = useState(0);
   const { wide } = useTheme();
   // The tiles and the tabs are in other places.
   const color = useMemo<Whereabouts>(() => ({ places: new Map() }), [wide]);
@@ -65,13 +73,15 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const go = useRef<Jump>(undefined);
   const connect = useCallback((jump: Jump) => void (go.current = jump), []);
   const jump = useCallback<Jump>(
-    (screen) =>
+    (screen) => {
+      setMenuOpen(false);
       leave(() => {
         top.current.next = true;
         go.current?.(screen);
-      }),
+      });
+    },
     [leave],
   );
-  const value = useMemo(() => ({ jump, connect, numbers, color, topNav, top, page }), [color, jump, connect, numbers]);
+  const value = useMemo(() => ({ jump, connect, numbers, menuOpen, setMenuOpen, barHeight, setBarHeight, color, topNav, top, page }), [color, jump, connect, numbers, menuOpen, barHeight]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

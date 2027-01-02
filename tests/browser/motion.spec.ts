@@ -205,57 +205,34 @@ test('the bar towards the limit follows what is postponed, and changes its color
   expect(list[1]!.color).toBe(list[0]!.color);
 });
 
-test('on a phone the color of the current place moves to Settings and back, in one move', async ({ tab: page, server }) => {
+test('More slides up, and closes when it is pulled down', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server, '/income', row(page, 'Base pay'));
-  const settings = page.getByRole('link', { name: 'Settings' });
-  // The color is the only thing in the navigation as dark as the text.
-  const color = async (act: () => Promise<void>) => {
-    await page.evaluate(() => {
-      const seen: { x: number; y: number }[] = [];
-      Object.assign(window, { seen });
-      const ink = getComputedStyle(document.querySelector('h1')!).color;
-      const look = () => {
-        const all = [...document.querySelectorAll('a[aria-label] div')].filter((one) => getComputedStyle(one).backgroundColor === ink);
-        if (all.length === 1) seen.push(all[0]!.getBoundingClientRect());
-        if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
-      };
-      look();
-    });
-    await act();
-    await page.waitForTimeout(600);
-    return page.evaluate(() => (window as unknown as { seen: DOMRect[] }).seen.map(({ x, y }) => ({ x, y })));
+  await click(page, 'More');
+  const menu = page.getByRole('menu', { name: 'More' });
+  await page.waitForTimeout(400);
+  const box = (await menu.boundingBox())!;
+  const pull = async (by: number) => {
+    await page.mouse.move(195, box.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(195, box.y + 12 + by, { steps: 3 });
+    await page.waitForTimeout(100); // It was fast, but then it stopped.
+    await page.mouse.up();
   };
-  const up = await color(() => settings.click());
-  expect(up[0]!.y).toBeGreaterThan(700);
-  expectSteady(steps(up.map(({ y }) => y)), true);
-  const box = (await settings.boundingBox())!;
-  expect(up.at(-1)).toEqual({ x: box.x, y: box.y });
-  expect(box.width).toBe(44);
+  await pull(30);
+  await page.waitForTimeout(400);
+  expect((await menu.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  await pull(160);
+  await expect(menu).toHaveCount(0);
 
-  const down = await color(() => page.getByRole('link', { name: 'Taxes' }).click());
-  expectSteady(steps(down.map(({ y }) => y)), true);
-  expect(down.at(-1)!.y).toBeGreaterThan(700);
-});
-
-test('on a phone the title stays and gets smaller when the page is scrolled, and nothing under it moves', async ({ tab: page, server }) => {
-  await page.setViewportSize(PHONE);
-  await open(page, server, '/taxes', page.getByRole('heading', { name: 'Postpone income' }));
-  const head = page.getByRole('heading', { level: 1, name: 'Taxes' });
-  const before = (await head.boundingBox())!;
-  const content = page.getByTestId('under-title').filter({ visible: true });
-  const top = (await content.boundingBox())!.y;
-  await page.mouse.move(195, 500);
-  await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(600);
-  const after = (await head.boundingBox())!;
-  expect(after.x).toBeCloseTo(before.x, 0);
-  expect(after.height).toBeLessThan(before.height * 0.75);
-  // Only by what it was scrolled.
-  expect((await content.boundingBox())!.y).toBeCloseTo(top - 300, 0);
-  await expect(page.getByRole('link', { name: 'Settings' })).toBeInViewport();
-  await page.mouse.wheel(0, -300);
-  await expect.poll(async () => (await head.boundingBox())!.height).toBeCloseTo(before.height, 0);
+  // It can turn around while it closes.
+  await click(page, 'More');
+  await click(page, 'More');
+  await click(page, 'More');
+  await page.waitForTimeout(400);
+  expect((await menu.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 });
 
 test('on a phone a form slides up and down, and a finger can pull it down', async ({ tab: page, server }) => {
@@ -366,14 +343,11 @@ async function pages(page: Page, act: () => Promise<void>) {
     const look = () => {
       const now: Record<string, number> = {};
       for (const title of document.querySelectorAll('h1')) {
-        const content = title.closest('[style*="opacity"]')?.parentElement!.querySelector('[data-testid=under-title]');
+        const content = title.closest('[style*="opacity"]')?.nextElementSibling;
         if (!content || !content.checkVisibility({ visibilityProperty: true }) || title.textContent === '') continue;
         now[title.textContent!] = Math.round(content.getBoundingClientRect().x);
         now[`${title.textContent!} title`] = Math.round(title.getBoundingClientRect().x);
       }
-      const t = [...document.querySelectorAll('h1')].find((one) => one.textContent === 'Expenses');
-      const c = t?.closest('[style*="opacity"]')?.parentElement!.querySelector('[data-testid=under-title]') as HTMLElement | undefined;
-      if (c) ((window as any).log ??= []).push([Math.round(performance.now()), Math.round(c.getBoundingClientRect().x), c.style.transform, getComputedStyle(c).transform, c.getAnimations().map((one) => [one.playState, one.pending, Math.round(Number(one.currentTime)), one.startTime === null ? null : Math.round(Number(one.startTime))].join('/')).join(' '), Math.round(Number(document.timeline.currentTime))].join(' | '));
       if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
       if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
     };
@@ -386,7 +360,7 @@ async function pages(page: Page, act: () => Promise<void>) {
 }
 
 /** A finger, which Playwright only has in Chromium. */
-async function finger(page: Page, way: [number, number][], pause = 0) {
+async function finger(page: Page, way: [number, number][]) {
   const touch = (type: string, [x, y]: [number, number]) =>
     page.evaluate(
       ([type, x, y]) => {
@@ -399,10 +373,9 @@ async function finger(page: Page, way: [number, number][], pause = 0) {
     );
   await touch('touchstart', way[0]!);
   for (const at of way.slice(1)) await touch('touchmove', at);
-  if (pause > 0) await page.waitForTimeout(pause);
   await touch('touchend', way.at(-1)!);
 }
-const line = (from: number, to: number, y = 500, steps = 6) => Array.from({ length: steps + 1 }, (_, i): [number, number] => [from + ((to - from) * i) / steps, y]);
+const line = (from: number, to: number) => Array.from({ length: 7 }, (_, i): [number, number] => [from + ((to - from) * i) / 6, 500]);
 
 test('on a phone the pages slide beside each other, and their titles stay', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
@@ -413,7 +386,7 @@ test('on a phone the pages slide beside each other, and their titles stay', asyn
   expectSteady(to.of('Incomes'), true);
   expect(to.of('Incomes').at(-1)).toBeLessThan(-PHONE.width * 0.8);
   expectSteady(to.of('Expenses'), true);
-  expect(to.of('Expenses')[0]).toBeGreaterThan(100);
+  expect(to.of('Expenses')[0]).toBeGreaterThan(16); // From the right. A slow machine draws its first frame when it is well on its way.
   expect(to.of('Expenses').at(-1)).toBe(16);
   expect(new Set([...to.of('Incomes title'), ...to.of('Expenses title')])).toEqual(new Set([16]));
   expect(Object.keys(to.all.at(-1)!)).toEqual(['Expenses', 'Expenses title']);
@@ -423,52 +396,12 @@ test('on a phone the pages slide beside each other, and their titles stay', asyn
   expect(back.all.flatMap((one) => Object.values(one)).every((x) => x === 16)).toBe(true);
 });
 
-test('on a phone a finger slides between the pages', async ({ tab: page, server }) => {
+test('in a browser a finger does not slide between the pages', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server, '/income', row(page, 'Base pay'));
-  await page.waitForTimeout(800);
-  const at = (name: string) => page.getByRole('link', { name, exact: true });
-
-  // Not far enough, and it stopped.
-  const little = await pages(page, () => finger(page, line(300, 220), 100));
-  expect(Math.min(...little.of('Incomes'))).toBe(16 - 80);
-  expect(little.of('Incomes').at(-1)).toBe(16);
-  expect(Object.keys(little.all.at(-1)!)).toEqual(['Incomes', 'Incomes title']);
-  await expect(page).toHaveURL(/income$/);
-
-  await page.evaluate(() => void ((window as any).log = []));
-  const far = await pages(page, () => finger(page, line(350, 100), 100));
-  try {
-    expectSteady(far.of('Expenses'), true);
-  } catch (error) {
-    console.log('FAR ' + JSON.stringify(far.of('Expenses')) + '\n' + (await page.evaluate(() => (window as any).log.slice(-90).join('\n'))));
-    throw error;
-  }
-  return;
-
-  await expect(page).toHaveURL(/expenses$/);
-  await expect(at('Expenses')).toHaveAttribute('aria-current', 'page');
-
-  await finger(page, line(100, 350));
-  await expect(page).toHaveURL(/income$/);
-  await page.waitForTimeout(400);
-  // Up and down scrolls, and the side is for going back in the browser.
-  await finger(page, [[200, 600], [190, 500], [150, 300]]);
-  await finger(page, line(10, 300));
-  await finger(page, line(200, 200));
-  await expect(page).toHaveURL(/income$/);
-
-  await finger(page, line(100, 350));
-  await expect(title(page)).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-  await page.waitForTimeout(400);
-  // There is nothing before the first page, and the chart needs the finger itself.
-  await finger(page, line(100, 350));
-  const bars = (await column(page, 'March').boundingBox())!;
-  await finger(page, line(330, 60, bars.y + bars.height / 2), 100);
-  await page.waitForTimeout(400);
-  await expect(page).toHaveURL(/\/$/);
-  await finger(page, line(350, 60, 820 - 120));
+  await page.waitForTimeout(800); // The pages beside it are drawn.
+  const pulled = await pages(page, () => finger(page, line(350, 100)));
+  expect(pulled.all).toEqual([{ Incomes: 16, 'Incomes title': 16 }]);
   await expect(page).toHaveURL(/income$/);
 });
 

@@ -1,6 +1,5 @@
 import type { Portfolio } from '@love/connections';
 import { formatMoney } from '@love/core';
-import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Amount, Card, ListRow, makeStyles, radius, space, SplitBar, Text, useTheme, type ColorName } from '../../ui';
@@ -17,8 +16,8 @@ function Return({ gain, cost, currency, small = false }: { gain: number; cost: n
   );
 }
 
-/** What everything is worth, and where it came from. On phones also how old it is, with Refresh beside it. */
-export function ValueCard({ portfolio, footer }: { portfolio: Portfolio; footer?: ReactNode }) {
+/** What everything is worth, and where it came from. */
+export function ValueCard({ portfolio, about }: { portfolio: Portfolio; about?: string }) {
   const { currency, value, cash, deposited, dividends, gain } = portfolio;
   const several = deposited.length > 1;
   return (
@@ -43,7 +42,11 @@ export function ValueCard({ portfolio, footer }: { portfolio: Portfolio; footer?
         <ListRow name="Dividends">{formatMoney(inWhole(dividends, currency))}</ListRow>
         <ListRow name="Free cash">{formatMoney(inWhole(cash, currency))}</ListRow>
       </View>
-      {footer}
+      {about !== undefined && (
+        <Text type="small" color="inkMuted">
+          {about}
+        </Text>
+      )}
     </Card>
   );
 }
