@@ -1,6 +1,7 @@
 import { useNavigation, usePreventRemove } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
+import type { SendAway } from '../../ui';
 import { messageOf } from '../../data/StoreProvider';
 import { useFormsContext, type UnsavedForm } from './FormsProvider';
 
@@ -20,7 +21,7 @@ interface Saving {
  * How every form saves, removes and closes. While something isn't saved, leaving the form in any way
  * asks first. Closing the browser tab does too, with the browser's own question.
  */
-export function useSaving({ unsaved, save, onWrong, onClose, onlyDiscard }: Saving) {
+export function useSaving({ unsaved, save, onWrong, onClose: closed, onlyDiscard }: Saving) {
   const { add, leave } = useFormsContext();
   const navigation = useNavigation();
   const [busy, setBusy] = useState(false);
@@ -31,6 +32,10 @@ export function useSaving({ unsaved, save, onWrong, onClose, onlyDiscard }: Savi
   const work = useRef<Promise<boolean>>(undefined);
 
   const mine = useRef<UnsavedForm>(undefined);
+
+  // Saved first and then closed, so the list under it already changes while its window leaves.
+  const sendAway = useRef<SendAway>(undefined);
+  const onClose = (saved: boolean) => (sendAway.current ? sendAway.current(() => closed(saved)) : closed(saved));
 
   // The back button, the back gesture, and links that close this screen.
   const allow = usePreventRemove(unsaved, ({ repeat }) => leave(repeat, true, mine.current));
@@ -109,6 +114,8 @@ export function useSaving({ unsaved, save, onWrong, onClose, onlyDiscard }: Savi
 
   return {
     busy,
+    /** For its window, if it has one. */
+    sendAway,
     /** Save was pressed, so mistakes are shown. */
     tried,
     problem,
@@ -125,4 +132,4 @@ export function useSaving({ unsaved, save, onWrong, onClose, onlyDiscard }: Savi
   };
 }
 
-export type SavingForm = Pick<ReturnType<typeof useSaving>, 'busy' | 'problem' | 'save' | 'leave' | 'mistakes'>;
+export type SavingForm = Pick<ReturnType<typeof useSaving>, 'busy' | 'sendAway' | 'problem' | 'save' | 'leave' | 'mistakes'>;

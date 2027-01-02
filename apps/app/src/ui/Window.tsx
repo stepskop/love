@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Keyboard, Modal, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ColorName } from './colors';
 import { Icon, type IconName } from './Icon';
-import { byGesture, goAwayOnWeb, movedByBrowser } from './motion';
+import { byGesture, goAwayOnWeb, movedByBrowser, useKeyboard } from './motion';
 import { Press, PressText } from './Press';
 import { useRoom } from './room';
 import { useSheet } from './sheet';
@@ -13,6 +13,9 @@ import { Text } from './Text';
 import { makeStyles, useTheme } from './theme';
 import { TITLE_BAR } from './titleBar';
 import { radius, size, space } from './tokens';
+
+/** Closes a window. In the apps, it first leaves the screen and then calls `then`. Missing while there is no window. */
+export type SendAway = (then: () => void) => void;
 
 export interface WindowProps {
   title: string;
@@ -22,6 +25,8 @@ export interface WindowProps {
   small?: boolean;
   /** The cross, the way back, Escape, pressing outside and pulling it down. It may stay open, for a question. */
   onClose(): void;
+  /** For a window that doesn't always close with `onClose`, or also closes without it, such as a form. It gets what closes the window. */
+  sendAway?: RefObject<SendAway | undefined>;
   onRemove?(): void;
   /** "Remove Base pay" */
   removeLabel?: string;
@@ -35,13 +40,15 @@ export interface WindowProps {
 }
 
 const ON_WEB = Platform.OS === 'web';
+/** More than the height of any keyboard of a phone. */
+const UNDER = 600;
 /** How far a window rises when it opens. */
 const RISE = 16;
 /** How long a pull-up that was pulled down has to close, before it comes back up. */
 const CLOSES_IN_MS = 100;
 
 /** Over the page, never inside a list: a pull-up as wide as the screen on the phone, a window on everything wider. The page behind stays where it was. */
-export function Window({ title, back, small = false, onClose, onRemove, removeLabel = 'Remove', busy = false, footer, mistakes = 0, children }: WindowProps) {
+export function Window({ title, back, small = false, onClose: closed, sendAway, onRemove, removeLabel = 'Remove', busy = false, footer, mistakes = 0, children }: WindowProps) {
   const styles = useStyles();
   const { phone, scale } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
@@ -49,17 +56,48 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
   const room = useRoom();
   const [scrolled, setScrolled] = useState(false);
   const comeBack = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const { down, sheetView, veilView, panHandlers, onLayout, back: settle } = useSheet(true, () => {
-    onClose();
+  // The apps show a modal a moment after it is drawn, and its way up would already be over.
+  const [shown, setShown] = useState(ON_WEB);
+  const [leaves, setLeaves] = useState(false);
+  const gone = useRef(false);
+  // While it leaves, the keyboard goes too, or comes back for a moment after a question. Neither moves it then.
+  const keyboard = useKeyboard(gone);
+  const { down, sheetView, veilView, panHandlers, onLayout, back: settle, sendAway: lower } = useSheet(shown, () => {
+    // First, because closing stops it.
     comeBack.current = setTimeout(settle, CLOSES_IN_MS);
-  });
+    onClose();
+  }, keyboard);
   useEffect(() => () => clearTimeout(comeBack.current), []);
+  const leave: SendAway = (then) => {
+    if (ON_WEB) return then();
+    if (gone.current) return;
+    gone.current = true;
+    clearTimeout(comeBack.current);
+    setLeaves(true);
+    Keyboard.dismiss();
+    lower(then);
+  };
+  const latest = useRef(leave);
+  latest.current = leave;
+  useLayoutEffect(() => {
+    if (!sendAway) return;
+    sendAway.current = (then) => latest.current(then);
+    return () => void (sendAway.current = undefined);
+  }, [sendAway]);
+  const onClose = () => {
+    if (!sendAway) return leave(closed);
+    // Before a question opens, or an iPhone would bring the keyboard back after it.
+    if (!ON_WEB) Keyboard.dismiss();
+    closed();
+  };
 
   const rise = RISE * scale;
-  const sheet = useAnimatedStyle(() => (phone ? { opacity: 1, transform: [{ translateY: `${down.value * 100}%` }] } : { opacity: 1 - down.value, transform: [{ translateY: down.value * rise }] }), [phone, rise]);
+  const sheet = useAnimatedStyle(() => (phone ? { opacity: 1, transform: [{ translateY: `${down.value * 100}%` }, { translateY: down.value * keyboard.value }] } : { opacity: 1 - down.value, transform: [{ translateY: down.value * rise }] }), [phone, rise]);
+  const bottomSpace = phone ? room.bottom : space[32] * scale;
+  const above = useAnimatedStyle(() => ({ paddingBottom: bottomSpace + keyboard.value }), [bottomSpace]);
   const veil = useAnimatedStyle(() => ({ opacity: 1 - down.value }));
 
-  // It is gone from the app at once, so nothing waits for it. In a browser, a copy of it leaves the screen.
+  // In a browser it is gone from the app at once, and a copy of it leaves the screen. The apps can't copy it, so there it leaves first (`leave`).
   const all = useRef<ComponentRef<typeof View>>(null);
   const leaving = useRef(() => {});
   leaving.current = () => {
@@ -87,13 +125,14 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
     </Text>
   );
   return (
-    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType={ON_WEB ? 'none' : 'fade'} onRequestClose={byKey} aria-label={title}>
-      <View ref={all} style={[styles.fill, CLIPPED]}>
+    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onShow={() => setShown(true)} onRequestClose={byKey} aria-label={title}>
+      <View ref={all} pointerEvents={leaves ? 'none' : 'auto'} style={[styles.fill, CLIPPED]}>
         <Animated.View ref={veilView} style={[styles.veil, ON_WEB && !calm && movedByBrowser('opacity'), veil]}>
           <Pressable aria-hidden tabIndex={-1} testID="outside" onPress={onClose} style={styles.fill} />
         </Animated.View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[styles.place, phone ? { paddingTop: Math.max(top, room.top, TITLE_BAR) + space[28], paddingBottom: room.bottom } : TITLE_BAR > 0 && { paddingTop: TITLE_BAR + space[8] }]}>
+        <Animated.View pointerEvents="box-none" style={[styles.place, phone ? { paddingTop: Math.max(top, room.top, TITLE_BAR) + space[28] } : TITLE_BAR > 0 && { paddingTop: TITLE_BAR + space[8] }, above]}>
           <Animated.View ref={sheetView} onLayout={onLayout} style={[styles.sheet, phone && !small && styles.big, ON_WEB && !calm && movedByBrowser('transform, opacity'), sheet]}>
+            {phone && !ON_WEB && <View style={styles.under} />}
             <View {...(phone && panHandlers)} style={[styles.head, phone && HELD, scrolled && styles.scrolled]}>
               {phone && <View style={styles.handle} />}
               <View style={styles.bar}>
@@ -135,7 +174,7 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
             </ScrollView>
             {footer !== undefined && <View style={[styles.footer, phone && { paddingBottom: Math.max(space[20], bottom + space[8]) }]}>{footer}</View>}
           </Animated.View>
-        </KeyboardAvoidingView>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -201,6 +240,8 @@ const useStyles = makeStyles(({ colors, wide, phone }) => ({
     ? { width: '100%', maxHeight: '100%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.card }
     : { width: '100%', maxWidth: wide ? size.form : size.phone, maxHeight: '100%', borderRadius: radius.sheet, backgroundColor: colors.card, overflow: 'hidden' },
   big: { flex: 1 },
+  // Behind the keyboard, which has round corners and doesn't move exactly like the form.
+  under: { position: 'absolute', top: radius.sheet, left: 0, right: 0, bottom: -UNDER, backgroundColor: colors.card },
   // The line under it is always there, so that nothing moves when it appears.
   head: { borderBottomWidth: 1, borderBottomColor: 'transparent', paddingHorizontal: space[16], paddingTop: phone ? 10 : space[16], paddingBottom: phone ? 6 : space[12] },
   scrolled: { borderBottomColor: colors.line },
