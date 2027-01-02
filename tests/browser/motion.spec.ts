@@ -271,24 +271,31 @@ test('on a phone the color of the current place moves to Settings and back, in o
   expect(down.at(-1)!.y).toBeGreaterThan(700);
 });
 
-test('on a phone the title stays and gets smaller when the page is scrolled, and nothing under it moves', async ({ tab: page, server }) => {
+test('on a phone the title stays as it is when the page scrolls behind it, and the page gets blurred there', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server, '/taxes', page.getByRole('heading', { name: 'Postpone income' }));
   const head = page.getByRole('heading', { level: 1, name: 'Taxes' });
   const before = (await head.boundingBox())!;
   const content = page.getByTestId('under-title').filter({ visible: true });
   const top = (await content.boundingBox())!.y;
+  expect(top).toBeGreaterThan(before.y + before.height);
+  const glass = page.getByTestId('glass').filter({ visible: true }).locator('div').first();
+  await expect(glass).toHaveCSS('opacity', '0');
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 300);
   await page.waitForTimeout(600);
-  const after = (await head.boundingBox())!;
-  expect(after.x).toBeCloseTo(before.x, 0);
-  expect(after.height).toBeLessThan(before.height * 0.75);
+  expect(await head.boundingBox()).toEqual(before);
+  await expect(glass).toHaveCSS('opacity', '1');
+  expect(await glass.evaluate((one) => getComputedStyle(one).backdropFilter || getComputedStyle(one).getPropertyValue('-webkit-backdrop-filter'))).toContain('blur');
+  // It goes on a little under the title.
+  const box = (await glass.boundingBox())!;
+  expect([box.x, box.y]).toEqual([0, 0]);
+  expect(box.height).toBeGreaterThan(before.y + before.height);
   // Only by what it was scrolled.
   expect((await content.boundingBox())!.y).toBeCloseTo(top - 300, 0);
   await expect(page.getByRole('link', { name: 'Settings' })).toBeInViewport();
   await page.mouse.wheel(0, -300);
-  await expect.poll(async () => (await head.boundingBox())!.height).toBeCloseTo(before.height, 0);
+  await expect(glass).toHaveCSS('opacity', '0');
 });
 
 test('on a phone a form slides up and down, and a finger can pull it down', async ({ tab: page, server }) => {

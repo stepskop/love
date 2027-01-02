@@ -1,12 +1,12 @@
 import { useIsFocused, useNavigation, usePathname, useRoutePath, useSegments } from 'expo-router';
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
-import { appearOnWeb, byGesture, Icon, makeStyles, MOVE_MS, Press, radius, scrollBarWidth, size, space, Text, textTokens, useMoved, useTheme } from '../../ui';
+import { appearOnWeb, BehindGlass, byGesture, Glass, Icon, makeStyles, MOVE_MS, Press, radius, scrollBarWidth, size, space, Text, useTheme } from '../../ui';
 import { BackLink } from './BackLink';
 import { useNavigationContext } from './NavigationProvider';
 import { PLACES } from './places';
@@ -60,51 +60,64 @@ export function Page({ title, intro, back, beside, tall = false, children }: Pag
   // It slides in over the page it opens from, and covers it. Browsers show only one of them.
   const over = Platform.OS !== 'web' && !PLACES.some(({ href }) => href === path);
   const { scroller, onScroll, slim, over: overPage } = useScrolled(focused || behind);
+  // On phones the page scrolls behind its title, so it starts as far down as that is high. A long title has two lines.
+  const headed = !wide && title !== undefined;
+  const [headHeight, setHeadHeight] = useState(top + (2 * space[12] + size.touch) * scale);
+  const under = headed ? headHeight : 0;
+  const blurred = useRef<ComponentRef<typeof View>>(null);
   return (
     <KeyboardAvoidingView style={[styles.fill, over && styles.covers]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {!wide && <TitleBar named />}
       <View ref={wide ? undefined : page} style={styles.fill}>
-        {!wide && title !== undefined && (
-          <Animated.View ref={slides.views.title} style={[styles.head, overPage && styles.scrolled, { paddingTop: top + space[12] * scale, paddingRight: scrollBarWidth() }, slides.title]}>
+        {headed && (
+          <Animated.View ref={slides.views.title} onLayout={({ nativeEvent }) => setHeadHeight(nativeEvent.layout.height)} style={[styles.head, { paddingTop: top + space[12] * scale, paddingRight: scrollBarWidth() }, slides.title]}>
             <View style={styles.headInside}>
               {back && (
                 <Press hover="shade" role="button" aria-label={`Back to ${back.label}`} onPress={back.onPress} style={styles.back}>
                   <Icon name="back" />
                 </Press>
               )}
-              <ShrinkingTitle small={overPage}>{title}</ShrinkingTitle>
+              <View style={styles.beside}>
+                <Text type="title">{title}</Text>
+              </View>
             </View>
           </Animated.View>
         )}
-        <ScrollView
-          ref={scroller}
-          testID={wide ? 'under-nav' : undefined}
-          style={[styles.fill, ROOM_FOR_BAR, wide && styles.underNav]}
-          contentContainerStyle={tall && styles.tall}
-          keyboardShouldPersistTaps="handled"
-          onScroll={wide && Platform.OS !== 'web' ? undefined : onScroll}
-          scrollEventThrottle={16}
-        >
-          {/* The screens under this one are still there, and would have it too. */}
-          {wide && (focused || behind) && <TopNav slim={slim} over={overPage} />}
-          <View ref={wide ? page : undefined} style={[styles.page, tall && styles.tall]}>
-            {wide && title !== undefined && (
-              <View style={styles.parts}>
-                {back && <BackLink {...back} />}
-                <PageTitle title={title} intro={intro} beside={beside} />
+        <Animated.View ref={slides.views.content} style={[styles.fill, slides.content]}>
+          <BehindGlass ref={blurred} style={styles.scrolls}>
+            <ScrollView
+              ref={scroller}
+              testID={wide ? 'under-nav' : undefined}
+              style={[styles.fill, ROOM_FOR_BAR, wide ? styles.underNav : ({ scrollPaddingTop: under } as ViewStyle)]}
+              contentContainerStyle={[tall && styles.tall, { paddingTop: under }]}
+              scrollIndicatorInsets={{ top: under }}
+              keyboardShouldPersistTaps="handled"
+              onScroll={wide && Platform.OS !== 'web' ? undefined : onScroll}
+              scrollEventThrottle={16}
+            >
+              {/* The screens under this one are still there, and would have it too. */}
+              {wide && (focused || behind) && <TopNav slim={slim} over={overPage} />}
+              <View ref={wide ? page : undefined} style={[styles.page, tall && styles.tall]}>
+                {wide && title !== undefined && (
+                  <View style={styles.parts}>
+                    {back && <BackLink {...back} />}
+                    <PageTitle title={title} intro={intro} beside={beside} />
+                  </View>
+                )}
+                <View testID="under-title" style={[styles.parts, tall && styles.tall]}>
+                  {!wide && intro !== undefined && <Text color="inkMuted">{intro}</Text>}
+                  {status?.kind === 'offline' && (
+                    <Text role="alert" color="loss">
+                      {describeStatus(status)}
+                    </Text>
+                  )}
+                  {children}
+                </View>
               </View>
-            )}
-            <Animated.View ref={slides.views.content} testID="under-title" style={[styles.parts, tall && styles.tall, slides.content]}>
-              {!wide && intro !== undefined && <Text color="inkMuted">{intro}</Text>}
-              {status?.kind === 'offline' && (
-                <Text role="alert" color="loss">
-                  {describeStatus(status)}
-                </Text>
-              )}
-              {children}
-            </Animated.View>
-          </View>
-        </ScrollView>
+            </ScrollView>
+          </BehindGlass>
+          {headed && <Glass shown={overPage} height={headHeight} behind={blurred} />}
+        </Animated.View>
       </View>
     </KeyboardAvoidingView>
   );
@@ -153,18 +166,6 @@ function useScrolled(shown: boolean) {
   return { ...now, scroller, onScroll };
 }
 
-/** The title of a page on phones. It stays over the page, and gets smaller once that is scrolled. Its room stays the same, so nothing under it moves. */
-function ShrinkingTitle({ small, children }: { small: boolean; children: string }) {
-  const styles = useStyles();
-  const size = useMoved(small ? textTokens.heading.fontSize / textTokens.amount.fontSize : 1);
-  const smaller = useAnimatedStyle(() => ({ transform: [{ scale: size.value }] }));
-  return (
-    <Animated.View style={[styles.shrinking, smaller]}>
-      <Text type="title">{children}</Text>
-    </Animated.View>
-  );
-}
-
 /** Whether only a form is over this page, so it can still be seen. */
 function useBehindForm(focused: boolean) {
   const navigation = useNavigation();
@@ -208,6 +209,8 @@ function comesFrom(before: string, path: string, width: number) {
 const useStyles = makeStyles(({ colors, wide, scale }) => ({
   fill: { flex: 1 },
   covers: { backgroundColor: colors.page },
+  // It slides over other pages, and Android can't blur what has no color behind it.
+  scrolls: { flex: 1, backgroundColor: colors.page },
   parts: { gap: wide ? space[20] : space[16] },
   tall: { flexGrow: 1 },
   // The browser doesn't scroll a field or a button under the navigation. React Native doesn't know this style.
@@ -221,12 +224,11 @@ const useStyles = makeStyles(({ colors, wide, scale }) => ({
     paddingBottom: wide ? space[56] : space[28],
     gap: wide ? space[20] : space[16],
   },
-  // As high as the button in the corner, which is beside it.
-  head: { borderBottomWidth: 1, borderBottomColor: 'transparent', paddingBottom: space[12] },
-  scrolled: { borderBottomColor: colors.line },
-  headInside: { flexDirection: 'row', alignItems: 'center', gap: space[4], width: '100%', maxWidth: size.phone / scale, minHeight: size.touch, alignSelf: 'center', paddingLeft: space[16], paddingRight: space[16] + CORNER },
+  // Over the page, and before it for a screen reader. As high as the button in the corner, which is beside it.
+  head: { position: 'absolute', zIndex: 1, top: 0, left: 0, right: 0, paddingBottom: space[12], pointerEvents: 'box-none' },
+  headInside: { pointerEvents: 'box-none', flexDirection: 'row', alignItems: 'center', gap: space[4], width: '100%', maxWidth: size.phone / scale, minHeight: size.touch, alignSelf: 'center', paddingLeft: space[16], paddingRight: space[16] + CORNER },
   back: { alignSelf: 'flex-start', width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', marginLeft: -space[12], borderRadius: radius.pill },
-  shrinking: { flexShrink: 1, transformOrigin: 'left center' },
+  beside: { flexShrink: 1, pointerEvents: 'none' },
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space[20] },
   title: { flexShrink: 1, maxWidth: 760, gap: space[8] },
 }));
