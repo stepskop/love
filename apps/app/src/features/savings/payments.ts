@@ -15,7 +15,7 @@ export interface PaymentDraft {
 export const toPaymentDraft = ({ minor, month }: SavingsMove): PaymentDraft => ({ amount: formatAmount({ minor: Math.abs(minor), currency: CURRENCY }), out: minor < 0, month });
 
 /** The newest first. Ids are in the order in which the payments were made. */
-export const paymentsOf = ({ moves }: Savings): SavingsMove[] => moves.toSorted((a, b) => (a.month === b.month ? (a.id < b.id ? 1 : -1) : a.month < b.month ? 1 : -1));
+export const paymentsOf = ({ moves }: Savings): SavingsMove[] => [...moves].sort((a, b) => (a.month === b.month ? (a.id < b.id ? 1 : -1) : a.month < b.month ? 1 : -1));
 
 export const describePayment = ({ minor, fromFreeMoney }: SavingsMove): string => (!fromFreeMoney ? 'Set by you, free money stayed as it was' : minor < 0 ? 'Taken out' : 'Put in');
 
