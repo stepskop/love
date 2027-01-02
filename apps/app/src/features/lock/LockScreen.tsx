@@ -95,9 +95,10 @@ function Frame({ children }: { children: ReactNode }) {
   const styles = useStyles();
   const { top, bottom } = useSafeAreaInsets();
   return (
-    <View style={[styles.screen, { paddingTop: top, paddingBottom: bottom }]}>
+    <View style={styles.screen}>
+      {/* Not in the one with the padding: phones leave the padding out of 100%, and the app would be seen under it. */}
       <LockBackground />
-      {children}
+      <View style={[styles.inside, { paddingTop: top, paddingBottom: bottom }]}>{children}</View>
     </View>
   );
 }
@@ -106,11 +107,9 @@ function ByOwner({ label, problem, onPress }: { label: string; problem?: string;
   const styles = useStyles();
   const { scale } = useTheme();
   return (
-    <>
-      <View style={StyleSheet.absoluteFill}>
-        <View style={styles.middle}>
-          <Logo size={LOGO / scale} />
-        </View>
+    <View style={StyleSheet.absoluteFill}>
+      <View style={styles.middle}>
+        <Logo size={LOGO / scale} />
       </View>
       {/* Not in the way of the logo, which stays in the middle. */}
       <View style={styles.under}>
@@ -126,7 +125,7 @@ function ByOwner({ label, problem, onPress }: { label: string; problem?: string;
           </Text>
         )}
       </View>
-    </>
+    </View>
   );
 }
 
@@ -212,7 +211,8 @@ function useWait(lock: AppLock) {
 }
 
 const useStyles = makeStyles(({ scale }) => ({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  screen: { flex: 1 },
+  inside: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   under: { position: 'absolute', top: '50%', left: 0, right: 0, alignItems: 'center', gap: space[16], paddingHorizontal: space[16], paddingTop: (LOGO / 2 + 28) / scale },
   centered: { textAlign: 'center' },

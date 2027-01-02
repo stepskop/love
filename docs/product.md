@@ -216,7 +216,7 @@ Two separate parts:
    - *After five wrong PINs* the next one has to wait a minute, then 5, 15 and 60 minutes. Nothing is deleted.
    - *Forgotten PIN:* sign in to the server again, or use the passcode or password of the device. Without any of them, everything on the device has to be deleted, and a backup restored.
    - Turning it off, or changing how it unlocks, first asks to unlock.
-   - On phones, the lock and the list of open apps show a blurred picture with made-up numbers, never the real ones. On Android, the list shows nothing. Computers have a plain page.
+   - On phones, the lock and the list of open apps show a blurred picture with made-up numbers, never the real ones. On Android, the list shows an empty card once another app was in front. Before that, Android shows the app itself. Computers have a plain page.
    - It is honest about what it does: it hides the numbers, and doesn't encrypt them.
 - **General:** main currency, used on the Overview.
 
