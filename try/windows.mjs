@@ -7,8 +7,15 @@ const exe = 'apps/desktop/src-tauri/target/debug/love.exe';
 const screen = (name) => spawnSync('pwsh', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd/shots/${name}.png")`]);
 async function start() {
   const child = spawn(exe, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' }, stdio: 'inherit' });
-  let page;
-  for (let i = 0; i < 40 && !page; i++) { await wait(1000); const b = await chromium.connectOverCDP('http://127.0.0.1:9222').catch(() => {}); page = b?.contexts().flatMap((c) => c.pages())[0]; }
+  child.on('exit', (code) => console.log('the app ended', code));
+  let browser, page;
+  for (let i = 0; i < 60 && !page; i++) {
+    await wait(1000);
+    browser ??= await chromium.connectOverCDP('http://127.0.0.1:9222').catch(() => undefined);
+    page = browser?.contexts().flatMap((c) => c.pages())[0];
+    if (i % 5 === 4 && !page) { await browser?.close().catch(() => {}); browser = undefined; }
+  }
+  if (!page) { screen('no-page'); console.log('no page', await fetch('http://127.0.0.1:9222/json').then((r) => r.text(), String)); process.exit(1); }
   page.setDefaultTimeout(15000);
   return { child, page };
 }

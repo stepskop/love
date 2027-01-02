@@ -3,6 +3,7 @@ on: { push: { branches: [try-app-lock] } }
 permissions: { contents: read }
 jobs:
   windows:
+    if: contains(github.event.head_commit.message, 'windows')
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -22,6 +23,7 @@ jobs:
           Add-Type -AssemblyName System.Drawing
           Get-ChildItem shots/*.png | ForEach-Object { "IMAGE-$($_.BaseName)-START"; $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for ($i = 0; $i -lt $b.Length; $i += 4000) { $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) }; "IMAGE-$($_.BaseName)-END" }
   mac:
+    if: contains(github.event.head_commit.message, 'mac')
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -38,15 +40,17 @@ jobs:
       - run: |
           APP="$(find apps/desktop/src-tauri/target -name 'Love.app' -maxdepth 5 | head -1)"; codesign -dv "$APP" 2>&1 | head -5
           show() { screencapture -x /tmp/$1.png; sips -Z 1600 -s format jpeg -s formatOptions 70 /tmp/$1.png --out /tmp/$1.jpg > /dev/null; echo "IMAGE-$1-START"; base64 -i /tmp/$1.jpg | fold -w 1000; echo "IMAGE-$1-END"; }
-          where() { osascript -e 'tell application "System Events" to tell process "love" to get position of window 1' | tr -d ' '; }
-          tap() { P=$(where); cliclick c:$((${P%,*}+$1)),$((${P#*,}+$2)); sleep 2; }
-          open "$APP"; sleep 12; where; show 1-start
-          tap 600 464; show 2-setup
-          tap 477 564; show 3-open
-          osascript -e 'tell application "System Events" to tell process "love" to click button 1 of window 1' || pkill -x love; sleep 2; pkill -x love; sleep 1
+          swiftc try/find.swift -o /tmp/find
+          tap() { screencapture -x /tmp/now.png; P=$(/tmp/find /tmp/now.png "$1") || return 0; cliclick c:$P; sleep 2; }
+          end() { osascript -e 'tell application "Love" to quit' || true; sleep 2; pkill -x love || true; sleep 1; }
+          open "$APP"; sleep 12; tap "Only on this device"; show 2-setup
+          tap "Turn on the lock"; show 3-open; end
           open "$APP"; sleep 10; show 4-asks
           cliclick kp:esc; sleep 3; show 5-cancelled
+          tap "Unlock"; sleep 2; show 6-asks-again; cliclick kp:esc; sleep 2; end
+          log show --last 3m --predicate 'process == "love"' --style compact 2>/dev/null | grep -iE "localauth|error" | tail -15 || true
   ios:
+    if: contains(github.event.head_commit.message, 'ios')
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -83,6 +87,7 @@ jobs:
       - if: always()
         run: for f in $(find . -path ./node_modules -prune -o -path '*shots/*.png' -print); do n=$(basename $f .png); sips -Z 1200 -s format jpeg -s formatOptions 70 $f --out /tmp/$n.jpg > /dev/null; echo "IMAGE-$n-START"; base64 -i /tmp/$n.jpg | fold -w 1000; echo "IMAGE-$n-END"; done
   android:
+    if: contains(github.event.head_commit.message, 'android')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
