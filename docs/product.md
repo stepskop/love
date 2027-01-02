@@ -127,7 +127,7 @@ Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `
 - A regular expense can still get an end, such as a subscription that is cancelled, and stays regular. So the category is saved with the expense, and the end doesn't tell it.
 - **From, to and changes work as in Incomes**, such as rent that goes up in July. There are no formulas here either. A yearly item is paid in the month of its "from".
 - **The months of a year are on top**, as a chart of what is really paid in each, with the one-time part on the regular one. Picking a month shows its sum and its one-time expenses, and a new one is added from there. Arrows go ten years back and ahead. After a one-time expense is saved, the chart shows a month with it. The owner chose the chart in January 2027, over a calendar.
-- **The share of each group, and of one-time expenses, in the year** is beside the chart, and under it on the phone.
+- **The share of each group, and of one-time expenses, in the year** has its own box beside the one of the chart, and under it on the phone.
 - **The plan is under it: the regular expenses in the picked month.** One that ended before is gone, and is there again when an earlier month is picked. One that starts later is there too, says from when, and isn't counted.
 - The sums of the plan are a month on average: a yearly expense counts as a twelfth, also in the year before its first payment, because that is the time to save for it. The navigation has the same number for the current month, or for the first planned one.
 - Nothing moves when the month changes, up to two one-time expenses in it.

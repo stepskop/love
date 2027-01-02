@@ -7,9 +7,13 @@ import { chosen } from '../../ui/choice';
 import { makeStyles, radius, space, Text, useMoved, useTheme } from '../../ui';
 import { CURRENCY, inThousands, monthName, shortName } from '../items/items';
 import { Segment, useSlide } from '../overview/Chart';
+import { inWholeThousands } from '../overview/overview';
 
 const HEIGHT = { wide: 150, narrow: 110 };
 const GAP = 2;
+
+/** From 100 thousand without decimals, which have no room over a column. */
+const label = (minor: number) => (minor < 10_000_000 ? inThousands(minor) : inWholeThousands(minor));
 
 interface MonthsChartProps {
   /** The months of one year. */
@@ -52,7 +56,7 @@ export function MonthsChart({ months, picked, now, onPick }: MonthsChartProps) {
           >
             {wide && (
               <Text type="small" strong color={color} numberOfLines={1}>
-                {inThousands(regular + oneTime)}
+                {label(regular + oneTime)}
               </Text>
             )}
             <View style={[styles.bars, { height }]}>

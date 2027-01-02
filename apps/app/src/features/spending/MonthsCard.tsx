@@ -1,7 +1,7 @@
 import { formatMoney, yearOf } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, FoldingList, Icon, makeStyles, Press, Progress, radius, size, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, FoldingList, Icon, makeStyles, Press, radius, size, space, Text, useTheme } from '../../ui';
 import { FormRow } from '../items/FormRow';
 import { CURRENCY, monthName, nameOf } from '../items/items';
 import { Swatch } from '../overview/Chart';
@@ -26,21 +26,16 @@ export function MonthsCard(page: SpendingPageState) {
         </View>
         <Years {...page} />
       </View>
-      <View style={styles.columns}>
-        <View style={styles.chart}>
-          <View style={styles.legend}>
-            <Key bar="chartSpending" name="Regular" minor={paid.regular} />
-            <Key bar="chartOnce" name="One-time" minor={paid.oneTime} />
-          </View>
-          <MonthsChart months={months} picked={picked} now={now} onPick={onPick} />
-          {wide && (
-            <Text type="small" color="inkMuted">
-              In thousands of Kč
-            </Text>
-          )}
-        </View>
-        <Shares {...page} />
+      <View style={styles.legend}>
+        <Key bar="chartSpending" name="Regular" minor={paid.regular} />
+        <Key bar="chartOnce" name="One-time" minor={paid.oneTime} />
       </View>
+      <MonthsChart months={months} picked={picked} now={now} onPick={onPick} />
+      {wide && (
+        <Text type="small" color="inkMuted">
+          In thousands of Kč
+        </Text>
+      )}
       <View style={styles.once}>
         <View style={styles.title}>
           <Text type="subheading" aria-level={3}>
@@ -85,27 +80,6 @@ function Key({ bar, name, minor }: { bar: 'chartSpending' | 'chartOnce'; name: s
   );
 }
 
-/** Of the whole year, so it stays the same when another month is picked. */
-function Shares({ shares, picked }: SpendingPageState) {
-  const styles = useStyles();
-  return (
-    <View style={styles.shares}>
-      <Text type="subheading" aria-level={3}>
-        Share of {picked.slice(0, 4)}
-      </Text>
-      {shares.map(({ name, share }) => (
-        <View key={name} style={styles.share}>
-          <View style={styles.name}>
-            <Text>{name}</Text>
-            <Text type="bodyStrong">{Math.round(share * 100)}%</Text>
-          </View>
-          <Progress label={`${name}, share of the year`} value={share} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 /** The year, with the one before and the one after it. */
 function Years({ picked, onYear, firstYear, lastYear }: SpendingPageState) {
   const styles = useStyles();
@@ -138,12 +112,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   year: { minWidth: size.large, alignItems: 'center' },
   step: { width: size.touch, height: size.touch, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field },
   off: { opacity: 0.4 },
-  // Beside each other on a wide screen, under each other on the phone.
-  columns: wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: space[32] } : { gap: space[20] },
-  chart: { gap: wide ? space[20] : space[14], ...(wide && { flex: 1 }) },
-  shares: { gap: wide ? space[16] : space[12], ...(wide && { width: 300 }) },
-  share: { gap: space[8] },
-  name: { flexDirection: 'row', justifyContent: 'space-between', gap: space[12] },
   legend: { flexDirection: 'row', gap: space[20] },
   key: { flexDirection: 'row', alignItems: 'center', gap: space[8], ...(!wide && { flex: 1 }) },
   once: { paddingTop: wide ? 0 : space[8] },
