@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaFrame } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
 
 interface OverAllProps {
@@ -14,6 +15,7 @@ interface OverAllProps {
 
 /** Covers everything, also open forms and their questions. An iPhone can't open a second modal from the page, but it has this. */
 export function OverAll({ label, onBack, alone = false, children }: OverAllProps) {
+  const { height } = useSafeAreaFrame();
   if (Platform.OS === 'ios') {
     return (
       <FullWindowOverlay>
@@ -25,7 +27,10 @@ export function OverAll({ label, onBack, alone = false, children }: OverAllProps
   if (Platform.OS === 'android' && alone) return <View style={StyleSheet.absoluteFill}>{children}</View>;
   return (
     <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" aria-label={label} onRequestClose={() => onBack?.()}>
-      {children}
+      {/* After another app, a modal on Android is too low for a moment, and the app would be seen under it. */}
+      <View style={[styles.all, Platform.OS === 'android' && { minHeight: height }]}>{children}</View>
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({ all: { flex: 1 } });
