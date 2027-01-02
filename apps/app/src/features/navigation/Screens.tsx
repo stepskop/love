@@ -1,4 +1,4 @@
-import { createStandardRouterNavigator, unstable_useReconcileTabHistory, type NavigatorContentProps } from 'expo-router';
+import { createStandardRouterNavigator, unstable_useReconcileTabHistory, usePathname, type NavigatorContentProps } from 'expo-router';
 import { TabRouter, type ParamListBase, type TabNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -29,7 +29,9 @@ function Places({ state, descriptors, actions, preload }: Props) {
   const go = (name: string) => actions.navigate(name, state.routes.find((route) => route.name === name)?.params);
   useEffect(() => connect(go));
 
-  const at = TABS.findIndex(({ href }) => href === hrefOf(here.name));
+  const path = usePathname();
+  // Not from a page that opened from a place.
+  const at = TABS.findIndex(({ href }) => href === hrefOf(here.name) && href === path);
   const beside = [TABS[at - 1], TABS[at + 1]].map((place) => (at >= 0 && place ? screenOf(place) : undefined)) as [string | undefined, string | undefined];
   const { sliding, seen, panHandlers } = useSliding({ here: here.name, beside, go: jump });
   // A finger can only pull in what is already there.

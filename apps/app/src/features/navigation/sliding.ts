@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { PanResponder, Platform, useWindowDimensions, type View } from 'react-native';
-import { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, type SharedValue } from 'react-native-reanimated';
 
 import { byGesture, move, MOVE_MS, movedOnWeb, partOfMove, useTheme } from '../../ui';
 import { orderOf } from './places';
@@ -13,6 +13,8 @@ const FAST = 0.3;
 const STOPPED_MS = 50;
 /** So much follows a finger that pulls where no page is. */
 const STIFF = 0.2;
+/** A phone is busy for a moment when the next page comes in after a tap. Without the wait, most of the way would be over in the first frame. */
+const COMES_IN_MS = 16;
 /** Browsers go back when a finger starts this close to the side. */
 const SIDE = 24;
 
@@ -48,6 +50,12 @@ const titleSeen = (away: number) => {
   return Math.max(0, 1 - 2 * Math.abs(away));
 };
 
+/** How far a page is from the middle. Undefined when it has no place, so it can't be seen. */
+const awayFrom = (at: number, place: number | undefined, moves: boolean) => {
+  'worklet';
+  return !moves ? 0 : place === undefined ? undefined : place - at;
+};
+
 /** For the title and for what is under it. Only the second one moves. */
 export function useSlidingStyles() {
   const { name, sliding } = useContext(SlidingPage)!;
@@ -55,17 +63,13 @@ export function useSlidingStyles() {
   const { width } = useWindowDimensions();
   const views: PageViews = { title: useRef(null), content: useRef(null) };
   useLayoutEffect(() => (ON_WEB ? add(name, views) : undefined), [name, add]);
-  const away = () => {
-    'worklet';
-    const place = places.value[name];
-    return !moves ? 0 : place === undefined ? undefined : place - at.value;
-  };
+  // Both read the shared values themselves. Reanimated doesn't see the ones that a function in them reads, and would draw only one frame.
   const title = useAnimatedStyle(() => {
-    const by = away();
+    const by = awayFrom(at.value, places.value[name], moves);
     return { opacity: by === undefined ? 0 : titleSeen(by) };
   });
   const content = useAnimatedStyle(() => {
-    const by = away();
+    const by = awayFrom(at.value, places.value[name], moves);
     return { opacity: by === undefined ? 0 : 1, transform: [{ translateX: (by ?? 0) * width }] };
   });
   return { views, title: !ON_WEB && title, content: !ON_WEB && content };
@@ -111,10 +115,10 @@ export function useSliding(options: Options) {
     if (ON_WEB) browser.put(to);
     else at.value = to;
   };
-  const settle = (to: number) => {
+  const settle = (to: number, wait = 0) => {
     own.current.to = to;
     if (ON_WEB) browser.slide(to, () => latest.current.rest());
-    else at.value = move(to, () => latest.current.rest());
+    else at.value = withDelay(wait, move(to, () => latest.current.rest()));
   };
   /** Alone in the middle. */
   const rest = () => {
@@ -136,7 +140,7 @@ export function useSliding(options: Options) {
     }
     if (own.current.places[here] === undefined) putBeside(here, before, orderOf(here) < orderOf(before) ? -1 : 1);
     const to = own.current.places[here]!;
-    if (own.current.to !== to) settle(to);
+    if (own.current.to !== to) settle(to, COMES_IN_MS);
   }, [here]);
   useLayoutEffect(() => {
     if (moves) return;
@@ -145,7 +149,7 @@ export function useSliding(options: Options) {
     setSeen([]);
   }, [moves]);
 
-  const finger = useRef({ x: 0, from: 0, movedAt: 0, blocked: false });
+  const finger = useRef({ x: 0, from: 0, movedAt: 0, blocked: false, alone: false });
   const latest = useRef({ ...options, width, moves, rest, settle, follow, putBeside });
   latest.current = { ...options, width, moves, rest, settle, follow, putBeside };
   const [{ panHandlers }] = useState(() => {
@@ -164,13 +168,16 @@ export function useSliding(options: Options) {
         // A mouse selects text.
         const mouse = ON_WEB && !(nativeEvent as unknown as { type: string }).type.startsWith('touch');
         const atSide = ON_WEB && (pageX < SIDE || pageX > width - SIDE);
-        const blocked = !moves || mouse || atSide || touches.length > 1 || beside.every((name) => name === undefined);
-        finger.current = { ...finger.current, x: pageX, blocked };
+        const blocked = !moves || mouse || atSide || touches.length > 1;
+        // Nothing is beside this page. The finger is still taken, or it would press what is under it.
+        const alone = beside.every((name) => name === undefined);
+        finger.current = { ...finger.current, x: pageX, blocked, alone };
         return false;
       },
       onMoveShouldSetPanResponderCapture: ({ nativeEvent }, { dx, dy }) =>
         !finger.current.blocked && nativeEvent.touches.length === 1 && Math.abs(dx) > 8 && Math.abs(dx) > 1.5 * Math.abs(dy),
       onPanResponderGrant: (_, { moveX }) => {
+        if (finger.current.alone) return;
         const { here, beside, putBeside } = latest.current;
         finger.current.from = ON_WEB ? browser.now() : at.value;
         for (const [i, name] of beside.entries()) if (name !== undefined) putBeside(name, here, i === 0 ? -1 : 1);
@@ -178,10 +185,12 @@ export function useSliding(options: Options) {
         if (moveX > 0) pull(moveX);
       },
       onPanResponderMove: (_, { moveX }) => {
+        if (finger.current.alone) return;
         finger.current.movedAt = Date.now();
         pull(moveX);
       },
       onPanResponderRelease: (_, { moveX, vx }) => {
+        if (finger.current.alone) return;
         const { here, beside, settle, go } = latest.current;
         const middle = placeOf(here)!;
         const part = finger.current.from - (moveX - finger.current.x) / latest.current.width - middle;
@@ -194,7 +203,9 @@ export function useSliding(options: Options) {
         if (opens) go(next);
       },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderTerminate: () => latest.current.settle(placeOf(latest.current.here)!),
+      onPanResponderTerminate: () => {
+        if (!finger.current.alone) latest.current.settle(placeOf(latest.current.here)!);
+      },
     });
   });
   const sliding = useMemo<Sliding>(() => ({ at, places, moves, add: browser.add, keep: () => void (finger.current.blocked = true) }), [moves]);
