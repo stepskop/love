@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, FoldingList, ListRow, makeStyles, Progress, size, space, Text, useTheme } from '../../ui';
 import { CURRENCY, nameOf } from '../items/items';
+import { useFormsContext } from '../items/FormsProvider';
 import { SpendingForm } from '../spending/SpendingForm';
 import { describeOnce, inPeriod } from './overview';
 import { firstMonthOf, type OverviewState } from './useOverview';
 
-/** How many are shown before "View more". */
+/** How many are shown. The others are in Expenses. */
 const SHOWN = 3;
 
 /** One-time expenses of the chosen month or year, and how much of what is left they take. */
@@ -15,13 +16,10 @@ export function OnceCard(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
   const { period, overview, year, onEdit } = page;
-  const [openedIn, setOpenedIn] = useState<string>();
+  const { leave } = useFormsContext();
   if (!period) return null;
   const { period: name, oneTimeSpending: total } = period;
   const { share, text } = describeOnce(period, !wide);
-  const opened = openedIn === name;
-  // It starts closed again after another month, so that a card that got taller stays only where it was asked for.
-  if (openedIn !== undefined && !opened) setOpenedIn(undefined);
   const title = (
     <Text type={wide ? 'subheading' : 'bodyStrong'} role="heading" aria-level={2} numberOfLines={1} style={styles.title}>
       One-time expenses {inPeriod(name, year, overview.shown, !wide)}
@@ -36,10 +34,10 @@ export function OnceCard(page: OverviewState) {
   );
   const add = <Button label="Add one-time expense" look="text" onPress={() => onEdit({ what: 'once' })} />;
   const more = page.once.length > SHOWN && (
-    <Button label={opened ? 'View less' : `View ${page.once.length - SHOWN} more`} look="text" onPress={() => setOpenedIn(opened ? undefined : name)} />
+    <Button label={`View ${page.once.length - SHOWN} more`} fullLabel={`View ${page.once.length - SHOWN} more in Expenses`} look="text" onPress={() => leave(() => router.navigate('/expenses'))} />
   );
   // Another month has its own lines.
-  const lines = <Lines key={name} {...page} name={name} all={opened} />;
+  const lines = <Lines key={name} {...page} name={name} />;
   return (
     <Card tall={wide}>
       {wide ? (
@@ -48,11 +46,15 @@ export function OnceCard(page: OverviewState) {
             {title}
             {amount}
             {bar}
-            {add}
+            <View style={styles.last}>{add}</View>
           </View>
-          <View style={styles.column}>
+          <View style={styles.list}>
+            {/* The list starts under the line of the title. */}
+            <Text type="subheading" role="none" aria-hidden>
+              {' '}
+            </Text>
             {lines}
-            {page.mostOnce > SHOWN && <View style={styles.more}>{more}</View>}
+            <View style={styles.more}>{more}</View>
           </View>
         </View>
       ) : (
@@ -76,29 +78,27 @@ export function OnceCard(page: OverviewState) {
   );
 }
 
-/** With room for as many lines as any month of the range shows, so that nothing under them moves. */
-function Lines({ once, mostOnce, name, all, saved, onEdit }: OverviewState & { name: string; all: boolean }) {
+/** Always with room for all the lines it can have, so that nothing under them moves. */
+function Lines({ once, name, saved, onEdit }: OverviewState & { name: string }) {
   const styles = useStyles();
-  const { wide } = useTheme();
-  const isYear = name.length === 4;
-  const shown = all ? once : once.slice(0, SHOWN);
-  const empty = Array.from({ length: Math.max(0, Math.min(mostOnce, SHOWN) - shown.length) }, (_, i) => shown.length + i);
+  const shown = once.slice(0, SHOWN);
+  const empty = Array.from({ length: SHOWN - shown.length }, (_, i) => shown.length + i);
   return (
     <View>
-      {once.length === 0 && wide && (
-        <Text color="inkMuted" style={styles.nothing}>
-          Nothing planned
-        </Text>
+      {once.length === 0 && (
+        <View style={styles.nothing}>
+          <Text color="inkMuted">Nothing planned</Text>
+        </View>
       )}
       <FoldingList>
         {shown.map((one) => (
-          <ListRow key={one.id} name={one.name} detail={isYear ? nameOf(one.month) : undefined} arrow saved={saved === one.id} onPress={() => onEdit({ what: 'once', id: one.id })}>
+          <ListRow key={one.id} name={one.name} detail={name.length === 4 ? nameOf(one.month) : undefined} arrow saved={saved === one.id} onPress={() => onEdit({ what: 'once', id: one.id })}>
             <Amount money={{ minor: one.amount.minor, currency: CURRENCY }} />
           </ListRow>
         ))}
         {empty.map((i) => (
           <View key={`empty ${i}`} aria-hidden style={styles.empty}>
-            <ListRow name=" " detail={isYear ? ' ' : undefined} />
+            <ListRow name=" " arrow />
           </View>
         ))}
       </FoldingList>
@@ -106,7 +106,7 @@ function Lines({ once, mostOnce, name, all, saved, onEdit }: OverviewState & { n
   );
 }
 
-function Form({ name, overview, once, start, now, year, editing, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
+function Form({ name, overview, once, now, year, editing, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
   const form = editing?.what === 'once' ? editing : undefined;
   const item = once.find(({ id }) => id === form?.id);
   if (!form || (!item && form.id !== undefined)) return null;
@@ -115,7 +115,7 @@ function Form({ name, overview, once, start, now, year, editing, saveOnce, remov
       key={item?.id ?? 'new'}
       onlyOnce
       item={item && withoutMonth(item)}
-      month={firstMonthOf(name, overview.shown?.from ?? start.month)}
+      month={firstMonthOf(name, overview.shown)}
       year={name.length === 4 ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
       now={now}
       title={item?.name ?? 'New one-time expense'}
@@ -133,7 +133,10 @@ const useStyles = makeStyles(() => ({
   top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space[12] },
   columns: { flexDirection: 'row', gap: space[32] },
   column: { flex: 1, gap: space[12] },
-  more: { minHeight: size.touch },
-  nothing: { position: 'absolute', top: space[12] },
+  list: { flex: 1 },
+  /** On one line with what is under the list beside it. */
+  last: { flex: 1, justifyContent: 'flex-end' },
+  more: { paddingTop: space[4], minHeight: size.touch + space[4] },
+  nothing: { position: 'absolute', height: size.large, justifyContent: 'center' },
   empty: { opacity: 0, pointerEvents: 'none' },
 }));

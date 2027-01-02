@@ -4,7 +4,7 @@ import { Select } from '../../ui';
 import { monthName } from './items';
 
 /** Enough to add what happened before. */
-const YEARS_BACK = 10;
+export const YEARS_BACK = 10;
 
 interface MonthSelectProps<T> {
   label: string;

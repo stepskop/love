@@ -110,7 +110,7 @@ function Step({ number, title, detail, action, done, locked = false, onPress }: 
 
 const useStyles = makeStyles(({ colors, wide }) => ({
   middle: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: wide ? space[28] : space[20] },
-  intro: { maxWidth: 520, gap: space[8] },
+  intro: { maxWidth: 640, gap: space[8] },
   centered: { textAlign: 'center' },
   steps: { width: '100%', maxWidth: 560, backgroundColor: colors.card, borderRadius: radius.card, paddingHorizontal: wide ? space[28] : space[16], paddingVertical: wide ? space[12] : space[4] },
   line: { borderTopWidth: 1, borderTopColor: colors.line },

@@ -1,15 +1,16 @@
 import { randomBytes } from 'node:crypto';
 
-import { uuidv7, type Edit } from '@love/core';
+import { correctionId, uuidv7, type CorrectionAmount, type Edit } from '@love/core';
 import type { Locator, Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { answer, click, expect, fill, sampleYear, seed, test } from './fixtures';
+import { addItem, addStream, answer, click, expect, fill, form, sampleYear, seed, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
 const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
-const kc = (text: string) => `${text.replaceAll(' ', '\u00a0')}\u00a0Kč`;
+const plain = (text: string) => text.replaceAll(' ', '\u00a0');
+const kc = (text: string) => `${plain(text)}\u00a0Kč`;
 
 async function open(page: Page, server: TestServer) {
   await seed(server, sampleYear(year));
@@ -21,6 +22,7 @@ const once = (name: string, amount: number, month: string): Edit => ({
   id: uuidv7(Date.now(), randomBytes(10)),
   fields: { name, group: 'Extras', currency: 'CZK', amount: { minor: amount * 100 }, schedule: { kind: 'once', month } },
 });
+const correction = (month: string, amount: CorrectionAmount): Edit => ({ kind: 'correction', id: correctionId(month), fields: { month, amount } });
 /** The chosen month or year. */
 const title = (page: Page, name: string) => page.getByRole('heading', { name, exact: true, level: 1 });
 const column = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, (projected )?free money`) });
@@ -47,7 +49,7 @@ test('free money, and where a month and a year go', async ({ tab: page, server }
   await column(page, 'January').click();
   await expect(line(page, 'Reaches your bank')).toContainText(`+${kc('145 500')}`);
   await expect(line(page, 'On the invoice only')).toContainText(kc('8 000'));
-  await expect(page.getByText(`Taxes ${kc('9 661')}, regular ${kc('39 000')}`)).toBeVisible();
+  await expect(page.getByText(`Taxes ${plain('9 661')}, regular ${plain('39 000')}`)).toBeVisible();
   await expect(page.getByText('More goes out than comes in')).toHaveCount(0);
   await expect(page.getByText('Added to free money').locator('..')).toContainText(kc('96 839'));
 
@@ -55,16 +57,15 @@ test('free money, and where a month and a year go', async ({ tab: page, server }
   await click(page, 'Choose months');
   await page.getByLabel('To', { exact: true }).selectOption(`${year + 2}-12`);
   await expect(title(page, String(year))).toBeVisible();
-  await expect(page.getByText('this is a projection')).toBeVisible();
-  await expect(page.getByText(`Taxes ${kc('115 932')}, regular ${kc('468 000')}`)).toBeVisible();
-  await expect(page.getByText('Plan', { exact: true })).toBeVisible();
-  await expect(page.getByText('Projected', { exact: true })).toBeVisible();
+  await expect(page.getByText('Paler years are a projection that repeats your regular income, taxes and expenses.')).toBeVisible();
+  await expect(page.getByText(`Taxes ${plain('115 932')}, regular ${plain('468 000')}`)).toBeVisible();
   await column(page, String(year + 2)).click();
   await expect(page.getByText('After taxes and expenses, projected', { exact: true })).toBeVisible();
+  await expect(page.getByText('Projected from your regular plan')).toBeVisible();
   await expect(column(page, String(year + 2))).toBeVisible();
 
   await page.getByText('Lowest in this range').hover(); // Away from the chart.
-  await page.getByLabel('From').selectOption(`${year + 1}-02`);
+  await page.getByLabel('From', { exact: true }).selectOption(`${year + 1}-02`);
   await page.getByLabel('To', { exact: true }).selectOption(`${year + 1}-04`);
   await expect(title(page, `February ${year + 1}`)).toBeVisible();
   await expect(page.getByRole('button', { name: /free money/ })).toHaveCount(3);
@@ -82,19 +83,12 @@ test('the range goes back and ahead from this month', async ({ tab: page, server
   await click(page, 'Next 10 years');
   await expect(columns).toHaveCount(now.getMonth() === 0 || now.getMonth() === 11 ? 10 : 11);
 
+  // Also the months before the plan. They are counted back, and the one before January has what there was.
   await click(page, 'Last 12 months');
-  if (year > now.getFullYear()) {
-    // The chart stays without data, and the ranges stay in their place.
-    const place = await page.getByRole('button', { name: 'Last 12 months' }).boundingBox();
-    await expect(page.getByText('Nothing to show yet')).toBeVisible();
-    await expect(page.getByText(`Your plan starts in January ${year}.`)).toBeVisible();
-    await click(page, `All of ${year}`);
-    await expect(columns).toHaveCount(12);
-    const before = await page.getByRole('button', { name: 'Last 12 months' }).boundingBox();
-    expect(Math.abs(before!.y - place!.y)).toBeLessThan(4);
-  } else {
-    await expect(columns).toHaveCount(now.getMonth() + 1);
-  }
+  await expect(columns).toHaveCount(12);
+  await column(page, `December ${year - 1}`).click();
+  await expect(page.getByText('After taxes and expenses, counted back', { exact: true })).toBeVisible();
+  await expect(page.getByText('Counted back from what you had')).toBeVisible();
 });
 
 test('pointing at a month shows it, and a click keeps it', async ({ tab: page, server }) => {
@@ -152,10 +146,59 @@ test('nothing moves when the month changes, also over its income and with many o
       await expect(title(page, month)).toBeVisible();
       const top = async (one: Locator) => (await one.boundingBox())!.y;
       const from = await top(title(page, month));
-      const parts = [page.getByText(/^(Added to|Taken from) free money$/), page.getByText(/^One-time expenses in /), page.getByText('Add one-time expense'), page.getByText(/^Free money starts|It starts from/)];
+      const parts = [page.getByText(/^(Added to|Taken from) free money$/), page.getByText(/^One-time expenses in /), page.getByText('Add one-time expense'), page.getByText('Correction', { exact: true })];
       places.add((await Promise.all(parts.map(top))).map((y) => Math.round(y - from)).join(' '));
     }
     expect([...places]).toHaveLength(1);
+  }
+});
+
+test('nothing moves when the range changes, also into a projection and to own months', async ({ tab: page, server }) => {
+  test.slow();
+  // With investing, so that the lines are at their longest, and free money that runs out in some ranges.
+  const autoInvest = { currency: 'CZK', monthly: 24_470_00, day: 5, invested: { minor: 98_000_00, on: `${year - 1}-12-01` }, goal: 10_000_000_00, until: `${year + 20}-04-08`, split: [{ name: 'World', share: 100, yearlyReturn: 0.08 }] };
+  const own = sampleYear(year).map((edit) => (edit.kind === 'settings' ? { ...edit, fields: { ...edit.fields, autoInvest } } : edit)) as Edit[];
+  await seed(server, [...own, once('Car', 400_000, `${year}-04`), once('Bike', 4_000, `${year}-04`), once('Tent', 6_000, `${year}-04`), once('Shoes', 3_000, `${year}-04`), correction(`${year}-05`, { set: 1_236_000_00 }), correction(`${year}-06`, { by: -14_000_00 })]);
+  await page.goto(server.url);
+  for (const width of [1280, 1000, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(column(page, 'January')).toBeVisible({ timeout: 15_000 });
+    const places = new Map<string, string>();
+    const measure = async (range: string) => {
+      const top = async (one: Locator) => (await one.boundingBox())!.y;
+      const from = await top(page.getByRole('heading', { level: 1 }));
+      const parts = [
+        page.getByRole('button', { name: /free money/ }).first(), page.getByText(/^(Added to|Taken from) free money$/), page.getByText('Correction', { exact: true }),
+        page.getByText(/^One-time expenses (in|from) /), page.getByText('Add one-time expense'),
+      ];
+      const place = (await Promise.all(parts.map(top))).map((y) => Math.round(y - from)).join(' ');
+      places.set(place, `${places.get(place) ?? ''} ${range}`);
+    };
+    for (const range of ['Last 12 months', 'Next 6 months', 'Next 12 months', 'Next 5 years', `All of ${year}`]) {
+      await click(page, range);
+      await measure(range);
+    }
+    for (const month of ['May', 'June', 'July']) {
+      await column(page, month).click();
+      await measure(month);
+    }
+    await click(page, 'Choose months');
+    await measure('own months');
+    await page.getByLabel('From', { exact: true }).selectOption(`${year}-07`);
+    await page.getByLabel('To', { exact: true }).selectOption(`${year + 1}-12`);
+    // January has the name of its year.
+    await expect(page.getByText(width > 900 ? String(year + 1) : `’${String(year + 1).slice(2)}`, { exact: true }).first()).toBeVisible();
+    // 18 months fit, and the page is never wider than the screen.
+    if (width !== 1000) {
+      const last = (await column(page, `December ${year + 1}`).boundingBox())!;
+      expect(last.x + last.width).toBeLessThanOrEqual(width === 390 ? 390 - 16 : (await page.getByText('Where it goes', { exact: true }).boundingBox())!.x);
+    }
+    await measure('18 months');
+    await column(page, `December ${year + 1}`).click();
+    await measure('projected');
+    expect([...places.values()]).toHaveLength(1);
+    if (width === 390) await click(page, 'Back to the ranges');
+    await click(page, `All of ${year}`);
   }
 });
 
@@ -168,17 +211,14 @@ test('the one-time expenses of a month, the biggest first, against what is left'
   await column(page, 'April').click();
   const lines = page.getByRole('button', { name: /^(New laptop|Tent|Bike|Shoes) / });
   await expect(lines).toHaveText([/^Bike/, /^New laptop/, /^Tent/]);
-  await expect(page.getByText(`Takes ${kc('77 000').replace('\u00a0Kč', '')} of the ${kc('96 839')} left this month.`)).toBeVisible();
+  await expect(page.getByText(`Takes ${plain('77 000')} of the ${kc('96 839')} left this month.`)).toBeVisible();
   await expect(page.getByRole('progressbar', { name: /^One-time expenses/ })).toHaveAttribute('aria-valuenow', '80');
-  await click(page, 'View 1 more');
-  await expect(lines).toHaveCount(4);
-  await click(page, 'View less');
-  await expect(lines).toHaveCount(3);
-  await click(page, 'View 1 more');
-  // Another month starts closed again.
-  await column(page, 'January').click();
-  await column(page, 'April').click();
-  await expect(lines).toHaveCount(3);
+  // The list starts under the title, and what is under it is on one line with "Add one-time expense".
+  const add = (await page.getByRole('button', { name: 'Add one-time expense' }).boundingBox())!;
+  const more = page.getByRole('button', { name: 'View 1 more in Expenses' });
+  expect(Math.abs((await more.boundingBox())!.y - add.y)).toBeLessThan(2);
+  await more.click();
+  await expect(page.getByRole('heading', { name: 'Expenses', level: 1 })).toBeVisible();
 });
 
 test('without taxes it says so, and the limit is with the incomes', async ({ tab: page, server }) => {
@@ -221,30 +261,109 @@ test('one-time expenses are added, changed and removed in its month', async ({ t
   await expect(page.getByRole('button', { name: /^Car / })).toContainText(kc('1 000'));
 });
 
-test('free money starts from what you have', async ({ tab: page, server }) => {
+test('a month is corrected, and later months count from it', async ({ tab: page, server }) => {
   await open(page, server);
-  await column(page, 'January').click();
-  await click(page, 'Edit what you start with');
-  await fill(page, { 'What you have in Kč': 'a lot' });
+  await column(page, 'April').click();
+  await expect(line(page, 'Correction')).toContainText(kc('0'));
+  await click(page, 'Set a correction in April');
+  const window = form(page, 'Correction in April');
+  const field = window.getByLabel('Free money at the end of April, in Kč');
+  await expect(field).toHaveValue(plain('287 356'));
+  await field.fill('a lot');
   await click(page, 'Save');
-  await expect(page.getByText('Enter a number, such as')).toBeVisible();
-  await fill(page, { 'What you have in Kč': '50 000' });
+  await expect(window.getByText('Enter a number, such as')).toBeVisible();
+  await field.fill('270 000');
+  await expect(window.getByRole('status')).toHaveText(`${kc('270 000')} at the end of April, ${kc('17 356')} less than planned.`);
   await click(page, 'Save');
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await expect(page.getByText(`It starts from ${kc('50 000')} on 1 January ${year}.`)).toBeVisible();
-  await expect(column(page, 'January')).toHaveAccessibleName(`January, free money ${kc('146 839')}`);
-  // The taxes in use are saved in the same place, and stay.
-  await expect(page.getByText('No taxes are taken off your income.')).toHaveCount(0);
+  await expect(window).toHaveCount(0);
+  await expect(column(page, 'April')).toHaveAccessibleName(`April, free money ${kc('270 000')}`);
+  await expect(line(page, 'Correction')).toContainText(kc('−17 356'));
+  await expect(page.getByText(`You set it to ${kc('270 000')}`)).toBeVisible();
+  await expect(column(page, 'May')).toHaveAccessibleName(`May, free money ${kc('338 339')}`);
 
+  // A typed sign chooses − or +.
+  await click(page, 'Edit the correction in April');
+  await click(page, 'Spent more or less');
+  await window.getByLabel('Compared with the plan for April, in Kč').fill('+1 500,50');
+  await expect(window.getByLabel('Compared with the plan for April, in Kč')).toHaveValue('1 500,50');
+  await expect(window.getByRole('button', { name: 'Plus, you spent less' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(window.getByRole('status')).toContainText(`${kc('1 500,50')} more than planned.`);
+  await window.getByRole('button', { name: 'Minus, you spent more' }).click();
+  await click(page, 'Save');
+  await expect(page.getByText('You spent more than planned')).toBeVisible();
+  await expect(line(page, 'Correction')).toContainText(kc('−1 500,50'));
   await page.reload();
-  await expect(page.getByText(`It starts from ${kc('50 000')} on 1 January ${year}.`)).toBeVisible();
+  await column(page, 'April').click();
+  await expect(line(page, 'Correction')).toContainText(kc('−1 500,50'));
+
+  await click(page, 'Edit the correction in April');
+  await click(page, 'Remove the correction in April');
+  await expect(page.getByText('The correction in April was removed.')).toBeVisible();
+  await expect(column(page, 'April')).toHaveAccessibleName(`April, free money ${kc('287 356')}`);
+  await click(page, 'Undo');
+  await expect(line(page, 'Correction')).toContainText(kc('−1 500,50'));
 });
 
-test('without any data it says what to do', async ({ tab: page, server }) => {
+test('an earlier month that is set changes the ones before and after it', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
   await page.goto(server.url);
-  await expect(page.getByRole('heading', { name: 'How much free money will you have?' })).toBeVisible();
-  await click(page, 'Add income');
-  await expect(page.getByRole('heading', { name: 'Incomes' })).toBeVisible();
+  await click(page, 'Choose months');
+  await page.getByLabel('From', { exact: true }).selectOption(`${year - 1}-09`);
+  await column(page, `October ${year - 1}`).click();
+  await click(page, `Set a correction in October ${year - 1}`);
+  await fill(page, { [`Free money at the end of October ${year - 1}, in Kč`]: '50 000' });
+  await click(page, 'Save');
+  for (const [month, amount] of [['September', '50 000'], ['November', '50 000'], ['December', '0']]) {
+    await expect(column(page, `${month} ${year - 1}`)).toHaveAccessibleName(`${month} ${year - 1}, free money ${kc(amount!)}`);
+  }
+  await column(page, `December ${year - 1}`).click();
+  await expect(page.getByText('To what you had on 1 January')).toBeVisible();
+  await expect(line(page, 'Correction')).toContainText(kc('−50 000'));
+  await expect(column(page, 'January')).toHaveAccessibleName(`January, free money ${kc('96 839')}`);
+});
+
+test('the first start: what you have comes first, then income and expenses', async ({ tab: page, server }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(server.url);
+    await expect(page.getByRole('heading', { name: 'How much free money will you have?' })).toBeVisible();
+    // In the middle, without scrolling.
+    const steps = (await page.getByRole('list').boundingBox())!;
+    expect(steps.y).toBeGreaterThan(250);
+    expect(steps.y + steps.height).toBeLessThan(844);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const step = (number: number) => page.getByRole('button', { name: new RegExp(`^${number}\\. `) });
+  await expect(step(2)).toBeDisabled();
+  await expect(step(3)).toBeDisabled();
+  await step(1).click();
+  await click(page, 'Save');
+  await expect(page.getByText('Enter a number, such as')).toBeVisible();
+  await form(page, 'What you have now').getByRole('textbox').fill('0');
+  await click(page, 'Save');
+  await expect(step(1)).toContainText(kc('0'));
+  await expect(page.getByRole('button', { name: 'See the Overview' })).toHaveCount(0);
+
+  await step(2).click();
+  await addStream(page, 'Northwind');
+  await addItem(page, { name: 'Base pay', amount: '95 000' });
+  await page.getByRole('link', { name: 'Overview' }).click();
+  await expect(step(2)).toContainText('Done');
+  await click(page, 'See the Overview');
+  await expect(page.getByText('Free money at the end of').first()).toBeVisible();
+  // The next time it is there at once.
+  await page.reload();
+  await expect(page.getByText('Free money at the end of').first()).toBeVisible();
+});
+
+test('somebody who never said what they have is asked once', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year).map((edit) => (edit.kind === 'settings' ? { ...edit, fields: { ...edit.fields, start: undefined } } : edit)) as Edit[]);
+  await page.goto(server.url);
+  await expect(page.getByRole('button', { name: /^2\. .*Done$/ })).toBeVisible();
+  await page.getByRole('button', { name: /^1\. / }).click();
+  await form(page, 'What you have now').getByRole('textbox').fill('50 000');
+  await click(page, 'Save');
+  await expect(page.getByText('Free money at the end of').first()).toBeVisible();
 });
 
 test('on a phone the months are changed with arrows, and everything fits', async ({ tab: page, server }) => {

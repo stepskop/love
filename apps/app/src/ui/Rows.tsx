@@ -23,20 +23,20 @@ interface RowProps {
 }
 
 /** Name on the left, amount on the right, and a line under it. With `onPress` it can be changed, and says so. */
-export function ListRow({ name, detail, mark, children, saved = false, arrow = false, onPress }: RowProps & { /** Instead of the word "Edit", in a narrow list on a wide screen. */ arrow?: boolean; onPress?(): void }) {
+export function ListRow({ name, detail, mark, children, saved = false, arrow = false, onPress }: RowProps & { /** Instead of the word "Edit", in a narrow list on a wide screen. It is then always one line, so that the list keeps its place. */ arrow?: boolean; onPress?(): void }) {
   const styles = useStyles();
   const inside = (hovered: boolean) => (
     <>
       {mark}
-      <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />
+      {arrow ? <OneLine name={name} detail={detail} /> : <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />}
       {saved && <Saved word={saved === true ? undefined : saved} />}
       <Right>{children}</Right>
       {onPress && <EditMark hovered={hovered} arrow={arrow} />}
     </>
   );
-  if (!onPress) return <View style={[styles.row, styles.line]}>{inside(false)}</View>;
+  if (!onPress) return <View style={[styles.row, styles.line, arrow && styles.oneLine]}>{inside(false)}</View>;
   return (
-    <Press hover="line" role="button" onPress={onPress} style={[styles.row, styles.line, styles.tall]}>
+    <Press hover="line" role="button" onPress={onPress} style={[styles.row, styles.line, styles.tall, arrow && styles.oneLine]}>
       {inside}
     </Press>
   );
@@ -152,10 +152,23 @@ function Words({ name, detail, color, strong }: { name: string; detail?: string;
   );
 }
 
+function OneLine({ name, detail }: { name: string; detail?: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.words}>
+      <Text type="bodyStrong" numberOfLines={1}>
+        {name}
+        {detail !== undefined && <Text type="small" color="inkMuted">{` ${detail}`}</Text>}
+      </Text>
+    </View>
+  );
+}
+
 const useStyles = makeStyles(({ colors }) => ({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[16], paddingVertical: space[12] },
   line: { borderBottomWidth: 1, borderBottomColor: colors.line },
   tall: { minHeight: size.touch },
+  oneLine: { height: size.large, paddingVertical: 0 },
   pick: { minHeight: size.touch, paddingHorizontal: space[12], borderRadius: radius.row },
   picked: { backgroundColor: colors.accentTint },
   words: { flex: 1 }, // Long names wrap, amounts don't.

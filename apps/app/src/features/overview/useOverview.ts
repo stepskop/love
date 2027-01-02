@@ -1,4 +1,4 @@
-import { investedToday, planYear, SETTINGS_ID, uuidv7, yearOf, type Month, type PlanStart } from '@love/core';
+import { correctionId, investedToday, planYear, uuidv7, type CorrectionAmount, type Month } from '@love/core';
 import { getRandomBytes } from 'expo-crypto';
 import { useMemo, useRef, useState } from 'react';
 
@@ -8,13 +8,13 @@ import { today } from '../../data/today';
 import { worthIn } from '../investments/investments';
 import { withReturns } from '../investments/returns';
 import { useFormsContext } from '../items/FormsProvider';
-import { withRate, type PlanData } from '../plan/plan';
+import { knownFrom, withRate, type PlanData } from '../plan/plan';
 import type { SpendingFields } from '../spending/SpendingForm';
 import { useSpending } from '../spending/SpendingProvider';
-import { chosenPeriod, investedIn, onceIn, overviewOf, spanOf, startOf, type RangeName, type Span } from './overview';
+import { chosenPeriod, investedIn, onceIn, overviewOf, periodName, spanOf, usedBars, type RangeName, type Span } from './overview';
 
-/** What is being edited: one-time spending, by id or new, or what free money starts from. */
-export type Editing = { what: 'once'; id?: string } | { what: 'start' };
+/** What is being edited: one-time spending, by id or new, or the correction of a month. */
+export type Editing = { what: 'once'; id?: string } | { what: 'correction'; month: Month };
 
 /** What the wide and the narrow layout have in common. */
 export function useOverview(saved: PlanData) {
@@ -34,10 +34,12 @@ export function useOverview(saved: PlanData) {
     // In the currency of the plan, because the payments are too.
     return value === undefined ? portfolio : { value, currency: plan.currency };
   }, [data, portfolio, apps, day]);
-  const { add, change, remove, ...messages } = useSpending();
+  const { add, change, remove, removeCorrection, ...messages } = useSpending();
   const now = day.slice(0, 7);
   const year = planYear(day);
   const [range, setRange] = useState<RangeName>('year');
+  /** The one before the person's own months. */
+  const [before, setBefore] = useState<RangeName>('year');
   const [custom, setCustom] = useState<Span>(() => spanOf('year', year, now));
   const [picked, setPicked] = useState<string>();
   const [pointed, setPointed] = useState<string>();
@@ -52,12 +54,7 @@ export function useOverview(saved: PlanData) {
     () => new Map(overview.periods.map(({ period }) => [period, investedIn(data, worth, period, overview.shown, day)])),
     [data, worth, overview, day],
   );
-  /** The most one-time expenses that a month or a year of the range has. */
-  const mostOnce = useMemo(
-    () => Math.max(0, ...overview.periods.map(({ period }) => onceIn(data.spending, period, overview.shown!).length)),
-    [data, overview],
-  );
-  const start = startOf(data, year);
+  const bars = useMemo(() => usedBars(data), [data]);
   const chosen = chosenPeriod(overview.periods, picked, now);
   // Not while a form is open, because it belongs to the chosen month.
   const period = (!editing && overview.periods.find((one) => one.period === pointed)) || chosen;
@@ -73,22 +70,46 @@ export function useOverview(saved: PlanData) {
       go();
     }, true);
 
+  const correctionFor = (month: Month) => {
+    const name = periodName(month, year);
+    const others = { ...data, corrections: (data.corrections ?? []).filter((one) => one.month !== month) };
+    const endOf = (all: PlanData) => overviewOf(all, { from: month, to: month }, year).periods[0]!.freeMoney;
+    const correction = data.corrections?.find((one) => one.month === month)?.amount;
+    return {
+      month: name,
+      correction,
+      freeMoney: endOf(data),
+      before: { planned: endOf(others), back: month <= knownFrom(others, year) },
+      endWith: (amount: CorrectionAmount) => endOf({ ...others, corrections: [...others.corrections, { month, amount }] }),
+      onSave: async (amount: CorrectionAmount) => {
+        await store.save([{ kind: 'correction', id: correctionId(month), fields: { month, amount }, deleted: false }]);
+        showSaved(`correction ${month}`);
+      },
+      ...(correction && { onRemove: () => removeCorrection(month, `The correction in ${name}`) }),
+      onClose: () => edit(undefined),
+    };
+  };
+
   return {
     ...messages,
     data,
     year,
     now,
     overview,
-    start,
     range,
     custom,
     /** The chosen range, also where the plan has no months. */
     span,
     onRange: (next: RangeName) =>
       leaving(() => {
-        if (next === 'custom') setCustom(span); // What is shown now, to change from there.
+        if (next === 'custom' && range !== 'custom') {
+          setCustom(span); // What is shown now, to change from there.
+          setBefore(range);
+        }
         setRange(next);
       }),
+    /** Back from own months to the range before them. */
+    onRangeBefore: () => leaving(() => setRange(before)),
     onCustom: (part: Partial<Span>) => leaving(() => setCustom({ ...custom, ...part })),
     /** What the page shows: the period under the mouse, else the chosen one. */
     period,
@@ -97,13 +118,18 @@ export function useOverview(saved: PlanData) {
     onPoint: (at: string, inside: boolean) => setPointed((before) => (inside ? at : before === at ? undefined : before)),
     onPick: (next: string) => leaving(() => setPicked(next)),
     once: period && overview.shown ? onceIn(data.spending, period.period, overview.shown) : [],
-    mostOnce,
+    /** What the list of where money goes has in every range. */
+    bars,
     portfolio,
     /** At the end of what is shown. */
     invested: period && investedByPeriod.get(period.period),
+    /** Whether anything is known about investments, also when it isn't for what is shown. */
+    invests: investedIn(data, worth, now, undefined, day) !== undefined,
     /** At the end of each period in the range. */
     investedByPeriod,
     editing,
+    /** What the form of a correction needs, while it is open. */
+    correcting: editing?.what === 'correction' ? correctionFor(editing.month) : undefined,
     saved: justSaved,
     onEdit: (next: Editing) => leaving(() => edit(next)),
     close: () => edit(undefined),
@@ -113,17 +139,13 @@ export function useOverview(saved: PlanData) {
       showSaved(id ?? newId.current!);
     },
     removeOnce: (item: { id: string; name: string }) => remove(item),
-    saveStart: async (next: PlanStart) => {
-      await store.save([{ kind: 'settings', id: SETTINGS_ID, fields: { start: next } }]);
-      showSaved('start');
-    },
   };
 }
 
 export type OverviewState = ReturnType<typeof useOverview>;
 
-/** The first month of a month or a year, for something new in it. */
-export const firstMonthOf = (period: string, start: Month): Month => {
+/** The first month of a month or a year that is shown, for something new in it. */
+export const firstMonthOf = (period: string, shown: Span | undefined): Month => {
   const first = period.length === 4 ? `${period}-01` : period;
-  return first < start && yearOf(start) === yearOf(first) ? start : first;
+  return shown && first < shown.from ? shown.from : first;
 };

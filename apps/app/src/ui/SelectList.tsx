@@ -18,7 +18,8 @@ export function opensList({ key, altKey, ctrlKey, metaKey }: KeyboardEvent) {
 }
 
 interface SelectListProps<T extends string> {
-  labelledBy: string;
+  label: string;
+  labelledBy: string | undefined;
   field: RefObject<HTMLSelectElement | null>;
   value: T;
   options: readonly Option<T>[];
@@ -35,7 +36,7 @@ const PAGE = 8;
 const WORD_MS = 700;
 
 /** The open list of a dropdown. It looks like the one in Chrome, whose styles are in `theme.tsx` too. */
-export function SelectList<T extends string>({ labelledBy, field, value, options, scale, font, onChoose, onClose }: SelectListProps<T>) {
+export function SelectList<T extends string>({ label, labelledBy, field, value, options, scale, font, onChoose, onClose }: SelectListProps<T>) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(() => Math.max(0, options.findIndex((option) => option.value === value)));
@@ -115,6 +116,7 @@ export function SelectList<T extends string>({ labelledBy, field, value, options
       className="love-list"
       role="listbox"
       tabIndex={-1}
+      aria-label={label}
       aria-labelledby={labelledBy}
       aria-activedescendant={`${id}-${active}`}
       style={font}

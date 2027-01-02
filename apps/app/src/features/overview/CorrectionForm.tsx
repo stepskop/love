@@ -1,4 +1,4 @@
-import { formatMoney, type CorrectionAmount, type PlanPeriod } from '@love/core';
+import { formatMoney, type CorrectionAmount } from '@love/core';
 
 import { Field, TabSwitch, Text } from '../../ui';
 import { FormWindow } from '../items/FormWindow';
@@ -12,7 +12,8 @@ interface CorrectionFormProps {
   month: string;
   /** What is saved. Missing for a new one. */
   correction?: CorrectionAmount;
-  period: PlanPeriod;
+  /** At the end of the month now. */
+  freeMoney: number;
   before: Before;
   /** Free money at the end of the month with this correction. */
   endWith(amount: CorrectionAmount): number;
@@ -24,8 +25,8 @@ interface CorrectionFormProps {
 const KINDS: { value: CorrectionDraft['kind']; label: string }[] = [{ value: 'set', label: 'Set free money' }, { value: 'by', label: 'Spent more or less' }];
 
 /** What really happened in a month, when it isn't what the plan says. */
-export function CorrectionForm({ month, correction, period, before, endWith, onSave, onRemove, onClose }: CorrectionFormProps) {
-  const { draft, unsaved, change } = useDraft(toCorrectionDraft(correction, period));
+export function CorrectionForm({ month, correction, freeMoney, before, endWith, onSave, onRemove, onClose }: CorrectionFormProps) {
+  const { draft, unsaved, change } = useDraft(toCorrectionDraft(correction, freeMoney));
   const { kind, set, by, minus } = draft;
   const { amount, problem } = toCorrection(draft);
   const form = useSaving({ unsaved, save: amount && (() => onSave(amount)), onClose });
@@ -41,7 +42,7 @@ export function CorrectionForm({ month, correction, period, before, endWith, onS
           kind="signed"
           value={set}
           onChangeText={(set) => change({ set })}
-          hint={`${before.back ? 'Now' : 'Planned'}: ${formatMoney({ minor: before.planned, currency: CURRENCY })}. Without your investments.`}
+          hint={`${before.back ? 'Counted back' : 'Planned'}: ${formatMoney({ minor: before.planned, currency: CURRENCY })}. Without your investments.`}
           error={error}
         />
       ) : (

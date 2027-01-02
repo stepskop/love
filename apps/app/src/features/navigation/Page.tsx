@@ -24,6 +24,8 @@ interface PageProps extends Omit<TitleProps, 'title'> {
   title?: string;
   /** Over the title, such as a link back. */
   above?: ReactNode;
+  /** Makes the page at least as high as the screen, for something in the middle of it. */
+  tall?: boolean;
   children: ReactNode;
 }
 
@@ -43,7 +45,7 @@ const ROOM_FOR_BAR =
   (CSS.supports('selector(::-webkit-scrollbar)') ? ({ overflowY: 'scroll' } as ViewStyle) : ({ scrollbarGutter: 'stable' } as ViewStyle));
 
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
-export function Page({ title, intro, above, beside, children }: PageProps) {
+export function Page({ title, intro, above, beside, tall = false, children }: PageProps) {
   const styles = useStyles();
   const { wide } = useTheme();
   const focused = useIsFocused();
@@ -59,14 +61,14 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
         ref={scroller}
         testID={wide ? 'under-nav' : undefined}
         style={[styles.fill, ROOM_FOR_BAR, wide && styles.underNav]}
-        contentContainerStyle={!wide && { paddingTop: top }}
+        contentContainerStyle={[!wide && { paddingTop: top }, tall && styles.tall]}
         keyboardShouldPersistTaps="handled"
         onScroll={wide && Platform.OS === 'web' ? onScroll : undefined}
         scrollEventThrottle={16}
       >
         {/* The screens under this one are still there, and would have it too. */}
         {wide && (focused || behind) && <TopNav slim={slim} over={over} />}
-        <Animated.View {...appearing}>
+        <Animated.View {...appearing} style={[appearing.style, tall && styles.tall]}>
           {above}
           {title !== undefined && <PageTitle title={title} intro={intro} beside={beside} />}
           {status?.kind === 'offline' && (
@@ -177,6 +179,7 @@ function comesFrom(before: string, path: string, width: number) {
 const useStyles = makeStyles(({ colors, wide, scale }) => ({
   fill: { flex: 1, backgroundColor: colors.page },
   // The browser doesn't scroll a field or a button under the navigation. React Native doesn't know this style.
+  tall: { flexGrow: 1 },
   underNav: { scrollPaddingTop: (TOP_NAV + space[20]) * scale } as ViewStyle,
   page: {
     width: '100%',
