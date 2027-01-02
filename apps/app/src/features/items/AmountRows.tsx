@@ -1,10 +1,10 @@
-import { addMonths } from '@love/core';
+import { addMonths, type Month } from '@love/core';
 import { View } from 'react-native';
 
 import { Button, Field, makeStyles, Select, space, type Option } from '../../ui';
 import { addAmount, firstMonth, type Draft, type Problems } from './draft';
 import { monthName, nameOf } from './items';
-import { monthOptions, MonthSelect } from './MonthSelect';
+import { monthOptions, MonthSelect, YEARS_AHEAD } from './MonthSelect';
 
 interface AmountRowsProps {
   draft: Draft;
@@ -21,6 +21,10 @@ interface AmountRowsProps {
   signed?: string;
   /** How many months later the bank has it. */
   paidAfter?: number;
+  /** One that has to end. */
+  oneTime?: boolean;
+  /** "Set an end, such as …", instead of a list with "No end" while there is none. It starts with this month, or the first one. */
+  addEnd?: { label: string; from: Month };
   /** Another end than a month or none, before them in the list. */
   otherEnd?: { label: string; on: boolean; onChoose(): void };
 }
@@ -28,7 +32,7 @@ interface AmountRowsProps {
 const OTHER = 'other';
 
 /** The amounts of something that repeats: how much, from when, and until when. */
-export function AmountRows({ draft, change, problems, year, folded: over, onUnfold, addChange, signed, paidAfter = 0, otherEnd }: AmountRowsProps) {
+export function AmountRows({ draft, change, problems, year, folded: over, onUnfold, addChange, signed, paidAfter = 0, oneTime, addEnd, otherEnd }: AmountRowsProps) {
   const styles = useStyles();
   const once = draft.repeats === 'once';
   const amounts = once ? draft.amounts.slice(0, 1) : draft.amounts;
@@ -79,16 +83,25 @@ export function AmountRows({ draft, change, problems, year, folded: over, onUnfo
           <View style={styles.add}>
             <Button label={addChange} look="text" onPress={() => change({ amounts: addAmount(draft) })} />
           </View>
-          <To draft={draft} change={change} year={year} error={problems.to} otherEnd={otherEnd} />
+          <To draft={draft} change={change} year={year} error={problems.to} oneTime={oneTime} addEnd={addEnd} otherEnd={otherEnd} />
         </>
       )}
     </>
   );
 }
 
-function To({ draft, change, year, error, otherEnd }: Pick<AmountRowsProps, 'draft' | 'change' | 'year' | 'otherEnd'> & { error?: string }) {
-  if (!otherEnd) return <MonthSelect label="To" none="No end" value={draft.to} year={year} onChange={(to) => change({ to })} error={error} />;
-  const options: Option<string>[] = [{ value: OTHER, label: otherEnd.label }, { value: '', label: 'No end' }, ...monthOptions(draft.to, year)];
+function To({ draft, change, year, error, oneTime = false, addEnd, otherEnd }: Pick<AmountRowsProps, 'draft' | 'change' | 'year' | 'oneTime' | 'addEnd' | 'otherEnd'> & { error?: string }) {
+  const styles = useStyles();
+  if (addEnd && !oneTime && draft.to === '') {
+    const first = draft.amounts[0]!.from;
+    return (
+      <View style={styles.add}>
+        <Button label={addEnd.label} look="text" onPress={() => change({ to: first > addEnd.from ? first : addEnd.from })} />
+      </View>
+    );
+  }
+  if (!otherEnd) return <MonthSelect label="To" none={oneTime ? undefined : 'No end'} value={draft.to} year={year} ahead={YEARS_AHEAD} onChange={(to) => change({ to })} error={error} />;
+  const options: Option<string>[] = [{ value: OTHER, label: otherEnd.label }, { value: '', label: 'No end' }, ...monthOptions(draft.to, year, YEARS_AHEAD)];
   return <Select label="To" value={otherEnd.on ? OTHER : draft.to} options={options} onChange={(to) => (to === OTHER ? otherEnd.onChoose() : change({ to }))} error={error} />;
 }
 

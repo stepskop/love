@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculatePlan, calculateSpending, calculateTaxYear, comingUp, firstKnown, groupByYear, lowestPoint, NO_TAXES, taxesInUse, useSetupFrom, warningsFor, type Plan } from './index';
+import {
+  averageMonth, calculatePlan, calculateTaxYear, comingUp, firstKnown, groupByYear, isOneTime, lowestPoint, NO_TAXES, spendingByMonth, spendingPlan, spendingShares, taxesInUse, useSetupFrom, warningsFor,
+  type Plan, type Schedule, type SpendingItem,
+} from './index';
 import { sample, setup } from './sample';
 
 const whole = (minor: number) => minor / 100;
@@ -162,7 +165,7 @@ describe('free money', () => {
       const before = sample();
       const after: Plan = { ...before, corrections: [{ month: '2027-03', amount: { set: 1_000_000_00 } }, { month: '2027-05', amount: { by: -40_000_00 } }] };
       expect(calculatePlan(after, '2028-12').taxes).toEqual(calculatePlan(before, '2028-12').taxes);
-      expect(calculateSpending(after, 2027)).toEqual(calculateSpending(before, 2027));
+      expect(averageMonth(after, 2027)).toEqual(averageMonth(before, 2027));
       expect(calculateTaxYear(after, 2027, after.taxes[0]!)).toEqual(calculateTaxYear(before, 2027, before.taxes[0]!));
       expect(comingUp(after, '2027-02-03', 9)).toEqual(comingUp(before, '2027-02-03', 9));
     });
@@ -254,16 +257,16 @@ describe('free money', () => {
     });
     expect(calculatePlan(plan, '2027-03').months.map((one) => one.regularSpending)).toEqual([750_00, 1_950_00, 800_00]);
     // 2 × 750 + 10 × 800 + 1 200
-    expect(calculateSpending(plan, 2027)).toMatchObject({ total: 10_700_00, groups: [{ name: 'Home', total: 10_700_00, perMonth: 891_67 }], even: false });
-    expect(calculateSpending(plan, 2028).total).toBe(10_800_00);
+    expect(averageMonth(plan, 2027).regular).toBe(891_67);
+    expect(averageMonth(plan, 2028).regular).toBe(900_00);
   });
 
   test('income after tax is without all taxes for the year, also those paid in the next one', () => {
     const plan: Plan = { ...sample(), taxes: [{ setup: setup('expenses'), streams: 'all', from: '2027-01' }] };
     expect(calculatePlan(plan, '2027-12').months.every((one) => one.taxes === 0)).toBe(true);
-    expect(calculateSpending(plan, 2027).perMonth.income).toBe(calculateTaxYear(plan, 2027, plan.taxes[0]!).keptPerMonth);
+    expect(averageMonth(plan, 2027).income).toBe(calculateTaxYear(plan, 2027, plan.taxes[0]!).keptPerMonth);
     const employee: Plan = { ...sample(), taxes: [{ setup: setup('employee'), streams: 'all', from: '2027-01' }] };
-    expect(calculateSpending(employee, 2027).perMonth.income).toBe(calculateTaxYear(employee, 2027, employee.taxes[0]!).keptPerMonth);
+    expect(averageMonth(employee, 2027).income).toBe(calculateTaxYear(employee, 2027, employee.taxes[0]!).keptPerMonth);
   });
 
   test('each setup is used until the next one, and earlier months stay as they were', () => {
@@ -287,18 +290,63 @@ describe('free money', () => {
     expect(calculatePlan(plan, '2027-07').months.map(({ taxes }) => taxes)).toEqual([9_661_00, 9_661_00, 0, 0, 0, 9_661_00, 9_661_00]);
   });
 
-  test('a year of spending is the one in the design', () => {
-    expect(calculateSpending(sample(), 2027)).toEqual({
-      total: 531_000_00,
-      oneTime: 63_000_00,
-      groups: [
-        { name: 'Home', total: 272_400_00, perMonth: 22_700_00 },
-        { name: 'Everyday', total: 160_800_00, perMonth: 13_400_00 },
-        { name: 'Extras', total: 34_800_00, perMonth: 2_900_00 },
-      ],
-      perMonth: { income: 106_547_33, regular: 39_000_00, oneTime: 5_250_00, free: 62_297_33 },
-      even: true,
+  test('an average month of the year is the one in the design', () => {
+    expect(averageMonth(sample(), 2027)).toEqual({ income: 106_547_33, regular: 39_000_00, oneTime: 5_250_00, free: 62_297_33 });
+  });
+});
+
+describe('expenses', () => {
+  const spend = (name: string, whole: number, schedule: Schedule, more: Partial<SpendingItem> = {}): SpendingItem =>
+    ({ id: name, name, group: 'Home', currency: 'CZK', amount: { minor: whole * 100 }, schedule, ...more });
+  const monthly = (from: string, to?: string): Schedule => ({ kind: 'repeat', every: 1, from, ...(to && { to }) });
+  const yearly = (from: string, to?: string): Schedule => ({ kind: 'repeat', every: 12, from, ...(to && { to }) });
+  const perMonth = (item: SpendingItem, month: string) => spendingPlan(bare({ spending: [item] }), month).perMonth / 100;
+
+  test('one that is paid once is always one-time, and one that repeats only when it says so', () => {
+    expect([isOneTime(spend('Sofa', 1, { kind: 'once', month: '2027-01' })), isOneTime(spend('Sofa', 1, { kind: 'once', month: '2027-01' }, { oneTime: false }))]).toEqual([true, true]);
+    // A regular one with an end stays regular.
+    expect([isOneTime(spend('Gym', 1, monthly('2027-01', '2027-06'))), isOneTime(spend('Sofa', 1, monthly('2027-01', '2027-06'), { oneTime: true }))]).toEqual([false, true]);
+  });
+
+  test('one-time expenses that repeat until a month are taken off free money as one-time ones', () => {
+    const plan = bare({ spending: [spend('Rent', 100, monthly('2027-01')), spend('Sofa', 30, monthly('2027-02', '2027-03'), { oneTime: true })] });
+    const { months } = calculatePlan(plan, '2027-04');
+    expect(months.map(({ regularSpending, oneTimeSpending }) => [regularSpending, oneTimeSpending])).toEqual([[100_00, 0], [100_00, 30_00], [100_00, 30_00], [100_00, 0]]);
+    expect(months.at(-1)!.freeMoney).toBe(-460_00);
+    expect(spendingByMonth(plan, 2027).slice(0, 2)).toEqual([{ month: '2027-01', regular: 100_00, oneTime: 0 }, { month: '2027-02', regular: 100_00, oneTime: 30_00 }]);
+    expect(averageMonth(plan, 2027)).toMatchObject({ regular: 100_00, oneTime: 5_00 });
+  });
+
+  test('the plan of the design', () => {
+    expect(spendingPlan(sample(), '2027-04')).toEqual({
+      perMonth: 39_000_00,
+      groups: [{ name: 'Home', perMonth: 22_700_00 }, { name: 'Everyday', perMonth: 13_400_00 }, { name: 'Extras', perMonth: 2_900_00 }],
     });
+  });
+
+  test('the shares of a year, with one-time expenses together', () => {
+    const { groups, oneTime } = spendingShares(sample(), 2027);
+    expect([...groups].map(([name, share]) => [name, Math.round(share * 100)])).toEqual([['Home', 51], ['Everyday', 30], ['Extras', 7]]);
+    expect(oneTime).toBeCloseTo(63 / 531);
+    expect(spendingShares(bare({}), 2027)).toEqual({ groups: new Map(), oneTime: 0 });
+  });
+
+  test('the plan counts what goes on in a month, with the price of that month', () => {
+    const rent = { ...spend('Rent', 100, monthly('2027-02', '2027-05')), amount: { minor: 100_00, changes: [{ from: '2027-04', minor: 120_00 }] } };
+    expect(['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'].map((month) => perMonth(rent, month))).toEqual([0, 100, 100, 120, 120, 0]);
+    expect(perMonth(spend('Sofa', 30, monthly('2027-01', '2027-12'), { oneTime: true }), '2027-03')).toBe(0);
+  });
+
+  test('a yearly expense counts as a twelfth, also in the year before its first payment', () => {
+    const gifts = spend('Gifts', 1_200, yearly('2027-12', '2029-12'));
+    expect(['2026-12', '2027-01', '2027-12', '2028-05', '2029-12', '2030-01'].map((month) => perMonth(gifts, month))).toEqual([0, 100, 100, 100, 100, 0]);
+    expect(perMonth(spend('Water', 300, { kind: 'repeat', every: 3, from: '2027-03' }), '2027-01')).toBe(100);
+    expect(perMonth(spend('Insurance', 600, { kind: 'months', months: [1, 7], from: '2027-01' }), '2027-03')).toBe(100);
+  });
+
+  test('a third of something is rounded only at the end', () => {
+    const every = (id: string) => spend(id, 1, { kind: 'repeat', every: 3, from: '2027-01' });
+    expect(spendingPlan(bare({ spending: [every('a'), every('b'), every('c')] }), '2027-01')).toEqual({ perMonth: 100, groups: [{ name: 'Home', perMonth: 100 }] });
   });
 });
 

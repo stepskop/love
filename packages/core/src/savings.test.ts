@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculatePlan, calculateSpending, fromNext, goalReachedIn, groupByYear, isOver, mostToTakeOut, overdrawnIn, putInBy, savedIn, savingsMonths, type Plan, type Savings, type SavingsPlan } from './index';
+import { averageMonth, calculatePlan, fromNext, goalReachedIn, groupByYear, isOver, mostToTakeOut, overdrawnIn, putInBy, savedIn, savingsMonths, type Plan, type Savings, type SavingsPlan } from './index';
 import { sample } from './sample';
 
 const fund = (more: Partial<Savings> = {}): Savings => ({ id: 'fund', name: 'Emergency fund', currency: 'CZK', opening: 0, goal: 0, plans: [], moves: [], ...more });
@@ -160,5 +160,5 @@ describe('savings in the plan', () => {
 
   test('another currency', () => expect(calculatePlan(plan([fund({ currency: 'EUR', moves: [move('2027-01', 100)] })], { rates: { EUR: 24 } }), '2027-01').months[0]!.savings).toBe(2400));
 
-  test('expenses and their averages don’t change', () => expect(calculateSpending(plan(savings), 2027)).toEqual(calculateSpending(plan([]), 2027)));
+  test('expenses and their averages don’t change', () => expect(averageMonth(plan(savings), 2027)).toEqual(averageMonth(plan([]), 2027)));
 });

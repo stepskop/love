@@ -16,6 +16,8 @@ export interface Planned {
   name: string;
   amount: ChangingAmount;
   schedule: Schedule;
+  /** Only for expenses. See `isOneTime` in core. */
+  oneTime?: boolean;
 }
 type Timed = Pick<Planned, 'amount' | 'schedule'>;
 

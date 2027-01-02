@@ -54,7 +54,7 @@ function useMouse() {
 export function Chart({ periods, year, now, months, shown, picked, onPick, onPoint }: ChartProps) {
   const styles = useStyles();
   const { wide, scale: themeScale } = useTheme();
-  const slide = useSlide(periods, onPick);
+  const slide = useSlide(periods.map(({ period }) => period), onPick);
   const moved = useMouse();
   const height = (wide ? HEIGHT.wide : HEIGHT.narrow) * themeScale;
   // Deductions can be more than the income of a month. There is nothing to draw then.
@@ -120,7 +120,7 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
   );
   if (!wide) {
     return (
-      <View {...slide} style={styles.slide}>
+      <View {...slide}>
         {columns}
       </View>
     );
@@ -145,8 +145,11 @@ function namesUnder(periods: string[], wide: boolean, shown: string): string[] {
   });
 }
 
+/** Without it, a mobile browser would take the finger for scrolling. */
+const SLIDES = Platform.OS === 'web' ? ({ touchAction: 'pan-y', userSelect: 'none' } as object) : {};
+
 /** Picks the column under the finger. Moving up or down still scrolls the page. */
-function useSlide(periods: PlanPeriod[], onPick: (period: string) => void) {
+export function useSlide(periods: string[], onPick: (period: string) => void) {
   const latest = useRef({ periods, onPick });
   latest.current = { periods, onPick };
   const last = useRef('');
@@ -171,7 +174,7 @@ function useSlide(periods: PlanPeriod[], onPick: (period: string) => void) {
         const { periods, onPick } = latest.current;
         const { x, width } = area.current;
         const at = Math.floor(((moveX - x) / width) * periods.length);
-        const { period } = periods[Math.min(Math.max(at, 0), periods.length - 1)]!;
+        const period = periods[Math.min(Math.max(at, 0), periods.length - 1)]!;
         if (period === last.current) return;
         last.current = period;
         onPick(period);
@@ -179,10 +182,11 @@ function useSlide(periods: PlanPeriod[], onPick: (period: string) => void) {
       onPanResponderTerminationRequest: () => false,
     }),
   );
-  return { ref: view, ...responder.current.panHandlers };
+  return { ref: view, style: SLIDES, ...responder.current.panHandlers };
 }
 
-function Segment({ bar, height, grows }: { bar: Bar; height: number; grows: boolean }) {
+/** A part of a column. */
+export function Segment({ bar, height, grows }: { bar: Bar; height: number; grows: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   // Something small is still something. A correction is what the person looks for.
@@ -221,8 +225,6 @@ export const hasProjection = (periods: PlanPeriod[], year: number) => periods.so
 const useStyles = makeStyles(({ colors, wide }) => ({
   scrolled: { flexGrow: 1 },
   fill: { flexGrow: 1 },
-  // Without it, a mobile browser would take the finger for scrolling.
-  slide: Platform.OS === 'web' ? ({ touchAction: 'pan-y', userSelect: 'none' } as object) : {},
   columns: { flexDirection: 'row' },
   center: { textAlign: 'center' },
   column: { flex: 1, alignItems: 'center', paddingTop: space[8], paddingBottom: space[12], borderRadius: radius.row },

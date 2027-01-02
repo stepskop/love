@@ -1,4 +1,4 @@
-/** The open item, as it is in the address: its id, "once" for new one-time spending, or "new-<group>". */
+/** The open item, as it is in the address: its id, "once" for a new one-time expense, or "new-<group>". */
 export type Open = { what: 'item'; id: string } | { what: 'new'; group?: string };
 
 export function readOpen(text: string | undefined): Open | undefined {

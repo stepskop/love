@@ -12,12 +12,14 @@ import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
 
 /** For five or more options, or a list that can grow. The list itself is styled in `theme.tsx`. */
-export function Select<T extends string>({ label, hint, error, hideLabel = false, value, options, onChange, disabled = false }: SelectProps<T>) {
+export function Select<T extends string>({ label, hint, error, hideLabel = false, value, options, onChange, disabled = false, children }: SelectProps<T>) {
   const id = useId();
   const labelId = hideLabel ? undefined : `${id}-label`;
   const theme = useTheme();
   const styles = useStyles();
   const [focused, setFocused] = useState(false);
+  /** Over something of its own, only the keyboard shows where it is. */
+  const [ring, setRing] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [open, setOpen] = useState(false);
   const field = useRef<HTMLSelectElement>(null);
@@ -26,7 +28,8 @@ export function Select<T extends string>({ label, hint, error, hideLabel = false
   const edge = focused || open ? `2px solid ${colors.accent}` : error === undefined ? 'none' : `1px solid ${colors.loss}`;
   return (
     <Labelled id={id} label={label} hint={hint} error={error} hideLabel={hideLabel}>
-      <View style={disabled && { opacity: 0.6 }}>
+      <View style={[disabled && { opacity: 0.6 }, ring && styles.ring]}>
+        {children}
         <select
           ref={field}
           aria-label={label}
@@ -47,10 +50,16 @@ export function Select<T extends string>({ label, hint, error, hideLabel = false
             event.preventDefault();
             setOpen(true);
           }}
-          onFocus={() => setFocused(true)}
+          onFocus={({ target }) => {
+            setFocused(true);
+            setRing(children !== undefined && target.matches(':focus-visible'));
+          }}
           onPointerEnter={({ pointerType }) => setHovered(pointerType === 'mouse')}
           onPointerLeave={() => setHovered(false)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            setRing(false);
+          }}
           style={{
             ...(styles.field as object),
             border: 0,
@@ -64,6 +73,7 @@ export function Select<T extends string>({ label, hint, error, hideLabel = false
             cursor: disabled ? 'default' : 'pointer',
             transition: `box-shadow ${FADE_MS}ms`,
             boxShadow: hovered && !disabled ? `inset 0 0 0 999px ${shades(colors).quiet}` : 'none',
+            ...(children !== undefined && { position: 'absolute', inset: 0, height: '100%', opacity: 0 }),
           }}
         >
           {options.map((option) => (
@@ -72,9 +82,11 @@ export function Select<T extends string>({ label, hint, error, hideLabel = false
             </option>
           ))}
         </select>
-        <View style={styles.arrow}>
-          <Icon name="open" color="inkMuted" />
-        </View>
+        {children === undefined && (
+          <View style={styles.arrow}>
+            <Icon name="open" color="inkMuted" />
+          </View>
+        )}
         {open && (
           <SelectList
             label={label}
@@ -110,5 +122,6 @@ const useStyles = makeStyles(({ colors }) => ({
     backgroundColor: colors.field,
     color: colors.ink,
   },
+  ring: { borderRadius: radius.field, outlineWidth: 2, outlineStyle: 'solid', outlineColor: colors.accent },
   arrow: { position: 'absolute', right: space[14], top: 0, bottom: 0, justifyContent: 'center', pointerEvents: 'none' },
 }));

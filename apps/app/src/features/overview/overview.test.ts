@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { sample } from '../../../../../packages/core/src/sample';
 import type { PlanData } from '../plan/plan';
-import { afterWhat, chosenPeriod, describeInvesting, describeOnce, endName, inPeriod, investedIn, isCountedBack, notCounted, inWholeThousands, isShown, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, usedBars } from './overview';
+import { afterWhat, chosenPeriod, describeInvesting, describeMonths, describeOnce, endName, inPeriod, investedIn, isCountedBack, notCounted, inWholeThousands, isShown, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, usedBars } from './overview';
 
 const { streams, spending, postponements, taxes } = sample();
 const data: PlanData = {
@@ -140,11 +140,20 @@ test('names and thousands', () => {
 });
 
 test('one-time spending of a month or a year', () => {
-  const names = (period: string, first = '2027-01', to = '2028-12') => onceIn(spending, period, { from: first, to }).map(({ name }) => name);
+  const names = (period: string, first = '2027-01', to = '2028-12') => onceIn(spending, period, { from: first, to }).map(({ item }) => item.name);
   expect(names('2027')).toEqual(['Summer holiday', 'New laptop']); // The biggest first.
   expect(names('2027-07')).toEqual(['Summer holiday']);
   expect(names('2027', '2027-05')).toEqual(['Summer holiday']);
   expect(names('2028')).toEqual([]);
+});
+
+test('a one-time expense that repeats until a month is one line, with all that is paid', () => {
+  const [laptop] = spending.filter(({ name }) => name === 'New laptop');
+  const sofa: (typeof spending)[number] = { ...laptop!, id: 'sofa', name: 'Sofa', amount: { minor: 10_000_00, changes: [{ from: '2027-06', minor: 12_000_00 }] }, schedule: { kind: 'repeat', every: 1, from: '2027-05', to: '2028-01' }, oneTime: true };
+  const once = (period: string, to = '2028-12') => onceIn([sofa, { ...sofa, oneTime: false }], period, { from: '2027-01', to }).map(({ minor, months }) => [minor / 100, describeMonths(months)]);
+  expect([once('2027-05'), once('2027-06'), once('2027-04')]).toEqual([[[10_000, 'May']], [[12_000, 'June']], []]);
+  expect([once('2027'), once('2027', '2027-06'), once('2028')]).toEqual([[[94_000, 'May to Dec']], [[22_000, 'May to Jun']], [[12_000, 'January']]]);
+  expect(describeMonths(['2027-01', '2027-07'])).toBe('Jan, Jul');
 });
 
 test('how much of what is left the one-time expenses take', () => {

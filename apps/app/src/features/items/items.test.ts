@@ -1,7 +1,7 @@
 import { planYear } from '@love/core';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft } from './draft';
+import { addAmount, changedOnly, chooseCategory, chooseRepeats, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft } from './draft';
 import { describeItem, firstAmount, inThousands, whole, yearOfItem, type Planned } from './items';
 
 const YEAR = 2027;
@@ -120,4 +120,46 @@ test('thousands have one decimal at most', () => {
 
 test('averages are shown in whole units', () => {
   expect([106_547_33, -891_67].map((minor) => whole(minor).minor)).toEqual([106_547_00, -892_00]);
+});
+
+describe('an expense', () => {
+  const draft = (oneTime: boolean, part: Partial<Draft> = {}): Draft => ({ ...toDraft(undefined, YEAR, oneTime ? 'once' : 'monthly', '2027-04', oneTime), name: 'Sofa', amounts: amounts(['100', '2027-01']), ...part });
+  const fieldsOf = (one: Draft) => readDraft(one, { signed: false }).fields;
+
+  test('opening and saving one changes nothing', () => {
+    const sofa: Planned = { name: 'Sofa', amount: { minor: 100_00 }, schedule: { ...monthly, to: '2027-06' }, oneTime: true };
+    const all: [Planned, boolean][] = [[sofa, true], [{ ...sofa, oneTime: false }, false], [{ ...sofa, schedule: { kind: 'once', month: '2027-04' }, oneTime: false }, true]];
+    for (const [item, oneTime] of all) expect(changedOnly(readDraft(toDraft(item, YEAR, undefined, undefined, oneTime), { item, signed: false }).fields!, item)).toEqual({});
+  });
+
+  test('a one-time one that repeats keeps its month and needs a last one', () => {
+    const sofa = draft(true);
+    expect(fieldsOf(sofa)).toMatchObject({ schedule: { kind: 'once', month: '2027-04' }, oneTime: false });
+    const schedules = (['monthly', 'yearly', 'custom'] as const).map((repeats) => fieldsOf({ ...sofa, ...chooseRepeats(sofa, repeats) }));
+    expect(schedules).toMatchObject([
+      { schedule: { kind: 'repeat', every: 1, from: '2027-04', to: '2027-06' }, oneTime: true },
+      { schedule: { kind: 'repeat', every: 12, from: '2027-04', to: '2029-04' }, oneTime: true },
+      { schedule: { kind: 'months', months: [4], from: '2027-04', to: '2028-03' }, oneTime: true },
+    ]);
+    const repeating = { ...sofa, ...chooseRepeats(sofa, 'monthly') };
+    expect(readDraft({ ...repeating, to: '' }, { signed: false }).problems.to).toBe('Choose the last month');
+    expect(fieldsOf({ ...repeating, ...chooseRepeats(repeating, 'once') })).toMatchObject({ schedule: { kind: 'once', month: '2027-04' }, oneTime: false });
+  });
+
+  test('another category keeps the month, and a regular one has no end', () => {
+    const rent = draft(false, { amounts: amounts(['100', '2027-09']), to: '2028-01' });
+    const once = { ...rent, ...chooseCategory(rent, true) };
+    expect(fieldsOf(once)).toMatchObject({ schedule: { kind: 'once', month: '2027-09' } });
+    const back = fieldsOf({ ...once, ...chooseCategory(once, false) })!;
+    expect([back.schedule, back.oneTime]).toEqual([{ kind: 'repeat', every: 1, from: '2027-09' }, false]);
+    const yearly = draft(true, { repeats: 'yearly', to: '2029-01' });
+    expect(fieldsOf({ ...yearly, ...chooseCategory(yearly, false) })!.schedule).toEqual({ kind: 'repeat', every: 12, from: '2027-01' });
+    // A regular one can still end, and stays regular.
+    expect(fieldsOf({ ...rent })).toMatchObject({ schedule: { to: '2028-01' }, oneTime: false });
+  });
+
+  test('income has no category', () => {
+    expect(fieldsOf(toDraft(pay, YEAR))).not.toHaveProperty('oneTime');
+    expect(chooseRepeats(toDraft(pay, YEAR), 'once')).toEqual({ repeats: 'once', months: [] });
+  });
 });

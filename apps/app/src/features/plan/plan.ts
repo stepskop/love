@@ -1,7 +1,7 @@
 import type { Portfolio } from '@love/connections';
 import {
-  addMonths, calculateSpending, firstKnown, investingOf, PlanError, SETTINGS_ID, taxesInUse,
-  type AutoInvest, type Correction, type IncomeStream, type Month, type Plan, type PlanStart, type Postponement, type Savings, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
+  addMonths, averageMonth, firstKnown, investingOf, PlanError, SETTINGS_ID, spendingPlan, taxesInUse,
+  type AutoInvest, type AverageMonth, type Correction, type IncomeStream, type Month, type Plan, type PlanStart, type Postponement, type Savings, type SetupUse, type SpendingItem, type SpendingPlan, type Stored, type TaxSetup,
 } from '@love/core';
 
 import type { Store } from '../../data/store';
@@ -79,9 +79,9 @@ export function toPlanData(
 const named = (all: { id: string; name: string | undefined }[]) => all.map(({ id, name = '' }) => ({ id, name }));
 
 /** Everything is saved together, so a value is only missing when it is from a newer version. */
-function wholeSpending({ id, name, group, currency, amount, schedule }: Stored<'spending_item'>): SpendingItem | undefined {
+function wholeSpending({ id, name, group, currency, amount, schedule, oneTime = false }: Stored<'spending_item'>): SpendingItem | undefined {
   if (name === undefined || group === undefined || !amount || !schedule || currency !== CURRENCY) return undefined;
-  return { id, name, group, currency, amount, schedule };
+  return { id, name, group, currency, amount, schedule, oneTime };
 }
 
 function wholeSetup({ id, name, currency, taxes }: Stored<'tax_setup'>): TaxSetup | undefined {
@@ -173,8 +173,14 @@ export function attempt<T>(calculate: () => T): { result: T; problem?: undefined
   }
 }
 
-/** With a problem in the taxes, spending is still right, but `income` and `free` are before tax. */
-export function yearOfSpending(data: Omit<PlanData, 'unreadable'>, year: number): SpendingYear & { problem?: string } {
-  const { result, problem } = attempt(() => calculateSpending(toPlan(data, year), year));
-  return result ?? { ...calculateSpending(toPlan({ ...data, uses: [] }, year), year), problem };
+/** With a problem in the taxes, expenses are still right, but `income` and `free` are before tax. */
+export function averageOf(data: Omit<PlanData, 'unreadable'>, year: number): AverageMonth & { problem?: string } {
+  const { result, problem } = attempt(() => averageMonth(toPlan(data, year), year));
+  return result ?? { ...averageMonth(toPlan({ ...data, uses: [] }, year), year), problem };
 }
+
+/** The month that Expenses starts with: the current one, or the first one of the planned year. */
+export const firstPlanned = (year: number, now: Month): Month => (now > `${year}-01` ? now : `${year}-01`);
+
+/** What the regular expenses cost a month, as they are planned in `month`. */
+export const plannedIn = ({ spending, rates = {} }: Pick<PlanData, 'spending' | 'rates'>, month: Month): SpendingPlan => spendingPlan({ currency: CURRENCY, rates, spending }, month);

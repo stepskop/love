@@ -5,13 +5,13 @@ import { inWhole } from '../investments/investments';
 import { CURRENCY, whole } from '../items/items';
 import { stepsOf } from '../overview/steps';
 import { chosenPeriod, overviewOf, spanOf } from '../overview/overview';
-import { yearOfSpending, type PlanData } from '../plan/plan';
+import { firstPlanned, plannedIn, type PlanData } from '../plan/plan';
 
 /** What the navigation says about the screens. A number is missing when there is nothing to count yet. */
 export interface Numbers {
   /** Also missing until it is known what the person has. */
   freeMoney?: Money;
-  /** Regular expenses in a month. */
+  /** What regular expenses cost a month, as on Expenses. */
   spending?: Money;
   /** In the currency of the account while there is no exchange rate. */
   portfolio?: Money;
@@ -27,7 +27,7 @@ export function numbersOf(data: PlanData, year: number, today: IsoDate, portfoli
   const period = chosenPeriod(periods, undefined, now);
   return {
     ...(period && have && (hasIncome || hasSpending) && { freeMoney: { minor: period.freeMoney, currency: CURRENCY } }),
-    ...(hasSpending && { spending: whole(yearOfSpending(data, year).perMonth.regular) }),
+    ...(hasSpending && { spending: whole(plannedIn(data, firstPlanned(year, now)).perMonth) }),
     ...(portfolio && { portfolio: portfolio.rate ? inWhole(portfolio.value * portfolio.rate.perUnit, CURRENCY) : inWhole(portfolio.value, portfolio.currency) }),
   };
 }

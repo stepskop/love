@@ -1,6 +1,6 @@
 import type { Portfolio } from '@love/connections';
 import {
-  addMonths, calculatePlan, formatAmount, formatMoney, groupByYear, incomePayments, investedAt, lastPaymentIn, lowestPoint, overrideIn, roundHalfAway, monthsBetween, yearOf,
+  addMonths, amountIn, calculatePlan, formatAmount, formatMoney, groupByYear, happensIn, incomePayments, investedAt, isOneTime, lastPaymentIn, lowestPoint, overrideIn, roundHalfAway, monthsBetween, yearOf,
   type AutoInvest, type IsoDate, type Month, type PlanPeriod, type SpendingItem,
 } from '@love/core';
 
@@ -250,7 +250,7 @@ export function linesOf(
     chartSpending: taxed
       ? { name: 'Taxes and regular expenses', detail: `Taxes ${plain(taxes)}, regular ${plain(regularSpending)}`, minor: 0 - taxes - regularSpending }
       : { name: 'Regular expenses', detail: 'Repeat, such as rent', minor: 0 - regularSpending },
-    chartOnce: { name: 'One-time expenses', detail: 'Things you pay for once', minor: 0 - oneTimeSpending },
+    chartOnce: { name: 'One-time expenses', detail: 'Paid once, or until a month', minor: 0 - oneTimeSpending },
     chartInvesting: { name: 'Investing', ...invested, minor: 0 - investing },
     chartSavings: { name: 'Savings', detail: savings < 0 ? 'Taken out of savings' : 'Put into savings', minor: 0 - savings },
     ink: { name: 'Correction', ...corrected, minor: correction },
@@ -261,11 +261,33 @@ export function linesOf(
 /** Whether a line is in the list of this month or year: what the chart has, an override with its button, and always the correction. */
 export const isShown = ({ bar, minor, overridden }: Pick<Line, 'bar' | 'minor' | 'overridden'>): boolean => minor !== 0 || overridden === true || bar === 'ink';
 
+/** A one-time expense in a month or a year. */
+export interface Once {
+  item: SpendingItem;
+  /** In which months it is paid there. */
+  months: Month[];
+  minor: number;
+}
+
 /** One-time expenses of a month or a year, the biggest first, only in the months that are shown. */
-export function onceIn(spending: readonly SpendingItem[], period: string, { from, to }: Span): (SpendingItem & { month: Month })[] {
+export function onceIn(spending: readonly SpendingItem[], period: string, { from, to }: Span): Once[] {
+  const [first, last] = isYear(period) ? [`${period}-01`, `${period}-12`] : [period, period];
+  const shown = monthsBetween(first < from ? from : first, last > to ? to : last);
   return spending
-    .flatMap((item) => (item.schedule.kind === 'once' && item.schedule.month.startsWith(period) && item.schedule.month >= from && item.schedule.month <= to ? { ...item, month: item.schedule.month } : []))
-    .sort((a, b) => b.amount.minor - a.amount.minor || (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
+    .filter(isOneTime)
+    .map((item) => {
+      const months = shown.filter((month) => happensIn(item.schedule, month));
+      return { item, months, minor: months.reduce((sum, month) => sum + amountIn(item.amount, month), 0) };
+    })
+    .filter(({ months }) => months.length > 0)
+    .sort((a, b) => b.minor - a.minor || (a.months[0]! < b.months[0]! ? -1 : 1));
+}
+
+/** "April", "Apr to Jul" or "Apr, Oct" */
+export function describeMonths(months: readonly Month[]): string {
+  const [first, last] = [months[0]!, months.at(-1)!];
+  if (months.length === 1) return nameOf(first);
+  return monthsBetween(first, last).length === months.length ? `${shortName(first)} to ${shortName(last)}` : months.map(shortName).join(', ');
 }
 
 /**

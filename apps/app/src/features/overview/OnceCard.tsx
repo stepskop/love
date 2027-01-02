@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Amount, Button, Card, FoldingList, ListRow, makeStyles, Progress, size, space, Text, useTheme } from '../../ui';
-import { CURRENCY, nameOf } from '../items/items';
+import { CURRENCY } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
 import { SpendingForm } from '../spending/SpendingForm';
-import { describeOnce, inPeriod } from './overview';
+import { describeMonths, describeOnce, inPeriod } from './overview';
 import { firstMonthOf, type OverviewState } from './useOverview';
 
 /** How many are shown. The others are in Expenses. */
@@ -91,9 +91,9 @@ function Lines({ once, name, saved, onEdit }: OverviewState & { name: string }) 
         </View>
       )}
       <FoldingList>
-        {shown.map((one) => (
-          <ListRow key={one.id} name={one.name} detail={name.length === 4 ? nameOf(one.month) : undefined} arrow saved={saved === one.id} onPress={() => onEdit({ what: 'once', id: one.id })}>
-            <Amount money={{ minor: one.amount.minor, currency: CURRENCY }} />
+        {shown.map(({ item: { id, name: title }, months, minor }) => (
+          <ListRow key={id} name={title} detail={name.length === 4 ? describeMonths(months) : undefined} arrow saved={saved === id} onPress={() => onEdit({ what: 'once', id })}>
+            <Amount money={{ minor, currency: CURRENCY }} />
           </ListRow>
         ))}
         {empty.map((i) => (
@@ -108,25 +108,22 @@ function Lines({ once, name, saved, onEdit }: OverviewState & { name: string }) 
 
 function Form({ name, overview, once, now, year, editing, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
   const form = editing?.what === 'once' ? editing : undefined;
-  const item = once.find(({ id }) => id === form?.id);
+  const item = once.find((one) => one.item.id === form?.id)?.item;
   if (!form || (!item && form.id !== undefined)) return null;
   return (
     <SpendingForm
       key={item?.id ?? 'new'}
-      onlyOnce
-      item={item && withoutMonth(item)}
+      onlyOneTime
+      item={item}
       month={firstMonthOf(name, overview.shown)}
       year={name.length === 4 ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
       now={now}
-      title={item?.name ?? 'New one-time expense'}
       onSave={(fields) => saveOnce(item?.id, fields)}
       onRemove={item && (() => removeOnce(item))}
       onClose={close}
     />
   );
 }
-
-const withoutMonth = <T extends { month: string }>({ month: _, ...item }: T) => item;
 
 const useStyles = makeStyles(() => ({
   title: { flexShrink: 1 },

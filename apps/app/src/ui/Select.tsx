@@ -10,7 +10,7 @@ import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
 
 /** For five or more options, or a list that can grow. Opens the phone's own list. */
-export function Select<T extends string>({ label, hint, error, hideLabel, value, options, onChange, disabled = false }: SelectProps<T>) {
+export function Select<T extends string>({ label, hint, error, hideLabel, value, options, onChange, disabled = false, children }: SelectProps<T>) {
   const id = useId();
   const styles = useStyles();
   const { mode } = useTheme();
@@ -27,7 +27,7 @@ export function Select<T extends string>({ label, hint, error, hideLabel, value,
     );
   };
 
-  const field = (
+  const field = children ?? (
     <View style={[styles.field, error !== undefined && styles.wrong, disabled && styles.disabled]}>
       <Text type="bodyStrong" numberOfLines={1} style={styles.value}>
         {shown}
