@@ -15,7 +15,12 @@ if (!browser) {
   say(spawnSync('pwsh', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'love|webview' } | Select-Object -Property ProcessId, CommandLine | Format-List | Out-String -Width 2000; netstat -ano | findstr 9222"], { encoding: 'utf8' }).stdout);
   process.exit(1);
 }
-const page = browser.contexts()[0].pages()[0];
+let page;
+for (let i = 0; i < 40 && !page; i++) {
+  page = browser.contexts().flatMap((c) => c.pages())[0];
+  if (!page) { await wait(1000); if (i % 5 === 4) { await browser.close().catch(() => {}); browser = await chromium.connectOverCDP('http://127.0.0.1:9222'); } }
+}
+if (!page) { say('no page', await (await fetch('http://127.0.0.1:9222/json')).text(), ps('state', '-Out', 'no-page')); process.exit(1); }
 page.setDefaultTimeout(15000);
 say(await page.evaluate(() => ({ ua: navigator.userAgent, url: location.href, dpr: devicePixelRatio, size: [innerWidth, innerHeight], supports: Object.fromEntries(['drag', 'no-drag', 'maximize', 'minimize', 'close', 'maximize-button', 'caption', 'top-left-corner'].map((v) => [v, CSS.supports('app-region', v)])) })));
 ps('restore'); say('start', ps('state', '-Out', 'start'));
