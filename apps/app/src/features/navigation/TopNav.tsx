@@ -5,7 +5,7 @@ import { Platform, StyleSheet, View, type DimensionValue, type ViewStyle } from 
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { useAccount } from '../../data/StoreProvider';
-import { changedByBrowser, Icon, Logo, makeStyles, MOVE_MS, Press, radius, size, SlidingColor, space, Text, textTokens } from '../../ui';
+import { changedByBrowser, Icon, Logo, makeStyles, MOVE_MS, Press, PRESSED_IN_TITLE_BAR, radius, size, SlidingColor, space, Text, textTokens, TITLE_BAR, WINDOW_BUTTONS } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
 import { INCOME, INVESTMENTS, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES, type Place } from './places';
 
@@ -14,12 +14,16 @@ const TILES = [OVERVIEW, INCOME, TAXES, SPENDING, INVESTMENTS];
 const LOGO = 34;
 const ICON = 24;
 const TILE = 74;
-const TILES_TOP = space[16] + size.touch + space[14];
+const SLIM = size.touch + 2 * space[8];
+/** In the desktop app on Windows, the first row is the title bar: from edge to edge, and always as high as the slim bar. */
+const IN_TITLE_BAR = TITLE_BAR > 0;
+const TILES_TOP = IN_TITLE_BAR ? SLIM : space[16] + size.touch + space[14];
+/** The scroll bar is beside the navigation, and under the buttons of the window. */
+const SCROLL_BAR = 12;
 /** Without the space under it, which is in the page. */
 export const TOP_NAV = TILES_TOP + TILE;
 /** While the page is under it, the tiles need some space too. */
 const FULL = TOP_NAV + space[12];
-const SLIM = size.touch + 2 * space[8];
 /** How far the page has to be scrolled before the bar shrinks. Then the page fills all the room that the bar leaves. */
 export const SHRINKS_AT = TOP_NAV - SLIM;
 /** One direction is a little ahead of the other, so the first tile passes beside the logo and not over it. */
@@ -35,6 +39,7 @@ interface TopNavProps {
 /**
  * On top of every wide screen: the places, with the number that matters most in each. In a browser and in the
  * desktop app it stays there while the page scrolls, and shrinks into a slim bar. On a tablet it scrolls away.
+ * On Windows, its first row is the title bar of the window, beside `WindowButtons`.
  */
 export function TopNav({ slim: wanted, over }: TopNavProps) {
   const styles = useStyles();
@@ -61,6 +66,7 @@ export function TopNav({ slim: wanted, over }: TopNavProps) {
             <View style={styles.circles}>
               {people && <Circle place={SERVER} nav={nav} />}
               <Circle place={SETTINGS} nav={nav} />
+              {IN_TITLE_BAR && <View style={styles.divider} />}
             </View>
           </View>
           <View role="navigation" aria-label="Main" style={[styles.tiles, slim && styles.tilesSlim, !inTop && styles.over, moves('left', 'top', 'gap')]}>
@@ -114,7 +120,7 @@ function Circle({ place, nav }: { place: Place; nav: Nav }) {
   return (
     <View style={here && styles.over}>
       <Link href={place.href} onPress={pressed(place, path, jump, (stays) => top.current.go?.(stays))} asChild>
-        <Press hover={here ? 'none' : 'edge'} role="link" aria-label={place.name} aria-current={here ? 'page' : undefined} style={styles.circle}>
+        <Press hover={here ? 'none' : IN_TITLE_BAR ? 'shade' : 'edge'} role="link" aria-label={place.name} aria-current={here ? 'page' : undefined} style={styles.circle}>
           <SlidingColor place={place.href} here={here} whereabouts={color} inside={nav} style={styles.pill} />
           <Icon name={place.icon} color={here ? 'onInk' : 'ink'} />
         </Press>
@@ -181,25 +187,29 @@ const useStyles = makeStyles(({ colors, scale }) => {
   const gaps = (TILES.length - 1) * space[12] * scale;
   // A share of the room can't grow or shrink smoothly, and a width can.
   const share = { width: `calc((100% - ${gaps}px) / ${TILES.length})` as DimensionValue };
+  // The tiles are as wide as the page under them, and the first row is as wide as the window.
+  const beside = IN_TITLE_BAR ? (`max(${space[20] * scale}px, calc((100% - ${size.page * scale}px) / 2))` as DimensionValue) : space[20];
+  const edge = IN_TITLE_BAR ? space[16] : space[20];
   return {
     stays: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
     bar: { position: 'absolute', top: 0, left: 0, right: 0, height: FULL, backgroundColor: colors.page },
     barSlim: { height: SLIM },
     line: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1, backgroundColor: colors.buttonQuiet, opacity: 0 },
     lineSeen: { opacity: 1 },
-    nav: { flex: 1, width: '100%', maxWidth: size.page + 2 * space[20], alignSelf: 'center' },
-    top: { position: 'absolute', top: space[16], left: space[20], right: space[20], flexDirection: 'row', alignItems: 'center', gap: space[16], pointerEvents: 'box-none' },
+    nav: { flex: 1, width: '100%', maxWidth: IN_TITLE_BAR ? '100%' : size.page + 2 * space[20], alignSelf: 'center' },
+    top: { position: 'absolute', top: IN_TITLE_BAR ? space[8] : space[16], left: edge, right: IN_TITLE_BAR ? (WINDOW_BUTTONS - SCROLL_BAR) / scale : edge, flexDirection: 'row', alignItems: 'center', gap: space[16], pointerEvents: 'box-none' },
     topSlim: { top: space[8] },
     brand: { flexDirection: 'row', alignItems: 'center', gap: space[8], flex: 1, pointerEvents: 'none' },
     unseen: { opacity: 0 },
-    circles: { flexDirection: 'row', gap: space[8] },
-    circle,
+    circles: { flexDirection: 'row', alignItems: 'center', gap: space[8], ...PRESSED_IN_TITLE_BAR },
+    circle: IN_TITLE_BAR ? { ...circle, backgroundColor: 'transparent' } : circle,
+    divider: { width: 1, height: space[20], marginRight: space[8], backgroundColor: colors.buttonQuiet },
     pill: { borderRadius: radius.pill, backgroundColor: colors.ink },
     // The color slides from one place to another, over what is between them.
     over: { zIndex: 1 },
-    tiles: { position: 'absolute', top: TILES_TOP, left: space[20], right: space[20], flexDirection: 'row', gap: space[12], pointerEvents: 'box-none' },
-    tilesSlim: { top: space[8], left: space[20] + LOGO + space[16], gap: space[4] },
-    place: { height: TILE, minWidth: 0, ...(ON_WEB ? share : { flexGrow: 1, flexBasis: 0 }) },
+    tiles: { position: 'absolute', top: TILES_TOP, left: beside, right: beside, flexDirection: 'row', gap: space[12], pointerEvents: 'box-none' },
+    tilesSlim: { top: space[8], left: edge + LOGO + space[16], gap: space[4] },
+    place: { height: TILE, minWidth: 0, ...PRESSED_IN_TITLE_BAR, ...(ON_WEB ? share : { flexGrow: 1, flexBasis: 0 }) },
     placeSlim: { height: size.touch },
     aroundName: { width: 2 * space[14] + ICON + space[8] },
     tile: { flex: 1, borderRadius: radius.nav, backgroundColor: colors.card },

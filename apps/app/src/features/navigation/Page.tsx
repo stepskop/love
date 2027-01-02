@@ -8,6 +8,7 @@ import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
 import { appearOnWeb, byGesture, fade, makeStyles, move, MOVE_MS, size, space, Text, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
+import { TitleBar } from './TitleBar';
 import { SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
 
 interface PageProps {
@@ -49,8 +50,10 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   const { scroller, onScroll, slim, over } = useScrolled(focused || behind);
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {!wide && <TitleBar named />}
       <ScrollView
         ref={scroller}
+        testID={wide ? 'under-nav' : undefined}
         style={[styles.fill, ROOM_FOR_BAR, wide && styles.underNav]}
         contentContainerStyle={!wide && { paddingTop: top }}
         keyboardShouldPersistTaps="handled"

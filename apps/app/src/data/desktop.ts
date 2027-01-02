@@ -13,6 +13,17 @@ export interface Desktop extends Pick<DeviceParts, 'secret' | 'files' | 'send' |
   sql: Sql;
   /** Gives the title bar the color of the page. */
   paint?(color: string): void;
+  /** Only on Windows, where the window has no title bar of its own. Then the page draws one. */
+  frame?: Frame;
+}
+
+export interface Frame {
+  minimize(): void;
+  /** Or back to the size from before. */
+  maximize(): void;
+  close(): void;
+  /** Calls it now and after every change. */
+  onMaximized(listener: (maximized: boolean) => void): () => void;
 }
 
 declare global {

@@ -11,6 +11,7 @@ import { useRoom } from './room';
 import { useSheet } from './sheet';
 import { Text } from './Text';
 import { makeStyles, useTheme } from './theme';
+import { TITLE_BAR } from './titleBar';
 import { radius, size, space } from './tokens';
 
 export interface WindowProps {
@@ -91,7 +92,7 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
         <Animated.View ref={veilView} style={[styles.veil, ON_WEB && !calm && movedByBrowser('opacity'), veil]}>
           <Pressable aria-hidden tabIndex={-1} testID="outside" onPress={onClose} style={styles.fill} />
         </Animated.View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[styles.place, phone && { paddingTop: Math.max(top, room.top) + space[28], paddingBottom: room.bottom }]}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[styles.place, phone ? { paddingTop: Math.max(top, room.top, TITLE_BAR) + space[28], paddingBottom: room.bottom } : TITLE_BAR > 0 && { paddingTop: TITLE_BAR + space[8] }]}>
           <Animated.View ref={sheetView} onLayout={onLayout} style={[styles.sheet, phone && !small && styles.big, ON_WEB && !calm && movedByBrowser('transform, opacity'), sheet]}>
             <View {...(phone && panHandlers)} style={[styles.head, phone && HELD, scrolled && styles.scrolled]}>
               {phone && <View style={styles.handle} />}

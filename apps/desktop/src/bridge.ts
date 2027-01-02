@@ -36,6 +36,9 @@ async function send(request: Request): Promise<Response> {
   return new Response(empty ? null : answer.body, { status: answer.status, headers: answer.contentType ? { 'Content-Type': answer.contentType } : {} });
 }
 
+const warn = (error: unknown) => console.warn('The window did not answer', error);
+const tell = (command: string) => void run(command).catch(warn);
+
 const WITHIN_MS = 15_000;
 
 window.loveDesktop = {
@@ -54,6 +57,19 @@ window.loveDesktop = {
     pick: async () => (await run<string | null>('file_pick')) ?? undefined,
   },
   paint: (color) => void run('window_paint', { color }).catch((error) => console.warn('The title bar has another color', error)),
+  frame: navigator.userAgent.includes('Windows')
+    ? {
+        minimize: () => tell('window_minimize'),
+        maximize: () => tell('window_maximize'),
+        close: () => tell('window_close'),
+        onMaximized(listener) {
+          const look = () => void run<boolean>('window_maximized').then(listener, warn);
+          look();
+          window.addEventListener('resize', look);
+          return () => window.removeEventListener('resize', look);
+        },
+      }
+    : undefined,
   send,
   sendOut: (url, headers) => send(new Request(url, { headers, signal: AbortSignal.timeout(WITHIN_MS) })),
 } satisfies Desktop;

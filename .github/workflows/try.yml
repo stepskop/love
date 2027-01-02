@@ -1,0 +1,24 @@
+name: Try
+on: { push: { branches: [try-windows-title-bar] } }
+permissions: { contents: read }
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - uses: actions/cache@v5
+        with: { path: apps/desktop/src-tauri/target, key: "try-${{ github.sha }}", restore-keys: try- }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run desktop --debug --no-bundle
+      - run: cargo clippy
+        working-directory: apps/desktop/src-tauri
+      - run: node try/probe.mjs
+        timeout-minutes: 6
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: shots, path: shots }
