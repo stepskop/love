@@ -49,8 +49,10 @@ jobs:
           cat > /tmp/look.sh <<'S'
           adb shell cmd uimode night yes
           adb install apps/app/android/app/build/outputs/apk/release/app-release.apk
-          adb shell monkey -p xyz.stepskop.love 1
-          for i in 1 2 3 4 5 6 7 8 9 10; do sleep 5; adb exec-out screencap -p > /tmp/a.png; convert /tmp/a.png -resize x1700 -quality 75 /tmp/a.jpg; echo "IMAGE-android$i-START"; base64 -w 1000 /tmp/a.jpg; echo "IMAGE-android$i-END"; done
+          look() { adb shell monkey -p xyz.stepskop.love 1; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 5; adb exec-out screencap -p > /tmp/a.png; convert /tmp/a.png -resize x1700 -quality 90 /tmp/a.jpg; echo "IMAGE-$1$i-START"; base64 -w 1000 /tmp/a.jpg; echo "IMAGE-$1$i-END"; done; adb shell am force-stop xyz.stepskop.love; }
+          look android
+          adb shell cmd uimode night no
+          look bright
           adb logcat -d | grep -i -E "blur|FATAL|ReactNativeJS" | tail -30
           S
           sudo apt-get install -y imagemagick > /dev/null
