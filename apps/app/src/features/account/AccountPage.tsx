@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Logo, makeStyles, space, Text } from '../../ui';
 import { BackLink } from '../navigation/BackLink';
+import { TitleBar } from '../navigation/TitleBar';
 
 interface AccountPageProps {
   /** What was just done. */
@@ -20,6 +21,7 @@ export function AccountPage({ done, title, intro, onBack, children }: AccountPag
   const { top, bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <TitleBar />
       <ScrollView contentContainerStyle={[styles.page, { paddingTop: top + space[16], paddingBottom: bottom + space[28] }]} keyboardShouldPersistTaps="handled">
         {onBack && <BackLink onPress={onBack} />}
         <View style={styles.middle}>

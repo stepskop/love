@@ -4,6 +4,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod database;
+#[cfg(windows)]
+mod snap;
 
 use std::{error::Error, fs, time::Duration};
 
@@ -30,7 +32,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         // Its script would ask for the right to open links from the page. `on_new_window` does it instead.
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
-        .invoke_handler(tauri::generate_handler![window_paint, sql_exec, sql_run, sql_all, secret_read, secret_write, secret_remove, file_save, file_pick, send])
+        .invoke_handler(tauri::generate_handler![window_paint, window_minimize, window_maximize, window_maximized, window_close, sql_exec, sql_run, sql_all, secret_read, secret_write, secret_remove, file_save, file_pick, send])
         .setup(|app| Ok(open(app.handle())?))
         .run(tauri::generate_context!())
         .expect("Love could not start");
@@ -70,7 +72,20 @@ fn open(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     // The title bar has the color of the page, see `window_paint`.
     #[cfg(target_os = "macos")]
     let window = window.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(true);
-    window.build()?;
+    // The page draws the title bar, see `WindowButtons` in the app. The shadow also brings the round corners.
+    #[cfg(windows)]
+    let window = window.decorations(false).shadow(true);
+    #[cfg_attr(not(windows), allow(unused_variables))]
+    let window = window.build()?;
+    #[cfg(windows)]
+    {
+        let page = window.clone();
+        snap::cover_maximize(window.hwnd()?, move |hovered| {
+            if let Err(error) = page.eval(format!("dispatchEvent(new CustomEvent('love-maximize-hovered', {{ detail: {hovered} }}))")) {
+                eprintln!("The page doesn't know where the mouse is: {error}");
+            }
+        })?;
+    }
     Ok(())
 }
 
@@ -90,6 +105,29 @@ fn open_in_browser(app: &AppHandle, url: &Url) {
 fn window_paint(window: WebviewWindow, color: &str) -> Answer<()> {
     let color = color.parse::<Color>().map_err(|error| error.to_string())?;
     window.set_background_color(Some(color)).map_err(|error| error.to_string())
+}
+
+// For the title bar that the page draws on Windows.
+
+#[tauri::command(async)]
+fn window_minimize(window: WebviewWindow) -> Answer<()> {
+    window.minimize().map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+fn window_maximize(window: WebviewWindow) -> Answer<()> {
+    let maximized = window.is_maximized().map_err(|error| error.to_string())?;
+    if maximized { window.unmaximize() } else { window.maximize() }.map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+fn window_maximized(window: WebviewWindow) -> Answer<bool> {
+    window.is_maximized().map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+fn window_close(window: WebviewWindow) -> Answer<()> {
+    window.close().map_err(|error| error.to_string())
 }
 
 #[tauri::command(async)]

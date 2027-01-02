@@ -9,6 +9,7 @@ Desktop navigation, at the top of every page after sign-in. It sits on `page`, w
 - While the page is under it, it is filled with `page` and has a 1px line in `button-quiet` at the bottom.
 - The current page is an `ink` rectangle with `on-ink` text. Never the accent. In Settings and Server, their round button is `ink` instead.
 - A page inside a section, such as Tax setups, keeps its section selected, with `aria-current="true"`.
+- **Desktop app on Windows:** the first row is the title bar of the window, 60px high and from edge to edge. The symbol and “Love” are 16px from the left edge. Settings has no background, and is 8px and a 1px `button-quiet` line before the buttons of the window, which have the size and the red close button that Windows gives them. The rectangles are right under it, as wide as the page, and the bar shrinks once the page is scrolled by 74px. In a narrow window, the same bar with only the symbol, “Love” and the buttons is over the page.
 - On the phone, use TabBar.
 - Class: `f-topnav`, with `aria-current="page"`.
 - Motion: the `ink` rectangle slides to the page people open, and the bar shrinks and grows by itself in 280 ms. See Motion.
