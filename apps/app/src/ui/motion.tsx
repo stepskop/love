@@ -78,12 +78,24 @@ export const changedByBrowser = (shares: Record<string, number>, passed = 0) =>
     transitionDelay: `${-Math.round(passed)}ms`,
   }) as ViewStyle;
 
-/** A page that appears in a browser from `x` and `y`, which it left `passed` ms ago. The browser moves it by itself. */
-export function appearOnWeb(view: unknown, { x, y }: { x: number; y: number }, passed: number) {
+/** How far a move is after a part of its time. */
+export const partOfMove = (time: number) => (time >= 1 ? 1 : curve(Math.max(0, time)));
+
+/** The browser moves `element` by itself, as if that had started `passed` ms ago. */
+export function movedOnWeb(element: HTMLElement, steps: Keyframe[], passed: number): Animation {
+  // Without `fill`, Safari shows a place from the middle of the way for a frame when the move is over.
+  const one = element.animate(steps, { duration: MOVE_MS, easing: `cubic-bezier(${CURVE.join(', ')})`, fill: 'forwards' });
+  one.currentTime = passed;
+  one.onfinish = () => one.cancel();
+  return one;
+}
+
+/** A page that appears in a browser from `x`, which it left `passed` ms ago. The browser moves it by itself. */
+export function appearOnWeb(view: unknown, x: number, passed: number) {
   const easing = `cubic-bezier(${CURVE.join(', ')})`;
   const element = view as HTMLElement;
   const moves = [
-    element.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing }),
+    element.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing }),
     element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing }),
   ];
   for (const one of moves) one.currentTime = passed;
@@ -120,9 +132,15 @@ export function goAwayOnWeb(view: unknown, { sheet, veil }: { sheet: unknown; ve
 }
 
 let browserMoved = -Infinity;
-if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => (browserMoved = performance.now()), true);
-/** Whether the browser itself went back or forward just now. A button in the app changes the page first, and the browser follows. */
-export const byGesture = () => Platform.OS === 'web' && performance.now() - browserMoved < 100;
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => (browserMoved = performance.now()), true);
+  for (const input of ['pointerdown', 'keydown']) window.addEventListener(input, () => (browserMoved = -Infinity), true);
+}
+/**
+ * Whether the browser itself went back or forward just now. A button in the app changes the page first, and the
+ * browser follows. A slow phone needs a while to draw the page, so this stays true until something is pressed.
+ */
+export const byGesture = () => Platform.OS === 'web' && performance.now() - browserMoved < 1000;
 
 /** A number that moves to `target` whenever that changes, from where it is. It starts there too, unless `from` says otherwise. */
 export function useMoved(target: number, from = target): SharedValue<number> {

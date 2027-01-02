@@ -1,6 +1,5 @@
 import { planYear } from '@love/core';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { connectedTo, useApps } from '../../data/AppsProvider';
 import { useData } from '../../data/StoreProvider';
@@ -15,14 +14,13 @@ import type { Jump } from './places';
 /** Where a page comes from in a browser, and when it started. */
 interface Appearing {
   x: number;
-  y: number;
   at: number;
 }
 
 interface Navigation {
   /** Asks first when something on this screen isn't saved. Closes the menu. */
   jump: Jump;
-  /** Set by the tabs, because only they know their screens. */
+  /** Set by `Screens`, because only they know their screens. */
   connect(jump: Jump): void;
   numbers: Numbers;
   /** The menu of the phone. */
@@ -38,7 +36,7 @@ interface Navigation {
   /** Whether the page that opens next starts at its top, and how the current one gets there. */
   top: RefObject<{ next: boolean; go?: (stays: boolean) => void }>;
   /** How the current page appears. Shared, because a page that gets its data is another one than the page that waited for it. */
-  page: { y: SharedValue<number>; seen: SharedValue<number>; onWeb: RefObject<Appearing | undefined>; lastPath: RefObject<string | undefined> };
+  page: { onWeb: RefObject<Appearing | undefined>; lastPath: RefObject<string | undefined> };
 }
 
 const Context = createContext<Navigation | undefined>(undefined);
@@ -68,8 +66,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const { wide } = useTheme();
   // The tiles and the tabs are in other places.
   const color = useMemo<Whereabouts>(() => ({ places: new Map() }), [wide]);
-  const [y, seen, onWeb, lastPath] = [useSharedValue(0), useSharedValue(1), useRef<Appearing>(undefined), useRef<string>(undefined)];
-  const page = useMemo(() => ({ y, seen, onWeb, lastPath }), []);
+  const [onWeb, lastPath] = [useRef<Appearing>(undefined), useRef<string>(undefined)];
+  const page = useMemo(() => ({ onWeb, lastPath }), []);
   const topNav = useRef({ slim: false, at: -Infinity, names: new Map<string, number>() });
   const top = useRef<Navigation['top']['current']>({ next: false });
   const go = useRef<Jump>(undefined);
@@ -86,11 +84,4 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   );
   const value = useMemo(() => ({ jump, connect, numbers, menuOpen, setMenuOpen, barHeight, setBarHeight, color, topNav, top, page }), [color, jump, connect, numbers, menuOpen, barHeight]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
-}
-
-/** Inside the tabs. Draws nothing. */
-export function Connect({ jump }: { jump: Jump }) {
-  const { connect } = useNavigationContext();
-  useEffect(() => connect(jump));
-  return null;
 }

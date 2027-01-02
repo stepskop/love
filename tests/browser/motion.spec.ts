@@ -335,6 +335,83 @@ test('on a phone a preset slides in, and the list comes back from the other side
   expect(new Set(swiped.map(Math.round)).size).toBe(1);
 });
 
+/** Where the two parts of each page that can be seen are, in every frame. Pages are named after what is first under their title. */
+async function pages(page: Page, act: () => Promise<void>) {
+  await page.evaluate(() => {
+    const seen: Record<string, number>[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const now: Record<string, number> = {};
+      for (const title of document.querySelectorAll('h1')) {
+        const content = title.closest('[style*="opacity"]')?.nextElementSibling;
+        if (!content || !content.checkVisibility({ visibilityProperty: true }) || title.textContent === '') continue;
+        now[title.textContent!] = Math.round(content.getBoundingClientRect().x);
+        now[`${title.textContent!} title`] = Math.round(title.getBoundingClientRect().x);
+      }
+      if (JSON.stringify(now) !== JSON.stringify(seen.at(-1))) seen.push(now);
+      if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await act();
+  await page.waitForTimeout(700);
+  const all = await page.evaluate(() => (window as unknown as { seen: Record<string, number>[] }).seen);
+  return { all, of: (name: string) => all.filter((one) => name in one).map((one) => one[name]!) };
+}
+
+/** A finger, which Playwright only has in Chromium. */
+async function finger(page: Page, way: [number, number][]) {
+  const touch = (type: string, [x, y]: [number, number]) =>
+    page.evaluate(
+      ([type, x, y]) => {
+        const target = type === 'touchstart' ? document.elementFromPoint(x, y)! : (window as unknown as { touched: Element }).touched;
+        Object.assign(window, { touched: target });
+        const one = { identifier: 1, target, clientX: x, clientY: y, pageX: x, pageY: y, screenX: x, screenY: y, force: 1 };
+        target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: type === 'touchend' ? [] : [one], changedTouches: [one] }));
+      },
+      [type, x, y] as const,
+    );
+  await touch('touchstart', way[0]!);
+  for (const at of way.slice(1)) await touch('touchmove', at);
+  await touch('touchend', way.at(-1)!);
+}
+const line = (from: number, to: number) => Array.from({ length: 7 }, (_, i): [number, number] => [from + ((to - from) * i) / 6, 500]);
+
+test('on a phone the pages slide beside each other, and their titles stay', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/', title(page));
+  await page.getByRole('link', { name: 'Incomes' }).click();
+  await page.waitForTimeout(800); // The pages beside it are drawn.
+  const to = await pages(page, () => page.getByRole('link', { name: 'Expenses' }).click());
+  expectSteady(to.of('Incomes'), true);
+  expect(to.of('Incomes').at(-1)).toBeLessThan(-PHONE.width * 0.8);
+  expectSteady(to.of('Expenses'), true);
+  expect(to.of('Expenses')[0]).toBeGreaterThan(16); // From the right. A slow machine draws its first frame when it is well on its way.
+  expect(to.of('Expenses').at(-1)).toBe(16);
+  expect(new Set([...to.of('Incomes title'), ...to.of('Expenses title')])).toEqual(new Set([16]));
+  expect(Object.keys(to.all.at(-1)!)).toEqual(['Expenses', 'Expenses title']);
+
+  // Phones have their own animation for going back.
+  const back = await pages(page, async () => void (await page.goBack()));
+  expect(back.all.flatMap((one) => Object.values(one)).every((x) => x === 16)).toBe(true);
+});
+
+test('in a browser a finger does not slide between the pages', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/income', row(page, 'Base pay'));
+  await page.waitForTimeout(800); // The pages beside it are drawn.
+  const pulled = await pages(page, () => finger(page, line(350, 100)));
+  expect(pulled.all).toEqual([{ Incomes: 16, 'Incomes title': 16 }]);
+  await expect(page).toHaveURL(/income$/);
+});
+
+test('on a computer the next page is just there', async ({ tab: page, server }) => {
+  await open(page, server, '/income', row(page, 'Base pay'));
+  const to = await pages(page, () => page.getByRole('link', { name: /^Expenses/ }).click());
+  for (const name of ['Incomes', 'Expenses']) expect(new Set(to.of(name)).size).toBeLessThanOrEqual(1);
+  expect(to.all.filter((one) => 'Incomes' in one && 'Expenses' in one)).toEqual([]);
+});
+
 test('the color of a switch slides to the chosen option', async ({ tab: page, server }) => {
   await open(page, server, '/income', row(page, 'Base pay'));
   await row(page, 'Base pay').click();
