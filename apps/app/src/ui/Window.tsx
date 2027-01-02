@@ -58,7 +58,8 @@ export function Window({ title, back, small = false, onClose: closed, sendAway, 
   const comeBack = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The apps show a modal a moment after it is drawn, and its way up would already be over.
   const [shown, setShown] = useState(ON_WEB);
-  const [leaves, setLeaves] = useState(false);
+  /** `alone` is without the keyboard. Then the form no longer makes room for one. */
+  const [leaves, setLeaves] = useState<'alone' | 'withKeyboard'>();
   const { down, sheetView, veilView, panHandlers, onLayout, back: settle, sendAway: lower } = useSheet(shown, () => {
     // First, because closing stops it.
     comeBack.current = setTimeout(settle, CLOSES_IN_MS);
@@ -71,8 +72,8 @@ export function Window({ title, back, small = false, onClose: closed, sendAway, 
     if (gone.current) return;
     gone.current = true;
     clearTimeout(comeBack.current);
+    setLeaves(Keyboard.isVisible() ? 'withKeyboard' : 'alone');
     Keyboard.dismiss();
-    setLeaves(true);
     lower(then);
   };
   const latest = useRef(leave);
@@ -82,7 +83,12 @@ export function Window({ title, back, small = false, onClose: closed, sendAway, 
     sendAway.current = (then) => latest.current(then);
     return () => void (sendAway.current = undefined);
   }, [sendAway]);
-  const onClose = sendAway ? closed : () => leave(closed);
+  const onClose = () => {
+    if (!sendAway) return leave(closed);
+    // Before a question opens. An iPhone would bring the keyboard back after it, under a form that is leaving.
+    if (!ON_WEB) Keyboard.dismiss();
+    closed();
+  };
 
   const rise = RISE * scale;
   const sheet = useAnimatedStyle(() => (phone ? { opacity: 1, transform: [{ translateY: `${down.value * 100}%` }] } : { opacity: 1 - down.value, transform: [{ translateY: down.value * rise }] }), [phone, rise]);
@@ -121,7 +127,7 @@ export function Window({ title, back, small = false, onClose: closed, sendAway, 
         <Animated.View ref={veilView} style={[styles.veil, ON_WEB && !calm && movedByBrowser('opacity'), veil]}>
           <Pressable aria-hidden tabIndex={-1} testID="outside" onPress={onClose} style={styles.fill} />
         </Animated.View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[styles.place, phone ? { paddingTop: Math.max(top, room.top, TITLE_BAR) + space[28], paddingBottom: room.bottom } : TITLE_BAR > 0 && { paddingTop: TITLE_BAR + space[8] }]}>
+        <KeyboardAvoidingView enabled={leaves !== 'alone'} behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[styles.place, phone ? { paddingTop: Math.max(top, room.top, TITLE_BAR) + space[28], paddingBottom: room.bottom } : TITLE_BAR > 0 && { paddingTop: TITLE_BAR + space[8] }]}>
           <Animated.View ref={sheetView} onLayout={onLayout} style={[styles.sheet, phone && !small && styles.big, ON_WEB && !calm && movedByBrowser('transform, opacity'), sheet]}>
             {phone && !ON_WEB && <View style={styles.under} />}
             <View {...(phone && panHandlers)} style={[styles.head, phone && HELD, scrolled && styles.scrolled]}>
@@ -231,8 +237,8 @@ const useStyles = makeStyles(({ colors, wide, phone }) => ({
     ? { width: '100%', maxHeight: '100%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.card }
     : { width: '100%', maxWidth: wide ? size.form : size.phone, maxHeight: '100%', borderRadius: radius.sheet, backgroundColor: colors.card, overflow: 'hidden' },
   big: { flex: 1 },
-  // The form gets shorter at once, and the keyboard comes up a moment later.
-  under: { position: 'absolute', top: '100%', left: 0, right: 0, height: UNDER, backgroundColor: colors.card },
+  // The form gets shorter at once, and the keyboard comes up a moment later. It starts under the round corners, because its own place follows later too.
+  under: { position: 'absolute', top: radius.sheet, left: 0, right: 0, bottom: -UNDER, backgroundColor: colors.card },
   // The line under it is always there, so that nothing moves when it appears.
   head: { borderBottomWidth: 1, borderBottomColor: 'transparent', paddingHorizontal: space[16], paddingTop: phone ? 10 : space[16], paddingBottom: phone ? 6 : space[12] },
   scrolled: { borderBottomColor: colors.line },
