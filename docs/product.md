@@ -21,7 +21,7 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - Tiles show the number that matters most: free money at the end of this month (or of the first planned one), regular expenses in a month, and what the portfolio is worth. A tile has no number until there is something to count.
 - Phone: bottom tabs Overview, Incomes, Expenses, Investments and Taxes. Only the open one has its name. Settings is an icon in the top right corner of every page, and the background of the current tab moves to it when it opens. The owner chose this in January 2027, instead of a menu.
 - Phone: Server, for the admin in a browser, opens from Settings. A page that opened from another one has an arrow back beside its title.
-- Phone: the title and Settings stay at the top while the page scrolls, and the title gets smaller.
+- Phone: the title and Settings stay at the top while the page scrolls behind them. It is blurred there, and the blur ends softly, without a line. The title keeps its size. The owner chose this in January 2027, only for phones: computers have a plain bar.
 - Invoices isn't in the navigation until it is released.
 
 ## Opening the app
