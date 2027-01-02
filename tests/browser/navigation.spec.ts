@@ -54,6 +54,15 @@ test('the navigation stays at the top, and is slim while the page is scrolled', 
   await expect.poll(() => height(page)).toBe(SLIM);
   expect((await bar(page).boundingBox())!.y).toBe(0);
 
+  // Its line goes on over the scroll bar, up to the edge of the window.
+  const line = page.getByTestId('line-over-scroll-bar').filter({ visible: true });
+  if (await line.count()) {
+    await expect(line).toHaveCSS('opacity', '1');
+    await expect.poll(async () => Math.round((await line.boundingBox())!.y)).toBe(SLIM - 1);
+    const [box, beside] = [(await line.boundingBox())!, (await bar(page).boundingBox())!];
+    expect([box.x, box.x + box.width]).toEqual([beside.x + beside.width, 1280]);
+  }
+
   // Every place is still there, in one line, and nothing covers another one.
   const boxes = [];
   for (const name of ['Overview', 'Incomes', 'Taxes', 'Expenses', 'Investments', 'Settings']) boxes.push((await link(page, name).boundingBox())!);

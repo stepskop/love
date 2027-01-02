@@ -1,4 +1,4 @@
-// The desktop app on Windows, where the page draws the title bar of the window.
+// The desktop app on Windows, where the page draws the title bar of the window, and on the Mac, where it goes up under the buttons.
 import type { Page } from '@playwright/test';
 
 import { asDevice } from './desktop';
@@ -75,6 +75,36 @@ test('a narrow window has the title bar over the page', async ({ tab: page, serv
   expect(title.y).toBeGreaterThanOrEqual(TITLE_BAR);
   await click(page, 'Add pay or deduction');
   expect((await form(page, 'New pay or deduction').getByRole('button', { name: /^Back to/ }).boundingBox())!.y).toBeGreaterThanOrEqual(TITLE_BAR);
+});
+
+test('on the Mac, the navigation is beside the buttons of the window', async ({ tab: page, server }) => {
+  const BUTTONS = 86;
+  await page.setViewportSize({ width: 900, height: 500 });
+  await asDevice(page, { mac: true });
+  await page.goto(server.url);
+  await page.getByRole('button', { name: /^Only on this device/ }).click();
+  await bar(page).getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await expect(button(page, 'Close window')).toHaveCount(0);
+  const middle = async (name: RegExp) => {
+    const box = (await bar(page).getByRole('link', { name }).boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  expect(await middle(/^Settings/)).toBeCloseTo(TITLE_BAR / 2, 0);
+
+  await page.mouse.move(450, 400);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await bar(page).boundingBox())!.height).toBe(TITLE_BAR);
+  await expect.poll(() => middle(/^Overview/)).toBeCloseTo(TITLE_BAR / 2, 0);
+  const [overview, last, settings] = await Promise.all([/^Overview/, /^Investments/, /^Settings/].map(async (name) => (await bar(page).getByRole('link', { name }).boundingBox())!));
+  expect(overview!.x).toBeGreaterThan(BUTTONS);
+  expect(last!.x + last!.width).toBeLessThan(settings!.x);
+
+  // In a narrow window, they have a row of their own with the logo.
+  await page.setViewportSize({ width: 420, height: 700 });
+  const name = page.getByText('Love', { exact: true }).filter({ visible: true }).first();
+  await expect.poll(async () => (await name.boundingBox())?.x ?? 0).toBeGreaterThan(BUTTONS);
+  expect((await page.getByRole('heading', { name: 'Settings', level: 1 }).boundingBox())!.y).toBeGreaterThanOrEqual(TITLE_BAR);
 });
 
 test('other systems keep their own title bar', async ({ tab: page, server }) => {

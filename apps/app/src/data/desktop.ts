@@ -15,6 +15,8 @@ export interface Desktop extends Pick<DeviceParts, 'secret' | 'files' | 'send' |
   paint?(color: string): void;
   /** Only on Windows, where the window has no title bar of its own. Then the page draws one. */
   frame?: Frame;
+  /** Only on the Mac, where the page goes up under the buttons of the window. The app moves the window itself. */
+  underButtons?: boolean;
 }
 
 export interface Frame {
@@ -35,7 +37,7 @@ declare global {
 }
 
 /** Keeps the data on the computer, the same way as on a phone. */
-export async function connectDesktop({ sql, paint, ...parts }: Desktop, everyMs: number, show: (opened: Opened) => void): Promise<DeviceConnection> {
+export async function connectDesktop({ sql, paint, frame, underButtons, ...parts }: Desktop, everyMs: number, show: (opened: Opened) => void): Promise<DeviceConnection> {
   const local = await LocalStore.open(sql, { now: Date.now, randomBytes: getRandomBytes });
   const device = new DeviceData({ ...parts, local, now: Date.now }, show);
   setInterval(() => device.look(), everyMs);
