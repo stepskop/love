@@ -3,7 +3,7 @@ import { PanResponder, Platform, type LayoutChangeEvent, type View } from 'react
 import { useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { MOVE_MS } from './between';
-import { move } from './motion';
+import { leaveWithKeyboard, move } from './motion';
 
 /** Pulled down this far, or this fast, a pull-up closes. */
 const FAR = 0.3;
@@ -92,7 +92,7 @@ export function useSheet(open: boolean, close: () => void, below?: SharedValue<n
     /** A finger pulled it, so it didn't press what is under it. */
     pulled,
     /** Sends it away from where it is now. `then` is called when it is gone. Only on phones, where nothing else can show it leaving. */
-    sendAway: (then: () => void) => void (down.value = move(1, then)),
+    sendAway: (then: () => void) => void (down.value = (below?.value ? leaveWithKeyboard : move)(1, then)),
     /** Puts it back up, when it was pulled down and then didn't close. */
     back: () => latest.current.settle(0),
     sheetView,
