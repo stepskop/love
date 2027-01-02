@@ -28,6 +28,6 @@ jobs:
       - if: contains(github.event.head_commit.message, 'sync')
         run: pnpm build
       - run: bash try/ios.sh
-        env: { SYNC: "${{ contains(github.event.head_commit.message, 'sync') && '1' || '' }}" }
+        env: { FINGERS: "${{ contains(github.event.head_commit.message, 'fingers') && '1' || '' }}", SYNC: "${{ contains(github.event.head_commit.message, 'sync') && '1' || '' }}" }
       - if: always()
         run: for f in shots/*.png; do n=$(basename $f .png); sips -Z 1000 -s format jpeg -s formatOptions 60 $f --out /tmp/$n.jpg > /dev/null; echo "IMAGE-$n-START"; base64 -i /tmp/$n.jpg | fold -w 1000; echo "IMAGE-$n-END"; done

@@ -13,6 +13,12 @@ D=$(xcrun simctl get_app_container $ID $A data); mkdir -p "$D/Documents/SQLite"
 pnpm exec tsx try/seed.ts "$D/Documents/SQLite/love.db"
   FLOWS=$(ls try/[0-9]*.yaml | sort -t/ -k2 -r)
 fi
+if [ -n "$FINGERS" ]; then
+  mkdir -p /tmp/wda; curl -fsSL -o /tmp/wda.zip https://github.com/appium/WebDriverAgent/releases/latest/download/WebDriverAgentRunner-Build-Sim-arm64.zip && unzip -q /tmp/wda.zip -d /tmp/wda
+  xcrun simctl install $ID "$(find /tmp/wda -name '*Runner*.app' -maxdepth 3 | head -1)"; xcrun simctl launch $ID com.facebook.WebDriverAgentRunner.xctrunner
+  for i in $(seq 60); do curl -s http://127.0.0.1:8100/status > /dev/null && break; sleep 2; done
+  pnpm exec tsx try/fingers.ts; exit 0
+fi
 xcrun simctl spawn $ID log stream --style compact --predicate 'process == "Love"' > /tmp/love.log 2>&1 &
 ( while sleep 1; do P=$(pgrep -x Love | head -1); [ -n "$P" ] && echo "$(date +%T) $(ps -o %cpu=,rss= -p $P)"; done ) > /tmp/cpu.log &
 for f in $FLOWS; do
