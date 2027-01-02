@@ -22,5 +22,9 @@ jobs:
       - run: node try/probe.mjs
         timeout-minutes: 6
       - if: always()
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem shots/*.png | ForEach-Object { "SHOT $($_.BaseName)"; $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for ($i = 0; $i -lt $b.Length; $i += 4000) { "B64 " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) } }
+      - if: always()
         uses: actions/upload-artifact@v7
         with: { name: shots, path: shots }

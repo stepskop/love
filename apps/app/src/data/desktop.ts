@@ -24,6 +24,8 @@ export interface Frame {
   close(): void;
   /** Calls it now and after every change. */
   onMaximized(listener: (maximized: boolean) => void): () => void;
+  /** The page doesn't get the mouse there, because Windows needs it for its menu of window layouts. */
+  onMaximizeHovered(listener: (hovered: boolean) => void): () => void;
 }
 
 declare global {

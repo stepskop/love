@@ -68,6 +68,12 @@ window.loveDesktop = {
           window.addEventListener('resize', look);
           return () => window.removeEventListener('resize', look);
         },
+        // From src-tauri/src/snap.rs.
+        onMaximizeHovered(listener) {
+          const hear = (event: Event) => listener((event as CustomEvent<boolean>).detail);
+          window.addEventListener('love-maximize-hovered', hear);
+          return () => window.removeEventListener('love-maximize-hovered', hear);
+        },
       }
     : undefined,
   send,

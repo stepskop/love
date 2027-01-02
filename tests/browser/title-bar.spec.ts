@@ -22,6 +22,15 @@ test('the navigation is the title bar, with the buttons of the window', async ({
   for (const name of ['Minimize', 'Maximize', 'Close window']) await button(page, name).click();
   await expect.poll(() => device.pressed).toEqual(['minimize', 'maximize', 'close']);
 
+  // Windows has the mouse there, and says so.
+  await page.mouse.move(600, 500);
+  const color = () => button(page, 'Maximize').evaluate((one) => getComputedStyle(one).backgroundColor);
+  const quiet = await color();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-hovered', { detail: true })));
+  await expect.poll(color).not.toBe(quiet);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-hovered', { detail: false })));
+  await expect.poll(color).toBe(quiet);
+
   // In the corner, and in one line with the logo and Settings.
   const close = (await button(page, 'Close window').boundingBox())!;
   expect([close.x + close.width, close.y, close.height]).toEqual([1200, 0, TITLE_BAR]);

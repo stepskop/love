@@ -30,12 +30,9 @@ const middle = async (role, name) => { const b = await page.getByRole(role, { na
 const at = (p) => ['-X', p[0], '-Y', p[1]];
 const spots = { empty: [600, 24], logo: [30, 24], minimize: await middle('button', 'Minimize'), maximize: await middle('button', 'Maximize'), close: await middle('button', 'Close window'), settings: await middle('link', 'Settings'), taxes: await middle('link', 'Taxes'), corner: [(await page.evaluate(() => innerWidth)) - 1, 1], top: [600, 1] };
 for (const [name, p] of Object.entries(spots)) say('hit', name, p.join(), ps('hit', ...at(p)));
-const regions = (on) => page.evaluate((on) => { for (const [name, region] of [['Minimize', 'minimize'], ['Maximize', 'maximize'], ['Close window', 'close']]) document.querySelector(`[aria-label="${name}"]`).style.setProperty('app-region', on ? region : 'no-drag'); return [...document.querySelectorAll('[aria-label]')].filter((e) => /Minimize|Maximize|Close w/.test(e.ariaLabel)).map((e) => getComputedStyle(e).getPropertyValue('app-region')); }, on);
-say('with regions', await regions(true)); await wait(500);
-for (const name of ['minimize', 'maximize', 'close']) say('region hit', name, ps('hit', ...at(spots[name])));
-ps('move', ...at(spots.maximize), '-Out', 'region-hover-maximize'); say('hovered', await page.evaluate(() => document.querySelector('[aria-label="Maximize"]').matches(':hover')));
-ps('click', ...at(spots.maximize)); say('region click', ps('state')); ps('restore');
-await regions(false); await wait(500);
+const shade = () => page.evaluate(() => getComputedStyle(document.querySelector('[aria-label="Maximize"]')).backgroundColor);
+say('color', await shade()); ps('rest', ...at(spots.maximize), '-Out', 'snap'); say('color with the mouse', await shade());
+ps('move', '-X', 400, '-Y', 500); await page.waitForTimeout(600); say('color after', await shade());
 ps('move', ...at(spots.maximize), '-Out', 'hover-maximize');
 ps('move', ...at(spots.close), '-Out', 'hover-close');
 ps('drag', ...at(spots.empty), '-X2', 60, '-Y2', 40); say('dragged', ps('state'));
@@ -47,4 +44,6 @@ ps('right', ...at(spots.empty), '-Out', 'menu'); await page.keyboard.press('Esca
 ps('click', ...at(await middle('link', 'Settings'))); say('settings', page.url(), ps('state', '-Out', 'settings'));
 ps('click', ...at(await middle('button', 'Minimize'))); say('minimized', ps('state')); ps('restore'); await wait(500); say('back', ps('state'));
 ps('click', ...at(await middle('button', 'Close window'))); await wait(1500); say('closed', ps('state'));
+
+
 process.exit(0);

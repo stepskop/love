@@ -33,6 +33,10 @@ export async function asDevice(page: Page, { windows = false } = {}) {
             maximize: () => void node.nodeFrame!('maximize'),
             close: () => void node.nodeFrame!('close'),
             onMaximized: (listener) => (listener(false), () => {}),
+            onMaximizeHovered(listener) {
+              window.addEventListener('test-hovered', (event) => listener((event as CustomEvent<boolean>).detail));
+              return () => {};
+            },
           }
         : undefined,
     };

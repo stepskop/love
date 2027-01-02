@@ -22,7 +22,7 @@ public static class W {
 }
 "@
 [W]::SetProcessDPIAware() | Out-Null
-$h = [W]::FindWindow($null, 'Love')
+$h = [W]::FindWindow([NullString]::Value, 'Love')
 $o = New-Object W+P; [W]::ClientToScreen($h, [ref]$o) | Out-Null
 $sx = $o.X + $X; $sy = $o.Y + $Y
 switch ($Do) {
@@ -34,6 +34,7 @@ switch ($Do) {
  'state' { $r = New-Object W+R; [W]::GetWindowRect($h, [ref]$r) | Out-Null; "rect=$($r.L),$($r.T),$($r.Ri),$($r.B) client=$($o.X),$($o.Y) zoomed=$([W]::IsZoomed($h)) iconic=$([W]::IsIconic($h)) exists=$($h -ne 0)" }
  'restore' { [W]::ShowWindow($h, 9) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null }
  'move' { [W]::SetCursorPos($sx - 3, $sy) | Out-Null; Start-Sleep -Milliseconds 100; [W]::SetCursorPos($sx, $sy) | Out-Null; Start-Sleep -Milliseconds 900 }
+ 'rest' { [W]::SetCursorPos($sx - 300, $sy + 200) | Out-Null; Start-Sleep -Milliseconds 300; 1..6 | % { [W]::SetCursorPos($sx - 6 + $_, $sy) | Out-Null; Start-Sleep -Milliseconds 30 }; Start-Sleep -Milliseconds 2500 }
  'click' { [W]::SetCursorPos($sx, $sy) | Out-Null; Start-Sleep -Milliseconds 200; [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 900 }
  'double' { [W]::SetCursorPos($sx, $sy) | Out-Null; Start-Sleep -Milliseconds 200; 1..2 | % { [W]::mouse_event(2,0,0,0,[IntPtr]::Zero); [W]::mouse_event(4,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 80 }; Start-Sleep -Milliseconds 900 }
  'right' { [W]::SetCursorPos($sx, $sy) | Out-Null; Start-Sleep -Milliseconds 200; [W]::mouse_event(8,0,0,0,[IntPtr]::Zero); [W]::mouse_event(16,0,0,0,[IntPtr]::Zero); Start-Sleep -Milliseconds 900 }

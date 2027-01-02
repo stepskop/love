@@ -18,7 +18,9 @@ const CLOSING = { backgroundColor: '#C42B1C', color: '#FFFFFF' };
  */
 export function WindowButtons() {
   const [maximized, setMaximized] = useState(false);
+  const [covered, setCovered] = useState(false);
   useEffect(() => frame?.onMaximized(setMaximized), []);
+  useEffect(() => frame?.onMaximizeHovered(setCovered), []);
   if (!frame) return null;
   return (
     <>
@@ -26,7 +28,7 @@ export function WindowButtons() {
       {createPortal(
         <View style={styles.buttons}>
           <WindowButton label="Minimize" line={LINE.minimize} onPress={frame.minimize} />
-          <WindowButton label={maximized ? 'Restore' : 'Maximize'} line={maximized ? LINE.restore : LINE.maximize} onPress={frame.maximize} />
+          <WindowButton label={maximized ? 'Restore' : 'Maximize'} line={maximized ? LINE.restore : LINE.maximize} hovered={covered} onPress={frame.maximize} />
           <WindowButton label="Close window" line={LINE.close} closes onPress={frame.close} />
         </View>,
         document.body,
@@ -36,9 +38,10 @@ export function WindowButtons() {
 }
 
 /** Like those of Windows: no focus, because it would leave an open form, and the keyboard has Alt+Space and Alt+F4. */
-function WindowButton({ label, line, closes = false, onPress }: { label: string; line: string; closes?: boolean; onPress(): void }) {
+function WindowButton({ label, line, closes = false, hovered: covered = false, onPress }: { label: string; line: string; closes?: boolean; hovered?: boolean; onPress(): void }) {
   const { colors } = useTheme();
-  const [hovered, setHovered] = useState(false);
+  const [pointed, setHovered] = useState(false);
+  const hovered = pointed || covered;
   const closing = closes && hovered;
   return (
     <Pressable

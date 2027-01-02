@@ -4,6 +4,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod database;
+#[cfg(windows)]
+mod snap;
 
 use std::{error::Error, fs, time::Duration};
 
@@ -73,7 +75,17 @@ fn open(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     // The page draws the title bar, see `WindowButtons` in the app. The shadow also brings the round corners.
     #[cfg(windows)]
     let window = window.decorations(false).shadow(true).additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222");
-    window.build()?;
+    #[cfg_attr(not(windows), allow(unused_variables))]
+    let window = window.build()?;
+    #[cfg(windows)]
+    {
+        let page = window.clone();
+        snap::cover_maximize(window.hwnd()?, move |hovered| {
+            if let Err(error) = page.eval(format!("dispatchEvent(new CustomEvent('love-maximize-hovered', {{ detail: {hovered} }}))")) {
+                eprintln!("The page doesn't know where the mouse is: {error}");
+            }
+        })?;
+    }
     Ok(())
 }
 
