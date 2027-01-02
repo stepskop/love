@@ -63,11 +63,13 @@ test('what is not set up is in two cards, beside each other only on a wide scree
   expect(wide.connect.x).toBeGreaterThan(wide.plan.x + wide.plan.width);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => (await boxes()).connect.y).toBeGreaterThan(300);
-  const phone = await boxes();
-  expect(phone.plan.x).toBeCloseTo(phone.connect.x, 0);
-  expect(phone.plan.width).toBeCloseTo(phone.connect.width, 0);
-  expect(phone.plan.width).toBeGreaterThan(300);
+  await expect(async () => {
+    const phone = await boxes();
+    expect(phone.connect.y).toBeGreaterThan(phone.plan.y + phone.plan.height);
+    expect(phone.plan.x).toBeCloseTo(phone.connect.x, 0);
+    expect(phone.plan.width).toBeCloseTo(phone.connect.width, 0);
+    expect(phone.plan.width).toBeGreaterThan(300);
+  }).toPass({ timeout: 5_000 });
 });
 
 test('Investments refreshes by itself when the last update is over 5 minutes old', async ({ tab: page, server }) => {
