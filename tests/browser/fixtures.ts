@@ -64,6 +64,14 @@ export async function open(page: Page, server: TestServer) {
 
 export const status = (page: Page) => page.getByTestId('status');
 export const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+/**
+ * Scrolls a wide page up, until its navigation has its full size. Playwright scrolls there too before it presses a link
+ * in it, and the navigation could then grow between the mouse going down and up, so that nothing is pressed.
+ */
+export async function scrollUp(page: Page) {
+  await page.getByTestId('under-nav').filter({ visible: true }).evaluate((scrolled) => scrolled.scrollTo({ top: 0 }));
+  await expect.poll(async () => (await page.getByTestId('top-nav').filter({ visible: true }).boundingBox())!.height).toBeGreaterThan(80);
+}
 /** A line in the list. It is one button that reads as "Base pay 95 000 Kč". */
 export const row = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name} `) });
 

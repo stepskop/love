@@ -154,7 +154,7 @@ test('a form fades in and rises, and leaves the same way, over a page that stays
   await page.waitForTimeout(400);
   // The notice is over the page, so only the line that unfolds moves what is below it.
   const undone = (await frames(below, () => click(page, 'Undo'))).map(({ y }) => y);
-  expect(undone).toEqual([...undone].sort((a, b) => a - b));
+  for (const [i, y] of undone.entries()) expect(y).toBeGreaterThan((undone[i - 1] ?? y) - 1); // Parts of a pixel are rounded.
   await expect(row(page, 'Base pay')).toBeVisible();
   await expect(page.getByTestId('notice')).toHaveCount(0);
 });
