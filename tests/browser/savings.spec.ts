@@ -149,7 +149,7 @@ test('an earlier payment is changed, removed and brought back', async ({ tab: pa
 test('the list of a month has only what its chart has, and the correction and the total never move', async ({ tab: page, server }) => {
   test.slow();
   await open(page, server, [savings(A, 'Emergency fund', 50_000), move(E, A, `${year}-03`, 20_000), move(F, A, `${year}-04`, -1_234_567 / 100)]);
-  for (const width of [1280, 1000, 390]) {
+  for (const width of [1280, 1194, 1000, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(column(page, 'January')).toBeVisible();
     const places = new Set<string>();
@@ -157,6 +157,11 @@ test('the list of a month has only what its chart has, and the correction and th
       const from = (await page.getByRole('heading', { level: 1 }).boundingBox())!.y;
       const parts = [page.getByText('Correction', { exact: true }), page.getByText(/^(Added to|Taken from) free money$/), page.getByText(/^One-time expenses (in|from) /), page.getByRole('button', { name: 'View all savings' })];
       places.add((await Promise.all(parts.map(async (one) => Math.round((await one.boundingBox())!.y - from)))).join(' '));
+      if (width === 390) return;
+      // At the bottom of its card, also when the chart beside it is taller.
+      const bottom = async (one: Locator) => one.boundingBox().then((box) => box!.y + box!.height);
+      const total = page.getByText(/^(Stays with you after|More goes out than|Projected from your|Counted back from)/).last();
+      expect(await bottom(total)).toBeGreaterThan((await bottom(page.getByRole('button', { name: `All of ${year}` }))) - 2);
     };
     const shown = (name: string) => page.getByText(name, { exact: true }).locator('xpath=ancestor::*[@aria-hidden="true"]');
     for (const name of ['January', 'March', 'April', 'July', 'October', 'December']) {
