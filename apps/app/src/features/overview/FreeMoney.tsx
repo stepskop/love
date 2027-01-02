@@ -1,28 +1,35 @@
-import { addMonths, formatMoney, monthsBetween, yearOf, type Month } from '@love/core';
+import { addMonths, formatMoney, monthsBetween, yearOf, type Month, type PlanPeriod } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, makeStyles, Note, RangePills, Saved, Select, space, Text, useTheme, type Option, type Range } from '../../ui';
+import { Amount, Button, Card, makeStyles, Note, RangePills, Saved, Select, space, Text, useTheme, type Option, type Range, type TextProps } from '../../ui';
 import { CURRENCY, monthName } from '../items/items';
 import { Chart, EmptyChart, hasProjection } from './Chart';
 import { isTaxed } from '../taxes/taxes';
-import { afterWhat, endName, notCounted, periodName, spanName, type RangeName } from './overview';
+import { afterWhat, endName, notCounted, periodName, spanName, type Invested, type RangeName } from './overview';
 import { PeriodUnderChart } from './Period';
 import { StartForm } from './StartForm';
 import type { OverviewState } from './useOverview';
 
 /** How far a custom range can go. */
 const YEARS_AHEAD = 30;
+const kc = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 
 /** The main number, and the chart of the range. */
 export function FreeMoney(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { overview, period, chosen, invested, year, now, start, range, onRange, onPick, onPoint, data, span } = page;
+  const { overview, period, chosen, invested, investedByPeriod, year, now, start, range, onRange, onPick, onPoint, data, span } = page;
   const { periods, lowest, runsOut, byYear, shown } = overview;
   const investing = periods.some((one) => one.investing > 0);
-  const ending = period && endName(period.period, year, shown);
-  // On the phone the month or year is the title of the page.
-  const end = wide || (byYear && ending !== period?.period) ? ending : byYear ? 'the year' : 'the month';
+  const titleOf = ({ period }: PlanPeriod) => {
+    const ending = endName(period, year, shown);
+    // On the phone the month or year is the title of the page.
+    return `Free money at the end of ${wide || (byYear && ending !== period) ? ending : byYear ? 'the year' : 'the month'}`;
+  };
+  const after = `${afterWhat(overview.problem === undefined && isTaxed(data.uses), investing)}${overview.problem === undefined ? '' : ', before taxes'}`;
+  const aboutOf = ({ period }: PlanPeriod) => `${after}${yearOf(period) > year ? ', projected' : ''}`;
+  const growthOf = ({ growth }: Invested) => `Growth from now ${kc(growth)}`;
+  const allInvested = [...investedByPeriod.values()].filter((one) => one !== undefined);
   // From the past to the future.
   const ranges: Range<RangeName>[] = [
     { value: 'back', label: '−1Y', fullLabel: 'Last 12 months' },
@@ -46,19 +53,19 @@ export function FreeMoney(page: OverviewState) {
         <View style={styles.top}>
           <View>
             <Text color="inkMuted" {...(wide && { role: 'heading', 'aria-level': 1 })}>
-              Free money at the end of {end}
+              {titleOf(period)}
             </Text>
             <Amount type="amountHero" money={{ minor: period.freeMoney, currency: CURRENCY }} color={period.freeMoney < 0 ? 'loss' : 'profit'} />
             <Text color="inkMuted">
-              {afterWhat(overview.problem === undefined && isTaxed(data.uses), investing)}
-              {overview.problem !== undefined && ', before taxes'}
-              {yearOf(period.period) > year && ', projected'}
+              {aboutOf(period)}
             </Text>
+            <WideAs type="amountHero" texts={periods.map(({ freeMoney }) => kc(freeMoney))} />
+            <WideAs texts={periods.flatMap((one) => [titleOf(one), aboutOf(one)])} />
           </View>
           <View>
             <Text color="inkMuted">{wide ? 'Lowest in this range' : 'Lowest'}</Text>
             <Text type="heading" color={lowest.freeMoney < 0 ? 'loss' : 'ink'} role="none">
-              {formatMoney({ minor: lowest.freeMoney, currency: CURRENCY })}
+              {kc(lowest.freeMoney)}
             </Text>
             <Text type="small" color="inkMuted">
               End of {periodName(lowest.period, year)}
@@ -68,11 +75,13 @@ export function FreeMoney(page: OverviewState) {
             <View>
               <Text color="inkMuted">Total invested</Text>
               <Text type="heading" role="none">
-                {formatMoney({ minor: invested.value, currency: CURRENCY })}
+                {kc(invested.value)}
               </Text>
               <Text type="small" color="inkMuted">
-                Growth from now {formatMoney({ minor: invested.growth, currency: CURRENCY })}
+                {growthOf(invested)}
               </Text>
+              <WideAs type="heading" texts={allInvested.map(({ value }) => kc(value))} />
+              <WideAs type="small" texts={allInvested.map(growthOf)} />
             </View>
           )}
         </View>
@@ -131,6 +140,18 @@ export function FreeMoney(page: OverviewState) {
   );
 }
 
+/** Takes the width of the widest of these texts and no height. What is beside it then stays in place when a shorter one is shown. */
+function WideAs({ texts, type }: { texts: string[]; type?: TextProps['type'] }) {
+  const styles = useStyles();
+  return (
+    <View aria-hidden style={styles.wideAs}>
+      <Text type={type} role="none">
+        {[...new Set(texts)].join('\n')}
+      </Text>
+    </View>
+  );
+}
+
 function Custom({ custom, onCustom, start, year }: OverviewState) {
   const styles = useStyles();
   const first = start.month < custom.from ? start.month : custom.from;
@@ -158,7 +179,7 @@ function Explanation({ overview: { periods, byYear }, data, start, year, editing
   const styles = useStyles();
   const { wide } = useTheme();
   const missing = notCounted(data);
-  const starts = `starts from ${formatMoney({ minor: start.minor, currency: CURRENCY })} on 1 ${monthName(start.month)}.`;
+  const starts = `starts from ${kc(start.minor)} on 1 ${monthName(start.month)}.`;
   return (
     <View style={styles.explanation}>
       <Text type="small" color="inkMuted" style={styles.note}>
@@ -182,6 +203,7 @@ function Explanation({ overview: { periods, byYear }, data, start, year, editing
 const useStyles = makeStyles(({ wide }) => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[20] },
   under: { width: '100%' },
+  wideAs: { height: 0, overflow: 'hidden', opacity: 0, pointerEvents: 'none' },
   about: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20], rowGap: space[4] },
   custom: { flexDirection: 'row', gap: space[12], maxWidth: wide ? 400 : undefined },
   month: { flex: 1 },

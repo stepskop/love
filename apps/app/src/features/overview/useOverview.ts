@@ -48,6 +48,10 @@ export function useOverview(saved: PlanData) {
 
   const span = range === 'custom' ? custom : spanOf(range, year, now);
   const overview = useMemo(() => overviewOf(data, span, year, day), [data, span.from, span.to, year, day]);
+  const investedByPeriod = useMemo(
+    () => new Map(overview.periods.map(({ period }) => [period, investedIn(data, worth, period, overview.shown, day)])),
+    [data, worth, overview, day],
+  );
   const start = startOf(data, year);
   const chosen = chosenPeriod(overview.periods, picked, now);
   // Not while a form is open, because it belongs to the chosen month.
@@ -90,7 +94,9 @@ export function useOverview(saved: PlanData) {
     once: period && overview.shown ? onceIn(data.spending, period.period, overview.shown) : [],
     portfolio,
     /** At the end of what is shown. */
-    invested: period && investedIn(data, worth, period.period, overview.shown, day),
+    invested: period && investedByPeriod.get(period.period),
+    /** At the end of each period in the range. */
+    investedByPeriod,
     editing,
     saved: justSaved,
     onEdit: (next: Editing) => leaving(() => edit(next)),
