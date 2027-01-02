@@ -219,6 +219,23 @@ describe('conflicts', () => {
     expect(await one.store.list('correction')).toEqual([{ ...saved[0], amount: { set: 5 } }]);
   });
 
+  test('both put money into the same savings: both payments count', async () => {
+    const [one, other] = [await Device.start(), await Device.start()];
+    const [car, a, b] = [0, 1, 2].map((at) => uuidv7(Date.now() + at, new Uint8Array(randomBytes(10)))) as [string, string, string];
+    await one.store.save([{ kind: 'savings', id: car, fields: { name: 'Car', currency: 'CZK', opening: 5_000_00, goal: 90_000_00 } }]);
+    await one.sync();
+    await other.sync();
+    const put = (device: Device, id: string, minor: number) => device.store.save([{ kind: 'savings_move', id, fields: { savingsId: car, month: '2027-04', minor, fromFreeMoney: true } }]);
+    await put(one, a, 1_000_00);
+    await put(other, b, -300_00);
+    await other.store.save([{ kind: 'savings', id: car, fields: { goal: 80_000_00 } }]);
+    for (const device of [one, other, one]) await device.sync();
+    for (const device of [one, other]) {
+      expect(await device.store.list('savings')).toEqual([{ id: car, name: 'Car', currency: 'CZK', opening: 5_000_00, goal: 80_000_00 }]);
+      expect((await device.store.list('savings_move')).map(({ id, minor, fromFreeMoney }) => [id, minor, fromFreeMoney]).sort()).toEqual([[a, 1_000_00, true], [b, -300_00, true]]);
+    }
+  });
+
   test('deleted on one, edited later on the other: it stays deleted, and can be restored', async () => {
     const { a, b, id } = await twoDevices();
     await a.edit(id, { deleted: true });
@@ -972,6 +989,10 @@ test('the app and the server accept the same values', () => {
   for (const value of [{ month: '2027-01', minor: 0 }, { month: '2027-12', minor: -5 }]) expect(both('settings', 'start', value)).toEqual(['start', value, true, true]);
   for (const value of [1, 'x', [], {}, { month: '2027-01' }, { minor: 1 }, { month: '2027-13', minor: 1 }, { month: '2027-01', minor: 1.5 }, { month: '2027-01', minor: '1' }]) {
     expect(both('settings', 'start', value)).toEqual(['start', value, false, false]);
+  }
+  for (const value of [0, -5, 2 ** 53 - 1, 2 ** 53, 1.5, '1', true, {}, []]) {
+    const right = value === 0 || value === -5 || value === 2 ** 53 - 1;
+    expect(both('savings_move', 'minor', value)).toEqual(['minor', value, right, right]);
   }
   for (const value of [{ set: 0 }, { set: -5 }, { by: -5 }, { by: 2 ** 53 - 1 }]) expect(both('correction', 'amount', value)).toEqual(['amount', value, true, true]);
   for (const value of [1, 'x', [], {}, { set: 1, by: 1 }, { set: 1, by: null }, { set: null, by: 1 }, { set: 1.5 }, { by: '1' }, { by: 2 ** 53 }, { set: null }]) {

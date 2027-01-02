@@ -1,12 +1,12 @@
-import { addMonths, type Month } from '@love/core';
+import type { Month } from '@love/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Button, Field, makeStyles, space, TabSwitch, Text } from '../../ui';
-import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft, type Problems } from './draft';
+import { Field, makeStyles, TabSwitch, Text } from '../../ui';
+import { AmountRows } from './AmountRows';
+import { changedOnly, pastAmounts, readDraft, startMonths, toDraft, type Draft, type Problems } from './draft';
 import { FormWindow } from './FormWindow';
-import { monthName, nameOf, type Planned } from './items';
-import { MonthSelect } from './MonthSelect';
+import type { Planned } from './items';
 import { MonthsOfYear } from './MonthsOfYear';
 import { useSaving } from './useSaving';
 
@@ -90,17 +90,7 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
 
   const change = (part: Partial<Draft>) => setDraft({ ...draft, ...part });
 
-  const changeAmount = (index: number, part: Partial<Draft['amounts'][number]>) =>
-    change({ amounts: draft.amounts.map((one, i) => (i === index ? { ...one, ...part } : one)) });
-
   const shown: Problems = tried ? problems : { amounts: [] };
-  const once = draft.repeats === 'once';
-  const amounts = once ? draft.amounts.slice(0, 1) : draft.amounts;
-
-  const first = firstMonth(draft);
-  const arrives = paidAfter > 0 && first ? `First in the bank in ${monthName(addMonths(first, paidAfter))}.` : undefined;
-
-  const yearly = draft.repeats === 'yearly' ? `Every ${nameOf(draft.amounts[0]!.from)}.` : undefined;
 
   return (
     <FormWindow title={title} form={form} remove={`Remove ${title}`} onRemove={onRemove && (() => form.remove(onRemove))}>
@@ -120,56 +110,13 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
 
       {draft.repeats === 'custom' && <MonthsOfYear value={draft.months} onChange={(months) => change({ months })} error={shown.months} />}
 
-      {!once && folded > 0 && (
-        <View style={styles.earlier}>
-          <Button label={`Show earlier amounts (${folded})`} look="text" onPress={() => setFolded(0)} />
-        </View>
-      )}
-      {amounts.map(({ text, from }, i) => i < (once ? 0 : folded) ? null : (
-        <View key={i} style={styles.row}>
-          <View style={styles.cell}>
-            <Field
-              label={i === 0 ? 'Amount in Kč' : 'New amount in Kč'}
-              kind={signed === undefined ? 'amount' : 'signed'}
-              value={text}
-              onChangeText={(text) => changeAmount(i, { text })}
-              hint={i === 0 ? signed : undefined}
-              error={shown.amounts[i]?.text}
-            />
-          </View>
-          <View style={styles.cell}>
-            {once ? (
-              <MonthSelect label="Month" value={draft.month} year={year} onChange={(month) => change({ month })} hint={arrives?.replace('First in', 'In')} />
-            ) : (
-              <MonthSelect label="From" value={from} year={year} onChange={(from) => changeAmount(i, { from })} hint={i === 0 ? (arrives ?? yearly) : undefined} error={shown.amounts[i]?.from} />
-            )}
-          </View>
-          {i > 0 && (
-            <View style={styles.under}>
-              <Button label="Remove this change" look="text" onPress={() => change({ amounts: draft.amounts.filter((_, at) => at !== i) })} />
-            </View>
-          )}
-        </View>
-      ))}
-      {!once && (
-        <>
-          <View style={styles.add}>
-            <Button label={addChange} look="text" onPress={() => change({ amounts: addAmount(draft) })} />
-          </View>
-          <MonthSelect label="To" none="No end" value={draft.to} year={year} onChange={(to) => change({ to })} error={shown.to} />
-        </>
-      )}
+      <AmountRows draft={draft} change={change} problems={shown} year={year} folded={folded} onUnfold={() => setFolded(0)} addChange={addChange} signed={signed} paidAfter={paidAfter} />
 
       {props.children(more, (part) => setMore({ ...more, ...part }), { fields, repeats: draft.repeats })}
     </FormWindow>
   );
 }
 
-const useStyles = makeStyles(({ wide }) => ({
+const useStyles = makeStyles(() => ({
   labelled: { gap: 6 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: space[12] },
-  cell: { flexGrow: 1, flexBasis: wide ? '40%' : '45%' },
-  earlier: { alignItems: 'flex-start', marginBottom: -space[12] },
-  under: { width: '100%', alignItems: 'flex-start', marginTop: -space[12] },
-  add: { alignItems: 'flex-start', marginTop: -space[12] },
 }));

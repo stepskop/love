@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { sample } from '../../../../../packages/core/src/sample';
 import type { PlanData } from '../plan/plan';
-import { afterWhat, chosenPeriod, describeInvesting, describeOnce, endName, inPeriod, investedIn, isCountedBack, notCounted, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, usedBars } from './overview';
+import { afterWhat, chosenPeriod, describeInvesting, describeOnce, endName, inPeriod, investedIn, isCountedBack, notCounted, inWholeThousands, isShown, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, usedBars } from './overview';
 
 const { streams, spending, postponements, taxes } = sample();
 const data: PlanData = {
@@ -191,7 +191,28 @@ test('investing is taken off free money at the exchange rate, and only when ther
   expect(over({ autoInvest }).periods[0]).toEqual(before);
   expect(notCounted({ autoInvest })).toMatch(/^€1\u00a0000 of investing every month isn’t counted/);
   expect([notCounted({ autoInvest, rates }), notCounted({}), notCounted({ autoInvest: { ...autoInvest, currency: 'CZK' } })]).toEqual([undefined, undefined, undefined]);
-  expect([afterWhat(false, false), afterWhat(true, false), afterWhat(true, true)]).toEqual(['After expenses', 'After taxes and expenses', 'After taxes, expenses and investing']);
+  expect([afterWhat(false, false), afterWhat(true, false), afterWhat(true, true), afterWhat(true, true, true)]).toEqual([
+    'After expenses', 'After taxes and expenses', 'After taxes, expenses and investing', 'After taxes, expenses, investing and savings',
+  ]);
+});
+
+test('savings are taken off free money, and come back when they are taken out', () => {
+  const move = (month: string, minor: number, fromFreeMoney = true) => ({ month, minor, fromFreeMoney });
+  const savings = [{ id: 'a', name: 'Car', currency: 'CZK', opening: 50_000_00, goal: 0, plans: [], moves: [move('2027-02', 20_000_00), move('2027-03', -5_000_00), move('2027-04', 300_00, false)] }];
+  const before = over();
+  const after = over({ savings });
+  const less = before.periods.map(({ freeMoney }, i) => freeMoney - after.periods[i]!.freeMoney);
+  expect(less).toEqual([0, 20_000_00, ...Array<number>(10).fill(15_000_00)]);
+  const bars = usedBars({ ...data, savings });
+  expect(bars.slice(-2)).toEqual(['chartSavings', 'ink']);
+  const lines = (at: number) => linesOf(after, after.periods[at]!, true, bars);
+  expect([0, 1, 2].map((at) => lines(at).find(({ bar }) => bar === 'chartSavings'))).toMatchObject([
+    { minor: 0 }, { minor: -20_000_00, detail: 'Put into savings' }, { minor: 5_000_00, detail: 'Taken out of savings' },
+  ]);
+  for (const period of after.periods) expect(linesOf(after, period, true, bars).filter(({ aside }) => !aside).reduce((sum, { minor }) => sum + minor, 0)).toBe(period.added);
+  // The list of a month has only what its chart has, and always the correction.
+  expect(lines(0).filter(isShown).map(({ name }) => name)).toEqual(['On the invoice only', 'Reaches your bank', 'Taxes and regular expenses', 'Correction']);
+  expect(isShown({ bar: 'chartInvesting', minor: 0, overridden: true })).toBe(true);
 });
 
 test('says why investing is different in some months', () => {

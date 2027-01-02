@@ -26,7 +26,7 @@ export function HaveForm({ start: { month, minor: saved }, onSave, onClose }: Ha
         placeholder="0"
         value={draft.text}
         onChangeText={(text) => change({ text })}
-        hint="Accounts and cash, without investments. Enter 0 if you start from nothing, or a minus for a debt."
+        hint="Accounts and cash, without investments and savings. Enter 0 if you start from nothing, or a minus for a debt."
         error={form.tried && minor === undefined ? 'Enter a number, such as 72 369,50' : undefined}
       />
     </FormWindow>

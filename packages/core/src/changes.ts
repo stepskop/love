@@ -36,6 +36,7 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
   boolean: (value) => typeof value === 'boolean',
   months: isMonthCount,
   month: isMonth,
+  minor: (value): value is number => Number.isSafeInteger(value),
   amount: isAmount,
   schedule: isSchedule,
   part: (value): value is Postponement['part'] => value === 'all' || isBetween(value, 1, Number.MAX_SAFE_INTEGER),

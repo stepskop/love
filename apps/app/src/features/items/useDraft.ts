@@ -4,13 +4,14 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * What is typed in a form. It starts as what is saved, and follows it when that changes later, such as
- * from another device, unless the person is in the middle of their own changes.
+ * from another device, unless the person is in the middle of their own changes. `differs` is for a
+ * draft in which not everything is a change.
  */
-export function useDraft<T extends object>(saved: T) {
+export function useDraft<T extends object>(saved: T, differs: (draft: T, first: T) => boolean = (draft, first) => !same(draft, first)) {
   const [seen, setSeen] = useState(saved);
   const [first, setFirst] = useState(saved);
   const [draft, setDraft] = useState(saved);
-  const unsaved = !same(draft, first);
+  const unsaved = differs(draft, first);
   if (!same(saved, seen)) {
     setSeen(saved);
     if (!unsaved) {

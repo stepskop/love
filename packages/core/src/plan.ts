@@ -3,6 +3,7 @@ import { amountIn, incomePayments, type ChangingAmount, type IncomePayment, type
 import type { Money } from './money';
 import { addMonths, happensIn, monthsBetween, yearOf, type IsoDate, type Month, type Schedule } from './months';
 import { PlanError } from './problem';
+import { savingsMonths, type Savings } from './savings';
 import { calculateTaxes, NO_TAXES, type SetupUse, type TaxEntry, type TaxSetup } from './taxes';
 
 /** Regular when it repeats, one-time when it happens once. */
@@ -82,6 +83,8 @@ export interface Plan {
   taxes: TaxesInUse[];
   spending: SpendingItem[];
   investing: Investing[];
+  /** Their own money, next to free money. What is put in is taken off it, and what is taken out comes back. */
+  savings?: readonly Savings[];
 }
 
 /** A month or a year of the plan. All amounts are in the smallest unit of the plan's currency. */
@@ -100,9 +103,11 @@ export interface PlanPeriod {
   regularSpending: number;
   oneTimeSpending: number;
   investing: number;
+  /** Put into savings. Negative when more is taken out. */
+  savings: number;
   /** What the corrections add to the plan, or take from it. */
   correction: number;
-  /** toBank − taxes − regularSpending − oneTimeSpending − investing + correction */
+  /** toBank − taxes − regularSpending − oneTimeSpending − investing − savings + correction */
   added: number;
   /** At the end of the month or year. */
   freeMoney: number;
@@ -235,11 +240,18 @@ function calculateMonths(plan: Plan, to: Month): PlanResult {
 
   const investing = plan.investing.map((item) => ({ schedule: item.schedule, minor: convert(plan, item.amount, plan.currency) }));
 
+  for (const { currency, ...one } of plan.savings ?? []) {
+    for (const { month, put } of savingsMonths(one, to)) {
+      const result = months.get(month);
+      if (result && put !== 0) result.savings += convert(plan, { minor: put, currency }, plan.currency);
+    }
+  }
+
   for (const [month, result] of months) {
     for (const item of plan.spending) result[item.schedule.kind === 'once' ? 'oneTimeSpending' : 'regularSpending'] += spentIn(plan, item, month);
     for (const { schedule, minor } of investing) if (happensIn(schedule, month)) result.investing += minor;
     result.toBank = result.invoiced - result.invoiceOnly - result.withheld;
-    result.added = result.toBank - result.taxes - result.regularSpending - result.oneTimeSpending - result.investing;
+    result.added = result.toBank - result.taxes - result.regularSpending - result.oneTimeSpending - result.investing - result.savings;
   }
   addFreeMoney(plan, [...months.values()]);
   return { currency: plan.currency, months: [...months.values()], taxes };
@@ -256,6 +268,7 @@ function emptyPeriod(period: string): PlanPeriod {
     regularSpending: 0,
     oneTimeSpending: 0,
     investing: 0,
+    savings: 0,
     correction: 0,
     added: 0,
     freeMoney: 0,

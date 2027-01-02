@@ -24,6 +24,8 @@ function useSpendingState() {
       remove: ({ id, name }: { id: string; name: string }) => removal.remove(name, [{ kind: 'spending_item', id }]),
       /** Here, so that it can be undone like an expense. */
       removeCorrection: (month: Month, name: string) => removal.remove(name, [{ kind: 'correction', id: correctionId(month) }]),
+      /** What was put in or taken out stays saved for undoing, and doesn't count without them. */
+      removeSavings: ({ id, name }: { id: string; name: string }) => removal.remove(name, [{ kind: 'savings', id }]),
       removed: removal.removed,
       undo: removal.undo,
       problem: removal.problem,
