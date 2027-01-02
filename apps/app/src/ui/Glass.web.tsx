@@ -17,9 +17,10 @@ export function Glass({ shown, height }: GlassProps) {
   const { colors, mode } = useTheme();
   const calm = useReducedMotion();
   const [most, less] = TINT[mode];
-  // Each layer fades by itself. In one that is half seen around them, browsers don't blur.
+  // Each layer fades by itself. In one that is half seen around them, browsers don't blur. One that isn't shown is
+  // hidden too, so the browser doesn't blur for nothing while pages slide.
   const layer = (style: CSSProperties) => (
-    <div style={{ position: 'absolute', inset: 0, opacity: shown ? 1 : 0, transition: calm ? undefined : 'opacity 180ms', ...style }} />
+    <div style={{ position: 'absolute', inset: 0, opacity: shown ? 1 : 0, visibility: shown ? 'visible' : 'hidden', transition: calm ? undefined : 'opacity 180ms, visibility 180ms', ...style }} />
   );
   return (
     <View aria-hidden testID="glass" style={[styles.glass, { height: height + EDGE, right: scrollBarWidth() }]}>
