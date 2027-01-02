@@ -32,8 +32,8 @@ function Places({ state, descriptors, actions, preload }: Props) {
   // Not from a page that opened from a place.
   const at = TABS.findIndex(({ href }) => href === hrefOf(here.name) && href === path);
   const beside = [TABS[at - 1], TABS[at + 1]].map((place) => (at >= 0 && place ? screenOf(place) : undefined)) as [string | undefined, string | undefined];
-  const { sliding, seen, panHandlers } = useSliding({ here: here.name, beside, still: menuOpen, go: jump });
-  // A finger can only pull in what is already there.
+  const { sliding, seen, fingers } = useSliding({ here: here.name, beside, still: menuOpen, go: jump });
+  // A finger can only pull in what is already there, and after a tap it slides sooner.
   useEffect(() => {
     if (wide || !done) return;
     const timer = setTimeout(() => beside.forEach((name) => name && !state.routes.some((route) => route.name === name) && preload(name)), IDLE_MS);
@@ -43,7 +43,7 @@ function Places({ state, descriptors, actions, preload }: Props) {
   const Frame = ON_WEB ? View : ScreenContainer;
   return (
     <View style={styles.fill}>
-      <View style={styles.screens} {...(!wide && panHandlers)}>
+      <View style={styles.screens} {...fingers}>
         <Frame style={styles.fill}>
           {state.routes.map(({ key, name }) => {
             const focused = name === here.name;

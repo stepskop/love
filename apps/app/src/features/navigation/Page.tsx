@@ -38,9 +38,6 @@ const ROOM_FOR_BAR =
   typeof CSS !== 'undefined' &&
   (CSS.supports('selector(::-webkit-scrollbar)') ? ({ overflowY: 'scroll' } as ViewStyle) : ({ scrollbarGutter: 'stable' } as ViewStyle));
 
-/** Without it, a mobile browser would take a finger that slides between pages. */
-const UP_AND_DOWN = Platform.OS === 'web' && ({ touchAction: 'pan-y pinch-zoom' } as ViewStyle);
-
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
 export function Page({ title, intro, above, beside, children }: PageProps) {
   const styles = useStyles();
@@ -61,7 +58,7 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
       <ScrollView
         ref={scroller}
         testID={wide ? 'under-nav' : undefined}
-        style={[styles.fill, ROOM_FOR_BAR, wide ? styles.underNav : UP_AND_DOWN]}
+        style={[styles.fill, ROOM_FOR_BAR, wide && styles.underNav]}
         contentContainerStyle={!wide && { paddingTop: top }}
         keyboardShouldPersistTaps="handled"
         onScroll={wide && Platform.OS === 'web' ? onScroll : undefined}
