@@ -53,10 +53,10 @@ export function Glass({ shown, height, behind }: GlassProps) {
   );
 }
 
-/** Its strength changes, and not its opacity: iOS doesn't blur what is only half there. On Android, its own gray stays as strong as it was at first, so that is none. */
+/** Its strength changes, and not its opacity: iOS doesn't blur what is only half there. */
 function Blur({ seen, behind, tint, strength, height }: Pick<GlassProps, 'behind' | 'height'> & { seen: SharedValue<number>; tint: 'dark' | 'light'; strength: number }) {
   const intensity = useAnimatedProps(() => ({ intensity: seen.value * strength * INTENSITY }));
-  return <AnimatedBlur intensity={0} animatedProps={intensity} tint={tint} blurTarget={behind} blurMethod="dimezisBlurViewSdk31Plus" style={[styles.blur, { height }]} />;
+  return <AnimatedBlur animatedProps={intensity} tint={tint} blurTarget={behind} blurMethod="dimezisBlurViewSdk31Plus" style={[styles.blur, { height }]} />;
 }
 
 /** Around what `Glass` blurs. Only Android needs it. */
