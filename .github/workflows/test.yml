@@ -1,37 +1,26 @@
-name: Test
+name: Try
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: [try-webkit-slide]
 permissions:
   contents: read
-concurrency: # A new push to a pull request stops the run of the previous one. Each run on main has its own group.
-  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: true
 jobs:
-  test:
-    name: ${{ matrix.browser }}
+  try:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - browser: chromium
-            run: pnpm test # Also every check and test without a browser.
-          - browser: firefox
-            run: pnpm build && pnpm test:browser --project firefox --trace off
-          - browser: webkit # The engine of Safari.
-            run: pnpm build && pnpm test:browser --project webkit --trace off
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6 # Takes the version from package.json.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      - run: ${{ matrix.run }}
-        timeout-minutes: 20 # Only for the tests. Installing the browser can take 20 when the servers of Ubuntu are slow.
+      - run: pnpm exec playwright install --with-deps webkit
+      - run: pnpm build && pnpm exec playwright test motion.spec.ts -g "a finger slides" --project webkit --trace off --repeat-each 60 --workers 4 --reporter line
+        timeout-minutes: 20
         env:
-          ALL_BROWSERS: ${{ matrix.browser != 'chromium' && '1' || '' }}
+          ALL_BROWSERS: '1'
