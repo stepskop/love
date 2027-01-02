@@ -28,6 +28,7 @@ export const colorTokens = {
     "chartSpending": "#8C8C93",
     "chartOnce": "#A86A00",
     "chartInvesting": "{chartBand}",
+    "chartSavings": "#2F8F7F",
     "chartPlan": "{accentText}",
     "chartPaid": "#8C8C93",
     "chartStripe": "#77777E",
@@ -61,6 +62,7 @@ export const colorTokens = {
     "chartSpending": "#7E7E83",
     "chartOnce": "#E0A23A",
     "chartInvesting": "{chartBand}",
+    "chartSavings": "#2F8F7F",
     "chartPlan": "{accentText}",
     "chartPaid": "#A3A3A8",
     "chartStripe": "#919196",
@@ -81,13 +83,15 @@ export const accentTokens = {
       "accent": "#0A7A55",
       "accentText": "#0A6B4B",
       "chartBand": "#5FAE90",
-      "accentTint": "#E4EFE9"
+      "accentTint": "#E4EFE9",
+      "chartSavings": "#7350B8"
     },
     "dark": {
       "accent": "#3FB98E",
       "accentText": "#5CC9A0",
       "chartBand": "#2A7A5F",
-      "accentTint": "#242428"
+      "accentTint": "#242428",
+      "chartSavings": "#9C82E0"
     }
   },
   "ink": {

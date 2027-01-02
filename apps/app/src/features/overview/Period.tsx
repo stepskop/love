@@ -10,7 +10,7 @@ import { isTaxed } from '../taxes/taxes';
 import { Swatch } from './Chart';
 import type { OverviewState } from './useOverview';
 import { describeCorrected } from './corrections';
-import { describeInvesting, isCountedBack, linesOf, periodName, sizeOf } from './overview';
+import { describeInvesting, isCountedBack, isShown, linesOf, periodName, sizeOf } from './overview';
 import { WideAs } from './WideAs';
 
 /** Beside the chart on a wide screen. */
@@ -54,10 +54,13 @@ function Where({ overview, period, data, year, bars, saved, onEdit }: OverviewSt
   const corrected = describeCorrected(data, period, year);
   const correctedIn = periodName(period.period, year);
   const taxed = overview.problem === undefined && isTaxed(data.uses);
+  const all = linesOf(overview, period, taxed, bars, invested, corrected);
+  // The space of the others is above the correction, so that it and the total stay where they are.
+  const lines = [...all.filter((line) => isShown(line) && line.bar !== 'ink'), ...all.filter((line) => !isShown(line)), ...all.filter(({ bar }) => bar === 'ink')];
   return (
     <View>
-      {linesOf(overview, period, taxed, bars, invested, corrected).map(({ bar, name, detail, minor, aside, overridden, correct }) => (
-        <View key={bar} style={styles.line}>
+      {lines.map(({ bar, name, detail, minor, aside, overridden, correct }) => (
+        <View key={bar} aria-hidden={!isShown({ bar, minor, overridden })} style={[styles.line, !isShown({ bar, minor, overridden }) && styles.empty]}>
           <View style={styles.color}>
             <Swatch bar={bar} />
           </View>
@@ -118,9 +121,13 @@ function Arrow({ to, name, year, onPick }: { to: string | undefined; name: 'back
   );
 }
 
+/** Above and under a line on a wide screen, so that all of them fit beside the chart. */
+const LINE = 7;
+
 const useStyles = makeStyles(({ colors, wide }) => ({
   // The phone has just enough room for the longest name.
-  line: { flexDirection: 'row', gap: wide ? space[12] : space[8], paddingVertical: wide ? space[8] : space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
+  line: { flexDirection: 'row', gap: wide ? space[12] : space[8], paddingVertical: wide ? LINE : space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
+  empty: { opacity: 0, pointerEvents: 'none' },
   color: { paddingTop: space[4] },
   words: { flex: 1 },
   name: { flexShrink: 1 },

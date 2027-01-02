@@ -1,7 +1,7 @@
 import type { Portfolio } from '@love/connections';
 import {
   addMonths, calculateSpending, firstKnown, investingOf, PlanError, SETTINGS_ID, taxesInUse,
-  type AutoInvest, type Correction, type IncomeStream, type Month, type Plan, type PlanStart, type Postponement, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
+  type AutoInvest, type Correction, type IncomeStream, type Month, type Plan, type PlanStart, type Postponement, type Savings, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
 } from '@love/core';
 
 import type { Store } from '../../data/store';
@@ -27,6 +27,8 @@ export interface PlanData {
   /** Missing when there are none. */
   corrections?: Correction[];
   autoInvest?: AutoInvest;
+  /** Missing when there are none. */
+  savings?: Savings[];
   /** Not saved here, they come with the portfolio. See `withRate`. */
   rates?: Plan['rates'];
   /** From a newer version of the app, so this one can't count it. */
@@ -34,7 +36,7 @@ export interface PlanData {
 }
 
 export async function readPlan(store: Store): Promise<PlanData> {
-  const [streams, items, spending, setups, settings, postponements, corrections] = await Promise.all([
+  const [streams, items, spending, setups, settings, postponements, corrections, savings, moves, plans] = await Promise.all([
     store.list('income_stream'),
     store.list('income_item'),
     store.list('spending_item'),
@@ -42,8 +44,11 @@ export async function readPlan(store: Store): Promise<PlanData> {
     store.list('settings'),
     store.list('postponement'),
     store.list('correction'),
+    store.list('savings'),
+    store.list('savings_move'),
+    store.list('savings_plan'),
   ]);
-  return toPlanData(toStreams(streams, items), spending, setups, settings, postponements, corrections);
+  return toPlanData(toStreams(streams, items), spending, setups, settings, postponements, corrections, toSavings(savings, moves, plans));
 }
 
 export function toPlanData(
@@ -53,6 +58,7 @@ export function toPlanData(
   settings: Stored<'settings'>[],
   postponements: Stored<'postponement'>[],
   savedCorrections: Stored<'correction'>[] = [],
+  savings: Savings[] = [],
 ): PlanData {
   const { taxSetups = [], start, autoInvest } = settings.find(({ id }) => id === SETTINGS_ID) ?? {};
   const corrections = toCorrections(savedCorrections);
@@ -64,6 +70,7 @@ export function toPlanData(
     ...(start && { start }),
     ...(corrections.length > 0 && { corrections }),
     ...(autoInvest && { autoInvest }),
+    ...(savings.length > 0 && { savings }),
     postponements: onePerMonth(postponements.flatMap((one) => wholePostponement(one) ?? [])),
     unreadable: { spending: named(spending.filter((one) => !wholeSpending(one))), setups: named(setups.filter((one) => !wholeSetup(one))) },
   };
@@ -88,6 +95,22 @@ function wholePostponement({ id, itemId, month, part, to }: Stored<'postponement
 }
 
 export const toCorrections = (all: Stored<'correction'>[]): Correction[] => all.flatMap(({ month, amount }) => (month !== undefined && amount ? { month, amount } : []));
+
+/** In the order in which they were added. Something in another currency is from a newer version, so this one can't count it. */
+export function toSavings(all: Stored<'savings'>[], moves: Stored<'savings_move'>[], plans: Stored<'savings_plan'>[]): Savings[] {
+  return all.flatMap(({ id, name, currency, opening = 0, goal = 0 }) => {
+    if (name === undefined || currency !== CURRENCY) return [];
+    return {
+      id,
+      name,
+      currency,
+      opening,
+      goal,
+      moves: moves.flatMap(({ id: moveId, savingsId, month, minor, fromFreeMoney }) => (savingsId === id && month !== undefined && minor !== undefined && fromFreeMoney !== undefined ? { id: moveId, month, minor, fromFreeMoney } : [])),
+      plans: plans.flatMap(({ id: planId, savingsId, amount, schedule, until = 0 }) => (savingsId === id && amount && schedule ? { id: planId, amount, schedule, until } : [])),
+    };
+  });
+}
 
 /** Two devices can postpone the same payment while they are offline. Only the later one counts, or parts would be moved twice. */
 const onePerMonth = (all: SavedPostponement[]) => [...new Map(all.map((one) => [`${one.itemId} ${one.month}`, one])).values()];
@@ -116,7 +139,7 @@ export function investingFrom(data: Pick<PlanData, 'start' | 'corrections'>, aut
 
 /** Everything but what the person has. Throws a PlanError when the setup in use is missing. */
 export function toPlan(data: Omit<PlanData, 'unreadable'>, year: number): Plan {
-  const { streams, spending, setups, uses, postponements, autoInvest, rates = {} } = data;
+  const { streams, spending, setups, uses, postponements, autoInvest, savings = [], rates = {} } = data;
   const first = `${year}-01`;
   const investing = autoInvest && canCount({ autoInvest, rates }) ? investingOf(autoInvest, investingFrom(data, autoInvest, year)) : [];
   return {
@@ -128,6 +151,7 @@ export function toPlan(data: Omit<PlanData, 'unreadable'>, year: number): Plan {
     taxes: taxesInUse(uses, setups),
     spending,
     investing,
+    savings,
   };
 }
 
