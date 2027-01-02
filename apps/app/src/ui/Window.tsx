@@ -40,6 +40,8 @@ export interface WindowProps {
 }
 
 const ON_WEB = Platform.OS === 'web';
+/** More than the height of any keyboard of a phone. */
+const UNDER = 600;
 /** How far a window rises when it opens. */
 const RISE = 16;
 /** How long a pull-up that was pulled down has to close, before it comes back up. */
@@ -58,8 +60,9 @@ export function Window({ title, back, small = false, onClose: closed, sendAway, 
   const [shown, setShown] = useState(ON_WEB);
   const [leaves, setLeaves] = useState(false);
   const { down, sheetView, veilView, panHandlers, onLayout, back: settle, sendAway: lower } = useSheet(shown, () => {
-    onClose();
+    // First, because closing stops it.
     comeBack.current = setTimeout(settle, CLOSES_IN_MS);
+    onClose();
   });
   useEffect(() => () => clearTimeout(comeBack.current), []);
   const gone = useRef(false);
@@ -120,6 +123,7 @@ export function Window({ title, back, small = false, onClose: closed, sendAway, 
         </Animated.View>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[styles.place, phone ? { paddingTop: Math.max(top, room.top, TITLE_BAR) + space[28], paddingBottom: room.bottom } : TITLE_BAR > 0 && { paddingTop: TITLE_BAR + space[8] }]}>
           <Animated.View ref={sheetView} onLayout={onLayout} style={[styles.sheet, phone && !small && styles.big, ON_WEB && !calm && movedByBrowser('transform, opacity'), sheet]}>
+            {phone && !ON_WEB && <View style={styles.under} />}
             <View {...(phone && panHandlers)} style={[styles.head, phone && HELD, scrolled && styles.scrolled]}>
               {phone && <View style={styles.handle} />}
               <View style={styles.bar}>
@@ -227,6 +231,8 @@ const useStyles = makeStyles(({ colors, wide, phone }) => ({
     ? { width: '100%', maxHeight: '100%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: colors.card }
     : { width: '100%', maxWidth: wide ? size.form : size.phone, maxHeight: '100%', borderRadius: radius.sheet, backgroundColor: colors.card, overflow: 'hidden' },
   big: { flex: 1 },
+  // The form gets shorter at once, and the keyboard comes up a moment later.
+  under: { position: 'absolute', top: '100%', left: 0, right: 0, height: UNDER, backgroundColor: colors.card },
   // The line under it is always there, so that nothing moves when it appears.
   head: { borderBottomWidth: 1, borderBottomColor: 'transparent', paddingHorizontal: space[16], paddingTop: phone ? 10 : space[16], paddingBottom: phone ? 6 : space[12] },
   scrolled: { borderBottomColor: colors.line },

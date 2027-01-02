@@ -49,25 +49,30 @@ export function useSheet(open: boolean, close: () => void) {
 
   /** Not from `dy`, which leaves out the first move. That one is long when the phone is busy. */
   const partDown = (y: number) => Math.min(1, Math.max(0, (y - startY.current) / height.current));
-  const latest = useRef({ close, settle, follow });
-  latest.current = { close, settle, follow };
+  const pull = (y: number) => {
+    if (!pulled.current) follow(false);
+    pulled.current = true;
+    down.value = partDown(y);
+  };
+  const latest = useRef({ close, settle, pull });
+  latest.current = { close, settle, pull };
   const [{ panHandlers }] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
         startY.current = nativeEvent.pageY;
         return (pulled.current = false);
       },
+      // On phones, a modal takes every touch that nothing in it wants, and then the header isn't asked when the finger moves.
+      onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => dy > 6 && dy > Math.abs(dx),
-      onPanResponderGrant: (_, { moveY }) => {
-        pulled.current = true;
-        latest.current.follow(false);
-        down.value = partDown(moveY);
-      },
+      // `moveY` is 0 when the finger hasn't moved yet. It may still only press.
+      onPanResponderGrant: (_, { moveY }) => void (moveY > 0 && latest.current.pull(moveY)),
       onPanResponderMove: (_, { moveY }) => {
         movedAt.current = Date.now();
-        down.value = partDown(moveY);
+        latest.current.pull(moveY);
       },
       onPanResponderRelease: (_, { moveY, vy }) => {
+        if (!pulled.current) return;
         // `vy` stays at the speed of the last move, also when the finger then stops.
         const speed = Date.now() - movedAt.current < STOPPED_MS ? vy : 0;
         if (partDown(moveY) > FAR || speed > FAST) latest.current.close();
@@ -75,7 +80,7 @@ export function useSheet(open: boolean, close: () => void) {
       },
       // Safari selects text while a finger or the mouse moves, and that would let go of it.
       onPanResponderTerminationRequest: () => false,
-      onPanResponderTerminate: () => latest.current.settle(0),
+      onPanResponderTerminate: () => void (pulled.current && latest.current.settle(0)),
     }),
   );
   return {
