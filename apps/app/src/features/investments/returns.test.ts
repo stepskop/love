@@ -52,7 +52,7 @@ test('says how new the returns are', () => {
   const note = (refreshing: boolean, ...split: AutoInvest['split']) => returnsNote(plan(...split), list, refreshing, '2026-12');
   expect(note(false, line('WRLD.DE', 0.1, true), line(undefined, 0.1))).toBeUndefined();
   expect(note(false, line('WRLD.DE', 0.1))).toEqual({ text: 'Calculated from Yahoo Finance prices to the end of November 2026, in EUR and with dividends. 1 request in December.', failed: false });
-  expect(note(false, line('WRLD.DE', 0.1), line('LATE', 0.1))).toEqual({ text: 'Yahoo Finance didn’t answer, so some returns only go to the end of October 2026. Press Refresh to try again.', failed: true });
+  expect(note(false, line('WRLD.DE', 0.1), line('LATE', 0.1))).toEqual({ text: 'Yahoo Finance didn’t answer, so some returns only go to the end of October 2026. Refresh to try again.', failed: true });
   expect(note(false, line('NEW', 0.1))!.text).toContain('are the ones from when you saved them');
   expect(note(true, line('LATE', 0.1))!.failed).toBe(false);
 });

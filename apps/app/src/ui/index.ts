@@ -15,7 +15,7 @@ export { Labelled } from './Labelled';
 export * from './Logo';
 export * from './Mark';
 export { MOVE_MS, OPENING_MS } from './between';
-export { appearOnWeb, byGesture, changedByBrowser, fade, fadedByBrowser, FadeIn, FoldingList, move, movedByBrowser, movedOnWeb, partOfMove, SlidingColor, useMoved, type Whereabouts } from './motion';
+export { appearOnWeb, byGesture, changedByBrowser, fade, fadedByBrowser, FadeIn, FoldingList, move, movedByBrowser, movedOnWeb, partOfMove, SlidingColor, Turning, useMoved, type Whereabouts } from './motion';
 export * from './Press';
 export * from './Progress';
 export * from './RadioCards';

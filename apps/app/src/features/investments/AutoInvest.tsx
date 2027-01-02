@@ -24,7 +24,7 @@ const toEdit = (autoInvest: AutoInvest): Edit => ({ kind: 'settings', id: SETTIN
 const range = `${rateText(LONG_TERM_GROWTH.low)} to ${rateText(LONG_TERM_GROWTH.high)}`;
 
 /** What the person invests every month, and where that could lead. Without a portfolio it starts from what they typed. */
-export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio; /** Under what is missing, on phones. */ refresh?: ReactNode }) {
+export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio; /** Beside what is missing, on phones. */ refresh?: ReactNode }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const store = useStore();
@@ -147,11 +147,13 @@ function Plan({ plan, already, refresh, onEdit }: { plan: AutoInvest; already?: 
         ))}
       </View>
       {note && (
-        <Text type="small" color={note.failed ? 'loss' : 'inkMuted'} role={note.failed ? 'alert' : undefined}>
-          {note.text}
-        </Text>
+        <View style={styles.note}>
+          <Text type="small" color={note.failed ? 'loss' : 'inkMuted'} role={note.failed ? 'alert' : undefined} style={styles.words}>
+            {note.text}
+          </Text>
+          {refresh}
+        </View>
       )}
-      {refresh}
       <AverageReturn rate={averageReturn(split)} />
     </>
   );
@@ -250,6 +252,7 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   share: { width: 56, alignItems: 'flex-end' },
   return: { width: 104, alignItems: 'flex-end' },
   words: { flexShrink: 1 },
+  note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12] },
   result: { flexDirection: wide ? 'row' : 'column', justifyContent: 'space-between', flexWrap: 'wrap', gap: wide ? space[16] : space[4] },
   right: { alignItems: 'flex-end' },
   ends: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[8] },
