@@ -10,6 +10,14 @@ appId: xyz.stepskop.love
       - extendedWaitUntil: { visible: 'New savings', timeout: 5000 }
       - tapOn: 'Piano.*'
       - extendedWaitUntil: { visible: 'Earlier payments.*', timeout: 5000 }
+      - tapOn: 'Earlier payments.*'
+      - extendedWaitUntil: { visible: 'Payments', timeout: 5000 }
+      - tapOn: { text: '.*Put in.*', index: 0 }
+      - extendedWaitUntil: { visible: 'Payment in.*', timeout: 5000 }
+      - tapOn: 'Close'
+      - extendedWaitUntil: { visible: 'Payments', timeout: 5000 }
+      - tapOn: 'Close'
+      - extendedWaitUntil: { visible: 'Earlier payments.*', timeout: 5000 }
       - tapOn: 'Close'
       - extendedWaitUntil: { visible: 'New savings', timeout: 5000 }
       - tapOn: 'Close'

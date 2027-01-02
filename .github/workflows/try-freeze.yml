@@ -1,5 +1,5 @@
 name: Try the phone app
-on: { push: { branches: [try-phone-freeze] } }
+on: { push: { branches: [try-phone-payments] } }
 permissions: { contents: read }
 jobs:
   ios:
