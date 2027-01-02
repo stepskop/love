@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { PlanData } from '../plan/plan';
-import { allDone, canShow, stepsOf } from './firstStart';
+import { allDone, canShow, stepsOf } from './steps';
 
 const schedule = { kind: 'once', month: '2027-01' } as const;
 const item = { id: 'a', name: 'Pay', amount: { minor: 1 }, schedule };
