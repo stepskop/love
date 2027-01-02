@@ -156,6 +156,7 @@ test('an invest plan works without Trading 212, and starts from the portfolio on
   await expect(page.getByText('Sent to your investments').locator('..')).toContainText('−2\u00a0000\u00a0Kč');
   await expect(page.getByText('Total invested')).toBeVisible();
   await page.getByRole('link', { name: /Investments/ }).first().click();
+  await expect(page).toHaveURL(/\/investments$/); // Or the Overview would be loaded again.
 
   // A month later, opening the page asks for new returns by itself. Refresh is only there when that fails.
   await server.query(`UPDATE instrument_returns SET saved = replace(saved::text, '"asked":"20', '"asked":"19')::json`);
@@ -263,8 +264,7 @@ test('the Overview takes investing off free money, and shows the portfolio in K�
 });
 
 test('overrides pause the invest plan or change its amount, also on the Overview', async ({ tab: page, server }) => {
-  const now = new Date();
-  const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+  const year = new Date().getFullYear() + 1;
   await seed(server, [
     ...sampleYear(year),
     { kind: 'settings', id: SETTINGS_ID, fields: { autoInvest: { currency: 'EUR', monthly: 200_00, day: 5, from: `${year}-02`, goal: 100_000_00, until: `${year + 20}-04-08`, split: [{ name: 'World shares', share: 100, yearlyReturn: 0.08 }] } } },
@@ -299,6 +299,9 @@ test('overrides pause the invest plan or change its amount, also on the Overview
   await expect(row(page, `From July ${year}, no end`)).toContainText(`${euro('300')} more than usual`);
 
   await page.getByRole('link', { name: /Overview/ }).click();
+  await click(page, 'Choose months'); // The next 12 months have only some of them, and in some years none.
+  await page.getByLabel('From', { exact: true }).selectOption(`January ${year}`);
+  await page.getByLabel('To', { exact: true }).selectOption(`December ${year}`);
   const investing = page.getByText('Investing', { exact: true }).locator('../..');
   const pick = (month: string) => page.getByRole('button', { name: new RegExp(`^${month}.*free money`) }).first().click();
   await pick('January');
