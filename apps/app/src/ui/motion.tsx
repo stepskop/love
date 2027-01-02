@@ -301,10 +301,18 @@ interface SlidingProps {
   /** What the places are measured from, because the page can be scrolled. */
   inside: RefObject<ComponentRef<typeof View> | null>;
   style: StyleProp<ViewStyle>;
+  /**
+   * What is in the place, in the colors it has on this one, and laid out the same. It can only be seen where the color
+   * already is. Under it is the place as it looks without the color, so it can always be read.
+   */
+  children?: ReactNode;
 }
 
-/** The color behind the current place. When another place becomes the current one, it slides there. Each place has one, before what is in it. */
-export function SlidingColor({ place, here, whereabouts, inside, style }: SlidingProps) {
+/**
+ * The color behind the current place. When another place becomes the current one, it slides there. Each place has one:
+ * before what is in it, or after it with `children`.
+ */
+export function SlidingColor({ place, here, whereabouts, inside, style, children }: SlidingProps) {
   const own = useRef<ComponentRef<typeof View>>(null);
   const measure = () => {
     const [mine, all] = [own.current, inside.current].map((view) => view?.getBoundingClientRect());
@@ -312,8 +320,12 @@ export function SlidingColor({ place, here, whereabouts, inside, style }: Slidin
     return whereabouts.places.get(place);
   };
   return (
-    <View ref={own} onLayout={measure} style={[FILL, UNDER]}>
-      {here && <Arriving whereabouts={whereabouts} measure={measure} style={style} />}
+    <View ref={own} onLayout={measure} aria-hidden style={[FILL, !children && UNDER]}>
+      {here && (
+        <Arriving whereabouts={whereabouts} measure={measure} style={style}>
+          {children}
+        </Arriving>
+      )}
     </View>
   );
 }
@@ -321,6 +333,7 @@ export function SlidingColor({ place, here, whereabouts, inside, style }: Slidin
 const FILL: ViewStyle = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'none' };
 /** What else is in the place is over it, also an icon in a browser. */
 const UNDER: ViewStyle = { zIndex: -1 };
+const CUT: ViewStyle = { overflow: 'hidden' };
 const NOWHERE = { left: 0, top: 0, right: 0, bottom: 0 };
 
 /** How far each side of `from` is from the same side of `to`. */
@@ -333,7 +346,10 @@ const sides = (from: Box, to: Box) => {
  * Where the color comes from is known before the places change, and how far away that is only after it: in `TabBar`,
  * the new place gets wider and can move. So the color comes in a second step. Both are drawn in the same frame.
  */
-function Arriving({ whereabouts, measure, style }: Pick<SlidingProps, 'whereabouts' | 'style'> & { measure(): Box | undefined }) {
+type ArrivingProps = Pick<SlidingProps, 'whereabouts' | 'style' | 'children'> & { measure(): Box | undefined };
+
+function Arriving(props: ArrivingProps) {
+  const { whereabouts, measure } = props;
   const calm = useReducedMotion();
   const [from] = useState(() => (calm ? undefined : whereabouts.now?.()));
   const [by, setBy] = useState(from ? undefined : NOWHERE);
@@ -342,11 +358,11 @@ function Arriving({ whereabouts, measure, style }: Pick<SlidingProps, 'whereabou
     const to = measure();
     setBy(to ? sides(from, to) : NOWHERE);
   }, []);
-  return by && <Color by={by} whereabouts={whereabouts} measure={measure} style={style} />;
+  return by && <Color {...props} by={by} />;
 }
 
 /** Starts `by` away from its place, and slides there. */
-function Color({ by, whereabouts, measure, style }: Pick<SlidingProps, 'whereabouts' | 'style'> & { by: typeof NOWHERE; measure(): Box | undefined }) {
+function Color({ by, whereabouts, measure, style, children }: ArrivingProps & { by: typeof NOWHERE }) {
   const away = useSharedValue(by === NOWHERE ? 0 : 1);
   useLayoutEffect(() => {
     if (by !== NOWHERE) away.value = move(0);
@@ -359,5 +375,11 @@ function Color({ by, whereabouts, measure, style }: Pick<SlidingProps, 'whereabo
     };
   }, []);
   const moved = useAnimatedStyle(() => ({ left: by.left * away.value, top: by.top * away.value, right: by.right * away.value, bottom: by.bottom * away.value }));
-  return <Animated.View style={[FILL, style, moved]} />;
+  // Stays over the place while the color around it moves.
+  const still = useAnimatedStyle(() => ({ left: -by.left * away.value, top: -by.top * away.value, right: -by.right * away.value, bottom: -by.bottom * away.value }));
+  return (
+    <Animated.View style={[FILL, style, children !== undefined && CUT, moved]}>
+      {children !== undefined && <Animated.View style={[FILL, still]}>{children}</Animated.View>}
+    </Animated.View>
+  );
 }

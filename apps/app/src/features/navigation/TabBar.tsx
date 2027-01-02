@@ -19,17 +19,29 @@ export function TabBar({ inside }: { inside: RefObject<ComponentRef<typeof View>
       {places.map(({ place, here }) => (
         <Link key={place.href} href={place.href} onPress={pressed(place, path, jump)} asChild>
           <Press hover={here ? 'none' : 'shade'} role="link" aria-label={place.name} aria-current={here ? 'page' : undefined} style={here ? styles.here : styles.tab}>
-            <SlidingColor place={place.href} here={here} whereabouts={color} inside={inside} style={styles.pill} />
-            <Icon name={place.icon} color={here ? 'onInk' : 'inkSoft'} />
-            {here && (
-              <Text type="bodyStrong" color="onInk" numberOfLines={1}>
-                {place.name}
-              </Text>
-            )}
+            <Inside place={place} here={here} color="inkSoft" />
+            <SlidingColor place={place.href} here={here} whereabouts={color} inside={inside} style={styles.pill}>
+              <View style={[styles.here, styles.fill]}>
+                <Inside place={place} here color="onInk" />
+              </View>
+            </SlidingColor>
           </Press>
         </Link>
       ))}
     </View>
+  );
+}
+
+function Inside({ place, here, color }: { place: (typeof TABS)[number]; here: boolean; color: 'inkSoft' | 'onInk' }) {
+  return (
+    <>
+      <Icon name={place.icon} color={color} />
+      {here && (
+        <Text type="bodyStrong" color={color} numberOfLines={1}>
+          {place.name}
+        </Text>
+      )}
+    </>
   );
 }
 
@@ -43,6 +55,7 @@ const useStyles = makeStyles(({ colors }) => {
     tab: { ...tab, flexGrow: 1, flexShrink: 1, width: 0 },
     // Over the others, because its color slides here from one of them.
     here: { ...tab, paddingHorizontal: space[16], zIndex: 1 },
+    fill: { flex: 1 },
     pill: { borderRadius: radius.pill, backgroundColor: colors.ink },
   };
 });

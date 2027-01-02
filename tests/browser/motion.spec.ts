@@ -238,6 +238,34 @@ test('on a phone both ends of the color start where it was, also when the places
   }
 });
 
+test('on a phone the icon and the name of a place turn light only where its color already is', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await open(page, server, '/income', row(page, 'Base pay'));
+  const expenses = page.getByRole('link', { name: 'Expenses' });
+  await expenses.evaluate((link) => {
+    const seen: object[] = [];
+    Object.assign(window, { seen });
+    const light = getComputedStyle(document.querySelector('[aria-label=Main] [aria-current] [aria-hidden] svg path')!).stroke;
+    const look = () => {
+      const [under, over] = [...link.querySelectorAll('svg')].map((svg) => ({ x: svg.getBoundingClientRect().x, light: getComputedStyle(svg.querySelector('path')!).stroke === light }));
+      const names = [...link.querySelectorAll('div')].filter((one) => one.childElementCount === 0 && one.textContent === 'Expenses').map((one) => one.getBoundingClientRect().x);
+      if (over) seen.push({ icons: over.x - under!.x, names: names[1]! - names[0]!, light: [under!.light, over.light] });
+      if ((window as unknown as { seen: unknown }).seen === seen) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await expenses.click();
+  await page.waitForTimeout(600);
+  const seen = await page.evaluate(() => (window as unknown as { seen: { icons: number; names: number; light: boolean[] }[] }).seen);
+  expect(seen.length).toBeGreaterThan(0);
+  for (const one of seen) {
+    // The light ones are inside the color, which cuts them off. It moves, and they stay over the others.
+    expect(one.icons).toBeCloseTo(0, 0);
+    expect(one.names).toBeCloseTo(0, 0);
+    expect(one.light).toEqual([false, true]);
+  }
+});
+
 test('on a phone the color of the current place moves to Settings and back, in one move', async ({ tab: page, server }) => {
   await page.setViewportSize(PHONE);
   await open(page, server, '/income', row(page, 'Base pay'));
@@ -302,6 +330,9 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
   expect(top).toBeCloseTo(28, 0);
 
   const head = page.getByRole('heading', { name: 'Base pay' });
+  const rest = (await head.boundingBox())!.y;
+  /** On a slow machine the form can still be coming up after any fixed time. */
+  const isUp = () => expect.poll(async () => (await head.boundingBox())?.y).toBe(rest);
   const pull = async (by: number) => {
     const before = (await head.boundingBox())!.y;
     await page.mouse.move(195, top + 12);
@@ -342,7 +373,7 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
 
   await page.waitForTimeout(400);
   await row(page, 'Base pay').click();
-  await page.waitForTimeout(400);
+  await isUp();
   const closing = await form(page, () => click(page, 'Back to Incomes'));
   const closed = closing.map(({ y }) => y);
   expectSteady(steps(closed), moved(closing));
@@ -350,7 +381,7 @@ test('on a phone a form slides up and down, and a finger can pull it down', asyn
 
   // Phones have their own animation for going back. Two would play.
   await row(page, 'Base pay').click();
-  await page.waitForTimeout(400);
+  await isUp();
   expect(steps((await form(page, async () => void (await page.goBack()))).map(({ y }) => y))).toHaveLength(1);
   await expect(page.getByLabel('Name')).toHaveCount(0);
 });
@@ -386,7 +417,7 @@ test('on a phone a preset slides in, and the list comes back from the other side
 
   // Browsers have their own animation for going back.
   await preset.click();
-  await page.waitForTimeout(400);
+  await expect.poll(async () => (await page.getByRole('heading', { name: 'Paušální výdaje', level: 1 }).boundingBox())?.x).toBe(opened.at(-1)!);
   const swiped = xOf(await watch(async () => void (await page.goBack())), 'How are you taxed?');
   expect(new Set(swiped.map(Math.round)).size).toBe(1);
 });

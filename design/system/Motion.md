@@ -28,6 +28,7 @@ The color of a TabSwitch slides to the chosen option. Everything else changes at
 - Nothing waits for an animation, except for the logo when the app opens. People can press the next thing right away, and a move turns around from where it is.
 - Nothing plays by itself when people come back to a page, and nothing moves under the pointer.
 - When a phone or computer asks for less motion, everything changes at once. The logo still has its 600 ms.
+- In the bar of the phone, an icon and its word get their `on-ink` color only where the pill already is, so they can always be read.
 - Screen readers get the final amount, not the numbers in between.
 
 The playable version is on the Motion page of the “Love app” design.
