@@ -9,6 +9,7 @@ import { byGesture, goAwayOnWeb, movedByBrowser, useKeyboard } from './motion';
 import { Press, PressText } from './Press';
 import { useRoom } from './room';
 import { useSheet } from './sheet';
+import { tell } from './tell';
 import { Text } from './Text';
 import { makeStyles, useTheme } from './theme';
 import { TITLE_BAR } from './titleBar';
@@ -78,8 +79,8 @@ export function Window({ title, back, small = false, onClose: closed, sendAway, 
     lower(then);
   };
   useEffect(() => {
-    console.error(`TRY window ${title} shown=${shown} leaves=${leaves}`);
-    return () => console.error(`TRY window ${title} ends`);
+    tell(`window ${title} shown=${shown} leaves=${leaves}`);
+    return () => tell(`window ${title} ends`);
   }, [shown, leaves]);
   const latest = useRef(leave);
   latest.current = leave;

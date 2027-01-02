@@ -5,6 +5,8 @@ import { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, type Sha
 import { byGesture, move, MOVE_MS, movedOnWeb, partOfMove, useTheme } from '../../ui';
 import { orderOf } from './places';
 
+import { tell } from '../../ui/tell';
+
 const ON_WEB = Platform.OS === 'web';
 /** Past this part of the screen, or this fast, a finger opens the page beside. */
 const FAR = 0.4;
@@ -94,7 +96,7 @@ export function useSliding(options: Options) {
     own.current.places = next;
     places.value = next;
   };
-  const said = (what: string) => console.error(`TRY ${what} at=${at.value.toFixed(3)} to=${own.current.to} here=${here} places=${JSON.stringify(own.current.places)}`);
+  const said = (what: string) => tell(`${what} at=${at.value.toFixed(3)} to=${own.current.to} here=${here} places=${JSON.stringify(own.current.places)}`);
   const beat = useSharedValue(0);
   useEffect(() => {
     let moved = 0;

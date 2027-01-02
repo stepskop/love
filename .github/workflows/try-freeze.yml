@@ -4,6 +4,7 @@ permissions: { contents: read }
 jobs:
   ios:
     runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
@@ -17,13 +18,16 @@ jobs:
         uses: actions/cache@v5
         with:
           path: /tmp/Love.app
-          key: app-${{ hashFiles('apps/app/src/**', 'apps/app/app.json', 'apps/app/plugins/**', 'packages/**/src/**', 'pnpm-lock.yaml', 'patches/**') }}
-      - if: steps.app.outputs.cache-hit != 'true'
-        run: |
-          set -o pipefail
+          key: native-${{ hashFiles('apps/app/app.json', 'apps/app/plugins/**', 'pnpm-lock.yaml', 'patches/**') }}
+          restore-keys: app-
+      - run: |
+          set -o pipefail; [ -d /tmp/Love.app ] && exit 0
           cd apps/app && pnpm exec expo prebuild --platform ios --no-install && cd ios && pod install > /tmp/pods.log
           xcodebuild -workspace Love.xcworkspace -scheme Love -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- > /tmp/xcode.log 2>&1 || { grep -E "error:|BUILD" /tmp/xcode.log | head -40; tail -30 /tmp/xcode.log; exit 1; }
           cp -R "$(find /tmp/build -name Love.app -maxdepth 5 | head -1)" /tmp/Love.app
+      - run: |
+          cd apps/app && pnpm exec expo export:embed --platform ios --dev false --reset-cache --bytecode --entry-file "$(node -p "require.resolve('expo-router/entry')")" --bundle-output /tmp/Love.app/main.jsbundle --assets-dest /tmp/assets 2>&1 | tail -5
+          head -c 4 /tmp/Love.app/main.jsbundle | xxd; codesign --force --sign - /tmp/Love.app
       - run: curl -fsSL https://get.maestro.mobile.dev | bash
       - if: contains(github.event.head_commit.message, 'sync')
         run: pnpm build

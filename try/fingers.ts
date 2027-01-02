@@ -1,5 +1,10 @@
 // Real touch sequences through WebDriverAgent, much faster one after another than Maestro's. After each: does a tap still open a form?
 import { execSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { appendFileSync } from 'node:fs';
+createServer((request, response) => {
+  request.on('data', (data) => appendFileSync('/tmp/love.log', data)).on('end', () => { appendFileSync('/tmp/love.log', '\n'); response.end('ok'); });
+}).listen(9999);
 const A = 'xyz.stepskop.love', BASE = 'http://127.0.0.1:8100';
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const call = async (path: string, body?: unknown, method = body ? 'POST' : 'GET') => {
@@ -55,6 +60,12 @@ const tapRow = async () => {
   }
   return opened;
 };
+const ready = async () => {
+  for (let i = 0; i < 30; i++, await sleep(1000)) if (await tab('Incomes').catch(() => undefined)) return;
+  execSync('xcrun simctl io booted screenshot shots/not-ready.png', { stdio: 'ignore' });
+  console.log(String(await call(`${S}/source`)).slice(0, 15_000));
+  throw new Error('not ready');
+};
 let bad = 0;
 const check = async (name: string) => {
   console.log(new Date().toISOString().slice(11, 23));
@@ -96,13 +107,13 @@ const random = () => {
   }
   return steps;
 };
-await start(); await sleep(4000); await openTab('Incomes'); await sleep(1500);
+await start(); await ready(); await openTab('Incomes'); await sleep(1500);
 console.log('rows', JSON.stringify(await find(ROWS)));
 const guard = async (name: string, act: () => Promise<unknown>) => {
-  try { await act(); await check(name); } catch (error) { console.log(`  ${name}: ${String(error).slice(0, 200)}`); await start(); await sleep(3000); await openTab('Incomes'); await sleep(1500); }
+  try { await act(); await check(name); } catch (error) { console.log(`  ${name}: ${String(error).slice(0, 200)}`); await start(); await ready(); await openTab('Incomes'); await sleep(1500); }
 };
 for (let round = 0; round < 3; round++) for (const [name, act] of Object.entries(SCENES)) await guard(name, act);
-for (const end = Date.now() + 8 * 60_000; Date.now() < end; ) {
+for (const end = Date.now() + 6 * 60_000; Date.now() < end; ) {
   const steps = random();
   await guard(`random ${JSON.stringify(steps)}`, async () => {
     await touch(...steps); await sleep(800);
