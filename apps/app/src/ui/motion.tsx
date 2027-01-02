@@ -78,12 +78,22 @@ export const changedByBrowser = (shares: Record<string, number>, passed = 0) =>
     transitionDelay: `${-Math.round(passed)}ms`,
   }) as ViewStyle;
 
-/** A page that appears in a browser from `x` and `y`, which it left `passed` ms ago. The browser moves it by itself. */
-export function appearOnWeb(view: unknown, { x, y }: { x: number; y: number }, passed: number) {
+/** How far a move is after a part of its time. */
+export const partOfMove = (time: number) => (time >= 1 ? 1 : curve(Math.max(0, time)));
+
+/** The browser moves `element` by itself, as if that had started `passed` ms ago. */
+export function movedOnWeb(element: HTMLElement, steps: Keyframe[], passed: number): Animation {
+  const one = element.animate(steps, { duration: MOVE_MS, easing: `cubic-bezier(${CURVE.join(', ')})` });
+  one.currentTime = passed;
+  return one;
+}
+
+/** A page that appears in a browser from `x`, which it left `passed` ms ago. The browser moves it by itself. */
+export function appearOnWeb(view: unknown, x: number, passed: number) {
   const easing = `cubic-bezier(${CURVE.join(', ')})`;
   const element = view as HTMLElement;
   const moves = [
-    element.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing }),
+    element.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: MOVE_MS, easing }),
     element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing }),
   ];
   for (const one of moves) one.currentTime = passed;

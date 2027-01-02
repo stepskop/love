@@ -6,9 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from '../../data/StoreProvider';
 import { Icon, makeStyles, Press, radius, size, SlidingColor, space, Text, type IconName } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
-import { INCOME, INVESTMENTS, isAt, OVERVIEW, pressed, SERVER, SETTINGS, SPENDING, TAXES } from './places';
+import { isAt, pressed, SERVER, SETTINGS, TABS, TAXES } from './places';
 
-const TABS = [OVERVIEW, INCOME, SPENDING, INVESTMENTS];
 /** The places behind More. */
 export const useMenu = () => (useAccount().people ? [TAXES, SERVER, SETTINGS] : [TAXES, SETTINGS]);
 

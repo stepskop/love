@@ -19,6 +19,15 @@ export const SETTINGS: Place = { name: 'Settings', href: '/settings', icon: 'set
 
 export const PLACES = [OVERVIEW, INCOME, TAXES, SPENDING, INVESTMENTS, SERVER, SETTINGS];
 
+/** In the bar of phones, and next to each other when a finger slides between them. */
+export const TABS = [OVERVIEW, INCOME, SPENDING, INVESTMENTS];
+const ALL = [...TABS, ...PLACES.filter((place) => !TABS.includes(place))].map(({ href }) => href);
+/** The address of a screen of the tabs. */
+export const hrefOf = (screen: string) => (screen === 'index' ? '/' : `/${screen}`);
+export const screenOf = ({ href }: Place) => (href === '/' ? 'index' : href.slice(1));
+/** From left to right on phones. What is behind More is after the bar. */
+export const orderOf = (screen: string) => ALL.indexOf(hrefOf(screen)) + 1 || ALL.length + 1;
+
 export const isAt = (path: string, { href }: Place) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 
 /** Opens another screen as it was left, with what was typed there. The address alone would start it again. */
@@ -33,6 +42,6 @@ export function pressed(place: Place, path: string, jump: Jump, toTop?: (stays: 
     if (isAt(path, place)) toTop?.(path === href);
     if (path === href) return;
     if (isAt(path, place)) router.dismissTo(href); // From a form back to its list.
-    else jump(href === '/' ? 'index' : href.slice(1));
+    else jump(screenOf(place));
   };
 }

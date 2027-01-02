@@ -1,13 +1,15 @@
-import { useIsFocused, useNavigation, usePathname, useSegments } from 'expo-router';
+import { useIsFocused, useNavigation, usePathname, useRoutePath, useSegments } from 'expo-router';
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
-import { appearOnWeb, byGesture, fade, makeStyles, move, MOVE_MS, size, space, Text, useTheme } from '../../ui';
+import { appearOnWeb, byGesture, makeStyles, MOVE_MS, size, space, Text, useTheme } from '../../ui';
 import { useNavigationContext } from './NavigationProvider';
+import { PLACES } from './places';
+import { useSlidingStyles } from './sliding';
 import { TitleBar } from './TitleBar';
 import { SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
 
@@ -23,8 +25,6 @@ interface PageProps {
   children: ReactNode;
 }
 
-/** How far a page rises when it opens. */
-const RISE = space[14];
 /** How much of the screen a list comes back from, because it was under the form. */
 const BEHIND = 0.3;
 
@@ -38,6 +38,9 @@ const ROOM_FOR_BAR =
   typeof CSS !== 'undefined' &&
   (CSS.supports('selector(::-webkit-scrollbar)') ? ({ overflowY: 'scroll' } as ViewStyle) : ({ scrollbarGutter: 'stable' } as ViewStyle));
 
+/** Without it, a mobile browser would take a finger that slides between pages. */
+const UP_AND_DOWN = Platform.OS === 'web' && ({ touchAction: 'pan-y pinch-zoom' } as ViewStyle);
+
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
 export function Page({ title, intro, above, beside, children }: PageProps) {
   const styles = useStyles();
@@ -46,40 +49,50 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   const behind = useBehindForm(focused);
   const { top } = useSafeAreaInsets();
   const status = useStatus();
-  const appearing = useAppearing(focused);
-  const { scroller, onScroll, slim, over } = useScrolled(focused || behind);
+  const page = useAppearing(focused);
+  const slides = useSlidingStyles();
+  const path = useRoutePath();
+  // It slides in over the page it opens from, and covers it. Browsers show only one of them.
+  const over = Platform.OS !== 'web' && !PLACES.some(({ href }) => href === path);
+  const { scroller, onScroll, slim, over: overPage } = useScrolled(focused || behind);
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.fill, over && styles.covers]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {!wide && <TitleBar named />}
       <ScrollView
         ref={scroller}
         testID={wide ? 'under-nav' : undefined}
-        style={[styles.fill, ROOM_FOR_BAR, wide && styles.underNav]}
+        style={[styles.fill, ROOM_FOR_BAR, wide ? styles.underNav : UP_AND_DOWN]}
         contentContainerStyle={!wide && { paddingTop: top }}
         keyboardShouldPersistTaps="handled"
         onScroll={wide && Platform.OS === 'web' ? onScroll : undefined}
         scrollEventThrottle={16}
       >
         {/* The screens under this one are still there, and would have it too. */}
-        {wide && (focused || behind) && <TopNav slim={slim} over={over} />}
-        <Animated.View {...appearing}>
-          {above}
-          {title !== undefined && (
-            <View style={styles.top}>
-              <View style={styles.title}>
-                <Text type="title">{title}</Text>
-                {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
-              </View>
-              {beside}
-            </View>
+        {wide && (focused || behind) && <TopNav slim={slim} over={overPage} />}
+        <View ref={page} style={styles.page}>
+          {(above !== undefined || title !== undefined) && (
+            <Animated.View ref={slides.views.title} style={[styles.parts, slides.title]}>
+              {above}
+              {title !== undefined && (
+                <View style={styles.top}>
+                  <View style={styles.title}>
+                    <Text type="title">{title}</Text>
+                    {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
+                  </View>
+                  {beside}
+                </View>
+              )}
+            </Animated.View>
           )}
-          {status?.kind === 'offline' && (
-            <Text role="alert" color="loss">
-              {describeStatus(status)}
-            </Text>
-          )}
-          {children}
-        </Animated.View>
+          <Animated.View ref={slides.views.content} style={[styles.parts, slides.content]}>
+            {status?.kind === 'offline' && (
+              <Text role="alert" color="loss">
+                {describeStatus(status)}
+              </Text>
+            )}
+            {children}
+          </Animated.View>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -122,51 +135,42 @@ function useBehindForm(focused: boolean) {
 }
 
 /**
- * Another place fades in and rises. On the phone, what opens from a list slides in from the right, and
- * the list comes back from the left. The apps do that by themselves, browsers don't.
+ * On the phone, what opens from a list slides in from the right, and the list comes back from the left.
+ * The apps do that by themselves, browsers don't. Other places slide with `useSliding`.
  */
 function useAppearing(focused: boolean) {
-  const { wide, scale } = useTheme();
+  const { wide } = useTheme();
   const { width } = useWindowDimensions();
-  const styles = useStyles();
   const view = useRef<ComponentRef<typeof View>>(null);
   const calm = useReducedMotion();
   const path = usePathname();
-  const { y, seen, onWeb, lastPath } = useNavigationContext().page;
+  const { onWeb, lastPath } = useNavigationContext().page;
   useLayoutEffect(() => {
     if (!focused) return;
     const before = lastPath.current;
     lastPath.current = path;
-    if (calm) return;
-    const from = before === undefined || before === path ? undefined : comesFrom(before, path, wide ? 0 : width);
-    if (Platform.OS === 'web') {
-      const now = performance.now();
-      if (from) onWeb.current = { x: from.x, y: from.y * scale, at: now };
-      // A page that gets its data goes on where the page that waited for it was.
-      const passed = onWeb.current && now - onWeb.current.at;
-      if (passed !== undefined && passed < MOVE_MS) appearOnWeb(view.current, onWeb.current!, passed);
-    } else if (from && from.y > 0) {
-      seen.value = 0;
-      seen.value = fade(1);
-      y.value = from.y * scale;
-      y.value = move(0);
-    }
+    if (calm || wide || Platform.OS !== 'web') return;
+    const from = before === undefined || before === path ? undefined : comesFrom(before, path, width);
+    const now = performance.now();
+    if (from) onWeb.current = { x: from, at: now };
+    // A page that gets its data goes on where the page that waited for it was.
+    const passed = onWeb.current && now - onWeb.current.at;
+    if (passed !== undefined && passed < MOVE_MS) appearOnWeb(view.current, onWeb.current!.x, passed);
   }, [focused, path]);
-  const now = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ translateY: y.value }] }));
-  return { ref: view, style: [styles.page, now] };
+  return view;
 }
 
-/** `width` is how far it slides, or 0. */
 function comesFrom(before: string, path: string, width: number) {
-  if (before.split('/')[1] !== path.split('/')[1]) return { x: 0, y: RISE };
   // Phones have their own animation for the back gesture in the browser. Two would play.
-  if (width === 0 || byGesture()) return;
-  if (path.startsWith(`${before}/`)) return { x: width, y: 0 };
-  if (before.startsWith(`${path}/`)) return { x: -width * BEHIND, y: 0 };
+  if (byGesture()) return;
+  if (path.startsWith(`${before}/`)) return width;
+  if (before.startsWith(`${path}/`)) return -width * BEHIND;
 }
 
 const useStyles = makeStyles(({ colors, wide, scale }) => ({
-  fill: { flex: 1, backgroundColor: colors.page },
+  fill: { flex: 1 },
+  covers: { backgroundColor: colors.page },
+  parts: { gap: wide ? space[20] : space[16] },
   // The browser doesn't scroll a field or a button under the navigation. React Native doesn't know this style.
   underNav: { scrollPaddingTop: (TOP_NAV + space[20]) * scale } as ViewStyle,
   page: {
