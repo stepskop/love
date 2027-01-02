@@ -111,9 +111,9 @@ test('an earlier payment is changed, removed and brought back', async ({ tab: pa
   await item(page, 'Car').click();
   // What isn't saved is asked about before the list opens.
   await fill(page, { Name: 'New car' });
-  await click(page, 'Earlier payments (3)');
+  await click(page, 'Earlier payments 3');
   await answer(page, 'Keep editing');
-  await click(page, 'Earlier payments (3)');
+  await click(page, 'Earlier payments 3');
   await answer(page, 'Save');
   await expect(car).toHaveCount(0);
   const name = (ahead: number) => `${month(ahead).name} ${month(ahead).year}`;
@@ -137,7 +137,7 @@ test('an earlier payment is changed, removed and brought back', async ({ tab: pa
   await expect(item(page, 'New car')).toContainText(kc('13 000'));
 
   await item(page, 'New car').click();
-  await click(page, 'Earlier payments (3)');
+  await click(page, 'Earlier payments 3');
   await list.getByRole('button', { name: new RegExp(`^${name(0)}.*Taken out`) }).click();
   await click(page, 'Remove this payment');
   await expect(page.getByText(`${title(0)} was removed.`)).toBeVisible();
