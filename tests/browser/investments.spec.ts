@@ -299,6 +299,9 @@ test('overrides pause the invest plan or change its amount, also on the Overview
   await expect(row(page, `From July ${year}, no end`)).toContainText(`${euro('300')} more than usual`);
 
   await page.getByRole('link', { name: /Overview/ }).click();
+  await click(page, 'Choose months'); // The next 12 months have only some of them, and in some years none.
+  await page.getByLabel('From', { exact: true }).selectOption(`January ${year}`);
+  await page.getByLabel('To', { exact: true }).selectOption(`December ${year}`);
   const investing = page.getByText('Investing', { exact: true }).locator('../..');
   const pick = (month: string) => page.getByRole('button', { name: new RegExp(`^${month}.*free money`) }).first().click();
   await pick('January');
