@@ -23,16 +23,18 @@ const kc = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 export function FreeMoney(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { overview, period, chosen, invested, invests, investedByPeriod, year, now, range, onRange, onPick, onPoint, data } = page;
+  const { overview, period, chosen, invested, invests, investedByPeriod, year, now, range, onRange, onPick, onPoint, data, bars } = page;
   const { periods, lowest, runsOut, byYear, shown } = overview;
   const investing = periods.some((one) => one.investing > 0);
+  const saves = bars.includes('chartSavings');
   const titleOf = ({ period }: PlanPeriod) => {
     const ending = endName(period, year, shown);
     // The month or year is the title of the page.
     return `Free money at the end of ${byYear && ending !== period ? ending : byYear ? 'the year' : 'the month'}`;
   };
   const taxed = overview.problem === undefined && isTaxed(data.uses);
-  const after = `${afterWhat(taxed, investing)}${overview.problem === undefined ? '' : ', before taxes'}`;
+  // All of it is too long for the phone.
+  const after = `${saves && !wide ? 'After everything listed below' : afterWhat(taxed, investing, saves)}${overview.problem === undefined ? '' : ', before taxes'}`;
   const aboutOf = ({ period }: PlanPeriod) => `${after}${yearOf(period) > year ? ', projected' : isCountedBack(period, overview, data.corrections) ? ', counted back' : ''}`;
   const growthOf = ({ growth }: Invested) => `${wide ? 'Growth from now' : 'Growth'} ${kc(growth)}`;
   const allInvested = [...investedByPeriod.values()].filter((one) => one !== undefined);
@@ -60,7 +62,7 @@ export function FreeMoney(page: OverviewState) {
     </View>
   );
   const unit = byYear ? 'year' : 'month';
-  const repeated = [...(taxed ? ['taxes'] : []), 'expenses', ...(investing ? ['investing'] : [])];
+  const repeated = [...(taxed ? ['taxes'] : []), 'expenses', ...(investing ? ['investing'] : []), ...(saves ? ['savings'] : [])];
   const hint = hasProjection(periods, year)
     ? `Paler ${unit}s are a projection that repeats your regular ${inWords(['income', ...repeated])}.`
     : `Point at a ${unit} to see where it goes, click to keep it. Numbers are free money in thousands.`;

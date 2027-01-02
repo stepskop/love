@@ -35,7 +35,8 @@ export function useSaving({ unsaved, save, onWrong, onClose: closed, onlyDiscard
 
   // Saved first and then closed, so the list under it already changes while its window leaves.
   const sendAway = useRef<SendAway>(undefined);
-  const onClose = (saved: boolean) => (sendAway.current ? sendAway.current(() => closed(saved)) : closed(saved));
+  const away = (then: () => void) => (sendAway.current ? sendAway.current(then) : then());
+  const onClose = (saved: boolean) => away(() => closed(saved));
 
   // The back button, the back gesture, and links that close this screen.
   const allow = usePreventRemove(unsaved, ({ repeat }) => leave(repeat, true, mine.current));
@@ -123,8 +124,12 @@ export function useSaving({ unsaved, save, onWrong, onClose: closed, onlyDiscard
     remove: (action: () => Promise<void>) => start(async () => closeAfter(await run(action, 'This was not removed.'))),
     /** Closes without a question. */
     cancel: () => close(false),
-    /** Closes, and asks first when something isn't saved. */
-    leave: () => (mine.current ? leave(() => last.current.onClose(false), true, mine.current) : close(false)),
+    /** Closes, and asks first when something isn't saved. With `to`, it goes there instead of where closing goes. */
+    leave: (to?: () => void) => {
+      const go = () => (to ? away(to) : last.current.onClose(false));
+      if (mine.current) leave(go, true, mine.current);
+      else go();
+    },
     /** How often Save was pressed while something is wrong. */
     mistakes,
     /** For what is saved at once, without the Save button. */

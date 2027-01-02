@@ -40,7 +40,7 @@ export function FirstStart({ data, now, onDone }: FirstStartProps) {
         <Step
           number={1}
           title="What you have now"
-          detail="Your accounts and cash, without investments"
+          detail="Your accounts and cash, without investments and savings"
           action={data.start ? formatMoney({ minor: data.start.minor, currency: CURRENCY }) : 'Enter'}
           done={have}
           onPress={() => setOpen(true)}

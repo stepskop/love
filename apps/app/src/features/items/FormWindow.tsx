@@ -27,7 +27,7 @@ export function FormWindow({ title, small, form, save = 'Save', remove, onRemove
     <OverPage
       title={title}
       small={small}
-      onClose={form.leave}
+      onClose={() => form.leave()}
       sendAway={form.sendAway}
       onRemove={onRemove}
       removeLabel={remove}

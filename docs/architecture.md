@@ -260,6 +260,8 @@ Check the current official documentation before building either one.
 - `calculatePlan(plan, to)` returns every month from the start of the plan, with free money, and the taxes by due date. `groupByYear` adds the months up for long ranges.
 - `calculateTaxYear(plan, year, setup)` is for the yearly limit and for comparing setups.
 - `investments.ts` has the projection, the monthly amount needed and the status of the goal.
+- **What is saved is never stored**, only calculated by `savings.ts` from three kinds: `savings` with what was there at first, `savings_move` for each time money was put in or taken out, and `savings_plan` for what is put in regularly. Each is its own object, so two devices can both add money and nothing is lost. Removing savings removes only `savings`. The other two don't count without it, and undoing brings all of it back.
+- A `savings_plan` keeps the goal from when it was made, in `until`. When another goal would change earlier months, the plan ends and a new one starts in the next month.
 - **Formulas work in whole units and in decimals, everything else in integers of the smallest unit.** `toMinor` in `formula.ts` turns one into the other, once.
 - A schedule has months and no days. Only taxes and the invest plan have a day.
 - **If something can't be calculated, the calculation stops** with an error that says which item to fix. It never leaves the item out, because the total would be wrong without anyone noticing.

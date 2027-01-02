@@ -34,6 +34,7 @@ describe('the sample year in the design', () => {
       regularSpending: 39_000_00,
       oneTimeSpending: 0,
       investing: 24_470_00,
+      savings: 0,
       correction: 0,
       added: 72_369_00,
       freeMoney: 72_369_00,

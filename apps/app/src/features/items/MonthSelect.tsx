@@ -1,6 +1,6 @@
 import { monthsBetween, type Month } from '@love/core';
 
-import { Select } from '../../ui';
+import { Select, type Option } from '../../ui';
 import { monthName } from './items';
 
 /** Enough to add what happened before. */
@@ -22,8 +22,13 @@ interface MonthSelectProps<T> {
   onChange(value: T): void;
 }
 
-export function MonthSelect<T extends Month | ''>({ label, value, year, ahead = 1, none, hint, error, onChange }: MonthSelectProps<T>) {
+/** The months to choose from. The one that is saved is always there. */
+export function monthOptions<T extends Month | ''>(value: T, year: number, ahead = 1): Option<T>[] {
   const months = new Set([...monthsBetween(`${year - YEARS_BACK}-01`, `${year + ahead}-12`), ...(value ? [value as Month] : [])]);
-  const options = [...months].sort().map((month) => ({ value: month as T, label: monthName(month) }));
+  return [...months].sort().map((month) => ({ value: month as T, label: monthName(month) }));
+}
+
+export function MonthSelect<T extends Month | ''>({ label, value, year, ahead, none, hint, error, onChange }: MonthSelectProps<T>) {
+  const options = monthOptions(value, year, ahead);
   return <Select label={label} value={value} options={none === undefined ? options : [{ value: '' as T, label: none }, ...options]} onChange={onChange} hint={hint} error={error} />;
 }

@@ -44,6 +44,11 @@ const TYPES: {
     columns: [['', 'TEXT', '$']],
     read: (row, field) => (row[field] as string | null) ?? undefined,
   },
+  minor: {
+    valid: isWhole('$'),
+    columns: [['', 'INTEGER', '$']],
+    read: (row, field) => (row[field] as number | null) ?? undefined,
+  },
   part: {
     valid: `CASE json_type(value) WHEN 'text' THEN value ->> '$' = 'all' WHEN 'integer' THEN value ->> '$' BETWEEN 1 AND ${LARGEST} ELSE false END`,
     columns: [['', 'BLOB', '$']], // Keeps a number a number.

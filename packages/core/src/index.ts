@@ -7,6 +7,7 @@ export * from './months';
 export * from './objects';
 export * from './plan';
 export * from './problem';
+export * from './savings';
 export * from './tax-presets';
 export * from './tax-templates';
 export * from './taxes';
