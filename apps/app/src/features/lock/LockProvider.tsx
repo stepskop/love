@@ -3,7 +3,7 @@ import { AppState, Keyboard, Platform, StyleSheet, View, type ViewStyle } from '
 
 import type { DeviceConnection } from '../../data/connection';
 import { isOver, needsPin, onComputer, type AppLock, type Ways } from '../../data/lock';
-import { hideInRecents } from '../../data/recents';
+import { coverWhenAway, hideInRecents, uncover } from '../../data/recents';
 import { useAccount } from '../../data/StoreProvider';
 import { LockBackground, Logo, OverAll, useTheme } from '../../ui';
 import { useHold } from '../opening/Opening';
@@ -73,6 +73,11 @@ function Guard({ connection, lock, children }: { connection: DeviceConnection; l
   const waiting = ways === undefined && (settings.on || settings.toAsk === true);
   useHold(waiting);
   useEffect(() => hideInRecents(settings.on), [settings.on]);
+  // The lock itself can be seen at once.
+  useEffect(() => coverWhenAway(settings.on && !locked), [settings.on, locked]);
+  useEffect(() => {
+    if (!locked) uncover();
+  }, [locked]);
 
   const leftAt = useRef<number>(undefined);
   const ask = async (onlyBiometrics: boolean) => {
@@ -99,7 +104,11 @@ function Guard({ connection, lock, children }: { connection: DeviceConnection; l
   useEffect(() => {
     if (ON_WEB) return;
     const changed = AppState.addEventListener('change', (state) => {
-      if (!lock.now.on || asking.current) return;
+      if (!lock.now.on || asking.current) {
+        // The window of the system covered it too.
+        if (state === 'active') uncover();
+        return;
+      }
       if (state !== 'active') {
         setAway(true);
         Keyboard.dismiss();
@@ -109,9 +118,11 @@ function Guard({ connection, lock, children }: { connection: DeviceConnection; l
       setAway(false);
       const left = leftAt.current;
       leftAt.current = undefined;
-      if (left === undefined) return;
+      if (left === undefined) return uncover();
       void look();
+      // It stays covered until it is unlocked.
       if (isOver(left, Date.now(), lock.now.afterMs)) setLocked(true);
+      else uncover();
       // It may be locked already, and the phone closed its window when it was put away.
       setAsks((count) => count + 1);
     });

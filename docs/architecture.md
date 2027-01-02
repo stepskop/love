@@ -143,7 +143,7 @@ await store.save([
 - The lock is over open forms too (`OverAll` in `ui/`). On an iPhone that needs a window of its own, because a second modal can't be opened from the page.
 - While a phone asks for a face, it says that the app isn't in front. That doesn't count as leaving Love.
 - The background on phones is a picture (`assets/lock-*.png`), drawn once with made-up numbers.
-- Android takes its picture for the list of open apps before the app can cover itself, so `modules/recents` turns that picture off. Before Android 13 this also stops the person's own screenshots.
+- Android takes its picture for the list of open apps before the app can cover itself, so `modules/recents` turns that picture off. Before Android 13 this also stops the person's own screenshots. React Native draws nothing while the app is away, so the same module empties the app's windows when another app comes in front. Otherwise the numbers would be seen for a moment before the lock.
 
 ## Sync
 
