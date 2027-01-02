@@ -1,0 +1,7 @@
+appId: xyz.stepskop.love
+---
+- tapOn: 'Incomes'
+- tapOn: 'New income'
+- extendedWaitUntil: { visible: 'Name', timeout: 10000 }
+- inputText: 'Half typed'
+- takeScreenshot: shots/04-form

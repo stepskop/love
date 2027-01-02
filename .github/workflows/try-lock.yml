@@ -1,0 +1,107 @@
+name: Try the app lock
+on: { push: { branches: [try-app-lock] } }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run desktop --debug --no-bundle
+      - run: cargo clippy
+        working-directory: apps/desktop/src-tauri
+      - run: node try/windows.mjs
+        timeout-minutes: 6
+      - if: always()
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem shots/*.png | ForEach-Object { "IMAGE-$($_.BaseName)-START"; $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)); for ($i = 0; $i -lt $b.Length; $i += 4000) { $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) }; "IMAGE-$($_.BaseName)-END" }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run desktop --debug --bundles app
+      - run: cargo clippy
+        working-directory: apps/desktop/src-tauri
+      - run: brew install cliclick || true
+      - run: |
+          APP="$(find apps/desktop/src-tauri/target -name 'Love.app' -maxdepth 5 | head -1)"; codesign -dv "$APP" 2>&1 | head -5
+          show() { screencapture -x /tmp/$1.png; sips -Z 1600 -s format jpeg -s formatOptions 70 /tmp/$1.png --out /tmp/$1.jpg > /dev/null; echo "IMAGE-$1-START"; base64 -i /tmp/$1.jpg | fold -w 1000; echo "IMAGE-$1-END"; }
+          where() { osascript -e 'tell application "System Events" to tell process "love" to get position of window 1' | tr -d ' '; }
+          tap() { P=$(where); cliclick c:$((${P%,*}+$1)),$((${P#*,}+$2)); sleep 2; }
+          open "$APP"; sleep 12; where; show 1-start
+          tap 600 464; show 2-setup
+          tap 477 564; show 3-open
+          osascript -e 'tell application "System Events" to tell process "love" to click button 1 of window 1' || pkill -x love; sleep 2; pkill -x love; sleep 1
+          open "$APP"; sleep 10; show 4-asks
+          cliclick kp:esc; sleep 3; show 5-cancelled
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec expo prebuild --platform ios --no-install && cd ios && pod install && grep -A1 FaceID Love/Info.plist
+        working-directory: apps/app
+      - run: |
+          set -o pipefail
+          xcodebuild -workspace Love.xcworkspace -scheme Love -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- > /tmp/xcode.log 2>&1 || { grep -E "error:|BUILD" /tmp/xcode.log | head -40; tail -30 /tmp/xcode.log; exit 1; }
+        working-directory: apps/app/ios
+      - run: curl -fsSL https://get.maestro.mobile.dev | bash
+      - run: |
+          export PATH=$PATH:$HOME/.maestro/bin MAESTRO_CLI_NO_ANALYTICS=1; mkdir -p shots; A=xyz.stepskop.love
+          ID=$(xcrun simctl list devices available | grep -E 'iPhone .*Pro ' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b > /dev/null
+          notify() { xcrun simctl spawn $ID notifyutil "$@"; }
+          notify -s com.apple.BiometricKit.enrollmentChanged 1; notify -p com.apple.BiometricKit.enrollmentChanged
+          xcrun simctl install $ID "$(find /tmp/build -name Love.app -maxdepth 5 | head -1)"
+          show() { xcrun simctl io $ID screenshot shots/$1.png > /dev/null; }
+          m() { maestro --device $ID test "$@" || { echo "FAILED $*"; show failed-$(date +%s); }; }
+          m try/a.yaml; m try/pin.yaml; m try/form.yaml
+          xcrun simctl launch $ID com.apple.Preferences; sleep 66; xcrun simctl launch $ID $A; sleep 3; show 05-asks
+          notify -p com.apple.BiometricKit_Sim.pearl.nomatch; sleep 3; show 06-nomatch
+          xcrun simctl terminate $ID com.apple.Preferences || true
+          m -e NAME=07 try/unlock.yaml
+          xcrun simctl terminate $ID $A; xcrun simctl launch $ID $A; sleep 4; show 08-start; notify -p com.apple.BiometricKit_Sim.pearl.match; sleep 3; show 09-matched
+          printf 'appId: %s\n---\n- swipe: { start: "50%%,99%%", end: "50%%,55%%", duration: 2500 }\n' $A > /tmp/s.yaml; maestro --device $ID test /tmp/s.yaml & for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do show 10-switch$i; sleep 0.7; done; wait; show 11-after
+      - if: always()
+        run: for f in $(find . -path ./node_modules -prune -o -path '*shots/*.png' -print); do n=$(basename $f .png); sips -Z 1200 -s format jpeg -s formatOptions 70 $f --out /tmp/$n.jpg > /dev/null; echo "IMAGE-$n-START"; base64 -i /tmp/$n.jpg | fold -w 1000; echo "IMAGE-$n-END"; done
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec expo prebuild --platform android --no-install
+        working-directory: apps/app
+      - run: ./gradlew assembleRelease -q -PreactNativeArchitectures=x86_64
+        working-directory: apps/app/android
+        env: { NODE_ENV: production }
+      - run: curl -fsSL https://get.maestro.mobile.dev | bash
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y imagemagick > /dev/null
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, profile: pixel_6, script: bash try/android.sh }

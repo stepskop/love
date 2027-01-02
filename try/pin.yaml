@@ -1,0 +1,17 @@
+appId: xyz.stepskop.love
+---
+- tapOn: '.*a PIN for Love.*'
+- tapOn: 'Choose a PIN'
+- extendedWaitUntil: { visible: 'Four digits.*', timeout: 10000 }
+- takeScreenshot: shots/02-choose
+- tapOn: '1'
+- tapOn: '2'
+- tapOn: '3'
+- tapOn: '4'
+- extendedWaitUntil: { visible: 'Type it again', timeout: 10000 }
+- tapOn: '1'
+- tapOn: '2'
+- tapOn: '3'
+- tapOn: '4'
+- extendedWaitUntil: { visible: 'Incomes', timeout: 20000 }
+- takeScreenshot: shots/03-open

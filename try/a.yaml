@@ -1,0 +1,7 @@
+appId: xyz.stepskop.love
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: 'Where should your data live.*', timeout: 60000 }
+- tapOn: 'Only on this device.*'
+- extendedWaitUntil: { visible: 'Lock Love.*', timeout: 20000 }
+- takeScreenshot: shots/01-setup
