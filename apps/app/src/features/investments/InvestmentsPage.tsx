@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { connectedTo, useApps, useKeptFresh, useKeptReturns } from '../../data/AppsProvider';
 import { useData } from '../../data/StoreProvider';
 import { today } from '../../data/today';
-import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
+import { Button, makeStyles, space, Text, useTheme } from '../../ui';
 import { momentOf } from '../account/days';
 import { ConnectTrading212 } from '../apps/ConnectTrading212';
 import { nameOf } from '../items/items';
@@ -14,7 +14,9 @@ import { Waiting } from '../opening/Opening';
 import { AutoInvestCards } from './AutoInvest';
 import { readAutoInvest, worthIn } from './investments';
 import { DistributionCard, ValueCard } from './PortfolioCards';
+import { RefreshButton } from './RefreshButton';
 import { calculatedIn, missingFrom } from './returns';
+import { PortfolioPicture, StartCard } from './StartCard';
 
 /** The portfolio from Trading 212, in the currency of the account, and the invest plan, which doesn't need it. */
 export function InvestmentsPage() {
@@ -30,7 +32,8 @@ export function InvestmentsPage() {
   const missing = instruments !== undefined && missingFrom(now?.returns, instruments.symbols, instruments.currency).length > 0;
   useKeptReturns(shown && now !== undefined && !connected, instruments, missing);
   useKeptFresh('trading212', shown && (data !== undefined || unread !== undefined), instruments);
-  if (!now) {
+  // Two cards are beside each other, and one isn't, so it has to know first.
+  if (!now || (!connected && !data && unread === undefined)) {
     return (
       <Page title="Investments">
         <Waiting error={error} />
@@ -39,11 +42,13 @@ export function InvestmentsPage() {
   }
   if (!connected) {
     const asking = refreshing !== undefined;
-    const button = instruments && missing && <Button label={asking ? 'Refreshing…' : 'Refresh'} disabled={asking} onPress={() => void refreshReturns(instruments)} />;
+    const button = instruments && missing && <RefreshButton busy={asking} onPress={() => void refreshReturns(instruments)} />;
     return (
       <Page title="Investments" beside={wide && button}>
-        <AutoInvestCards refresh={!wide && button} />
-        <NotConnected cannot={now.cannotConnect} />
+        <View style={[styles.cards, wide && data && !data.plan && styles.starts]}>
+          <AutoInvestCards refresh={!wide && button} />
+          <NotConnected cannot={now.cannotConnect} alone={data?.plan !== undefined} />
+        </View>
       </Page>
     );
   }
@@ -52,7 +57,7 @@ export function InvestmentsPage() {
   const busy = refreshing === 'trading212';
   const moment = momentOf(refreshedAt, Date.now());
   const used = `${requests} ${requests === 1 ? 'request' : 'requests'} in ${nameOf(today().slice(0, 7))}`;
-  const button = <Button label={busy ? 'Refreshing…' : 'Refresh'} disabled={busy} onPress={() => void refresh('trading212', instruments)} />;
+  const button = <RefreshButton busy={busy} onPress={() => void refresh('trading212', instruments)} />;
   const failed = problem?.service === 'trading212' && (
     <Text role="alert" color="loss">
       {problem.message}
@@ -108,20 +113,26 @@ export function InvestmentsPage() {
   );
 }
 
-function NotConnected({ cannot }: { cannot?: string }) {
+function NotConnected({ cannot, alone }: { cannot?: string; alone: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Card title="See your Trading 212 portfolio">
-        <Text color="inkSoft">What it is worth, what it earned, and how it is divided. Love only reads it, and never buys or sells.</Text>
-        {cannot === undefined ? <Button label="Connect Trading 212" onPress={() => setOpen(true)} /> : <Text>{cannot}</Text>}
-      </Card>
+      <StartCard
+        title="Trading 212 portfolio"
+        about="What it is worth, what it earned, and how it is divided. Love only reads it, and never buys or sells."
+        picture={<PortfolioPicture />}
+        alone={alone}
+      >
+        {cannot === undefined ? <Button label="Connect Trading 212" wide onPress={() => setOpen(true)} /> : <Text>{cannot}</Text>}
+      </StartCard>
       {open && <ConnectTrading212 onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(({ wide }) => ({
+  cards: { gap: wide ? space[20] : space[16] },
+  starts: { flexDirection: 'row', alignItems: 'stretch' },
   beside: { flexDirection: 'row', alignItems: 'center', gap: space[16] },
   footer: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
   about: { alignItems: 'flex-end' },

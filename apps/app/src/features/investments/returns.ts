@@ -66,7 +66,7 @@ export function returnsNote(plan: AutoInvest, list: ReturnList | undefined, refr
   if (missingFrom(list, symbols, plan.currency).length > 0) {
     if (refreshing) return { text: 'Getting prices from Yahoo Finance…', failed: false };
     const from = months[0] === undefined ? 'are the ones from when you saved them' : `only go to the end of ${monthOf(months[0])}`;
-    return { text: `Yahoo Finance didn’t answer, so some returns ${from}. Press Refresh to try again.`, failed: true };
+    return { text: `Yahoo Finance didn’t answer, so some returns ${from}. Refresh to try again.`, failed: true };
   }
   const requests = list?.requests ?? 0;
   const until = months.length > 0 ? ` to the end of ${monthOf(months.at(-1)!)}` : '';

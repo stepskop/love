@@ -3,7 +3,7 @@ import type { IsoDate, Money } from '@love/core';
 
 import { inWhole } from '../investments/investments';
 import { CURRENCY, whole } from '../items/items';
-import { stepsOf } from '../overview/firstStart';
+import { stepsOf } from '../overview/steps';
 import { chosenPeriod, overviewOf, spanOf } from '../overview/overview';
 import { yearOfSpending, type PlanData } from '../plan/plan';
 

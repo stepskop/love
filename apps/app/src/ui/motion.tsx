@@ -1,6 +1,6 @@
 import { Children, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Keyboard, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { between, COUNT_MS, FADE_MS, MOVE_MS } from './between';
@@ -183,6 +183,21 @@ export function FadeIn({ style, children }: { style?: StyleProp<ViewStyle>; chil
   const seen = useSharedValue(0);
   useEffect(() => void (seen.value = fade(1)), []);
   return <Animated.View style={[style, useAnimatedStyle(() => ({ opacity: seen.value }))]}>{children}</Animated.View>;
+}
+
+const TURN_MS = 900;
+
+/** Turns while the app waits for an answer, and then ends the turn it is in. */
+export function Turning({ on, children }: { on: boolean; children: ReactNode }) {
+  const calm = useReducedMotion();
+  const turn = useSharedValue(0);
+  useEffect(() => {
+    if (!on || calm) return;
+    turn.value = 0;
+    turn.value = withRepeat(withTiming(1, { duration: TURN_MS, easing: Easing.linear }), -1);
+    return () => void (turn.value = withTiming(1, { duration: (1 - turn.value) * TURN_MS, easing: Easing.linear }));
+  }, [on, calm]);
+  return <Animated.View style={useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 360}deg` }] }))}>{children}</Animated.View>;
 }
 
 interface UnfoldingProps {

@@ -434,6 +434,12 @@ export const icons = {
     "lineWidth": 2,
     "path": "M5 12 H19 M12 5 V19"
   },
+  "refresh": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M19.5 12 a7.5 7.5 0 1 1 -2.2 -5.3 L19.5 9 M19.5 4.5 V9 H15"
+  },
   "server": {
     "width": 24,
     "height": 24,

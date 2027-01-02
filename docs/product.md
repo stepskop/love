@@ -131,6 +131,8 @@ Numbers, percents (`15%`), `+ - * /`, brackets, `>= <= > <`, and `min`, `max`, `
 
 ## Investments
 
+Until one of these parts is set up, its card has a picture without numbers and a button as wide as the card. On a wide screen the two cards are beside each other, and a single one has its picture on the left.
+
 Two separate parts:
 
 1. **Portfolio, from the Trading 212 API:** value, total return, deposited, dividends, free cash, and the split between holdings with value and return.
@@ -138,7 +140,7 @@ Two separate parts:
    - Shares in other currencies are shown by their value in the account's currency.
    - Deposited is without what was withdrawn. The total return is the value without what was deposited. If some of it was in another currency, the return isn't shown.
    - The three largest holdings have their own color, and the others share one. Amounts are in whole units of the currency.
-   - It is fetched when connecting, with "Refresh", and by itself while this screen is open: right away when the last update is over 5 minutes old, and then every 5 minutes. A failed one is tried again after 5 minutes. Other screens show the last portfolio. The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays.
+   - It is fetched when connecting, with "Refresh", and by itself while this screen is open: right away when the last update is over 5 minutes old, and then every 5 minutes. A failed one is tried again after 5 minutes. Other screens show the last portfolio. The screen says when that was, how many requests there were this month, and how many in the last refresh. If a refresh fails, the last portfolio stays. The button is only an icon, which turns while it works.
 2. **Invest plan, typed in by the user:** amount per month, day (1 to 28), first month, goal, goal date (picked in a calendar), and instruments with a split that must add up to 100% before saving.
    - The owner named it “Invest plan” in December 2026, and wanted it to work without Trading 212. Before, it was “AutoInvest”, and the code still says so. The API does not give the AutoInvest settings of Trading 212, so the app never claims to read them.
    - A new one starts with the three largest holdings and their returns, and nothing else is filled in.

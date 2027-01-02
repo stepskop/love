@@ -1,5 +1,5 @@
 import type { Projection } from '@love/core';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
@@ -20,28 +20,49 @@ interface GrowthChartProps {
 /** From today to the goal date: the plan, the long-term range, what is paid in, and the goal. */
 export function GrowthChart({ points, goal, goalText, label }: GrowthChartProps) {
   const styles = useStyles();
+  return (
+    <View role="img" aria-label={label} style={styles.chart}>
+      <GrowthCurves points={points} goal={goal} height={HEIGHT}>
+        {(above) => (
+          <View style={[styles.goal, { bottom: above }]}>
+            <Text type="small" strong>
+              {goalText}
+            </Text>
+          </View>
+        )}
+      </GrowthCurves>
+    </View>
+  );
+}
+
+interface GrowthCurvesProps {
+  points: Projection['points'];
+  goal?: number;
+  height: { wide: number; narrow: number };
+  /** Gets how high the goal is. */
+  children?(above: number): ReactNode;
+}
+
+/** Only the lines. */
+export function GrowthCurves({ points, goal, height: heights, children }: GrowthCurvesProps) {
   const { wide, colors, scale } = useTheme();
   const [width, setWidth] = useState(0);
-  const height = (wide ? HEIGHT.wide : HEIGHT.narrow) * scale;
-  const top = Math.max(goal * 1.1, ...points.flatMap(({ value, high, paid }) => [value, high, paid]), 1) * 1.02;
+  const height = (wide ? heights.wide : heights.narrow) * scale;
+  const top = Math.max((goal ?? 0) * 1.1, ...points.flatMap(({ value, high, paid }) => [value, high, paid]), 1) * 1.02;
   const y = (amount: number) => height - (amount / top) * height;
   const along = (name: keyof (typeof points)[number]) => points.map((point, i) => `${((i / (points.length - 1)) * width).toFixed(1)} ${y(point[name]).toFixed(1)}`);
   const line = (name: keyof (typeof points)[number]) => `M${along(name).join(' L')}`;
   return (
-    <View role="img" aria-label={label} style={[styles.chart, { height }]} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
+    <View style={{ height }} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
       {width > 0 && (
         <Svg width={width} height={height} aria-hidden>
           <Path d={`${line('high')} L${along('low').reverse().join(' L')} Z`} fill={colors.chartBand} />
           <Path d={line('paid')} fill="none" stroke={colors.chartPaid} strokeWidth={LINE} />
-          <Line x1={0} x2={width} y1={y(goal)} y2={y(goal)} stroke={colors.inkMuted} strokeWidth={2} strokeDasharray="2 3" />
+          {goal !== undefined && <Line x1={0} x2={width} y1={y(goal)} y2={y(goal)} stroke={colors.inkMuted} strokeWidth={2} strokeDasharray="2 3" />}
           <Path d={line('value')} fill="none" stroke={colors.chartPlan} strokeWidth={LINE} strokeDasharray="6 5" />
         </Svg>
       )}
-      <View style={[styles.goal, { bottom: height - y(goal) }]}>
-        <Text type="small" strong>
-          {goalText}
-        </Text>
-      </View>
+      {goal !== undefined && children?.(height - y(goal))}
     </View>
   );
 }

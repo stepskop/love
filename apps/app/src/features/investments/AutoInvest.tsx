@@ -18,13 +18,14 @@ import { dateName, inThousands, inWhole, monthOfDate, rateText, readAutoInvest, 
 import { OverrideList } from './OverrideList';
 import { firstCounted } from './overrides';
 import { returnsNote, withReturns } from './returns';
+import { PlanPicture, StartCard } from './StartCard';
 
 const toEdit = (autoInvest: AutoInvest): Edit => ({ kind: 'settings', id: SETTINGS_ID, fields: { autoInvest } });
 
 const range = `${rateText(LONG_TERM_GROWTH.low)} to ${rateText(LONG_TERM_GROWTH.high)}`;
 
 /** What the person invests every month, and where that could lead. Without a portfolio it starts from what they typed. */
-export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio; /** Under what is missing, on phones. */ refresh?: ReactNode }) {
+export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio; /** Beside what is missing, on phones. */ refresh?: ReactNode }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const store = useStore();
@@ -61,15 +62,23 @@ export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio;
   );
   if (!plan || value === undefined) {
     return (
-      <Card title="Invest plan">
-        <Text color="inkSoft">
-          Add what you invest every month and your goal, to see where it could lead.
-          {portfolio && ' Trading 212 doesn’t share its AutoInvest settings, so you type them in.'}
-          {data.plan && portfolio && ` What you had is in ${data.plan.currency}, and your account is in ${portfolio.currency}.`}
-        </Text>
-        <Button label="Set up invest plan" look="main" onPress={edit} />
+      <>
+        <StartCard
+          title="Invest plan"
+          about={[
+            'Add what you invest every month and your goal, to see where it could lead.',
+            portfolio && 'Trading 212 doesn’t share its AutoInvest settings, so you type them in.',
+            data.plan && portfolio && `What you had is in ${data.plan.currency}, and your account is in ${portfolio.currency}.`,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          picture={<PlanPicture />}
+          alone={portfolio !== undefined}
+        >
+          <Button label="Set up invest plan" look="main" wide onPress={edit} />
+        </StartCard>
         {form}
-      </Card>
+      </>
     );
   }
   const overrides = (
@@ -147,11 +156,13 @@ function Plan({ plan, already, refresh, onEdit }: { plan: AutoInvest; already?: 
         ))}
       </View>
       {note && (
-        <Text type="small" color={note.failed ? 'loss' : 'inkMuted'} role={note.failed ? 'alert' : undefined}>
-          {note.text}
-        </Text>
+        <View style={styles.note}>
+          <Text type="small" color={note.failed ? 'loss' : 'inkMuted'} role={note.failed ? 'alert' : undefined} style={styles.words}>
+            {note.text}
+          </Text>
+          {refresh}
+        </View>
       )}
-      {refresh}
       <AverageReturn rate={averageReturn(split)} />
     </>
   );
@@ -250,6 +261,7 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   share: { width: 56, alignItems: 'flex-end' },
   return: { width: 104, alignItems: 'flex-end' },
   words: { flexShrink: 1 },
+  note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12] },
   result: { flexDirection: wide ? 'row' : 'column', justifyContent: 'space-between', flexWrap: 'wrap', gap: wide ? space[16] : space[4] },
   right: { alignItems: 'flex-end' },
   ends: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[8] },
