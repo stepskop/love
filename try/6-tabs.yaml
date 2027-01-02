@@ -1,0 +1,15 @@
+appId: xyz.stepskop.love
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "Free money at the end.*", timeout: 60000 }
+- repeat:
+    times: 6
+    commands:
+      - swipe: { start: '90%,60%', end: '10%,60%', duration: 150 }
+      - swipe: { start: '90%,60%', end: '10%,60%', duration: 150 }
+      - tapOn: { text: 'Overview', waitToSettleTimeoutMs: 50 }
+      - tapOn: { text: 'Expenses', waitToSettleTimeoutMs: 50 }
+      - tapOn: { text: 'Settings', waitToSettleTimeoutMs: 50 }
+      - extendedWaitUntil: { visible: 'Dark|Appearance', timeout: 5000 }
+      - tapOn: 'Overview'
+      - extendedWaitUntil: { visible: 'Free money at the end.*', timeout: 5000 }

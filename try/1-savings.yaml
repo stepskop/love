@@ -1,0 +1,24 @@
+appId: xyz.stepskop.love
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "Free money at the end.*", timeout: 60000 }
+- scrollUntilVisible: { element: 'View all savings', centerElement: true }
+- repeat:
+    times: 6
+    commands:
+      - tapOn: 'View all savings'
+      - extendedWaitUntil: { visible: 'New savings', timeout: 5000 }
+      - tapOn: 'Piano.*'
+      - extendedWaitUntil: { visible: 'Earlier payments.*', timeout: 5000 }
+      - tapOn: 'Earlier payments.*'
+      - extendedWaitUntil: { visible: 'Payments', timeout: 5000 }
+      - tapOn: { text: '.*Put in.*', index: 0 }
+      - extendedWaitUntil: { visible: 'Payment in.*', timeout: 5000 }
+      - tapOn: 'Close'
+      - extendedWaitUntil: { visible: 'Payments', timeout: 5000 }
+      - tapOn: 'Close'
+      - extendedWaitUntil: { visible: 'Earlier payments.*', timeout: 5000 }
+      - tapOn: 'Close'
+      - extendedWaitUntil: { visible: 'New savings', timeout: 5000 }
+      - tapOn: 'Close'
+      - extendedWaitUntil: { visible: 'View all savings', timeout: 5000 }

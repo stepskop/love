@@ -1,0 +1,12 @@
+appId: xyz.stepskop.love
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "Free money at the end.*", timeout: 60000 }
+- scrollUntilVisible: { element: 'Fund.*', centerElement: true }
+- repeat:
+    times: 8
+    commands:
+      - tapOn: 'Fund.*'
+      - extendedWaitUntil: { visible: 'Earlier payments.*', timeout: 5000 }
+      - tapOn: 'Close'
+      - extendedWaitUntil: { visible: 'View all savings', timeout: 5000 }
