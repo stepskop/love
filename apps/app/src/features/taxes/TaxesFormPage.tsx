@@ -7,16 +7,17 @@ import { useFormsContext } from '../items/FormsProvider';
 import { useForm } from '../items/useForms';
 import { readOpen, type Open } from './open';
 import { NewRatesForm, StartForm } from './PeriodForms';
+import { PostponeForm } from './PostponeForm';
 import { TaxForm } from './TaxForm';
-import { rulesOf, type Period } from './taxes';
+import { invoicesOf, rulesOf, type Move, type Period } from './taxes';
 import { useTaxes } from './TaxesProvider';
 import { periodsIn } from './useTaxesPage';
 import { ValueForm } from './ValueForm';
 
-/** The form of a tax, a shared value or a period, over the taxes. `from` in the address is the first month of its period. */
+/** The form of a tax, a shared value, a period or a postponed invoice, over the taxes. `from` in the address is the first month of its period. */
 export function TaxesFormPage() {
   const { item, from } = useLocalSearchParams<{ item: string; from?: string }>();
-  const { data, year, now, change, startWith, changeStart, removePeriod } = useTaxes();
+  const { data, year, now, change, startWith, changeStart, removePeriod, postpone } = useTaxes();
   const { showSaved } = useFormsContext();
   const { close, create, work, steady } = useForm('/taxes', `${from} ${item}`);
   // Which period to unfold after the form closes, when it isn't the same one.
@@ -28,6 +29,15 @@ export function TaxesFormPage() {
   const period = from === undefined ? current : all.find((one) => one.from === from);
   const setup = period && setupIn(period);
   if (!data || !open) return null;
+  if (open.what === 'postpone') {
+    const invoice = invoicesOf(data, year).find(({ streamId, month }) => streamId === open.streamId && month === open.month);
+    if (!invoice) return steady(<Gone onClose={onClose} />);
+    const onSave = async (move: Move) => {
+      await postpone(invoice, move);
+      showSaved(item);
+    };
+    return steady(<PostponeForm key={item} invoice={invoice} data={data} year={year} onSave={work(onSave)} onClose={onClose} />);
+  }
   if (!period || !setup) return steady(<Gone onClose={onClose} />);
   const taxed = setup.id !== NO_TAXES;
   const key = `${period.from} ${item}`;

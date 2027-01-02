@@ -7,7 +7,7 @@ import { CURRENCY, whole } from '../items/items';
 import { FormRow } from '../items/FormRow';
 import { useFormsContext } from '../items/FormsProvider';
 import type { Open } from './open';
-import { describePeriod, describeRule, entriesOf, sumOf } from './taxes';
+import { describePeriod, describeRule, entriesOf, nextDay, sumOf } from './taxes';
 import type { ShownPeriod, TaxesPageState } from './useTaxesPage';
 
 const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
@@ -44,7 +44,7 @@ export function PeriodCard({ page, current }: { page: TaxesPageState; current: S
   );
 }
 
-function Period({ page: { saved, onOpen }, period, main = false }: { page: TaxesPageState; period: ShownPeriod; main?: boolean }) {
+function Period({ page: { saved, year, payments, onOpen }, period, main = false }: { page: TaxesPageState; period: ShownPeriod; main?: boolean }) {
   const styles = useStyles();
   const { wide } = useTheme();
   const { leave } = useFormsContext();
@@ -121,7 +121,7 @@ function Period({ page: { saved, onOpen }, period, main = false }: { page: Taxes
             </FormRow>
           ))}
           {setup.rules.map((rule) => (
-            <FormRow key={`tax ${rule.key}`} name={rule.name} detail={describeRule(rule)} saved={saved === `${from} tax ${rule.key}`} onPress={press({ what: 'tax', key: rule.key })}>
+            <FormRow key={`tax ${rule.key}`} name={rule.name} detail={describeRule(rule, year, nextDay(payments, period, rule.key))} saved={saved === `${from} tax ${rule.key}`} onPress={press({ what: 'tax', key: rule.key })}>
               {result && amountOf(rule)}
             </FormRow>
           ))}

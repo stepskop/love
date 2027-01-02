@@ -1,6 +1,6 @@
 import {
   addMonths, calculatePlan, calculateTaxYear, incomePayments, NO_TAXES, parseMoney, roundHalfAway,
-  type IsoDate, type Month, type NamedValue, type Postponement, type SetupUse, type TaxEntry, type TaxPreset, type TaxRule, type TaxRules, type TaxSetup, type TaxYear,
+  type Edit, type IsoDate, type Month, type NamedValue, type Postponement, type SetupUse, type TaxEntry, type TaxPreset, type TaxRule, type TaxRules, type TaxSetup, type TaxYear,
 } from '@love/core';
 
 import { CURRENCY, monthName, monthsOf, nameOf } from '../items/items';
@@ -67,14 +67,19 @@ export function partsOf({ income, kept, taxes }: Pick<TaxYear, 'income' | 'kept'
   ].filter(({ minor }) => minor !== 0);
 }
 
-/** The next payments, on up to three days. What an employer takes isn't here. */
-export function nextPayments(data: Data, today: IsoDate): TaxEntry[] {
+/** What the user pays in the next 18 months, the first one first. What an employer takes isn't here. */
+export function paymentsFrom(data: Data, today: IsoDate): TaxEntry[] {
   // Taxes for the last year can be due until the end of the next one.
   const { taxes } = calculatePlan(toPlan(data, Number(today.slice(0, 4))), addMonths(today.slice(0, 7), 18));
-  const own = taxes.filter(({ collected, dueOn, amount }) => collected === 'by_you' && dueOn >= today && amount.minor !== 0);
-  const days = [...new Set(own.map(({ dueOn }) => dueOn))].slice(0, 3);
-  return own.filter(({ dueOn }) => days.includes(dueOn));
+  return taxes.filter(({ collected, dueOn, amount }) => collected === 'by_you' && dueOn >= today && amount.minor !== 0).sort((a, b) => (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0));
 }
+
+/** The day of the next payment of a tax, for the months of one period. The same taxes can be in use twice. */
+export const nextDay = (payments: readonly TaxEntry[], { from, to, setupId }: Period, key: string): IsoDate | undefined =>
+  payments.find((one) => {
+    const { length } = one.period; // A month or a year.
+    return one.setupId === setupId && one.ruleKey === key && one.period >= from.slice(0, length) && (to === undefined || one.period <= to.slice(0, length));
+  })?.dueOn;
 
 export interface DueLine {
   /** Unique in the list. */
@@ -157,10 +162,15 @@ export function namesFor({ values, rules }: TaxRules, one: { value?: string } | 
   return [...names, ...values.map(({ key }) => key), ...before(rules, one.rule).filter(({ per }) => per === one.per).map(({ key }) => key)];
 }
 
-/** "Every month, day 20" */
-export function describeRule({ per, collected, dueDay, dueMonth = 1 }: TaxRule): string {
-  if (per === 'month') return collected === 'before_payout' ? 'Every month, taken before you’re paid' : `Every month, day ${dueDay}`;
-  return collected === 'before_payout' ? 'Once a year, taken before you’re paid' : `Once a year, paid the next ${nameOf(`2000-${String(dueMonth).padStart(2, '0')}`)}`;
+/** "Every month, next on 20 January". Without a next day, such as for taxes that ended: "Every month, day 20". A day in another year than `year` says its year. */
+export function describeRule({ per, collected, dueDay, dueMonth = 1 }: TaxRule, year: number, next?: IsoDate): string {
+  const often = per === 'month' ? 'Every month' : 'Yearly';
+  if (collected === 'before_payout') return `${often}, taken before you’re paid`;
+  if (next !== undefined) {
+    const month = next.slice(0, 7);
+    return `${often}, next on ${Number(next.slice(8))} ${next.startsWith(String(year)) ? nameOf(month) : monthName(month)}`;
+  }
+  return per === 'month' ? `Every month, day ${dueDay}` : `Yearly, paid the next ${nameOf(`2000-${String(dueMonth).padStart(2, '0')}`)}`;
 }
 
 /** Months in a row with the same taxes. */
@@ -208,29 +218,80 @@ export function taxesIn({ from, to }: Period, setup: TaxSetup, data: Data, year:
 /** Works out a shared value as if it were a yearly tax, to show it. */
 export const ruleFor = (value: string): TaxRule => ({ key: 'value_shown', name: value, amount: { kind: 'formula', expression: value }, per: 'year', collected: 'by_you', dueDay: 1 });
 
-export interface Payment {
+/** One item of an invoice. */
+export interface InvoicePart {
   itemId: string;
-  /** Of the invoice. */
-  month: Month;
-  plannedFor: Month;
   name: string;
+  /** Negative for a deduction. */
   minor: number;
   moved?: SavedPostponement;
+}
+
+/** What one client or job pays in one month. */
+export interface Invoice {
+  streamId: string;
+  name: string;
+  month: Month;
+  plannedFor: Month;
+  /** All parts together. */
+  minor: number;
+  parts: InvoicePart[];
   /** In the last three months or postponed. The list folds the rest. */
   late: boolean;
 }
 
-/** What is planned to arrive in the year, without deductions. */
-export function toPostpone({ streams, postponements }: Data, year: number): Payment[] {
-  return incomePayments(streams, [], `${year}-01`, `${year}-12`)
-    .filter(({ amount }) => amount.minor > 0)
-    .map(({ streamId, itemId, invoicedIn, plannedFor, amount }) => {
-      const stream = streams.find(({ id }) => id === streamId)!;
-      const moved = postponements.find((one) => one.itemId === itemId && one.month === invoicedIn);
-      const name = `${stream.name}, ${stream.items.find(({ id }) => id === itemId)!.name}`;
-      return { itemId, month: invoicedIn, plannedFor, name, minor: amount.minor, moved, late: moved !== undefined || plannedFor >= `${year}-10` };
-    })
-    .sort((a, b) => (a.plannedFor < b.plannedFor ? -1 : a.plannedFor > b.plannedFor ? 1 : 0));
+/** What is planned to arrive in the year, by month. An invoice with only deductions can't be postponed. */
+export function invoicesOf({ streams, postponements }: Data, year: number): Invoice[] {
+  const all = new Map<string, Invoice>();
+  for (const { streamId, itemId, invoicedIn: month, plannedFor, amount } of incomePayments(streams, [], `${year}-01`, `${year}-12`)) {
+    const stream = streams.find(({ id }) => id === streamId)!;
+    const key = `${plannedFor} ${streamId}`;
+    const invoice = all.get(key) ?? { streamId, name: stream.name, month, plannedFor, minor: 0, parts: [], late: plannedFor >= `${year}-10` };
+    const moved = postponements.find((one) => one.itemId === itemId && one.month === month);
+    invoice.parts.push({ itemId, name: stream.items.find(({ id }) => id === itemId)!.name, minor: amount.minor, moved });
+    invoice.minor += amount.minor;
+    invoice.late ||= moved !== undefined;
+    all.set(key, invoice);
+  }
+  return [...all.values()].filter(({ parts }) => parts.some(({ minor }) => minor > 0)).sort((a, b) => (a.plannedFor < b.plannedFor ? -1 : a.plannedFor > b.plannedFor ? 1 : 0));
+}
+
+const isWhole = ({ moved, minor }: InvoicePart) => moved !== undefined && (moved.part === 'all' || moved.part >= Math.abs(minor));
+/** How much of a part is postponed. Negative for a deduction. */
+export const movedOf = (part: InvoicePart) => (part.moved === undefined ? 0 : isWhole(part) ? part.minor : Math.sign(part.minor) * Number(part.moved.part));
+
+/** How much of an invoice is postponed, and to which months. */
+export function postponedOf({ parts }: Invoice) {
+  const to = [...new Set(parts.flatMap(({ moved }) => moved?.to ?? []))].sort();
+  const state: 'none' | 'some' | 'all' = to.length === 0 ? 'none' : parts.every(isWhole) ? 'all' : 'some';
+  return { state, minor: parts.reduce((sum, part) => sum + movedOf(part), 0), to };
+}
+
+/** What to postpone of an invoice, for each of its items that moves. */
+export interface Move {
+  parts: ReadonlyMap<string, Postponement['part']>;
+  to: Month;
+}
+
+/** With its deductions, because the client pays it as one amount. */
+export const allOf = ({ parts }: Invoice, to: Month): Move => ({ parts: new Map(parts.map(({ itemId }) => [itemId, 'all'])), to });
+
+/** What to save so that exactly `parts` of the invoice are postponed. The rest is back in its own month. */
+export function postponeEdits({ parts, month }: Invoice, move: Move, newId: () => string): Edit[] {
+  return parts.flatMap(({ itemId, moved }): Edit[] => {
+    const part = move.parts.get(itemId);
+    if (part === undefined) return moved ? [{ kind: 'postponement', id: moved.id, deleted: true }] : [];
+    if (!moved) return [{ kind: 'postponement', id: newId(), fields: { itemId, month, part, to: move.to } }];
+    // Only what was changed, so that a change on another device stays.
+    const fields = { ...(moved.part !== part && { part }), ...(moved.to !== move.to && { to: move.to }) };
+    return Object.keys(fields).length > 0 ? [{ kind: 'postponement', id: moved.id, fields }] : [];
+  });
+}
+
+/** The data as it would be after that, to show what it does. */
+export function withMove<T extends Pick<Data, 'postponements'>>(data: T, { parts, month }: Invoice, move: Move): T {
+  const others = data.postponements.filter((one) => one.month !== month || !parts.some(({ itemId }) => itemId === one.itemId));
+  return { ...data, postponements: [...others, ...[...move.parts].map(([itemId, part]) => ({ id: itemId, itemId, month, part, to: move.to }))] };
 }
 
 /** All of it stays all of it when the amount changes later, such as after a raise. */

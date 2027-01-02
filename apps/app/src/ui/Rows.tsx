@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { chosen } from './choice';
+import type { ColorName } from './colors';
 import { Icon, type IconName } from './Icon';
 import { FadeIn, useMoved } from './motion';
 import { Press, PressText } from './Press';
@@ -46,18 +47,23 @@ interface PickRowProps extends RowProps {
   picked?: boolean;
   /** Opens a form instead of picking something. A word replaces "Edit". */
   edit?: boolean | string;
+  /** For the detail, when it says that something was changed here. */
+  detailColor?: ColorName;
+  /** For screen readers, when the row needs its context. It has everything that the row says. */
+  fullLabel?: string;
   onPress(): void;
 }
 
 /** A row with space on its sides for a color, when it is picked or just saved. */
-export function PickRow({ name, detail, mark, children, saved = false, picked = false, edit = false, onPress }: PickRowProps) {
+export function PickRow({ name, detail, mark, children, saved = false, picked = false, edit = false, detailColor = 'inkSoft', fullLabel, onPress }: PickRowProps) {
   const styles = useStyles();
   return (
-    <Press hover={picked || saved ? 'none' : 'shade'} role="button" {...(!edit && chosen(picked))} onPress={onPress} style={[styles.row, styles.pick, (picked || saved) && styles.picked]}>
+    <Press hover={picked || saved ? 'none' : 'shade'} role="button" aria-label={fullLabel} {...(!edit && chosen(picked))} onPress={onPress} style={[styles.row, styles.pick, (picked || saved) && styles.picked]}>
       {(hovered) => (
         <>
           {mark}
-          <Words name={name} detail={detail} color="inkSoft" strong />
+          {/* Other colors can't be read on the tint. */}
+          <Words name={name} detail={detail} color={picked || saved ? 'inkSoft' : detailColor} strong />
           {saved && <Saved word={saved === true ? undefined : saved} />}
           <Right>{children}</Right>
           {edit && <EditMark hovered={hovered} word={edit === true ? undefined : edit} />}
@@ -138,7 +144,7 @@ function Right({ children }: { children: ReactNode }) {
   return <View style={styles.right}>{typeof children === 'string' ? <Text type="bodyStrong">{children}</Text> : children}</View>;
 }
 
-function Words({ name, detail, color, strong }: { name: string; detail?: string; color: 'inkMuted' | 'inkSoft'; strong?: boolean }) {
+function Words({ name, detail, color, strong }: { name: string; detail?: string; color: ColorName; strong?: boolean }) {
   const styles = useStyles();
   return (
     <View style={styles.words}>
