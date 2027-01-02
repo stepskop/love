@@ -14,15 +14,18 @@ export interface CheckboxProps {
   explanation?: string;
   /** A second line, such as an amount and a month. */
   detail?: string;
-  checked: boolean;
+  /** `mixed` is a part of what is under it, and has a dash. Pressing it turns all of it on. */
+  checked: boolean | 'mixed';
+  /** Only the box. The label is for screen readers, and the line beside it says the same. */
+  hideLabel?: boolean;
   onChange(checked: boolean): void;
   disabled?: boolean;
 }
 
-export function Checkbox({ label, explanation, detail, checked, onChange, disabled = false }: CheckboxProps) {
+export function Checkbox({ label, explanation, detail, checked, hideLabel = false, onChange, disabled = false }: CheckboxProps) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const toggle = () => onChange(!checked);
+  const toggle = () => onChange(checked !== true);
   // A browser presses only buttons with the space bar by itself.
   const pressWithSpace: PressableProps['onKeyDown'] = (event) => {
     if (event.nativeEvent.key !== ' ' || disabled) return;
@@ -39,25 +42,27 @@ export function Checkbox({ label, explanation, detail, checked, onChange, disabl
       disabled={disabled}
       onPress={toggle}
       onKeyDown={Platform.OS === 'web' ? pressWithSpace : undefined}
-      style={[styles.line, explanation !== undefined && styles.panel, disabled && styles.disabled]}
+      style={[styles.line, hideLabel && styles.alone, explanation !== undefined && styles.panel, disabled && styles.disabled]}
     >
       {(hovered) => (
         <>
           <View style={[styles.box, checked && styles.checked, hovered && (checked ? styles.checkedHover : styles.hover)]}>
             {checked && (
               <Svg width={16} height={16} viewBox="0 0 16 16" aria-hidden>
-                <Path d="M3 8.5 L6.5 12 L13 4.5" fill="none" stroke={colors.onAccent} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+                <Path d={checked === 'mixed' ? 'M4 8 H12' : 'M3 8.5 L6.5 12 L13 4.5'} fill="none" stroke={colors.onAccent} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
             )}
           </View>
-          <View style={styles.words}>
-            <Text type={explanation === undefined && detail === undefined ? 'body' : 'bodyStrong'}>{label}</Text>
-            {(explanation ?? detail) !== undefined && (
-              <Text type="small" color="inkSoft">
-                {explanation ?? detail}
-              </Text>
-            )}
-          </View>
+          {!hideLabel && (
+            <View style={styles.words}>
+              <Text type={explanation === undefined && detail === undefined ? 'body' : 'bodyStrong'}>{label}</Text>
+              {(explanation ?? detail) !== undefined && (
+                <Text type="small" color="inkSoft">
+                  {explanation ?? detail}
+                </Text>
+              )}
+            </View>
+          )}
         </>
       )}
     </Press>
@@ -66,6 +71,7 @@ export function Checkbox({ label, explanation, detail, checked, onChange, disabl
 
 const useStyles = makeStyles(({ colors }) => ({
   line: { flexDirection: 'row', alignItems: 'center', gap: space[14], minHeight: size.touch },
+  alone: { width: size.touch, justifyContent: 'center' },
   panel: { padding: space[16], borderRadius: radius.row, backgroundColor: colors.page },
   box: { width: 24, height: 24, borderRadius: radius.bar, borderWidth: 2, borderColor: colors.controlEdge, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   checked: { borderColor: colors.accent, backgroundColor: colors.accent },

@@ -1,10 +1,9 @@
-import { formatMoney, NO_TAXES, type TaxEntry } from '@love/core';
+import { formatMoney, NO_TAXES } from '@love/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
-import { today } from '../../data/today';
-import { Amount, Card, ListRow, Text, useTheme } from '../../ui';
-import { CURRENCY, nameOf } from '../items/items';
+import { Amount, Card, Text, useTheme } from '../../ui';
+import { CURRENCY } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
 import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
@@ -15,7 +14,7 @@ import { LimitBar } from './LimitBar';
 import { PeriodCard } from './PeriodCard';
 import { Postpone } from './Postpone';
 import { NoTaxesCard, SetUpCard } from './StartCards';
-import { describePeriod, isTaxed, nextPayments, NO_SETUP, yearOfTaxes, yearWith, type YearOfTaxes } from './taxes';
+import { describePeriod, isTaxed, NO_SETUP, yearOfTaxes, yearWith, type YearOfTaxes } from './taxes';
 import { useTaxesPage, type TaxesPageState } from './useTaxesPage';
 import { WhenPaid, YearSummary } from './YearSummary';
 
@@ -81,8 +80,8 @@ function NotTaxed({ data, year }: { data: PlanData; year: number }) {
 function Taxed({ page, data, current }: { page: TaxesPageState; data: PlanData; current: NonNullable<TaxesPageState['current']> }) {
   const layout = useLayout();
   const { year } = page;
-  const { result, problem } = attempt(() => ({ taxes: yearOfTaxes(data, year), payments: nextPayments(data, today()) }));
-  const limited = result?.taxes.last?.limit !== undefined;
+  const { result, problem } = attempt(() => yearOfTaxes(data, year));
+  const limited = result?.last?.limit !== undefined;
   return (
     <>
       {problem !== undefined && (
@@ -93,16 +92,13 @@ function Taxed({ page, data, current }: { page: TaxesPageState; data: PlanData; 
       <View style={layout.columns}>
         <View style={layout.main}>
           <PeriodCard page={page} current={current} />
-          {limited && <Limit taxes={result.taxes} year={year} />}
+          {limited && <Limit taxes={result} year={year} />}
           {/* Without a limit there is no reason to postpone, but what is postponed can still be brought back. */}
-          {(limited || data.postponements.length > 0) && <Postpone data={data} year={year} />}
+          {(limited || data.postponements.length > 0) && <Postpone data={data} year={year} onOpen={page.openInvoice} />}
         </View>
         {result && (
           <View style={layout.side}>
-            <YearSummary {...result.taxes} year={year} small />
-            <Card title="Next payments">
-              <Payments payments={result.payments} year={year} />
-            </Card>
+            <YearSummary {...result} year={year} small />
           </View>
         )}
       </View>
@@ -128,23 +124,5 @@ function Limit({ taxes: { last }, year }: { taxes: YearOfTaxes; year: number }) 
         </Text>
       )}
     </Card>
-  );
-}
-
-function Payments({ payments, year }: { payments: TaxEntry[]; year: number }) {
-  if (payments.length === 0) return <Text color="inkSoft">You have nothing to pay yourself in the next 18 months.</Text>;
-  const named = new Set(payments.map(({ ruleKey }) => ruleKey)).size > 1;
-  return (
-    <View>
-      {payments.map((entry) => {
-        const { dueOn, ruleKey, name, amount, period, setupId } = entry;
-        const day = `${Number(dueOn.slice(8))} ${nameOf(dueOn.slice(0, 7))}`;
-        return (
-          <ListRow key={`${setupId} ${ruleKey} ${period}`} name={dueOn.startsWith(String(year)) ? day : `${day} ${dueOn.slice(0, 4)}`} detail={named ? name : undefined}>
-            <Amount money={amount} />
-          </ListRow>
-        );
-      })}
-    </View>
   );
 }
