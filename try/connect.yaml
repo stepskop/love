@@ -1,0 +1,20 @@
+appId: xyz.stepskop.love
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: 'Where should your data live.*', timeout: 60000 }
+- tapOn: 'On this device and a server.*'
+- extendedWaitUntil: { visible: 'Server address', timeout: 10000 }
+- tapOn: 'Server address'
+- inputText: ${URL}
+- pressKey: Enter
+- takeScreenshot: shots/c2
+- extendedWaitUntil: { visible: 'Password', timeout: 15000 }
+- tapOn: 'Email'
+- inputText: 'me@example.com'
+- tapOn: 'Password'
+- inputText: 'a good long password'
+- takeScreenshot: shots/c3
+- pressKey: Enter
+- extendedWaitUntil: { visible: 'Not now|Free money at the end.*', timeout: 30000 }
+- runFlow: { when: { visible: 'Not now' }, commands: [ { tapOn: 'Not now' } ] }
+- extendedWaitUntil: { visible: 'Free money at the end.*', timeout: 30000 }

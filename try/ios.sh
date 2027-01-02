@@ -3,11 +3,19 @@ ID=$(xcrun simctl list devices available | grep -E 'iPhone .*Pro ' | head -1 | g
 xcrun simctl list devices available | grep $ID; xcrun simctl list runtimes | tail -3
 xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b > /dev/null
 xcrun simctl install $ID /tmp/Love.app
+if [ -n "$SYNC" ]; then
+  pnpm exec tsx try/server.ts > /tmp/server.log 2>&1 &
+  for i in $(seq 60); do [ -f /tmp/server-url ] && break; sleep 2; done; cat /tmp/server-url || cat /tmp/server.log
+  maestro --device $ID test -e URL=$(cat /tmp/server-url) try/connect.yaml > /tmp/out.txt 2>&1 && echo CONNECTED || { echo "NOT CONNECTED"; tail -25 /tmp/out.txt; xcrun simctl io $ID screenshot shots/connect.png; }
+  FLOWS="try/3-incomes.yaml try/7-scroll.yaml try/9-stop.yaml try/8-diagonal.yaml"
+else
 D=$(xcrun simctl get_app_container $ID $A data); mkdir -p "$D/Documents/SQLite"
 pnpm exec tsx try/seed.ts "$D/Documents/SQLite/love.db"
+  FLOWS=$(ls try/[0-9]*.yaml | sort -t/ -k2 -r)
+fi
 xcrun simctl spawn $ID log stream --style compact --predicate 'process == "Love"' > /tmp/love.log 2>&1 &
 ( while sleep 1; do P=$(pgrep -x Love | head -1); [ -n "$P" ] && echo "$(date +%T) $(ps -o %cpu=,rss= -p $P)"; done ) > /tmp/cpu.log &
-for f in $(ls try/[0-9]*.yaml | sort -t/ -k2 -r); do
+for f in $FLOWS; do
   n=$(basename $f .yaml); S=$(($(wc -l < /tmp/love.log)+1)); C=$(($(wc -l < /tmp/cpu.log)+1)); T=$(date +%s)
   echo "=== $n"
   if maestro --device $ID test $f > /tmp/out.txt 2>&1; then echo "PASSED $n"; else
