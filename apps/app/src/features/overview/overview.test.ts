@@ -197,7 +197,7 @@ test('investing is taken off free money at the exchange rate, and only when ther
 });
 
 test('savings are taken off free money, and come back when they are taken out', () => {
-  const move = (month: string, minor: number, fromFreeMoney = true) => ({ month, minor, fromFreeMoney });
+  const move = (month: string, minor: number, fromFreeMoney = true) => ({ id: month, month, minor, fromFreeMoney });
   const savings = [{ id: 'a', name: 'Car', currency: 'CZK', opening: 50_000_00, goal: 0, plans: [], moves: [move('2027-02', 20_000_00), move('2027-03', -5_000_00), move('2027-04', 300_00, false)] }];
   const before = over();
   const after = over({ savings });

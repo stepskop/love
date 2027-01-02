@@ -106,7 +106,7 @@ export function toSavings(all: Stored<'savings'>[], moves: Stored<'savings_move'
       currency,
       opening,
       goal,
-      moves: moves.flatMap(({ savingsId, month, minor, fromFreeMoney }) => (savingsId === id && month !== undefined && minor !== undefined && fromFreeMoney !== undefined ? { month, minor, fromFreeMoney } : [])),
+      moves: moves.flatMap(({ id: moveId, savingsId, month, minor, fromFreeMoney }) => (savingsId === id && month !== undefined && minor !== undefined && fromFreeMoney !== undefined ? { id: moveId, month, minor, fromFreeMoney } : [])),
       plans: plans.flatMap(({ id: planId, savingsId, amount, schedule, until = 0 }) => (savingsId === id && amount && schedule ? { id: planId, amount, schedule, until } : [])),
     };
   });

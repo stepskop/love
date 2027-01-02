@@ -5,7 +5,7 @@ import { CURRENCY, monthName, nameOf, shortName } from '../items/items';
 
 const kc = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 const typed = (minor: number) => formatAmount({ minor, currency: CURRENCY });
-const WRONG = 'Enter a number, such as 72 369,50';
+export const WRONG = 'Enter a number, such as 72 369,50';
 
 /** What is typed in the form. Text stays text until it is saved. */
 export interface SavingsDraft {
@@ -99,7 +99,7 @@ export function readSavings(draft: SavingsDraft, before: Savings | undefined, id
   const step = draft.out ? 0 - moved.minor : moved.minor;
   const missing = before && draft.mode === 'set' && !have.problem ? have.minor - savedIn(base, now) : 0;
   const move: SavingsMove | undefined =
-    step !== 0 && !tooMuch ? { month: draft.month, minor: step, fromFreeMoney: true } : missing !== 0 ? { month: now, minor: missing, fromFreeMoney: false } : undefined;
+    step !== 0 && !tooMuch ? { id: ids.move, month: draft.month, minor: step, fromFreeMoney: true } : missing !== 0 ? { id: ids.move, month: now, minor: missing, fromFreeMoney: false } : undefined;
 
   const old = currentPlan(before, now);
   const planned = draft.regular ? readDraft({ ...draft.plan, name: 'Plan' }, { ...(old && { item: { name: 'Plan', ...old } }), signed: false }) : undefined;
@@ -117,7 +117,7 @@ export function readSavings(draft: SavingsDraft, before: Savings | undefined, id
   };
   const wrong = problems.name ?? problems.goal ?? problems.move ?? problems.have;
   if (wrong !== undefined || (planned && !planned.fields)) return { problems, after };
-  return { problems, after, edits: editsOf(before, after, move, ids) };
+  return { problems, after, edits: editsOf(before, after, move) };
 }
 
 /** What is there today has the payments of earlier months in it already. */
@@ -146,13 +146,14 @@ function nextPlans(savings: Savings, old: SavingsPlan | undefined, next: Savings
   return goesOn ? [...ended, { ...next, ...fromNext(next, now) }] : ended;
 }
 
-function editsOf(before: Savings | undefined, after: Savings, move: SavingsMove | undefined, ids: NewIds): Edit[] {
+function editsOf(before: Savings | undefined, after: Savings, move: SavingsMove | undefined): Edit[] {
   const { id, name, currency, opening, goal } = after;
   const fields = changedOnly<Partial<Savings>>({ name, currency, opening, goal }, before);
+  const { id: moveId, ...moved } = move ?? { id: '' };
   const gone = before?.plans.filter((plan) => !after.plans.some((one) => one.id === plan.id)) ?? [];
   return [
     ...(Object.keys(fields).length > 0 ? [{ kind: 'savings' as const, id, fields }] : []),
-    ...(move ? [{ kind: 'savings_move' as const, id: ids.move, fields: { savingsId: id, ...move } }] : []),
+    ...(move ? [{ kind: 'savings_move' as const, id: moveId, fields: { savingsId: id, ...moved } }] : []),
     ...after.plans.flatMap(({ id: planId, ...plan }) => {
       const old = before?.plans.find((one) => one.id === planId);
       const changed = changedOnly({ savingsId: id, ...plan }, old && { savingsId: id, ...old });
@@ -169,9 +170,12 @@ function when({ schedule }: Pick<SavingsPlan, 'schedule'>): string {
   return schedule.every === 1 ? 'every month' : schedule.every === 12 ? `every ${nameOf(schedule.from)}` : `every ${schedule.every} months`;
 }
 
+/** "April", and with the year when it isn't this one. */
+export const inYear = (month: Month, now: Month) => (month.slice(0, 4) === now.slice(0, 4) ? nameOf(month) : monthName(month));
+
 /** What the move does, before it is saved. */
 export function describeMove({ move, out, month }: SavingsDraft, after: Savings, now: Month): string {
-  const name = month.slice(0, 4) === now.slice(0, 4) ? nameOf(month) : monthName(month);
+  const name = inYear(month, now);
   const minor = parseMoney(move, CURRENCY)?.minor ?? 0;
   if (minor === 0) return `It moves from or to your free money in ${name}.`;
   return `Free money in ${name} goes ${out ? 'up' : 'down'} by ${kc(minor)}.${month <= now ? ` ${kc(savedIn(after, now))} saved.` : ''}`;

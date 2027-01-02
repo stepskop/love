@@ -13,12 +13,14 @@ import type { SpendingFields } from '../spending/SpendingForm';
 import { useSpending } from '../spending/SpendingProvider';
 import { chosenPeriod, investedIn, onceIn, overviewOf, periodName, spanOf, usedBars, type RangeName, type Span } from './overview';
 
-/** What is open over the page: a form of one-time spending, by id or new, of the correction of a month, or of savings, by id or new, or the list of all savings. */
+/** What is open over the page: a form of one-time spending, by id or new, of the correction of a month, of savings, by id or new, the list of all savings, the list of the payments of one of them, or the form of one payment. */
 export type Editing =
   | { what: 'once'; id?: string }
   | { what: 'correction'; month: Month }
   | { what: 'saving'; id?: string; /** Closing it goes back there. */ fromList?: boolean }
-  | { what: 'savings' };
+  | { what: 'savings' }
+  | { what: 'payments'; id: string; fromList?: boolean }
+  | { what: 'payment'; id: string; payment: string; fromList?: boolean };
 
 /** What the wide and the narrow layout have in common. */
 export function useOverview(saved: PlanData) {
@@ -38,7 +40,7 @@ export function useOverview(saved: PlanData) {
     // In the currency of the plan, because the payments are too.
     return value === undefined ? portfolio : { value, currency: plan.currency };
   }, [data, portfolio, apps, day]);
-  const { add, change, remove, removeCorrection, removeSavings, ...messages } = useSpending();
+  const { add, change, remove, removeCorrection, removeSavings, removePayment, ...messages } = useSpending();
   const now = day.slice(0, 7);
   const year = planYear(day);
   const [range, setRange] = useState<RangeName>('year');
@@ -147,7 +149,12 @@ export function useOverview(saved: PlanData) {
       await store.save(edits);
       showSaved(id);
     },
+    savePayment: async (id: string, edits: Edit[]) => {
+      await store.save(edits);
+      showSaved(id);
+    },
     removeSavings,
+    removePayment,
   };
 }
 

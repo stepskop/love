@@ -52,5 +52,5 @@ test('savings have their own payments, and only what this version can count', ()
     [car, { ...car, id: 'euro', currency: 'EUR' }, { ...car, id: 'unnamed', name: undefined }],
     [move, { ...move, id: 'n', savingsId: 'removed' }, { ...move, id: 'o', minor: undefined }],
     [plan, { ...plan, id: 'q', savingsId: 'removed' }, { ...plan, id: 'r', amount: undefined }],
-  )).toEqual([{ id: 'car', name: 'Car', currency: 'CZK', opening: 5, goal: 0, moves: [{ month: '2027-02', minor: -3, fromFreeMoney: false }], plans: [{ id: 'p', amount: { minor: 7 }, schedule: rent.schedule, until: 0 }] }]);
+  )).toEqual([{ id: 'car', name: 'Car', currency: 'CZK', opening: 5, goal: 0, moves: [{ id: 'm', month: '2027-02', minor: -3, fromFreeMoney: false }], plans: [{ id: 'p', amount: { minor: 7 }, schedule: rent.schedule, until: 0 }] }]);
 });

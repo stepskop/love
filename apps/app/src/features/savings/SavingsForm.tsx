@@ -3,14 +3,14 @@ import { getRandomBytes } from 'expo-crypto';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Field, makeStyles, space, TabSwitch, Text } from '../../ui';
+import { Button, Field, makeStyles, space, TabSwitch, Text } from '../../ui';
 import { AmountRows } from '../items/AmountRows';
 import { pastAmounts, startMonths, type Draft } from '../items/draft';
 import { FormWindow } from '../items/FormWindow';
-import { MonthSelect } from '../items/MonthSelect';
 import { MonthsOfYear } from '../items/MonthsOfYear';
 import { useDraft } from '../items/useDraft';
 import { useSaving } from '../items/useSaving';
+import { MoveFields } from './MoveFields';
 import { describeMove, describePlan, isChanged, readSavings, toSavingsDraft, type NewIds, type SavingsDraft, type SavingsProblems } from './savings';
 
 interface SavingsFormProps {
@@ -21,6 +21,8 @@ interface SavingsFormProps {
   now: Month;
   onSave(id: string, edits: Edit[]): Promise<void>;
   onRemove?(): Promise<void>;
+  /** Opens the earlier payments. Missing without any. */
+  onPayments?(): void;
   onClose(): void;
 }
 
@@ -32,7 +34,7 @@ const newId = () => uuidv7(Date.now(), getRandomBytes(10));
 const NOTHING_WRONG: SavingsProblems = { plan: { amounts: [] } };
 
 /** Money that is put aside: once, regularly or both. What is put in is taken off free money. */
-export function SavingsForm({ savings, year, now, onSave, onRemove, onClose }: SavingsFormProps) {
+export function SavingsForm({ savings, year, now, onSave, onRemove, onPayments, onClose }: SavingsFormProps) {
   const styles = useStyles();
   const [ids] = useState<NewIds>(() => ({ savings: newId(), move: newId(), plan: newId() }));
   const { draft, unsaved, change } = useDraft(toSavingsDraft(savings, year, now), isChanged);
@@ -60,29 +62,23 @@ export function SavingsForm({ savings, year, now, onSave, onRemove, onClose }: S
     <FormWindow small title={savings?.name ?? 'New savings'} form={form} save={savings ? 'Save' : 'Add'} remove="Remove these savings" onRemove={onRemove && (() => void form.remove(onRemove))}>
       {savings && <TabSwitch label="What to change" value={draft.mode} options={MODES} onChange={(mode) => change({ mode })} />}
       {savings && draft.mode === 'move' && (
-        <View style={styles.group}>
-          <View style={styles.row}>
-            <View style={styles.amount}>
-              <Field
-                label="Amount in Kč"
-                kind="amount"
-                value={draft.move}
-                onChangeText={(move) => change({ move })}
-                sign={{ minus: draft.out, onChange: (out, move) => change({ out, move }), labels: { minus: 'Minus, take out', plus: 'Plus, put in' } }}
-              />
-            </View>
-            <View style={styles.month}>
-              <MonthSelect label="Month" value={draft.month} year={year} onChange={(month) => change({ month })} />
-            </View>
-          </View>
-          {/* Said at once, and always a line, so that the form doesn't move while typing. */}
-          <Text type="small" role={problems.move ? 'alert' : 'status'} color={problems.move ? 'loss' : 'inkMuted'}>
-            {problems.move ?? describeMove(draft, read.after, now)}
-          </Text>
-        </View>
+        <MoveFields
+          amount={draft.move}
+          out={draft.out}
+          month={draft.month}
+          year={year}
+          problem={problems.move}
+          text={describeMove(draft, read.after, now)}
+          onChange={({ amount = draft.move, out = draft.out, month = draft.month }) => change({ move: amount, out, month })}
+        />
       )}
       {savings && draft.mode === 'set' && (
         <Field label="Saved now, in Kč" kind="amount" value={draft.have} onChangeText={(have) => change({ have })} hint="For interest or a mistake. Free money stays as it is." error={shown.have} />
+      )}
+      {savings && onPayments && (
+        <View style={styles.payments}>
+          <Button label={`Earlier payments (${savings.moves.length})`} look="text" onPress={() => form.leave(onPayments)} />
+        </View>
       )}
       <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!savings} />
       {!savings && <Field label="Already saved, in Kč" kind="amount" placeholder="0" value={draft.have} onChangeText={(have) => change({ have })} hint="What is there today. Free money stays as it is." error={shown.have} />}
@@ -117,8 +113,6 @@ export function SavingsForm({ savings, year, now, onSave, onRemove, onClose }: S
 
 const useStyles = makeStyles(() => ({
   group: { gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
-  // The signs need space too.
-  amount: { flexGrow: 1, flexBasis: '52%', flexShrink: 1 },
-  month: { flexGrow: 1, flexBasis: '42%', flexShrink: 1 },
+  // The button is higher than its text, so that a finger can press it.
+  payments: { marginVertical: -space[12] },
 }));

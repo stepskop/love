@@ -3,6 +3,7 @@ import { addMonths, happensIn, monthsBetween, type Month, type Schedule } from '
 
 /** One time that money was put in (positive) or taken out (negative). */
 export interface SavingsMove {
+  id: string;
   month: Month;
   minor: number;
   /** Missing money or interest isn't from free money: it only changes what is saved. */
@@ -94,6 +95,13 @@ export function mostToTakeOut(savings: Counted, month: Month, now: Month): numbe
   const last = [month, now, ...savings.moves.map((move) => move.month)].sort().at(-1)!;
   const later = savingsMonths(savings, last).filter((one) => one.month > month);
   return Math.max(0, Math.min(savedIn(savings, month), ...later.map(({ saved }) => saved)));
+}
+
+/** After an earlier payment is changed or removed: the first month with less than 0 in it, if there was more before. */
+export function overdrawnIn(before: Counted, after: Counted, now: Month): Month | undefined {
+  const last = [now, ...[...before.moves, ...after.moves].map(({ month }) => month)].sort().at(-1)!;
+  const was = new Map(savingsMonths(before, last).map(({ month, saved }) => [month, saved]));
+  return savingsMonths(after, last).find(({ month, saved }) => saved < 0 && saved < (was.get(month) ?? before.opening))?.month;
 }
 
 /** What a plan put in until the end of a month. */

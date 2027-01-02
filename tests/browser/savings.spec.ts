@@ -104,6 +104,48 @@ test('the list has all savings, and closing a form goes back to it', async ({ ta
   await expect(page.getByText(kc('128 000'), { exact: true })).toBeVisible();
 });
 
+test('an earlier payment is changed, removed and brought back', async ({ tab: page, server }) => {
+  await open(page, server, [savings(A, 'Car', 0), move(B, A, month(0).value, 12_000), move(C, A, month(0).value, -2_000), move(D, A, month(1).value, -8_000)]);
+  const car = form(page, 'New car');
+  const list = form(page, 'Payments');
+  await item(page, 'Car').click();
+  // What isn't saved is asked about before the list opens.
+  await fill(page, { Name: 'New car' });
+  await click(page, 'Earlier payments (3)');
+  await answer(page, 'Keep editing');
+  await click(page, 'Earlier payments (3)');
+  await answer(page, 'Save');
+  await expect(car).toHaveCount(0);
+  const name = (ahead: number) => `${month(ahead).name} ${month(ahead).year}`;
+  const title = (ahead: number) => `Payment in ${month(ahead).year === month(0).year ? month(ahead).name : name(ahead)}`;
+  await expect(list.getByRole('button', { name: new RegExp(`^${month(0).name}|^${month(1).name}`) })).toHaveText([/−8/, /−2/, /\+12/]);
+
+  const last = list.getByRole('button', { name: new RegExp(`^${name(0)}.*Put in`) });
+  await last.click();
+  const payment = form(page, title(0));
+  await click(page, 'Remove this payment');
+  await expect(payment.getByText(`This was not removed. Then more is taken out in ${name(0)} than there is.`)).toBeVisible();
+  await fill(page, { 'Amount in Kč': '9 999' });
+  await expect(payment.getByText(`Then more is taken out in ${name(1)} than there is.`, { exact: true })).toBeVisible();
+  await fill(page, { 'Amount in Kč': '15 000' });
+  await expect(payment.getByText(`Free money changes from ${month(0).name} on. ${kc('13 000')} saved.`)).toBeVisible();
+  await click(page, 'Save');
+  await expect(last).toContainText(kc('+15 000'));
+  await click(page, 'Close');
+  await expect(car).toBeVisible();
+  await click(page, 'Close');
+  await expect(item(page, 'New car')).toContainText(kc('13 000'));
+
+  await item(page, 'New car').click();
+  await click(page, 'Earlier payments (3)');
+  await list.getByRole('button', { name: new RegExp(`^${name(0)}.*Taken out`) }).click();
+  await click(page, 'Remove this payment');
+  await expect(page.getByText(`${title(0)} was removed.`)).toBeVisible();
+  await expect(item(page, 'New car')).toContainText(kc('15 000'));
+  await click(page, 'Undo');
+  await expect(item(page, 'New car')).toContainText(kc('13 000'));
+});
+
 test('the list of a month has only what its chart has, and the correction and the total never move', async ({ tab: page, server }) => {
   test.slow();
   await open(page, server, [savings(A, 'Emergency fund', 50_000), move(E, A, `${year}-03`, 20_000), move(F, A, `${year}-04`, -1_234_567 / 100)]);

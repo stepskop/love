@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculatePlan, calculateSpending, fromNext, goalReachedIn, groupByYear, isOver, mostToTakeOut, putInBy, savedIn, savingsMonths, type Plan, type Savings, type SavingsPlan } from './index';
+import { calculatePlan, calculateSpending, fromNext, goalReachedIn, groupByYear, isOver, mostToTakeOut, overdrawnIn, putInBy, savedIn, savingsMonths, type Plan, type Savings, type SavingsPlan } from './index';
 import { sample } from './sample';
 
 const fund = (more: Partial<Savings> = {}): Savings => ({ id: 'fund', name: 'Emergency fund', currency: 'CZK', opening: 0, goal: 0, plans: [], moves: [], ...more });
 const monthly = (minor: number, from = '2027-01', more: Partial<SavingsPlan> = {}): SavingsPlan => ({ id: `from ${from}`, amount: { minor }, schedule: { kind: 'repeat', every: 1, from }, until: 0, ...more });
-const move = (month: string, minor: number, fromFreeMoney = true) => ({ month, minor, fromFreeMoney });
+const move = (month: string, minor: number, fromFreeMoney = true) => ({ id: `${month} ${minor}`, month, minor, fromFreeMoney });
 const puts = (savings: Savings, to: string) => savingsMonths(savings, to).map(({ put }) => put);
 const saved = (savings: Savings, to: string) => savingsMonths(savings, to).map((one) => one.saved);
 
@@ -105,6 +105,26 @@ describe('the most that can be taken out', () => {
   });
   test('what is put in later doesn’t help an earlier month', () => expect(mostToTakeOut(fund({ opening: 10, moves: [move('2027-03', 90)] }), '2027-02', '2027-05')).toBe(10));
   test('with money that two devices took out at once, it is 0 and not less', () => expect(mostToTakeOut(fund({ opening: 10, moves: [move('2027-01', -10), move('2027-01', -10)] }), '2027-01', '2027-01')).toBe(0));
+});
+
+describe('changing an earlier payment', () => {
+  const before = fund({ opening: 10, moves: [move('2027-02', 200), move('2027-04', -150)] });
+  const without = (moves: Savings['moves'], now = '2027-05') => overdrawnIn(before, { ...before, moves }, now);
+  test('the month in which more is taken out than there is', () => {
+    expect(without([move('2027-02', 140), move('2027-04', -150)])).toBeUndefined();
+    expect(without([move('2027-02', 139), move('2027-04', -150)])).toBe('2027-04');
+    expect(without([move('2027-04', -150)])).toBe('2027-04');
+    expect(without([move('2027-02', 200)])).toBeUndefined();
+  });
+  test('also later than today, or before the first payment', () => {
+    expect(without([move('2027-04', -150)], '2027-01')).toBe('2027-04');
+    expect(without([move('2027-02', 200), move('2027-01', -11)])).toBe('2027-01');
+  });
+  test('what was below 0 already can be made better', () => {
+    const wrong = fund({ moves: [move('2027-01', -50)] });
+    expect(overdrawnIn(wrong, fund({ moves: [move('2027-01', -20)] }), '2027-05')).toBeUndefined();
+    expect(overdrawnIn(wrong, fund({ moves: [move('2027-01', -60)] }), '2027-05')).toBe('2027-01');
+  });
 });
 
 describe('savings in the plan', () => {

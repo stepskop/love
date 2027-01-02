@@ -1,4 +1,4 @@
-import type { Savings } from '@love/core';
+import type { Savings, SavingsMove } from '@love/core';
 import { useRef } from 'react';
 import { View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { Amount, Button, Card, FoldingList, Icon, makeStyles, Press, Progress, S
 import { Gone, OverPage } from '../items/FormWindow';
 import { CURRENCY } from '../items/items';
 import type { OverviewState } from '../overview/useOverview';
+import { PaymentForm, PaymentList } from './Payments';
 import { describeSavings } from './savings';
 import { SavingsForm } from './SavingsForm';
 
@@ -96,22 +97,20 @@ function Item({ savings, page: { now, saved: justSaved }, line = false, onPress 
   );
 }
 
-/** What is open over the page: the list of all savings, or the form of one. */
-function Open({ data, editing, now, year, saved, onEdit, close, saveSavings, removeSavings }: OverviewState) {
+/** What is open over the page: the list of all savings, the form of one, the list of its payments, or the form of one payment. */
+function Open({ data, editing, now, year, saved, onEdit, close, saveSavings, savePayment, removeSavings, removePayment }: OverviewState) {
   const sendAway = useRef<SendAway>(undefined);
   // Its form is still there while it closes.
   const removed = useRef<Savings>(undefined);
+  const removedPayment = useRef<SavingsMove>(undefined);
   const all = data.savings ?? [];
-  if (!editing) removed.current = undefined;
+  if (!editing) removed.current = removedPayment.current = undefined;
+  // An iPhone opens the next window only after the list is gone.
+  const away = (then: () => void) => (sendAway.current ? sendAway.current(then) : then());
   if (editing?.what === 'savings') {
-    // An iPhone opens the form only after the list is gone.
-    const open = (id?: string) => {
-      const go = () => onEdit({ what: 'saving', ...(id !== undefined && { id }), fromList: true });
-      if (sendAway.current) sendAway.current(go);
-      else go();
-    };
+    const open = (id?: string) => away(() => onEdit({ what: 'saving', ...(id !== undefined && { id }), fromList: true }));
     return (
-      <OverPage small title={TITLE} footer={<Button label="New savings" look="text" onPress={() => open()} />} sendAway={sendAway} onClose={() => (sendAway.current ? sendAway.current(close) : close())}>
+      <OverPage small title={TITLE} footer={<Button label="New savings" look="text" onPress={() => open()} />} sendAway={sendAway} onClose={() => away(close)}>
         <FoldingList>
           {all.map((savings) => (
             <Item key={savings.id} line savings={savings} page={{ now, saved }} onPress={() => open(savings.id)} />
@@ -120,12 +119,41 @@ function Open({ data, editing, now, year, saved, onEdit, close, saveSavings, rem
       </OverPage>
     );
   }
-  if (editing?.what !== 'saving') return null;
+  if (editing?.what !== 'saving' && editing?.what !== 'payments' && editing?.what !== 'payment') return null;
   const { id, fromList } = editing;
   const savings = all.find((one) => one.id === id) ?? (removed.current?.id === id ? removed.current : undefined);
   // "Undo" is on the page, under the list.
   const back = () => (fromList && !removed.current ? onEdit({ what: 'savings' }) : close());
   if (id !== undefined && !savings) return <Gone onClose={close} />;
+  if (savings && editing.what === 'payments') {
+    const at = { id: savings.id, fromList };
+    return <PaymentList savings={savings} now={now} saved={saved} sendAway={sendAway} onOpen={(payment) => away(() => onEdit({ what: 'payment', payment, ...at }))} onClose={() => away(() => onEdit({ what: 'saving', ...at }))} />;
+  }
+  if (savings && editing.what === 'payment') {
+    const payment = savings.moves.find((one) => one.id === editing.payment) ?? (removedPayment.current?.id === editing.payment ? removedPayment.current : undefined);
+    const toList = () => (removedPayment.current ? close() : onEdit({ what: 'payments', id: savings.id, fromList }));
+    if (!payment) return <Gone onClose={toList} />;
+    return (
+      <PaymentForm
+        key={payment.id}
+        payment={payment}
+        savings={savings}
+        year={year}
+        now={now}
+        onSave={(edits) => savePayment(payment.id, edits)}
+        onRemove={async (name) => {
+          removedPayment.current = payment;
+          try {
+            await removePayment({ id: payment.id, name });
+          } catch (reason) {
+            removedPayment.current = undefined;
+            throw reason;
+          }
+        }}
+        onClose={toList}
+      />
+    );
+  }
   return (
     <SavingsForm
       key={id ?? 'new'}
@@ -133,6 +161,7 @@ function Open({ data, editing, now, year, saved, onEdit, close, saveSavings, rem
       year={year}
       now={now}
       onSave={saveSavings}
+      onPayments={savings && savings.moves.length > 0 ? () => onEdit({ what: 'payments', id: savings.id, fromList }) : undefined}
       onRemove={
         savings &&
         (async () => {
