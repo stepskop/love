@@ -1,0 +1,32 @@
+name: Try the Mac window
+on:
+  push:
+    branches: [try-mac-top-bar]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run desktop --debug --bundles app
+      - run: brew install cliclick || true
+      - run: |
+          sw_vers
+          open "$(find apps/desktop/src-tauri/target -name 'Love.app' -maxdepth 5 | head -1)"
+          show() { screencapture -x /tmp/$1.png; sips -Z 1600 -s format jpeg -s formatOptions 70 /tmp/$1.png --out /tmp/$1.jpg > /dev/null; echo "IMAGE-$1-START"; base64 -i /tmp/$1.jpg | fold -w 1000; echo "IMAGE-$1-END"; }
+          where() { osascript -e 'tell application "System Events" to tell process "love" to get {position, size} of window 1' || true; }
+          sleep 13; where; show top
+          sleep 8; show scrolled
+          P=$(where | tr -d ' ' | cut -d, -f1,2); X=${P%,*}; Y=${P#*,}
+          echo "at $X $Y"
+          if [ -n "$X" ]; then
+            cliclick -e 300 dd:$((X+800)),$((Y+24)) dm:$((X+780)),$((Y+60)) dm:$((X+760)),$((Y+84)) du:$((X+760)),$((Y+84)) || true
+            sleep 2; echo "after dragging"; where; show dragged
+          fi

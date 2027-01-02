@@ -99,3 +99,12 @@ window.loveDesktop = {
   send,
   sendOut: (url, headers) => send(new Request(url, { headers, signal: AbortSignal.timeout(WITHIN_MS) })),
 } satisfies Desktop;
+
+// Only for the trial.
+const later = (ms: number, what: () => void) => setTimeout(() => { try { what(); } catch (error) { console.warn(error); } }, ms);
+const named = (name: string) => [...document.querySelectorAll<HTMLElement>('button, [role=button], a')].find((one) => (one.getAttribute('aria-label') ?? one.textContent ?? '').startsWith(name));
+window.addEventListener('load', () => {
+  later(5000, () => named('Only on this device')?.click());
+  later(9000, () => named('Settings')?.click());
+  later(16000, () => document.querySelectorAll('[data-testid=under-nav]').forEach((one) => one.scrollTo(0, 300)));
+});
