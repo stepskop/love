@@ -3,7 +3,7 @@ on: { push: { branches: [try-webkit-repeat] } }
 permissions: { contents: read }
 jobs:
   repeat:
-    strategy: { fail-fast: false, matrix: { ref: [main, app-lock], part: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { ref: [app-lock], part: [1, 2, 3] } }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
