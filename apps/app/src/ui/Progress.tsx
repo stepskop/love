@@ -6,15 +6,15 @@ import { useMoved } from './motion';
 import { makeStyles, useTheme } from './theme';
 import { radius } from './tokens';
 
-/** A part of a whole. Always with the number in words beside it. Past 1 it is full and turns `lossFill`. `quiet` is for the parts that matter less. */
-export function Progress({ label, value, quiet = false }: { label: string; value: number; quiet?: boolean }) {
+/** A part of a whole. Always with the number in words beside it. Past 1 it is full and turns `lossFill`. `quiet` is for the parts that matter less, and `loss` for money that goes out. */
+export function Progress({ label, value, quiet = false, loss = false }: { label: string; value: number; quiet?: boolean; loss?: boolean }) {
   const styles = useStyles();
   const percent = Math.min(100, Math.max(0, value * 100));
   const shown = useMoved(percent);
   const width = useAnimatedStyle(() => ({ width: `${shown.value}%` }));
   return (
     <View role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} style={styles.track}>
-      <Animated.View style={[styles.bar, quiet && styles.quiet, value > 1 && styles.over, width]} />
+      <Animated.View style={[styles.bar, quiet && styles.quiet, (loss || value > 1) && styles.over, width]} />
     </View>
   );
 }

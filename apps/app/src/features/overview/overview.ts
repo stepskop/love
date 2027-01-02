@@ -1,12 +1,11 @@
 import type { Portfolio } from '@love/connections';
 import {
-  addMonths, calculatePlan, comingUp, formatMoney, groupByYear, incomePayments, investedAt, lastPaymentIn, lowestPoint, overrideIn, roundHalfAway, monthsBetween, yearOf,
-  type AutoInvest, type ComingUp, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
+  addMonths, calculatePlan, formatAmount, formatMoney, groupByYear, incomePayments, investedAt, lastPaymentIn, lowestPoint, overrideIn, roundHalfAway, monthsBetween, yearOf,
+  type AutoInvest, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
 } from '@love/core';
 
 import { CURRENCY, inThousands, monthName, nameOf, shortName } from '../items/items';
 import { attempt, canCount, toPlan, type PlanData } from '../plan/plan';
-import { yearOfTaxes, type YearOfTaxes } from '../taxes/taxes';
 
 type Data = Omit<PlanData, 'unreadable'>;
 
@@ -45,13 +44,11 @@ export interface Overview {
   runsOut: Month | undefined;
   /** The later year that everything postponed from this range goes to, if it is the same for all. */
   postponedTo: number | undefined;
-  taxes: YearOfTaxes;
-  comingUp: ComingUp[];
   /** Why taxes aren't counted. */
   problem?: string;
 }
 
-export function overviewOf(data: Data, { from, to }: Span, year: number, today: IsoDate): Overview {
+export function overviewOf(data: Data, { from, to }: Span, year: number): Overview {
   const start = startOf(data, year);
   const planFor = (one: Data): Plan => ({ ...toPlan(one, year), start: start.month, startingBalance: start.minor });
   const calculate = (one: Data): Overview => {
@@ -68,8 +65,6 @@ export function overviewOf(data: Data, { from, to }: Span, year: number, today: 
       lowest: lowestPoint(months),
       runsOut: months.find(({ freeMoney }) => freeMoney < 0)?.period,
       postponedTo: moved.size === 1 && [...moved][0]! > yearOf(from) ? [...moved][0] : undefined,
-      taxes: yearOfTaxes(one, year),
-      comingUp: comingUp(plan, today, 3),
     };
   };
   const { result, problem } = attempt(() => calculate(data));
@@ -137,6 +132,9 @@ export const OUT: [Bar, (period: PlanPeriod) => number][] = [
   ['chartInvesting', ({ investing }) => investing],
 ];
 
+/** What a color of the chart has in a month or a year. Never below zero, except for what reaches the bank. */
+export const sizeOf = (bar: Bar, period: PlanPeriod): number => [...IN, ...OUT].find(([one]) => one === bar)![1](period);
+
 export interface Invested {
   value: number;
   growth: number;
@@ -196,14 +194,12 @@ export function describeInvesting(auto: AutoInvest | undefined, period: string, 
 
 /**
  * Where the money of a month or a year goes, in the order of the chart, so that the list also
- * explains its colors. What no column of the chart has is left out. `once` are the names of the
- * one-time spending, and `invested` is from `describeInvesting`.
+ * explains its colors. What no column of the chart has is left out. `invested` is from `describeInvesting`.
  */
 export function linesOf(
   { periods, postponedTo }: Pick<Overview, 'periods' | 'postponedTo'>,
   period: PlanPeriod,
   taxed: boolean,
-  once: string[],
   invested: Pick<Line, 'detail' | 'overridden'> = { detail: 'Sent to your investments' },
 ): Line[] {
   const { postponed, invoiceOnly, toBank, withheld, taxes, regularSpending, oneTimeSpending, investing } = period;
@@ -225,15 +221,36 @@ export function linesOf(
     chartSpending: taxed
       ? { name: 'Taxes and regular expenses', detail: `Taxes ${plain(taxes)}, regular ${plain(regularSpending)}`, minor: 0 - taxes - regularSpending }
       : { name: 'Regular expenses', detail: 'Repeat, such as rent', minor: 0 - regularSpending },
-    chartOnce: { name: 'One-time expenses', detail: once.join(', ') || 'Things you pay for once', minor: 0 - oneTimeSpending },
+    chartOnce: { name: 'One-time expenses', detail: 'Things you pay for once', minor: 0 - oneTimeSpending },
     chartInvesting: { name: 'Investing', ...invested, minor: 0 - investing },
   };
   return [...IN, ...OUT].filter(([bar, size]) => bar === 'chartIncome' || lines[bar].overridden || periods.some((one) => size(one) !== 0)).map(([bar]) => ({ bar, ...lines[bar] }));
 }
 
-/** One-time expenses of a month or a year, the earliest first, only in the months that are shown. */
+/** One-time expenses of a month or a year, the biggest first, only in the months that are shown. */
 export function onceIn(spending: readonly SpendingItem[], period: string, { from, to }: Span): (SpendingItem & { month: Month })[] {
   return spending
     .flatMap((item) => (item.schedule.kind === 'once' && item.schedule.month.startsWith(period) && item.schedule.month >= from && item.schedule.month <= to ? { ...item, month: item.schedule.month } : []))
-    .sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
+    .sort((a, b) => b.amount.minor - a.amount.minor || (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
+}
+
+/**
+ * How much of what is left the one-time expenses take. Left is what comes in without taxes, regular
+ * expenses and investing. `share` is for the bar, and is over 1 when they take more than that.
+ */
+export function describeOnce({ period, added, oneTimeSpending: total }: Pick<PlanPeriod, 'period' | 'added' | 'oneTimeSpending'>, short = false): { share: number; text: string } {
+  const left = added + total;
+  const money = (minor: number) => formatMoney({ minor, currency: CURRENCY });
+  // The phone has room for one line, and its page is about one month anyway.
+  const when = short ? '' : ` this ${isYear(period) ? 'year' : 'month'}`;
+  if (left <= 0) return { share: total > 0 ? 2 : 0, text: `Nothing is left${when}${total > 0 ? ', so free money covers it' : ''}.` };
+  if (total === 0) return { share: 0, text: `${money(left)} is left${when}.` };
+  const text = total > left ? `${money(total - left)} more than the ${money(left)} left${when}.` : `Takes ${formatAmount({ minor: total, currency: CURRENCY })} of the ${money(left)} left${when}.`;
+  return { share: total / left, text };
+}
+
+/** "in July", or "from Sep to Dec 2027". `short` is "in Jul". */
+export function inPeriod(period: string, year: number, shown: Span | undefined, short = false): string {
+  const name = short && !isYear(period) ? `${shortName(period)}${yearOf(period) === year ? '' : ` ${yearOf(period)}`}` : periodName(period, year, shown);
+  return `${partOfYear(period, shown) && name.includes(' to ') ? 'from' : 'in'} ${name}`;
 }

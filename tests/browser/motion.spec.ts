@@ -83,7 +83,7 @@ test('free money counts to the picked month, and the highlight slides there', as
   const bar = column(page, 'January').locator('> div > div').first();
   expect((await frames(highlight(page), () => click(page, 'Next 5 years'))).length).toBeGreaterThan(AT_ONCE);
   await expect(bar).toHaveCount(0);
-  await expect(page.getByText(`Free money at the end of ${year}`, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: String(year), exact: true, level: 1 })).toBeVisible();
 });
 
 test('what is beside free money stays in place when the amount gets longer', async ({ tab: page, server }) => {

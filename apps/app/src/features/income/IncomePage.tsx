@@ -1,10 +1,13 @@
 import { View } from 'react-native';
 
+import { useData } from '../../data/StoreProvider';
 import { Amount, Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { CURRENCY } from '../items/items';
 import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
 import { Waiting } from '../opening/Opening';
+import { readPlan } from '../plan/plan';
+import { LimitCard } from '../taxes/LimitCard';
 import { StreamCard } from './StreamCard';
 import { Summary } from './Summary';
 import { useIncomePage, type IncomePageState } from './useIncomePage';
@@ -37,6 +40,7 @@ function Wide(page: IncomePageState) {
         {streams.length > 0 && (
           <View style={styles.summary}>
             <Summary {...page} />
+            <Limit year={page.year} />
           </View>
         )}
       </View>
@@ -52,9 +56,12 @@ function Narrow(page: IncomePageState) {
       {streams.length === 0 ? (
         <Empty />
       ) : (
-        <Card>
-          <Totals totals={totals} />
-        </Card>
+        <>
+          <Card>
+            <Totals totals={totals} />
+          </Card>
+          <Limit year={page.year} />
+        </>
       )}
       {streams.map((stream) => (
         <StreamCard key={stream.id} stream={stream} {...page} />
@@ -62,6 +69,11 @@ function Narrow(page: IncomePageState) {
       <Button label="New income" look="main" wide onPress={() => onOpen({ what: 'stream' })} />
     </Page>
   );
+}
+
+function Limit({ year }: Pick<IncomePageState, 'year'>) {
+  const { data } = useData(readPlan);
+  return data ? <LimitCard data={data} year={year} /> : null;
 }
 
 function Totals({ totals }: { totals: IncomePageState['totals'] }) {
@@ -94,6 +106,6 @@ function Empty() {
 const useStyles = makeStyles(() => ({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: space[20] },
   list: { flex: 1, gap: space[20] },
-  summary: { width: 360 },
+  summary: { width: 360, gap: space[20] },
   totals: { gap: space[12] },
 }));

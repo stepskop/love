@@ -47,10 +47,15 @@ export function useOverview(saved: PlanData) {
   const newId = useRef<string>(undefined);
 
   const span = range === 'custom' ? custom : spanOf(range, year, now);
-  const overview = useMemo(() => overviewOf(data, span, year, day), [data, span.from, span.to, year, day]);
+  const overview = useMemo(() => overviewOf(data, span, year), [data, span.from, span.to, year]);
   const investedByPeriod = useMemo(
     () => new Map(overview.periods.map(({ period }) => [period, investedIn(data, worth, period, overview.shown, day)])),
     [data, worth, overview, day],
+  );
+  /** The most one-time expenses that a month or a year of the range has. */
+  const mostOnce = useMemo(
+    () => Math.max(0, ...overview.periods.map(({ period }) => onceIn(data.spending, period, overview.shown!).length)),
+    [data, overview],
   );
   const start = startOf(data, year);
   const chosen = chosenPeriod(overview.periods, picked, now);
@@ -92,6 +97,7 @@ export function useOverview(saved: PlanData) {
     onPoint: (at: string, inside: boolean) => setPointed((before) => (inside ? at : before === at ? undefined : before)),
     onPick: (next: string) => leaving(() => setPicked(next)),
     once: period && overview.shown ? onceIn(data.spending, period.period, overview.shown) : [],
+    mostOnce,
     portfolio,
     /** At the end of what is shown. */
     invested: period && investedByPeriod.get(period.period),

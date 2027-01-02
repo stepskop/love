@@ -1,14 +1,17 @@
 import { addMonths, formatMoney, monthsBetween, yearOf, type Month, type PlanPeriod } from '@love/core';
+import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, makeStyles, Note, RangePills, Saved, Select, space, Text, useTheme, type Option, type Range, type TextProps } from '../../ui';
+import { Amount, Button, Card, makeStyles, Note, RangePills, Saved, Select, space, Text, useTheme, type Option, type Range } from '../../ui';
+import { useFormsContext } from '../items/FormsProvider';
 import { CURRENCY, monthName } from '../items/items';
 import { Chart, EmptyChart, hasProjection } from './Chart';
 import { isTaxed } from '../taxes/taxes';
-import { afterWhat, endName, notCounted, periodName, spanName, type Invested, type RangeName } from './overview';
+import { afterWhat, endName, notCounted, periodName, type Invested, type RangeName } from './overview';
 import { PeriodUnderChart } from './Period';
 import { StartForm } from './StartForm';
 import type { OverviewState } from './useOverview';
+import { WideAs } from './WideAs';
 
 /** How far a custom range can go. */
 const YEARS_AHEAD = 30;
@@ -23,8 +26,8 @@ export function FreeMoney(page: OverviewState) {
   const investing = periods.some((one) => one.investing > 0);
   const titleOf = ({ period }: PlanPeriod) => {
     const ending = endName(period, year, shown);
-    // On the phone the month or year is the title of the page.
-    return `Free money at the end of ${wide || (byYear && ending !== period) ? ending : byYear ? 'the year' : 'the month'}`;
+    // The month or year is the title of the page.
+    return `Free money at the end of ${byYear && ending !== period ? ending : byYear ? 'the year' : 'the month'}`;
   };
   const after = `${afterWhat(overview.problem === undefined && isTaxed(data.uses), investing)}${overview.problem === undefined ? '' : ', before taxes'}`;
   const aboutOf = ({ period }: PlanPeriod) => `${after}${yearOf(period) > year ? ', projected' : ''}`;
@@ -52,9 +55,7 @@ export function FreeMoney(page: OverviewState) {
       {period && lowest && (
         <View style={styles.top}>
           <View>
-            <Text color="inkMuted" {...(wide && { role: 'heading', 'aria-level': 1 })}>
-              {titleOf(period)}
-            </Text>
+            <Text color="inkMuted">{titleOf(period)}</Text>
             <Amount type="amountHero" money={{ minor: period.freeMoney, currency: CURRENCY }} color={period.freeMoney < 0 ? 'loss' : 'profit'} />
             <Text color="inkMuted">
               {aboutOf(period)}
@@ -108,14 +109,11 @@ export function FreeMoney(page: OverviewState) {
           {/* As tall as with data, so that the ranges stay under the mouse or the finger. */}
           <View style={styles.top}>
             <View>
-              <Text color="inkMuted" {...(wide && { role: 'heading', 'aria-level': 1 })}>
-                Free money
-              </Text>
+              <Text color="inkMuted">Free money</Text>
               <Text type="amountHero" color="inkMuted" aria-hidden>
                 –
               </Text>
-              {/* On the phone, the months are the title of the page. */}
-              <Text color="inkMuted">{wide ? spanName(span) : 'Before your plan starts'}</Text>
+              <Text color="inkMuted">Before your plan starts</Text>
             </View>
             {/* Under the first one on the phone, as with data. */}
             <View aria-hidden style={!wide && styles.under}>
@@ -137,18 +135,6 @@ export function FreeMoney(page: OverviewState) {
       )}
       <Explanation {...page} />
     </Card>
-  );
-}
-
-/** Takes the width of the widest of these texts and no height. What is beside it then stays in place when a shorter one is shown. */
-function WideAs({ texts, type }: { texts: string[]; type?: TextProps['type'] }) {
-  const styles = useStyles();
-  return (
-    <View aria-hidden style={styles.wideAs}>
-      <Text type={type} role="none">
-        {[...new Set(texts)].join('\n')}
-      </Text>
-    </View>
   );
 }
 
@@ -175,7 +161,7 @@ function Custom({ custom, onCustom, start, year }: OverviewState) {
   );
 }
 
-function Explanation({ overview: { periods, byYear }, data, start, year, editing, saved, saveStart, close, onEdit }: OverviewState) {
+function Explanation({ overview: { periods, byYear, problem }, data, start, year, editing, saved, saveStart, close, onEdit }: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
   const missing = notCounted(data);
@@ -195,7 +181,24 @@ function Explanation({ overview: { periods, byYear }, data, start, year, editing
           {missing}
         </Text>
       )}
+      <WithoutTaxes problem={problem} taxed={isTaxed(data.uses)} />
       {editing?.what === 'start' && <StartForm start={start} year={year} onSave={saveStart} onClose={close} />}
+    </View>
+  );
+}
+
+/** Free money would be too high for someone who pays taxes, so it is said here and not only on their own page. */
+function WithoutTaxes({ problem, taxed }: { problem: string | undefined; taxed: boolean }) {
+  const styles = useStyles();
+  const { leave } = useFormsContext();
+  if (problem === undefined && taxed) return null;
+  const [label, to] = problem === undefined ? (['Set up taxes', '/taxes/presets'] as const) : (['Open taxes', '/taxes'] as const);
+  return (
+    <View style={[styles.missing, styles.taxes]}>
+      <Text type="small" color="inkSoft" role={problem === undefined ? undefined : 'alert'} style={styles.note}>
+        {problem ?? 'No taxes are taken off your income. Set them up if you’re a freelancer, or enter your pay before tax.'}
+      </Text>
+      <Button label={label} look="text" onPress={() => leave(() => router.navigate(to))} />
     </View>
   );
 }
@@ -203,12 +206,12 @@ function Explanation({ overview: { periods, byYear }, data, start, year, editing
 const useStyles = makeStyles(({ wide }) => ({
   top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space[20] },
   under: { width: '100%' },
-  wideAs: { height: 0, overflow: 'hidden', opacity: 0, pointerEvents: 'none' },
   about: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[20], rowGap: space[4] },
   custom: { flexDirection: 'row', gap: space[12], maxWidth: wide ? 400 : undefined },
   month: { flex: 1 },
   explanation: { flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', alignItems: wide ? 'center' : 'stretch', columnGap: space[12] },
   note: { flexShrink: 1 },
   missing: { width: '100%' },
+  taxes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[12] },
   change: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16] },
 }));

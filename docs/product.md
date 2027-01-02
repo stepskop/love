@@ -33,22 +33,22 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 ## Overview
 
 - Free money at the end of the chosen month, the lowest point in the range, and total invested with its growth.
-- On the phone, the chosen month or year is the title of the page, and the main number says "at the end of the month". It starts with the current month, or the first one of the plan.
+- The chosen month or year is the title of the page, and the main number says "at the end of the month". It starts with the current month, or the first one of the plan.
 - Range: a small line under the chart, from the past to the future: −1Y (the last 12 months), the planned year, +6M, +1Y, +5Y, +10Y, and a calendar button for custom from and to. **+10Y is only on a computer**, because it is too much for the phone. The owner chose this in December 2026. Ranges of 19 months or more are grouped by year.
 - The current month has a dot under it.
 - Chart of money in above the line (reaches your bank, on the invoice only, postponed) and out below it (taxes and regular expenses, one-time expenses, investing). On a wide screen, free money is written under each column. On the phone, all columns fit without scrolling, and a finger can slide over them to change the month.
 - Months after the planned year are a **projection** that repeats regular income, taxes, expenses and investing. It is labelled “Projected” and drawn paler, on a grey background.
 - Picking a month or year shows where its money goes: postponed, only on the invoice, reaches the bank, taxes and regular expenses, one-time expenses, investing, and what is added to free money. Each line has its color from the chart and an explanation, so **the list is also the legend**. It is beside the chart on a wide screen, and under it in the same card on the phone. The owner chose this in December 2026.
 - On a wide screen, **pointing at a month or year shows it until the mouse leaves**, and a click keeps it. The blue background stays on the clicked one.
-- One-time expenses can be added and edited there.
-- Warnings: free money below zero ("Your free money runs out. Cut expenses, or pause investing."), or a month where more goes out than comes in.
+- **Nothing moves when the month changes.** The list of where money goes has the same lines for the whole range, and the card of one-time expenses keeps room for the month with the most of them. The owner asked for it in December 2026.
+- **One-time expenses** of the chosen month or year have their own card: the total, in the color of a loss when it isn't 0, and a bar against **what is left**. Left is what reaches the bank − taxes − regular expenses − investing. The list has the biggest first. Pressing one opens it, and a new one is added from there. Three are shown, and "View N more" shows the rest. The owner chose this in January 2027.
+- Warnings: free money below zero ("Your free money runs out. Cut expenses, or pause investing."), and a line under the month's result when more goes out than comes in.
 - **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
 - Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January, and there is nothing in the past yet. The chart then keeps its place, with the months and a message when the plan starts, but without bars. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
 - **Investing** is the monthly amount of the invest plan at the last known exchange rate, the same one for every month. It counts from its first month to the goal date, and overrides change it. A month with an override says so, with a link to edit it. Without a rate it isn't counted, and the screen says so.
 - **Total invested** is what the portfolio could be worth at the end of the chosen month or year, with the average return of the invest plan. Without Trading 212 it starts from the amount that was typed in. Its growth is only what is gained from today on. It isn't shown for months that have passed, because their value isn't known.
-- **Not here yet:** Coming up shows planned money by income and month, because due dates come with Invoices.
-- Without taxes, the main number says "After expenses", and the card of the limit says that no taxes are taken off, with a link to set them up.
-- Cards: yearly income limit, coming up (invoices and taxes by due date), and the Trading 212 portfolio in the main currency with the exchange rate used.
+- Without taxes, the main number says "After expenses", and a note under the chart says that no taxes are taken off, with a link to set them up.
+- Under it: one-time expenses, and the Trading 212 portfolio in the main currency with the exchange rate used. On a wide screen they have two thirds and one third. The owner took away what comes up next, and moved the yearly income limit to Incomes, in January 2027.
 
 Free money for a month = previous free money + reaches bank − taxes − regular expenses − one-time expenses − investing.
 
@@ -65,6 +65,7 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - Quarterly means January, April, July and October in the design. The data model allows any first month.
 - **Income has no formulas**, although the design shows them. The owner chose plain amounts with a from and to instead (December 2026).
 - On a wide screen the year is beside the list: what reaches the bank and in which months, what is invoiced, what stays on the invoice, and each income's share. All of it is before postponing. Money that is invoiced in one year and paid in another has its own line, so that the numbers add up.
+- The **yearly income limit** of the taxes in use is under the year, with a bar and a link to postpone income. On the phone it is under the totals.
 - A 12-month preview shows when the item is invoiced and how much, and a second one when it reaches the bank, if that is a later month.
 
 ## Invoices

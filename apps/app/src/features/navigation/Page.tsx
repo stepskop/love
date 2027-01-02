@@ -11,15 +11,19 @@ import { useNavigationContext } from './NavigationProvider';
 import { TitleBar } from './TitleBar';
 import { SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
 
-interface PageProps {
-  /** The Overview has none on a wide screen: its main number is the title. */
-  title?: string;
-  /** Over the title, such as a link back. */
-  above?: ReactNode;
+interface TitleProps {
+  title: string;
   /** Under the title, in a sentence or two. */
   intro?: string;
   /** Right of the title on a wide screen. */
   beside?: ReactNode;
+}
+
+interface PageProps extends Omit<TitleProps, 'title'> {
+  /** Missing when what is in the page starts with its own `PageTitle`, because only that knows it. */
+  title?: string;
+  /** Over the title, such as a link back. */
+  above?: ReactNode;
   children: ReactNode;
 }
 
@@ -64,15 +68,7 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
         {wide && (focused || behind) && <TopNav slim={slim} over={over} />}
         <Animated.View {...appearing}>
           {above}
-          {title !== undefined && (
-            <View style={styles.top}>
-              <View style={styles.title}>
-                <Text type="title">{title}</Text>
-                {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
-              </View>
-              {beside}
-            </View>
-          )}
+          {title !== undefined && <PageTitle title={title} intro={intro} beside={beside} />}
           {status?.kind === 'offline' && (
             <Text role="alert" color="loss">
               {describeStatus(status)}
@@ -82,6 +78,19 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
         </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+export function PageTitle({ title, intro, beside }: TitleProps) {
+  const styles = useStyles();
+  return (
+    <View style={styles.top}>
+      <View style={styles.title}>
+        <Text type="title">{title}</Text>
+        {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
+      </View>
+      {beside}
+    </View>
   );
 }
 

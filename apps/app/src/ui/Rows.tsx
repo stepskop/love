@@ -23,7 +23,7 @@ interface RowProps {
 }
 
 /** Name on the left, amount on the right, and a line under it. With `onPress` it can be changed, and says so. */
-export function ListRow({ name, detail, mark, children, saved = false, onPress }: RowProps & { onPress?(): void }) {
+export function ListRow({ name, detail, mark, children, saved = false, arrow = false, onPress }: RowProps & { /** Instead of the word "Edit", in a narrow list on a wide screen. */ arrow?: boolean; onPress?(): void }) {
   const styles = useStyles();
   const inside = (hovered: boolean) => (
     <>
@@ -31,7 +31,7 @@ export function ListRow({ name, detail, mark, children, saved = false, onPress }
       <Words name={name} detail={detail} color="inkMuted" strong={onPress !== undefined} />
       {saved && <Saved word={saved === true ? undefined : saved} />}
       <Right>{children}</Right>
-      {onPress && <EditMark hovered={hovered} />}
+      {onPress && <EditMark hovered={hovered} arrow={arrow} />}
     </>
   );
   if (!onPress) return <View style={[styles.row, styles.line]}>{inside(false)}</View>;
@@ -122,10 +122,10 @@ function Drawn({ children }: { children: ReactNode }) {
 }
 
 /** At the end of a line that can be changed. The phone has no space for the word. */
-function EditMark({ hovered, word = 'Edit' }: { hovered: boolean; word?: string }) {
+function EditMark({ hovered, word = 'Edit', arrow = false }: { hovered: boolean; word?: string; arrow?: boolean }) {
   const styles = useStyles();
   const { wide } = useTheme();
-  if (!wide) return <Icon name="forward" color="inkMuted" />;
+  if (!wide || arrow) return <Icon name="forward" color="inkMuted" />;
   return (
     <PressText hovered={hovered} type="bodyStrong" style={styles.edit}>
       {word}
