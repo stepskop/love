@@ -77,6 +77,10 @@ export function Window({ title, back, small = false, onClose: closed, sendAway, 
     Keyboard.dismiss();
     lower(then);
   };
+  useEffect(() => {
+    console.error(`TRY window ${title} shown=${shown} leaves=${leaves}`);
+    return () => console.error(`TRY window ${title} ends`);
+  }, [shown, leaves]);
   const latest = useRef(leave);
   latest.current = leave;
   useLayoutEffect(() => {

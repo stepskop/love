@@ -94,6 +94,17 @@ export function useSliding(options: Options) {
     own.current.places = next;
     places.value = next;
   };
+  const said = (what: string) => console.error(`TRY ${what} at=${at.value.toFixed(3)} to=${own.current.to} here=${here} places=${JSON.stringify(own.current.places)}`);
+  const beat = useSharedValue(0);
+  useEffect(() => {
+    let moved = 0;
+    const timer = setInterval(() => {
+      said(`beat moved=${moved}`);
+      moved = 0;
+      beat.value = move(beat.value > 0.5 ? 0 : 1, () => (moved += 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [here]);
   /** Gives `name` a place beside `next`. What can be seen there has to go. */
   const putBeside = (name: string, next: string, way: number) => {
     const to = own.current.places[next]! + way;
@@ -108,12 +119,14 @@ export function useSliding(options: Options) {
   const settle = (to: number, wait = 0) => {
     clearTimeout(own.current.late);
     own.current.to = to;
+    said(`settle ${to}`);
     if (ON_WEB) browser.slide(to, () => latest.current.rest());
     else at.value = withDelay(wait, move(to, () => latest.current.rest()));
   };
   /** Alone in the middle. */
   const rest = () => {
     const mine = own.current.places[here] ?? 0;
+    said('rest');
     const { opening } = own.current;
     own.current.opening = false;
     if (own.current.to !== mine) {
@@ -147,8 +160,8 @@ export function useSliding(options: Options) {
   }, [moves]);
 
   const finger = useRef({ x: 0, from: 0, movedAt: 0, blocked: false, alone: false });
-  const latest = useRef({ ...options, width, moves, rest, settle, follow, putBeside });
-  latest.current = { ...options, width, moves, rest, settle, follow, putBeside };
+  const latest = useRef({ ...options, width, moves, rest, settle, follow, putBeside, said });
+  latest.current = { ...options, width, moves, rest, settle, follow, putBeside, said };
   const [{ panHandlers }] = useState(() => {
     const placeOf = (name: string | undefined) => (name === undefined ? undefined : own.current.places[name]);
     const pull = (x: number) => {
@@ -166,11 +179,13 @@ export function useSliding(options: Options) {
         // Nothing is beside this page. The finger is still taken, or it would press what is under it.
         const alone = beside.every((name) => name === undefined);
         finger.current = { ...finger.current, x: pageX, blocked, alone };
+        latest.current.said(`start x=${pageX} touches=${touches.length} blocked=${blocked} alone=${alone}`);
         return false;
       },
       onMoveShouldSetPanResponderCapture: ({ nativeEvent }, { dx, dy }) =>
         !finger.current.blocked && nativeEvent.touches.length === 1 && Math.abs(dx) > 8 && Math.abs(dx) > 1.5 * Math.abs(dy),
       onPanResponderGrant: (_, { moveX }) => {
+        latest.current.said('Grant');
         if (finger.current.alone) return;
         const { here, beside, putBeside } = latest.current;
         clearTimeout(own.current.late);
@@ -185,6 +200,7 @@ export function useSliding(options: Options) {
         pull(moveX);
       },
       onPanResponderRelease: (_, { moveX, vx }) => {
+        latest.current.said('Release');
         if (finger.current.alone) return;
         const { here, beside, settle, go } = latest.current;
         const middle = placeOf(here)!;
@@ -200,6 +216,7 @@ export function useSliding(options: Options) {
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderTerminate: () => {
+        latest.current.said('Terminate');
         if (!finger.current.alone) latest.current.settle(placeOf(latest.current.here)!);
       },
     });

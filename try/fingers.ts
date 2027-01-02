@@ -23,7 +23,7 @@ const actions = (steps: Step[], id = 'f1') => ({
 const touch = (...steps: Step[]) => call(`${S}/actions`, { actions: [actions(steps)] });
 const flick = (up = true): Step[] => (up ? [['down', 200, 650, 0], ['move', 200, 350, 90], ['up']] : [['down', 200, 350, 0], ['move', 200, 650, 90], ['up']]);
 const tapAt = (x: number, y: number): Step[] => [['down', x, y, 0], ['wait', 50], ['up']];
-const TAB = { incomes: [155, 815], expenses: [232, 815] } as const;
+
 const find = async (predicate: string) => {
   const found: Record<string, string>[] = await call(`${S}/elements`, { using: 'predicate string', value: predicate });
   return Promise.all(found.map(async (one) => call(`${S}/element/${Object.values(one)[0]}/rect`).catch(() => undefined)));
@@ -34,9 +34,16 @@ const has = async (label: string, ms = 2500) => {
     if (Date.now() > end) return false;
   }
 };
-const ROWS = ['Retainer', 'Office rental', 'Add pay', 'Base pay'].map((name) => `label BEGINSWITH '${name}'`).join(' OR ');
+const ROWS = ['Retainer', 'Office rental', 'Add pay', 'Base pay', 'Quarterly'].map((name) => `label BEGINSWITH '${name}'`).join(' OR ');
+/** Where a place is in the bar. The chosen one is wider, so they move. */
+const tab = async (name: string): Promise<[number, number]> => {
+  const at = (await find(`label BEGINSWITH '${name}'`)).filter((one) => one && one.y > 770 && one.width > 20)[0];
+  if (!at) throw new Error(`no ${name} in the bar`);
+  return [at.x + at.width / 2, at.y + at.height / 2];
+};
+const openTab = async (name: string) => touch(...tapAt(...(await tab(name))));
 const tapRow = async () => {
-  const at = (await find(ROWS)).filter((one) => one && one.width < 400 && one.height < 90 && one.y > 185 && one.y + one.height < 770)[0];
+  const at = (await find(ROWS)).filter((one) => one && one.x >= -40 && one.x + one.width < 445 && one.width < 400 && one.height < 90 && one.y > 185 && one.y + one.height < 770)[0];
   if (!at) return undefined;
   await touch(...tapAt(at.x + at.width / 2, at.y + at.height / 2));
   const opened = await has('Back to Incomes');
@@ -50,6 +57,7 @@ const tapRow = async () => {
 };
 let bad = 0;
 const check = async (name: string) => {
+  console.log(new Date().toISOString().slice(11, 23));
   await sleep(2500);
   const first = await tapRow();
   if (first === undefined) return console.log(`  ${name}: no row in sight`);
@@ -67,10 +75,10 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   'caught sideways': () => touch(...flick(), ['wait', 200], ['down', 200, 500, 0], ['move', 130, 500, 200], ['move', 200, 500, 300], ['wait', 200], ['up']),
   'sideways then down': () => touch(['down', 200, 500, 0], ['move', 150, 500, 150], ['move', 200, 300, 200], ['up']),
   'down then sideways': () => touch(['down', 200, 500, 0], ['move', 200, 430, 150], ['move', 80, 430, 200], ['up']),
-  'other tab while it scrolls': async () => { await touch(...flick(), ['wait', 100], ...tapAt(...TAB.expenses)); await sleep(1200); await touch(...tapAt(...TAB.incomes)); },
-  'same tab while it scrolls': () => touch(...flick(), ['wait', 100], ...tapAt(...TAB.incomes)),
-  'same tab, then caught': () => touch(...flick(), ['wait', 1500], ...tapAt(...TAB.incomes), ['wait', 120], ...tapAt(200, 500)),
-  'swiped away while it scrolls': async () => { await touch(...flick(), ['wait', 150], ['down', 330, 500, 0], ['move', 60, 500, 120], ['up']); await sleep(1200); await touch(...tapAt(...TAB.incomes)); },
+  'other tab while it scrolls': async () => { const at = await tab('Expenses'); await touch(...flick(), ['wait', 100], ...tapAt(...at)); await sleep(1200); await openTab('Incomes'); },
+  'same tab while it scrolls': async () => { const at = await tab('Incomes'); await touch(...flick(), ['wait', 100], ...tapAt(...at)); },
+  'same tab, then caught': async () => { const at = await tab('Incomes'); await touch(...flick(), ['wait', 1500], ...tapAt(...at), ['wait', 120], ...tapAt(200, 500)); },
+  'swiped away while it scrolls': async () => { await touch(...flick(), ['wait', 150], ['down', 330, 500, 0], ['move', 60, 500, 120], ['up']); await sleep(1200); await openTab('Incomes'); },
   'two fingers': () => call(`${S}/actions`, { actions: [actions([['down', 120, 600, 0], ['move', 120, 400, 150], ['up']]), actions([['down', 280, 600, 0], ['wait', 60], ['move', 280, 400, 150], ['up']], 'f2')] }),
   'form opened and closed while it scrolls': () => touch(...flick(), ['wait', 120], ...tapAt(200, 420), ['wait', 30], ...tapAt(200, 420)),
 };
@@ -85,10 +93,10 @@ const random = () => {
   }
   return steps;
 };
-await start(); await sleep(4000); await touch(...tapAt(...TAB.incomes)); await sleep(1500);
+await start(); await sleep(4000); await openTab('Incomes'); await sleep(1500);
 console.log('rows', JSON.stringify(await find(ROWS)));
 const guard = async (name: string, act: () => Promise<unknown>) => {
-  try { await act(); await check(name); } catch (error) { console.log(`  ${name}: ${String(error).slice(0, 200)}`); await start(); await sleep(3000); await touch(...tapAt(...TAB.incomes)); await sleep(1500); }
+  try { await act(); await check(name); } catch (error) { console.log(`  ${name}: ${String(error).slice(0, 200)}`); await start(); await sleep(3000); await openTab('Incomes'); await sleep(1500); }
 };
 for (let round = 0; round < 3; round++) for (const [name, act] of Object.entries(SCENES)) await guard(name, act);
 for (const end = Date.now() + 8 * 60_000; Date.now() < end; ) {
@@ -96,7 +104,7 @@ for (const end = Date.now() + 8 * 60_000; Date.now() < end; ) {
   await guard(`random ${JSON.stringify(steps)}`, async () => {
     await touch(...steps); await sleep(800);
     for (const label of ['Back to Incomes', 'Close', 'Done']) for (const at of await find(`label == '${label}'`)) if (at) { await touch(...tapAt(at.x + 20, at.y + at.height / 2)); await sleep(900); break; }
-    await touch(...tapAt(...TAB.incomes)); await sleep(800);
+    await openTab('Incomes'); await sleep(800);
   });
 }
 console.log(`dead: ${bad}`);
