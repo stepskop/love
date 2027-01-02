@@ -22,6 +22,18 @@ const height = async (page: Page) => {
   return all.length === 1 ? all[0] : undefined;
 };
 const link = (page: Page, name: string) => bar(page).getByRole('link', { name: new RegExp(`^${name}`) });
+/** Clicks as a person does. `click()` scrolls the page nearly to its top first, because of the space that the page keeps for the navigation. */
+async function press(page: Page, name: string) {
+  const box = (await link(page, name).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+/** How far the page that is open is scrolled. */
+const scrolled = (page: Page) =>
+  bar(page).evaluate((node) => {
+    let parent = node.parentElement!;
+    while (getComputedStyle(parent).overflowY !== 'scroll' && getComputedStyle(parent).overflowY !== 'auto') parent = parent.parentElement!;
+    return Math.round(parent.scrollTop);
+  });
 /** Scrolls with the mouse over the page, as a person does. */
 async function scroll(page: Page, by: number) {
   await page.mouse.move(640, 400);
@@ -67,11 +79,11 @@ test('a place opens from the slim navigation, and the next page starts at its to
   await open(page, server);
   await scroll(page, 300);
   await expect.poll(() => height(page)).toBe(SLIM);
-  await link(page, 'Expenses').click();
+  await press(page, 'Expenses');
   await expect(row(page, 'Rent')).toBeVisible();
   await expect.poll(() => height(page)).toBe(FULL);
   // Also a page that was scrolled when it was left.
-  await link(page, 'Incomes').click();
+  await press(page, 'Incomes');
   await expect(row(page, 'Base pay')).toBeVisible();
   await page.waitForTimeout(200);
   expect(await height(page)).toBe(FULL);
@@ -80,24 +92,20 @@ test('a place opens from the slim navigation, and the next page starts at its to
   // And the page that is open.
   await scroll(page, 300);
   await expect.poll(() => height(page)).toBe(SLIM);
-  await link(page, 'Incomes').click();
+  await press(page, 'Incomes');
   await expect.poll(() => height(page)).toBe(FULL);
 
   // With the back button a page is as it was left. From every place it leads to the Overview.
-  await link(page, 'Overview').click();
+  await press(page, 'Overview');
   await expect(page.getByRole('heading', { name: /^Where .* goes$/ })).toBeVisible();
   await scroll(page, 300);
-  await expect.poll(() => height(page)).toBe(SLIM);
-  await page.evaluate(() => { (window as any).seen = []; document.addEventListener('scroll', (e) => (window as any).seen.push((e.target as HTMLElement).scrollTop), true); });
-  await link(page, 'Expenses').click();
+  await expect.poll(() => scrolled(page)).toBe(300);
+  await press(page, 'Expenses');
   await expect.poll(() => height(page)).toBe(FULL);
-  const state = (when: string) => page.evaluate((when) => when + ' ' + location.pathname + ' ' + JSON.stringify([...document.querySelectorAll('[data-testid="top-nav"]')].map((bar) => { let n = bar.parentElement; while (n && n.scrollHeight <= n.clientHeight + 1) n = n.parentElement; return [n?.scrollTop, n?.scrollHeight, n?.clientHeight, bar.getBoundingClientRect().height]; })) + JSON.stringify([...document.querySelectorAll('div')].filter((n) => n.scrollTop > 0).map((n) => [n.scrollTop, n.clientHeight])), when);
-  const log = [await state('left')];
   await page.goBack();
   await expect(page.getByRole('heading', { name: /^Where .* goes$/ })).toBeVisible();
-  for (let i = 0; i < 4; i++) { log.push(await state('back')); await page.waitForTimeout(100); }
-  try { await expect.poll(() => height(page)).toBe(SLIM); } catch (error) { log.push(await state('failed')); console.log('DIAG ' + log.join(' | ')); throw error; }
-  if (test.info().repeatEachIndex < 2) console.log('FINE ' + log.join(' | '));
+  await expect.poll(() => height(page)).toBe(SLIM);
+  expect(await scrolled(page)).toBe(300);
 });
 
 test('the keyboard never ends up under the navigation', async ({ tab: page, server }) => {
