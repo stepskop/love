@@ -5,8 +5,8 @@ import { View } from 'react-native';
 import { Amount, Card, Text, useTheme } from '../../ui';
 import { CURRENCY } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
-import { Messages } from '../items/Messages';
 import { Page } from '../navigation/Page';
+import { useProblemNotice } from '../notice/NoticeProvider';
 import { Waiting } from '../opening/Opening';
 import { attempt, type PlanData } from '../plan/plan';
 import { useLayout } from './layout';
@@ -25,6 +25,7 @@ export function TaxesPage() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   const page = useTaxesPage(from);
   const { data, error, current } = page;
+  useProblemNotice(data && error);
   if (!data) {
     return (
       <Page title="Taxes">
@@ -34,7 +35,6 @@ export function TaxesPage() {
   }
   return (
     <Page title="Taxes">
-      <Messages {...page} />
       {current && isTaxed(data.uses) ? <Taxed page={page} data={data} current={current} /> : <NotTaxed data={data} year={page.year} />}
     </Page>
   );

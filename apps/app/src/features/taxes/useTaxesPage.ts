@@ -24,7 +24,7 @@ export function periodsIn({ data, year, now }: Taxes) {
 
 /** What the wide and the narrow layout have in common. `from` is the first month of another period that is shown. */
 export function useTaxesPage(from: string | undefined) {
-  const { data, year, now, error, problem, removed, undo } = useTaxes();
+  const { data, year, now, error } = useTaxes();
   const { saved } = useFormsContext();
   const { all, current, setupIn } = periodsIn({ data, year, now });
   const paramsOf = (one: Period): Record<string, string> => (one.from !== current?.from ? { from: one.from } : {});
@@ -38,9 +38,6 @@ export function useTaxesPage(from: string | undefined) {
 
   return {
     error,
-    problem,
-    removed,
-    undo,
     data,
     year,
     current: current && shown(current),

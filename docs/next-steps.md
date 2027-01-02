@@ -38,9 +38,9 @@ It is done when all of these work and are covered by tests where possible:
 Ask before inventing these. Incomes and Expenses needed some of them, so they have a simple version, in *italics*:
 
 - Empty screens for a new user. *Incomes says to add an income for each client or job.*
-- Offline, syncing and "sync failed" messages. *Settings always shows the state. In the browser, every screen says when nothing can be saved.*
+- Offline, syncing and "sync failed" messages. *Settings always shows the state. In the browser, a notice at the bottom of every screen says when nothing can be saved.*
 - How something looks while it is pressed. *Nothing changes yet. Under the mouse it does, see “States” in the design system.*
-- Confirming or undoing a delete. *Removing asks nothing, and shows Undo until the app is closed or something else is removed.*
+- Confirming or undoing a delete. *Removing asks nothing, and shows Undo in a notice at the bottom for 10 seconds.* The owner asked in January 2027 to move it there from the top of the page.
 - Renaming or removing an income. *“Edit” beside its name.*
 - Saving a form. *Save is at the bottom, and there is no Cancel. The form closes after saving. With unsaved changes, closing it asks first. One exception: when the browser's back button goes to another tab of the app, nothing is asked, because the form stays there with what was typed.*
 - The first and last month of an item, and a later amount such as a raise. *From and To in the form, and “Add a change” under the amount, with past ones folded into “Earlier amounts”. New items start in January of the planned year and don't end.*

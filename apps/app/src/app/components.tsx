@@ -18,6 +18,7 @@ import {
   ListRow,
   makeStyles,
   Note,
+  NoticeBar,
   PickRow,
   Progress,
   RangePills,
@@ -225,6 +226,7 @@ export default function Components() {
               ]}
             />
             <Note>Your free money runs out. Cut expenses, or pause investing.</Note>
+            <NoticeBar text="Base pay was removed." action={{ label: 'Undo', onPress: press }} />
             <Badge>In use</Badge>
           </Card>
 

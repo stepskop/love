@@ -3,8 +3,8 @@ import { View } from 'react-native';
 
 import { useApps } from '../../data/AppsProvider';
 import { makeStyles, space, useTheme } from '../../ui';
-import { Messages } from '../items/Messages';
 import { Page, PageTitle } from '../navigation/Page';
+import { useProblemNotice } from '../notice/NoticeProvider';
 import { Waiting } from '../opening/Opening';
 import type { PlanData } from '../plan/plan';
 import { useSpending } from '../spending/SpendingProvider';
@@ -23,6 +23,7 @@ export function OverviewPage() {
   const { now, error: unknown } = useApps();
   // Without the exchange rate, free money would jump a moment later.
   const waiting = !data || (data.autoInvest && !now && unknown === undefined);
+  useProblemNotice(data && error);
   const { wide } = useTheme();
   const [starting, setStarting] = useState(false);
   const steps = data && stepsOf(data);
@@ -46,7 +47,6 @@ function Narrow({ data }: { data: PlanData }) {
   const page = useOverview(data);
   return (
     <Page title={titleOf(page)}>
-      <Messages {...page} />
       <FreeMoney {...page} />
       <OnceCard {...page} />
       <PortfolioCard {...page} />
@@ -61,7 +61,6 @@ function Wide({ data }: { data: PlanData }) {
   return (
     <>
       <PageTitle title={titleOf(page)} />
-      <Messages {...page} />
       <View style={styles.row}>
         <View style={styles.fill}>
           <FreeMoney {...page} />

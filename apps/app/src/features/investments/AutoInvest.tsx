@@ -9,7 +9,6 @@ import { today } from '../../data/today';
 import { Amount, Button, Card, ListRow, makeStyles, Saved, space, Text, useTheme } from '../../ui';
 import { useFormsContext } from '../items/FormsProvider';
 import { CURRENCY, monthName } from '../items/items';
-import { Messages } from '../items/Messages';
 import { useRemoval } from '../items/useRemoval';
 import { AutoInvestForm } from './AutoInvestForm';
 import { AverageReturn } from './AverageReturn';
@@ -33,7 +32,7 @@ export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio;
   const { leave, showSaved } = useFormsContext();
   const { data, error } = useData(readAutoInvest);
   const [open, setOpen] = useState(false);
-  const { removeWith, forget, ...messages } = useRemoval();
+  const { removeWith, forget } = useRemoval();
   if (!data) return error === undefined ? null : <Text role="alert" color="loss">{error}</Text>;
 
   const saved = data.plan && withReturns(data.plan, now?.returns);
@@ -87,7 +86,6 @@ export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio;
   if (!wide) {
     return (
       <>
-        <Messages {...messages} />
         <Card>
           <Growth plan={plan} value={value} />
         </Card>
@@ -101,7 +99,6 @@ export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio;
   }
   return (
     <>
-      <Messages {...messages} />
       <Card>
         <View style={styles.columns}>
           <View style={styles.plan}>

@@ -152,11 +152,11 @@ test('a form fades in and rises, and leaves the same way, over a page that stays
   await click(page, 'Remove Base pay');
   await expect(row(page, 'Base pay')).toHaveCount(0);
   await page.waitForTimeout(400);
-  await page.getByRole('button', { name: 'Undo', exact: true }).scrollIntoViewIfNeeded();
-  // The message goes away while the line unfolds, so what is below moves by less than a line.
+  // The notice is over the page, so only the line that unfolds moves what is below it.
   const undone = (await frames(below, () => click(page, 'Undo'))).map(({ y }) => y);
-  expect(Math.max(...undone) - Math.min(...undone)).toBeLessThan((await below.boundingBox())!.height);
+  expect(undone).toEqual([...undone].sort((a, b) => a - b));
   await expect(row(page, 'Base pay')).toBeVisible();
+  await expect(page.getByTestId('notice')).toHaveCount(0);
 });
 
 test('the color of the current place slides to the next one', async ({ tab: page, server }) => {

@@ -122,7 +122,7 @@ function Open({ data, editing, now, year, saved, onEdit, close, saveSavings, sav
   if (editing?.what !== 'saving' && editing?.what !== 'payments' && editing?.what !== 'payment') return null;
   const { id, fromList } = editing;
   const savings = all.find((one) => one.id === id) ?? (removed.current?.id === id ? removed.current : undefined);
-  // "Undo" is on the page, under the list.
+  // "Undo" is over the page, under the list.
   const back = () => (fromList && !removed.current ? onEdit({ what: 'savings' }) : close());
   if (id !== undefined && !savings) return <Gone onClose={close} />;
   if (savings && editing.what === 'payments') {

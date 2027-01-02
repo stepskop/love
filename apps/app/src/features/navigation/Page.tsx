@@ -4,9 +4,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, 
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { describeStatus } from '../../data/describe';
-import { useStatus } from '../../data/StoreProvider';
 import { appearOnWeb, BehindGlass, byGesture, Glass, Icon, makeStyles, MOVE_MS, Press, radius, scrollBarWidth, size, space, Text, useTheme } from '../../ui';
+import { useNoticeRoom } from '../notice/NoticeProvider';
 import { BackLink } from './BackLink';
 import { useNavigationContext } from './NavigationProvider';
 import { PLACES } from './places';
@@ -46,14 +45,14 @@ const ROOM_FOR_BAR =
   typeof CSS !== 'undefined' &&
   (CSS.supports('selector(::-webkit-scrollbar)') ? ({ overflowY: 'scroll' } as ViewStyle) : ({ scrollbarGutter: 'stable' } as ViewStyle));
 
-/** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
+/** The frame of every screen: its title and the space around it. */
 export function Page({ title, intro, back, beside, tall = false, children }: PageProps) {
   const styles = useStyles();
   const { wide, scale } = useTheme();
   const focused = useIsFocused();
   const behind = useBehindForm(focused);
   const { top } = useSafeAreaInsets();
-  const status = useStatus();
+  const room = useNoticeRoom();
   const page = useAppearing(focused);
   const slides = useSlidingStyles();
   const path = useRoutePath();
@@ -89,7 +88,7 @@ export function Page({ title, intro, back, beside, tall = false, children }: Pag
               ref={scroller}
               testID={wide ? 'under-nav' : undefined}
               style={[styles.fill, ROOM_FOR_BAR, wide ? styles.underNav : ({ scrollPaddingTop: under } as ViewStyle)]}
-              contentContainerStyle={[tall && styles.tall, { paddingTop: under }]}
+              contentContainerStyle={[tall && styles.tall, { paddingTop: under, paddingBottom: room }]}
               scrollIndicatorInsets={{ top: under }}
               keyboardShouldPersistTaps="handled"
               onScroll={wide && Platform.OS !== 'web' ? undefined : onScroll}
@@ -106,11 +105,6 @@ export function Page({ title, intro, back, beside, tall = false, children }: Pag
                 )}
                 <View testID="under-title" style={[styles.parts, tall && styles.tall]}>
                   {!wide && intro !== undefined && <Text color="inkMuted">{intro}</Text>}
-                  {status?.kind === 'offline' && (
-                    <Text role="alert" color="loss">
-                      {describeStatus(status)}
-                    </Text>
-                  )}
                   {children}
                 </View>
               </View>

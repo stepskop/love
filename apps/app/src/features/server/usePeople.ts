@@ -3,13 +3,13 @@ import { useCallback, useState } from 'react';
 
 import type { Invite, People, PeopleNow } from '../../data/people';
 import { messageOf } from '../../data/StoreProvider';
+import { useNotices } from '../notice/NoticeProvider';
 
 /** Everyone on the server. Asks again each time the page is opened. */
 export function usePeople(people: People) {
   const [now, setNow] = useState<PeopleNow>();
   const [error, setError] = useState<string>();
-  const [removed, setRemoved] = useState<Invite>();
-  const [problem, setProblem] = useState<string>();
+  const { showRemoved } = useNotices();
 
   /** Returns the id or the code of what was added. */
   const show = async (ask: Promise<PeopleNow>) => {
@@ -23,11 +23,6 @@ export function usePeople(people: People) {
   return {
     now,
     error,
-    problem,
-    removed: removed && {
-      name: removed.email === undefined ? 'The invite' : `The invite for ${removed.email}`,
-      note: 'Its link no longer works.',
-    },
     addUser: async (email: string, password: string) => (await show(people.addUser(email, password)))!,
     changePassword: async (id: string, password: string) => void (await show(people.changePassword(id, password))),
     deleteUser: async (id: string) => void (await show(people.deleteUser(id))),
@@ -38,18 +33,11 @@ export function usePeople(people: People) {
     },
     removeInvite: async (invite: Invite) => {
       await show(people.removeInvite(invite.code));
-      setProblem(undefined);
-      setRemoved(invite);
-    },
-    undo: async () => {
-      if (!removed) return;
-      try {
-        await show(people.bringBackInvite(removed.code));
-        setRemoved(undefined);
-        setProblem(undefined);
-      } catch (reason) {
-        setProblem(`The invite was not brought back. ${messageOf(reason)}`);
-      }
+      showRemoved({
+        name: invite.email === undefined ? 'The invite' : `The invite for ${invite.email}`,
+        note: 'Its link no longer works.',
+        undo: async () => void (await show(people.bringBackInvite(invite.code))),
+      });
     },
   };
 }

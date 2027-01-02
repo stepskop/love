@@ -8,10 +8,10 @@ import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { dateOf, dayOf } from '../account/days';
 import { FormRow } from '../items/FormRow';
 import { useFormsContext } from '../items/FormsProvider';
-import { Messages } from '../items/Messages';
 import { useNavigationContext } from '../navigation/NavigationProvider';
 import { Page } from '../navigation/Page';
 import { screenOf, SETTINGS } from '../navigation/places';
+import { useProblemNotice } from '../notice/NoticeProvider';
 import { InviteWindow, NewInviteForm } from './InviteForms';
 import { NewUserForm, UserForm } from './UserForms';
 import { usePeople } from './usePeople';
@@ -27,7 +27,8 @@ type Open = { what: 'newUser' } | { what: 'user'; user: User } | { what: 'newInv
 function PeoplePage({ people }: { people: People }) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { now, error, problem, removed, undo, ...change } = usePeople(people);
+  const { now, error, ...change } = usePeople(people);
+  useProblemNotice(now && error);
   const { saved, showSaved } = useFormsContext();
   const { jump } = useNavigationContext();
   const [open, setOpen] = useState<Open>();
@@ -38,8 +39,7 @@ function PeoplePage({ people }: { people: People }) {
   const column = wide && styles.column;
   return (
     <Page title="Server" back={wide ? undefined : { label: SETTINGS.name, onPress: () => jump(screenOf(SETTINGS)) }}>
-      <Messages error={error} problem={problem} removed={removed} undo={undo} />
-      {!now && error === undefined && <Text role="status">Looking for the users…</Text>}
+      {!now && (error === undefined ? <Text role="status">Looking for the users…</Text> : <Text role="alert" color="loss">{error}</Text>)}
       {now && (
         <View style={[styles.cards, wide && styles.columns]}>
           <View style={column}>

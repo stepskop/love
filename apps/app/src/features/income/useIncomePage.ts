@@ -10,7 +10,7 @@ import { writeOpen, type Open } from './open';
 
 /** What the page shows, and what can be done there. */
 export function useIncomePage() {
-  const { streams = [], postponements, plan, year, now, picked, pick, error, removed, undo, problem } = useIncome();
+  const { streams = [], postponements, plan, year, now, picked, pick, error } = useIncome();
   const { wide } = useTheme();
   const { saved } = useFormsContext();
   const shown = incomeYear(streams, postponements, yearOf(picked));
@@ -18,9 +18,6 @@ export function useIncomePage() {
   return {
     wide,
     error,
-    removed,
-    undo,
-    problem,
     plan,
     /** The planned year. The chart can show another one. */
     year,
