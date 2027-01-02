@@ -4,15 +4,16 @@ import { View } from 'react-native';
 import { useApps } from '../../data/AppsProvider';
 import { Button, Card, makeStyles, space, Text, useTheme } from '../../ui';
 import { Messages } from '../items/Messages';
-import { Page } from '../navigation/Page';
+import { Page, PageTitle } from '../navigation/Page';
 import { Waiting } from '../opening/Opening';
 import type { PlanData } from '../plan/plan';
 import { useSpending } from '../spending/SpendingProvider';
-import { ComingUpCard, LimitCard, PortfolioCard } from './Cards';
+import { PortfolioCard } from './PortfolioCard';
 import { FreeMoney } from './FreeMoney';
-import { OnceCard, Period } from './Period';
+import { OnceCard } from './OnceCard';
+import { Period } from './Period';
 import { periodName, spanName } from './overview';
-import { useOverview } from './useOverview';
+import { useOverview, type OverviewState } from './useOverview';
 
 export function OverviewPage() {
   const { data, error } = useSpending();
@@ -45,15 +46,16 @@ function Empty() {
   );
 }
 
+/** The chosen month or year. */
+const titleOf = ({ period, year, overview, span }: OverviewState) => (period ? periodName(period.period, year, overview.shown) : spanName(span));
+
 function Narrow({ data }: { data: PlanData }) {
   const page = useOverview(data);
   return (
-    <Page title={page.period ? periodName(page.period.period, page.year, page.overview.shown) : spanName(page.span)}>
+    <Page title={titleOf(page)}>
       <Messages {...page} />
       <FreeMoney {...page} />
       <OnceCard {...page} />
-      <LimitCard {...page} />
-      <ComingUpCard {...page} />
       <PortfolioCard {...page} />
     </Page>
   );
@@ -64,6 +66,7 @@ function Wide({ data }: { data: PlanData }) {
   const page = useOverview(data);
   return (
     <>
+      <PageTitle title={titleOf(page)} />
       <Messages {...page} />
       <View style={styles.row}>
         <View style={styles.fill}>
@@ -76,9 +79,16 @@ function Wide({ data }: { data: PlanData }) {
         )}
       </View>
       <View style={styles.row}>
-        <LimitCard {...page} />
-        <ComingUpCard {...page} />
-        <PortfolioCard {...page} />
+        {page.period && (
+          <View style={styles.most}>
+            <OnceCard {...page} />
+          </View>
+        )}
+        {page.portfolio && (
+          <View style={styles.fill}>
+            <PortfolioCard {...page} />
+          </View>
+        )}
       </View>
     </>
   );
@@ -87,6 +97,8 @@ function Wide({ data }: { data: PlanData }) {
 const useStyles = makeStyles(() => ({
   row: { flexDirection: 'row', gap: space[20] },
   fill: { flex: 1 },
+  /** Two thirds, beside one that is `fill`. */
+  most: { flex: 2 },
   side: { width: 340 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
 }));

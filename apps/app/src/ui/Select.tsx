@@ -10,7 +10,7 @@ import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
 
 /** For five or more options, or a list that can grow. Opens the phone's own list. */
-export function Select<T extends string>({ label, hint, error, value, options, onChange, disabled = false }: SelectProps<T>) {
+export function Select<T extends string>({ label, hint, error, hideLabel, value, options, onChange, disabled = false }: SelectProps<T>) {
   const id = useId();
   const styles = useStyles();
   const { mode } = useTheme();
@@ -36,7 +36,7 @@ export function Select<T extends string>({ label, hint, error, value, options, o
     </View>
   );
   return (
-    <Labelled id={id} label={label} hint={hint} error={error}>
+    <Labelled id={id} label={label} hint={hint} error={error} hideLabel={hideLabel}>
       {Platform.OS === 'ios' ? (
         <Pressable role="button" aria-label={`${label}, ${shown}`} accessibilityHint={error ?? hint} disabled={disabled} onPress={openList}>
           {field}

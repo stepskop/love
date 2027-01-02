@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { sample } from '../../../../../packages/core/src/sample';
 import type { PlanData } from '../plan/plan';
-import { afterWhat, chosenPeriod, columnsOf, describeInvesting, endName, investedIn, notCounted, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, startOf } from './overview';
+import { afterWhat, chosenPeriod, columnsOf, describeInvesting, describeOnce, endName, inPeriod, investedIn, notCounted, inWholeThousands, linesOf, onceIn, overviewOf, periodName, spanName, spanOf, startOf, usedBars } from './overview';
 
 const { streams, spending, postponements, taxes } = sample();
 const data: PlanData = {
@@ -14,7 +14,7 @@ const data: PlanData = {
   uses: [{ from: '2027-01', setupId: 'flat' }],
   unreadable: { spending: [], setups: [] },
 };
-const over = (changes: Partial<PlanData> = {}, span = spanOf('year', 2027, '2026-12')) => overviewOf({ ...data, ...changes }, span, 2027, '2026-12-28');
+const over = (changes: Partial<PlanData> = {}, span = spanOf('year', 2027, '2026-12')) => overviewOf({ ...data, ...changes }, span, 2027);
 
 test('ranges', () => {
   expect(spanOf('year', 2027, '2027-05')).toEqual({ from: '2027-01', to: '2027-12' });
@@ -38,14 +38,13 @@ test('a range without data still has its months and a name', () => {
 });
 
 test('the year of the design, without investing', () => {
-  const { periods, byYear, lowest, runsOut, postponedTo, comingUp } = over();
+  const { periods, byYear, lowest, runsOut, postponedTo } = over();
   expect(periods).toHaveLength(12);
   expect(byYear).toBe(false);
   expect(periods.at(-1)!.freeMoney).toBe(453_928_00 + 12 * 24_470_00);
   expect(lowest!.period).toBe('2027-01');
   expect(runsOut).toBeUndefined();
   expect(postponedTo).toBe(2028);
-  expect(comingUp).toHaveLength(3);
 });
 
 test('from 19 months on it is by year, and the lowest point is still a month', () => {
@@ -95,7 +94,7 @@ test('the chosen month, the current one, or the first', () => {
 
 test('the list of a month has every color of the chart, and adds up', () => {
   const year = over();
-  const lines = (month: string, taxed = true, names: string[] = []) => linesOf(year, chosenPeriod(year.periods, month, month)!, taxed, names);
+  const lines = (month: string, taxed = true) => linesOf(year, chosenPeriod(year.periods, month, month)!, taxed, usedBars(data));
   expect(lines('2027-10').map(({ name, minor }) => [name, minor])).toEqual([
     ['Postponed to 2028', 28_500_00],
     ['On the invoice only', 8_000_00],
@@ -104,21 +103,29 @@ test('the list of a month has every color of the chart, and adds up', () => {
     ['One-time expenses', 0], // Other months have some.
   ]);
   for (const period of year.periods) {
-    const own = linesOf(year, period, true, []).filter(({ aside }) => !aside);
+    const own = linesOf(year, period, true, usedBars(data)).filter(({ aside }) => !aside);
     expect(own.reduce((sum, { minor }) => sum + minor, 0)).toBe(period.added);
   }
-  expect(lines('2027-10')[3]!.detail).toBe('Taxes 9\u00a0661\u00a0Kč, regular 39\u00a0000\u00a0Kč');
+  expect(lines('2027-10')[3]!.detail).toBe('Taxes 9\u00a0661, regular 39\u00a0000');
   expect(lines('2027-10')[0]!.detail).toBe('Moved to next year');
-  expect(lines('2027-04', true, ['New laptop', 'Car']).at(-1)!.detail).toBe('New laptop, Car');
   expect(lines('2027-04', false)[3]!.name).toBe('Regular expenses');
+});
+
+test('the list has the same colors in every range, also the ones that are 0 there', () => {
+  const all = ['dashed', 'stripes', 'chartIncome', 'chartSpending', 'chartOnce', 'chartInvesting'];
+  const rates = { EUR: 24.47 };
+  expect(usedBars(data)).toEqual(all.slice(0, 5));
+  expect(usedBars({ ...data, autoInvest, rates })).toEqual(all);
+  expect(usedBars({ ...data, autoInvest })).toEqual(all.slice(0, 5)); // Not counted without a rate.
+  expect(usedBars({ streams: [], postponements: [] })).toEqual(['chartIncome', 'chartSpending', 'chartOnce']);
 });
 
 test('what an employer takes is missing from what reaches the bank', () => {
   const page = over({ setups: [{ ...taxes[0]!.setup, id: 'flat', ...taxTemplates.employee, rules: [...taxTemplates.employee.rules] }] });
   const [first] = page.periods;
   expect(first!.withheld).toBeGreaterThan(0);
-  const bank = linesOf(page, first!, true, []).find(({ bar }) => bar === 'chartIncome')!;
-  expect(bank.detail).toMatch(/^After .* of taxes your employer takes$/);
+  const bank = linesOf(page, first!, true, usedBars(data)).find(({ bar }) => bar === 'chartIncome')!;
+  expect(bank.detail).toMatch(/^Your employer takes .* of taxes$/);
   expect(bank.minor).toBe(first!.toBank);
 });
 
@@ -135,10 +142,33 @@ test('names and thousands', () => {
 
 test('one-time spending of a month or a year', () => {
   const names = (period: string, first = '2027-01', to = '2028-12') => onceIn(spending, period, { from: first, to }).map(({ name }) => name);
-  expect(names('2027')).toEqual(['New laptop', 'Summer holiday']);
+  expect(names('2027')).toEqual(['Summer holiday', 'New laptop']); // The biggest first.
   expect(names('2027-07')).toEqual(['Summer holiday']);
   expect(names('2027', '2027-05')).toEqual(['Summer holiday']);
   expect(names('2028')).toEqual([]);
+});
+
+test('how much of what is left the one-time expenses take', () => {
+  const about = (added: number, oneTimeSpending: number, short?: boolean, period = '2027-07') => {
+    const { share, text } = describeOnce({ period, added: added * 100, oneTimeSpending: oneTimeSpending * 100 }, short);
+    return [share, text.replaceAll('\u00a0', ' ')];
+  };
+  expect(about(44_369, 28_000)).toEqual([28_000 / 72_369, 'Takes 28 000 of the 72 369 Kč left this month.']);
+  expect(about(-5_161, 102_000)).toEqual([102_000 / 96_839, '5 161 Kč more than the 96 839 Kč left this month.']);
+  expect(about(0, 1_000)).toEqual([1, 'Takes 1 000 of the 1 000 Kč left this month.']);
+  expect(about(72_369, 0)).toEqual([0, '72 369 Kč is left this month.']);
+  expect(about(-26_661, 0)).toEqual([0, 'Nothing is left this month.']);
+  expect(about(-26_661, 500)).toEqual([2, 'Nothing is left this month, so free money covers it.']);
+  expect(about(900, 100, false, '2027')[1]).toBe('Takes 100 of the 1 000 Kč left this year.');
+  expect(about(900, 100, true)[1]).toBe('Takes 100 of the 1 000 Kč left.');
+});
+
+test('the month in a title', () => {
+  const shown = { from: '2027-09', to: '2032-08' };
+  expect([inPeriod('2027-07', 2027, undefined), inPeriod('2028-01', 2027, undefined), inPeriod('2028', 2027, shown), inPeriod('2027', 2027, shown)]).toEqual([
+    'in July', 'in January 2028', 'in 2028', 'from Sep to Dec 2027',
+  ]);
+  expect([inPeriod('2027-07', 2027, undefined, true), inPeriod('2028-01', 2027, undefined, true), inPeriod('2028', 2027, shown, true)]).toEqual(['in Jul', 'in Jan 2028', 'in 2028']);
 });
 
 test('a year that the range has only a part of says which part', () => {
@@ -180,8 +210,9 @@ test('says why investing is different in some months', () => {
   expect(describeInvesting({ ...auto, overrides: [{ from: '2027-05', monthly: 0 }] }, '2039', { from: '2027-01', to: '2040-12' })).toEqual({ detail: 'Sent to your investments' });
   expect(describeInvesting(undefined, '2027-05', shown)).toEqual({ detail: 'Sent to your investments' });
   // The line stays, and says so, when nothing at all is invested in the range.
-  const page = over({ autoInvest: { ...auto, overrides: [{ from: '2027-01', monthly: 0 }] }, rates: { EUR: 24.47 } });
-  expect(linesOf(page, page.periods[0]!, true, [], describeInvesting({ ...auto, overrides: [{ from: '2027-01', monthly: 0 }] }, '2027-01', shown)).at(-1)).toMatchObject({ name: 'Investing', minor: 0, overridden: true });
+  const invests = { autoInvest: { ...auto, overrides: [{ from: '2027-01', monthly: 0 }] }, rates: { EUR: 24.47 } };
+  const page = over(invests);
+  expect(linesOf(page, page.periods[0]!, true, usedBars({ ...data, ...invests }), describeInvesting({ ...auto, overrides: [{ from: '2027-01', monthly: 0 }] }, '2027-01', shown)).at(-1)).toMatchObject({ name: 'Investing', minor: 0, overridden: true });
 });
 
 test('total invested at the end of a month or a year', () => {

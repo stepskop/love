@@ -98,13 +98,13 @@ test('a place opens from the slim navigation, and the next page starts at its to
 
   // With the back button a page is as it was left. From every place it leads to the Overview.
   await press(page, 'Overview');
-  await expect(page.getByRole('heading', { name: /^Where .* goes$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where it goes' })).toBeVisible();
   await scroll(page, 300);
   await expect.poll(() => scrolled(page)).toBe(300);
   await press(page, 'Expenses');
   await expect.poll(() => height(page)).toBe(FULL);
   await page.goBack();
-  await expect(page.getByRole('heading', { name: /^Where .* goes$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where it goes' })).toBeVisible();
   await expect.poll(() => height(page)).toBe(SLIM);
   expect(await scrolled(page)).toBe(300);
 });

@@ -22,7 +22,7 @@ export function numbersOf(data: PlanData, year: number, today: IsoDate, portfoli
   const hasSpending = data.spending.length > 0;
   const hasIncome = data.streams.some(({ items }) => items.length > 0);
   const now = today.slice(0, 7);
-  const { periods } = overviewOf(data, spanOf('year', year, now), year, today);
+  const { periods } = overviewOf(data, spanOf('year', year, now), year);
   const period = chosenPeriod(periods, undefined, now);
   return {
     ...(period && (hasIncome || hasSpending) && { freeMoney: { minor: period.freeMoney, currency: CURRENCY } }),

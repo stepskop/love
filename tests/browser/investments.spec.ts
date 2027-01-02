@@ -153,7 +153,7 @@ test('an invest plan works without Trading 212, and starts from the portfolio on
 
   await page.getByRole('link', { name: /Overview/ }).first().click();
   await page.getByRole('button', { name: /^January.*free money/ }).first().click();
-  await expect(page.getByText('Sent to your investments').locator('..')).toContainText('−2\u00a0000\u00a0Kč');
+  await expect(page.getByText('Sent to your investments').locator('../..')).toContainText('−2\u00a0000\u00a0Kč');
   await expect(page.getByText('Total invested')).toBeVisible();
   await page.getByRole('link', { name: /Investments/ }).first().click();
   await expect(page).toHaveURL(/\/investments$/); // Or the Overview would be loaded again.
@@ -253,7 +253,7 @@ test('the Overview takes investing off free money, and shows the portfolio in K�
   await page.getByRole('link', { name: /Overview/ }).click();
   await page.getByRole('button', { name: /^January.*free money/ }).first().click();
   // 200 € at 24.50.
-  await expect(page.getByText('Sent to your investments').locator('..')).toContainText('−4\u00a0900\u00a0Kč');
+  await expect(page.getByText('Sent to your investments').locator('../..')).toContainText('−4\u00a0900\u00a0Kč');
   await expect(page.getByText(/^After taxes, expenses and investing/)).toBeVisible();
   await expect(page.getByText('isn’t counted')).toHaveCount(0);
   await expect(page.getByText('Total invested')).toBeVisible();
@@ -300,8 +300,8 @@ test('overrides pause the invest plan or change its amount, also on the Overview
 
   await page.getByRole('link', { name: /Overview/ }).click();
   await click(page, 'Choose months'); // The next 12 months have only some of them, and in some years none.
-  await page.getByLabel('From', { exact: true }).selectOption(`January ${year}`);
-  await page.getByLabel('To', { exact: true }).selectOption(`December ${year}`);
+  await page.getByLabel('From', { exact: true }).selectOption(`Jan ${year}`);
+  await page.getByLabel('To', { exact: true }).selectOption(`Dec ${year}`);
   const investing = page.getByText('Investing', { exact: true }).locator('../..');
   const pick = (month: string) => page.getByRole('button', { name: new RegExp(`^${month}.*free money`) }).first().click();
   await pick('January');

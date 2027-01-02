@@ -15,15 +15,19 @@ import { useSlidingStyles } from './sliding';
 import { TitleBar } from './TitleBar';
 import { SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
 
-interface PageProps {
-  /** The Overview has none on a wide screen: its main number is the title. */
-  title?: string;
-  /** To the page it opened from: over the title on a wide screen, and an arrow beside it on phones. The label is the name of that page. */
-  back?: { label: string; onPress(): void };
+interface TitleProps {
+  title: string;
   /** Under the title, in a sentence or two. */
   intro?: string;
   /** Right of the title on a wide screen. */
   beside?: ReactNode;
+}
+
+interface PageProps extends Omit<TitleProps, 'title'> {
+  /** Missing when what is in the page starts with its own `PageTitle`, because only that knows it. */
+  title?: string;
+  /** To the page it opened from: over the title on a wide screen, and an arrow beside it on phones. The label is the name of that page. */
+  back?: { label: string; onPress(): void };
   children: ReactNode;
 }
 
@@ -54,7 +58,6 @@ export function Page({ title, intro, back, beside, children }: PageProps) {
   // It slides in over the page it opens from, and covers it. Browsers show only one of them.
   const over = Platform.OS !== 'web' && !PLACES.some(({ href }) => href === path);
   const { scroller, onScroll, slim, over: overPage } = useScrolled(focused || behind);
-  const under = intro !== undefined && <Text color="inkMuted">{intro}</Text>;
   return (
     <KeyboardAvoidingView style={[styles.fill, over && styles.covers]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {!wide && <TitleBar named />}
@@ -85,17 +88,11 @@ export function Page({ title, intro, back, beside, children }: PageProps) {
             {wide && title !== undefined && (
               <View style={styles.parts}>
                 {back && <BackLink {...back} />}
-                <View style={styles.top}>
-                  <View style={styles.title}>
-                    <Text type="title">{title}</Text>
-                    {under}
-                  </View>
-                  {beside}
-                </View>
+                <PageTitle title={title} intro={intro} beside={beside} />
               </View>
             )}
             <Animated.View ref={slides.views.content} testID="under-title" style={[styles.parts, slides.content]}>
-              {!wide && under}
+              {!wide && intro !== undefined && <Text color="inkMuted">{intro}</Text>}
               {status?.kind === 'offline' && (
                 <Text role="alert" color="loss">
                   {describeStatus(status)}
@@ -107,6 +104,20 @@ export function Page({ title, intro, back, beside, children }: PageProps) {
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+/** The title of a page on a wide screen. */
+export function PageTitle({ title, intro, beside }: TitleProps) {
+  const styles = useStyles();
+  return (
+    <View style={styles.top}>
+      <View style={styles.title}>
+        <Text type="title">{title}</Text>
+        {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
+      </View>
+      {beside}
+    </View>
   );
 }
 
