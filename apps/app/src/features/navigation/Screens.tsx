@@ -28,6 +28,8 @@ function Places({ state, descriptors, actions, preload }: Props) {
   const here = state.routes[state.index]!;
   const go = (name: string) => actions.navigate(name, state.routes.find((route) => route.name === name)?.params);
   useEffect(() => connect(go));
+  useEffect(() => void setTimeout(() => go('settings'), 8000), []);
+  useEffect(() => void setTimeout(() => go('taxes'), 40000), []);
 
   const path = usePathname();
   // Not from a page that opened from a place.

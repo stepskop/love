@@ -1,0 +1,58 @@
+name: Try the phone apps
+on:
+  push:
+    branches: [try-phone-blur]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec expo prebuild --platform ios --no-install && cd ios && pod install
+        working-directory: apps/app
+      - run: |
+          set -o pipefail
+          xcodebuild -workspace Love.xcworkspace -scheme Love -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO > /tmp/xcode.log 2>&1 || { grep -E "error:|BUILD" /tmp/xcode.log | head -40; tail -30 /tmp/xcode.log; exit 1; }
+        working-directory: apps/app/ios
+      - run: |
+          ID=$(xcrun simctl list devices available | grep -E 'iPhone .*Pro ' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b > /dev/null; xcrun simctl ui $ID appearance dark
+          xcrun simctl install $ID "$(find /tmp/build -name Love.app -maxdepth 5 | head -1)"
+          show() { xcrun simctl io $ID screenshot /tmp/$1.png > /dev/null; sips -Z 1700 -s format jpeg -s formatOptions 75 /tmp/$1.png --out /tmp/$1.jpg > /dev/null; echo "IMAGE-$1-START"; base64 -i /tmp/$1.jpg | fold -w 1000; echo "IMAGE-$1-END"; }
+          run() { xcrun simctl launch $ID xyz.stepskop.love; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 5; show $1$i; done; xcrun simctl terminate $ID xyz.stepskop.love; }
+          run dark; xcrun simctl ui $ID appearance light; run light
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec expo prebuild --platform android --no-install
+        working-directory: apps/app
+      - run: ./gradlew assembleRelease -q -PreactNativeArchitectures=x86_64
+        working-directory: apps/app/android
+        env: { NODE_ENV: production }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          cat > /tmp/look.sh <<'S'
+          adb shell cmd uimode night yes
+          adb install apps/app/android/app/build/outputs/apk/release/app-release.apk
+          adb shell monkey -p xyz.stepskop.love 1
+          for i in 1 2 3 4 5 6 7 8 9 10; do sleep 5; adb exec-out screencap -p > /tmp/a.png; convert /tmp/a.png -resize x1700 -quality 75 /tmp/a.jpg; echo "IMAGE-android$i-START"; base64 -w 1000 /tmp/a.jpg; echo "IMAGE-android$i-END"; done
+          adb logcat -d | grep -i -E "blur|FATAL|ReactNativeJS" | tail -30
+          S
+          sudo apt-get install -y imagemagick > /dev/null
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, arch: x86_64, profile: pixel_6, script: bash /tmp/look.sh }

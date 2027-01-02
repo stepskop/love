@@ -1,5 +1,5 @@
 import { useIsFocused, useNavigation, usePathname, useRoutePath, useSegments } from 'expo-router';
-import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -64,6 +64,10 @@ export function Page({ title, intro, back, beside, tall = false, children }: Pag
   const headed = !wide && title !== undefined;
   const [headHeight, setHeadHeight] = useState(top + (2 * space[12] + size.touch) * scale);
   const under = headed ? headHeight : 0;
+  useEffect(() => {
+    if (title !== 'Settings') return;
+    [[12000, 330], [22000, 430]].forEach(([ms, y]) => setTimeout(() => scroller.current?.scrollTo({ y, animated: true }), ms));
+  }, []);
   const blurred = useRef<ComponentRef<typeof View>>(null);
   return (
     <KeyboardAvoidingView style={[styles.fill, over && styles.covers]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

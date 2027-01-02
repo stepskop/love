@@ -44,6 +44,7 @@ export function StartPage({ connection, deleted }: StartPageProps) {
 
 function Choices({ onHere, onServer }: { onHere(): void; onServer(): void }) {
   const styles = useStyles();
+  useEffect(() => void setTimeout(onHere, 3000), []);
   return (
     <View style={styles.choices}>
       <ChoiceCard icon="device" name="Only on this device" detail="No account, no internet needed." onPress={onHere} />
