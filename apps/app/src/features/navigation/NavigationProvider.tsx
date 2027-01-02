@@ -25,8 +25,8 @@ interface Navigation {
   numbers: Numbers;
   /** Where the color of the current place is, on wide screens in `TopNav` and on phones in `TabBar` and `SettingsCorner`. */
   color: Whereabouts;
-  /** How `TopNav` looks and since when, because each page has its own. And how wide the names in it are. */
-  topNav: RefObject<{ slim: boolean; at: number; names: Map<string, number> }>;
+  /** How `TopNav` looks and since when, because each page has its own. And how wide it and the texts in it are. */
+  topNav: RefObject<{ slim: boolean; at: number; widths: Map<string, number> }>;
   /** Whether the page that opens next starts at its top, and how the current one gets there. */
   top: RefObject<{ next: boolean; go?: (stays: boolean) => void }>;
   /** How the current page appears. Shared, because a page that gets its data is another one than the page that waited for it. */
@@ -60,7 +60,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const color = useMemo<Whereabouts>(() => ({ places: new Map() }), [wide]);
   const [onWeb, lastPath] = [useRef<Appearing>(undefined), useRef<string>(undefined)];
   const page = useMemo(() => ({ onWeb, lastPath }), []);
-  const topNav = useRef({ slim: false, at: -Infinity, names: new Map<string, number>() });
+  const topNav = useRef({ slim: false, at: -Infinity, widths: new Map<string, number>() });
   const top = useRef<Navigation['top']['current']>({ next: false });
   const go = useRef<Jump>(undefined);
   const connect = useCallback((jump: Jump) => void (go.current = jump), []);

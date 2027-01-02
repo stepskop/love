@@ -68,14 +68,14 @@ export const fadedByBrowser: ViewStyle = { ...movedByBrowser('opacity'), transit
 
 /**
  * Styles for sizes and places that the browser changes by itself. Each property gets its share of the time of a
- * move, so 1 is all of it. A view that takes over from another one goes on after the `passed` ms of that one.
+ * move, so 1 is all of it. A view that takes over from another one goes on after the `passed` ms of that one. What is in `later` starts that many ms after the rest.
  */
-export const changedByBrowser = (shares: Record<string, number>, passed = 0) =>
+export const changedByBrowser = (shares: Record<string, number>, passed = 0, later: Record<string, number> = {}) =>
   ({
     transitionProperty: Object.keys(shares).join(', '),
     transitionDuration: Object.values(shares).map((share) => `${MOVE_MS * share}ms`).join(', '),
     transitionTimingFunction: `cubic-bezier(${CURVE.join(', ')})`,
-    transitionDelay: `${-Math.round(passed)}ms`,
+    transitionDelay: Object.keys(shares).map((one) => `${(later[one] ?? 0) - Math.round(passed)}ms`).join(', '),
   }) as ViewStyle;
 
 /** How far a move is after a part of its time. */
