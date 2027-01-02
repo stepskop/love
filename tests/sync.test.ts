@@ -605,6 +605,10 @@ describe('the browser', () => {
     await a.sync();
     expect(await a.store.list('spending_item')).toEqual([{ id: rent.id, ...rent.fields, group: 'Everyday' }]);
     expect(await a.store.history('spending_item', rent.id)).toMatchObject([{ field: 'group', value: 'Home' }]);
+    // The category is saved too, because an end doesn't tell it.
+    await a.store.save([{ kind: 'spending_item', id: rent.id, fields: { oneTime: true } }]);
+    await a.sync();
+    expect(await browser.list('spending_item')).toEqual([{ id: rent.id, ...rent.fields, group: 'Everyday', oneTime: true }]);
   });
 
   test('a postponed payment comes back as it was saved, all of it or a part', async () => {

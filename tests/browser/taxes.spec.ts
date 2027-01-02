@@ -91,8 +91,7 @@ test('the limit, the next payments, and expenses after tax', async ({ tab: page,
   await expect(page.getByText(/^20 \w+( \d+)?$/)).toHaveCount(3);
 
   await page.goto(`${server.url}/expenses`);
-  await expect(page.getByText('Average income after tax').locator('..')).toContainText(kc('90 339'));
-  await expect(page.getByText('Free to invest or save').locator('..')).toContainText(kc('90 339'));
+  await expect(page.getByText('Free to invest or save').locator('../..')).toContainText(kc('90 339'));
 
   await page.goto(`${server.url}/taxes`);
   await limit(page).click();

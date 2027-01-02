@@ -29,7 +29,8 @@ export const KINDS = {
   /** A client or a job. */
   income_stream: { name: 'text', currency: 'text', paidAfter: 'months' },
   income_item: { streamId: 'text', name: 'text', amount: 'amount', schedule: 'schedule', reachesBank: 'boolean' },
-  spending_item: { name: 'text', group: 'text', currency: 'text', amount: 'amount', schedule: 'schedule' },
+  /** `oneTime` is missing in items from before January 2027. See `isOneTime`. */
+  spending_item: { name: 'text', group: 'text', currency: 'text', amount: 'amount', schedule: 'schedule', oneTime: 'boolean' },
   /** See Postponement. There is one for each item and month. */
   postponement: { itemId: 'text', month: 'month', part: 'part', to: 'month' },
   /** See Correction. There is one for each month, with the id from `correctionId`. */

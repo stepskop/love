@@ -15,6 +15,8 @@ export interface Draft {
   month: Month;
   /** The last month, or empty when there is no end. */
   to: Month | '';
+  /** The category of an expense. Missing for income, which has none. A one-time expense that repeats needs a last month. */
+  oneTime?: boolean;
 }
 
 export interface Problems {
@@ -27,7 +29,7 @@ export interface Problems {
 
 const typed = (minor: number) => formatAmount({ minor, currency: CURRENCY });
 
-export function toDraft(item: Planned | undefined, year: number, repeats: Draft['repeats'] = 'monthly', month: Month = `${year}-01`): Draft {
+export function toDraft(item: Planned | undefined, year: number, repeats: Draft['repeats'] = 'monthly', month: Month = `${year}-01`, oneTime?: boolean): Draft {
   const schedule = item?.schedule;
   const repeating = schedule?.kind === 'once' ? undefined : schedule;
   const from = repeating?.from ?? `${year}-01`;
@@ -39,6 +41,7 @@ export function toDraft(item: Planned | undefined, year: number, repeats: Draft[
     months: schedule?.kind === 'months' ? schedule.months : [],
     month: schedule?.kind === 'once' ? schedule.month : month,
     to: repeating?.to ?? '',
+    ...(oneTime !== undefined && { oneTime }),
   };
 }
 
@@ -48,6 +51,32 @@ function repeatsOf(schedule: Schedule): Draft['repeats'] {
   if (schedule.kind === 'once') return 'once';
   if (schedule.kind === 'months') return 'custom';
   return EVERY.find(([, every]) => every === schedule.every)?.[0] ?? 'other';
+}
+
+/** How many months after its first one a one-time expense ends, until another month is chosen. */
+const USUALLY = { monthly: 2, yearly: 24, custom: 11 };
+
+/** What changes in the form when something repeats in another way. An expense keeps its month, and a one-time one gets a last month. */
+export function chooseRepeats(draft: Draft, repeats: Draft['repeats']): Partial<Draft> {
+  if (repeats === draft.repeats) return {};
+  const months = repeats === 'custom' ? startMonths(draft) : draft.months;
+  if (draft.oneTime === undefined) return { repeats, months };
+  const [first, ...rest] = draft.amounts;
+  const from = draft.repeats === 'once' ? draft.month : first!.from;
+  if (repeats === 'once') return { repeats, month: from, to: '' };
+  return {
+    repeats,
+    amounts: [{ ...first!, from }, ...rest],
+    months: repeats === 'custom' && months.length === 0 ? [Number(from.slice(5))] : months,
+    ...(draft.oneTime && { to: addMonths(from, USUALLY[repeats as keyof typeof USUALLY] ?? 11) }),
+  };
+}
+
+/** What changes when an expense gets the other category. A regular one goes on without an end, and a one-time one starts as paid once. */
+export function chooseCategory(draft: Draft, oneTime: boolean): Partial<Draft> {
+  if (oneTime === draft.oneTime) return {};
+  if (oneTime) return { ...chooseRepeats(draft, 'once'), oneTime };
+  return { ...(draft.repeats === 'once' && chooseRepeats(draft, 'monthly')), to: '', oneTime };
 }
 
 /** The months to start from when `custom` is chosen. For quarterly and yearly these are its own, so that one can be moved or added. */
@@ -96,6 +125,7 @@ export function readDraft(draft: Draft, { item, signed }: { item?: Planned; sign
     })),
     ...(repeats === 'custom' && draft.months.length === 0 && { months: 'Choose at least one month' }),
     ...(!once && to !== '' && to < start && { to: `Choose a month from ${monthName(start)}` }),
+    ...(!once && to === '' && draft.oneTime && { to: 'Choose the last month' }),
   };
   if (problems.name || problems.to || problems.months || problems.amounts.some((one) => one.text || one.from)) return { problems };
 
@@ -109,7 +139,7 @@ export function readDraft(draft: Draft, { item, signed }: { item?: Planned; sign
     : repeats === 'custom'
       ? { kind: 'months', months: [...draft.months].sort((a, b) => a - b), ...span }
       : { kind: 'repeat', every, ...span };
-  return { fields: { name, amount, schedule }, problems };
+  return { fields: { name, amount, schedule, ...(draft.oneTime !== undefined && { oneTime: draft.oneTime && !once }) }, problems };
 }
 
 /** Only what the person changed, so that an edit from another device to something else is kept. */

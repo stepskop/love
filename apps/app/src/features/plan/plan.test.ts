@@ -2,17 +2,18 @@ import { SETTINGS_ID, taxTemplates, type SpendingItem, type Stored, type TaxSetu
 import { expect, test } from 'vitest';
 
 import { rulesOf } from '../taxes/taxes';
-import { attempt, toPlanData, yearOfSpending } from './plan';
+import { attempt, averageOf, toPlanData } from './plan';
 
 const flat: TaxSetup = { id: 'flat', ...taxTemplates.flat };
 const saved = { id: 'flat', name: flat.name, currency: 'CZK', taxes: rulesOf(flat) };
-const rent: SpendingItem = { id: 'rent', name: 'Rent', group: 'Home', currency: 'CZK', amount: { minor: 20_000_00 }, schedule: { kind: 'repeat', every: 1, from: '2027-01' } };
+const rent: SpendingItem = { id: 'rent', name: 'Rent', group: 'Home', currency: 'CZK', amount: { minor: 20_000_00 }, schedule: { kind: 'repeat', every: 1, from: '2027-01' }, oneTime: false };
 const pay = { id: 'pay', name: 'Pay', amount: { minor: 50_000_00 }, schedule: rent.schedule, reachesBank: true };
 const streams = [{ id: 's', name: 'Northwind', currency: 'CZK', paidAfter: 0, items: [pay] }];
 const uses = [{ from: '2027-01', setupId: 'flat' }];
 
 test('what is from a newer version is named, not dropped in silence', () => {
-  const spending = [rent, { ...rent, id: 'newer', group: undefined }, { ...rent, id: 'euro', currency: 'EUR' }] as Stored<'spending_item'>[];
+  // Items from before January 2027 don't say what they are, and are regular.
+  const spending = [{ ...rent, oneTime: undefined }, { ...rent, id: 'newer', group: undefined }, { ...rent, id: 'euro', currency: 'EUR' }] as Stored<'spending_item'>[];
   const setups = [saved, { ...saved, id: 'newer', taxes: undefined }];
   expect(toPlanData(streams, spending, setups, [{ id: SETTINGS_ID, start: undefined, autoInvest: undefined, taxSetups: uses }], [])).toEqual({
     streams,
@@ -27,13 +28,13 @@ test('what is from a newer version is named, not dropped in silence', () => {
 
 test('spending takes the taxes in use off the income', () => {
   const data = { streams, spending: [rent], setups: [flat], uses, postponements: [] };
-  expect(yearOfSpending(data, 2027).perMonth).toMatchObject({ income: 40_339_00, free: 20_339_00 });
-  expect(yearOfSpending({ ...data, uses: [] }, 2027).perMonth.free).toBe(30_000_00);
+  expect(averageOf(data, 2027)).toMatchObject({ income: 40_339_00, free: 20_339_00 });
+  expect(averageOf({ ...data, uses: [] }, 2027).free).toBe(30_000_00);
 });
 
 test('a problem in the taxes is said, and spending still counts', () => {
-  const { problem, total } = yearOfSpending({ streams, spending: [rent], setups: [], uses, postponements: [] }, 2027);
-  expect([problem, total]).toEqual(['Taxes: What you use now is missing. Choose how you’re taxed again.', 240_000_00]);
+  const { problem, regular } = averageOf({ streams, spending: [rent], setups: [], uses, postponements: [] }, 2027);
+  expect([problem, regular]).toEqual(['Taxes: What you use now is missing. Choose how you’re taxed again.', 20_000_00]);
   expect(() => attempt(() => { throw new Error('a mistake in the app'); })).toThrow('a mistake in the app');
 });
 
@@ -41,5 +42,5 @@ test('a payment is postponed once, also when two devices did it, and never to an
   const move = { id: 'a', itemId: 'pay', month: '2027-12', part: 20_000_00, to: '2028-01' } as const;
   const { postponements } = toPlanData(streams, [], [], [], [move, { ...move, id: 'b', part: 'all' }, { ...move, id: 'c', month: '2027-11', to: '2027-11' }, { ...move, id: 'd', month: '2027-10', part: undefined }]);
   expect(postponements).toEqual([{ ...move, id: 'b', part: 'all' }]);
-  expect(yearOfSpending({ streams, spending: [], setups: [], uses: [], postponements }, 2027).perMonth.income).toBe(45_833_33); // 11 of 12
+  expect(averageOf({ streams, spending: [], setups: [], uses: [], postponements }, 2027).income).toBe(45_833_33); // 11 of 12
 });

@@ -3,10 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Button, Field, makeStyles, space, TabSwitch, Text } from '../../ui';
-import { addAmount, changedOnly, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft, type Problems } from './draft';
+import { addAmount, changedOnly, chooseCategory, chooseRepeats, firstMonth, pastAmounts, readDraft, toDraft, type Draft, type Problems } from './draft';
 import { FormWindow } from './FormWindow';
 import { monthName, nameOf, type Planned } from './items';
-import { MonthSelect } from './MonthSelect';
+import { MonthSelect, YEARS_AHEAD } from './MonthSelect';
 import { MonthsOfYear } from './MonthsOfYear';
 import { useSaving } from './useSaving';
 
@@ -25,14 +25,21 @@ export interface FormProps<T> {
   onClose(): void;
 }
 
-interface ItemFormProps<E extends object> extends FormProps<Planned & E> {
+interface ItemFormProps<E extends object> extends Omit<FormProps<Planned & E>, 'title'> {
+  /** That of something new can depend on its category. */
+  title: string | ((draft: Draft) => string);
   /** The saved values of what only this kind of item has, or the first ones for a new item. */
   more: E;
   /** The fields for them. `fields` is missing while something in the form is wrong. */
-  children(more: E, change: (part: Partial<E>) => void, form: { fields?: Planned; repeats: Draft['repeats'] }): ReactNode;
+  children(more: E, change: (part: Partial<E>) => void, form: { fields?: Planned; repeats: Draft['repeats']; oneTime?: boolean }): ReactNode;
+  /** A one-time expense can also be paid once. */
   repeats: Draft['repeats'][];
-  /** How a new item repeats. */
-  start?: Draft['repeats'];
+  /** The category of an expense. Missing for income, which has none. */
+  oneTime?: boolean;
+  /** The category can't be changed here. */
+  fixed?: boolean;
+  /** "Set an end, such as …", instead of a list with "No end" while there is none. */
+  addEnd?: string;
   /** The first choice for something new that happens once. */
   month?: Month;
   /** Allows a minus, and says what it is for. */
@@ -49,10 +56,10 @@ const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The form of an amount that repeats and can change. */
 export function ItemForm<E extends object>(props: ItemFormProps<E>) {
-  const { item, year, now, paidAfter = 0, title, repeats, start, month, signed, addChange, onSave, onRemove, onClose } = props;
+  const { item, year, now, paidAfter = 0, oneTime, fixed = false, month, signed, addChange, addEnd, onSave, onRemove, onClose } = props;
   const styles = useStyles();
   // The values when editing started. Only what the person changed after that is saved.
-  const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year, start, month), more: props.more }));
+  const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year, oneTime ? 'once' : 'monthly', month, oneTime), more: props.more }));
   const [draft, setDraft] = useState(before.draft);
   const [more, setMore] = useState(before.more);
   const [folded, setFolded] = useState(() => pastAmounts(draft, now));
@@ -81,7 +88,7 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
   useEffect(() => {
     if (unsaved || !item || busy || seen.current === item) return;
     seen.current = item;
-    const draft = toDraft(item, year);
+    const draft = toDraft(item, year, undefined, undefined, oneTime);
     setBefore({ item, draft, more: props.more });
     setDraft(draft);
     setMore(props.more);
@@ -102,9 +109,27 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
 
   const yearly = draft.repeats === 'yearly' ? `Every ${nameOf(draft.amounts[0]!.from)}.` : undefined;
 
+  const title = typeof props.title === 'string' ? props.title : props.title(draft);
+  const repeats: Draft['repeats'][] = draft.oneTime ? ['once', ...props.repeats] : props.repeats;
+
   return (
     <FormWindow title={title} form={form} remove={`Remove ${title}`} onRemove={onRemove && (() => form.remove(onRemove))}>
       <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!item} />
+
+      {draft.oneTime !== undefined && !fixed && (
+        <View style={styles.labelled}>
+          <Text color="inkMuted">Category</Text>
+          <TabSwitch<'regular' | 'oneTime'>
+            label="Category"
+            value={draft.oneTime ? 'oneTime' : 'regular'}
+            options={[{ value: 'regular', label: 'Regular' }, { value: 'oneTime', label: 'One-time' }]}
+            onChange={(category) => change(chooseCategory(draft, category === 'oneTime'))}
+          />
+          <Text type="small" color="inkMuted">
+            {draft.oneTime ? 'Once, or until a month you choose' : 'Goes on without an end'}
+          </Text>
+        </View>
+      )}
 
       {repeats.length > 1 && (
         <View style={styles.labelled}>
@@ -113,7 +138,7 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
             label="Repeats"
             value={draft.repeats}
             options={repeats.map((value) => ({ value, label: REPEATS[value] }))}
-            onChange={(repeats) => change({ repeats, ...(repeats === 'custom' && { months: startMonths(draft) }) })}
+            onChange={(repeats) => change(chooseRepeats(draft, repeats))}
           />
         </View>
       )}
@@ -156,11 +181,17 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
           <View style={styles.add}>
             <Button label={addChange} look="text" onPress={() => change({ amounts: addAmount(draft) })} />
           </View>
-          <MonthSelect label="To" none="No end" value={draft.to} year={year} onChange={(to) => change({ to })} error={shown.to} />
+          {addEnd !== undefined && !draft.oneTime && draft.to === '' ? (
+            <View style={styles.add}>
+              <Button label={addEnd} look="text" onPress={() => change({ to: draft.amounts[0]!.from > now ? draft.amounts[0]!.from : now })} />
+            </View>
+          ) : (
+            <MonthSelect label="To" none={draft.oneTime ? undefined : 'No end'} value={draft.to} year={year} ahead={YEARS_AHEAD} onChange={(to) => change({ to })} error={shown.to} />
+          )}
         </>
       )}
 
-      {props.children(more, (part) => setMore({ ...more, ...part }), { fields, repeats: draft.repeats })}
+      {props.children(more, (part) => setMore({ ...more, ...part }), { fields, repeats: draft.repeats, oneTime: draft.oneTime })}
     </FormWindow>
   );
 }

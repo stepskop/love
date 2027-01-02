@@ -5,7 +5,6 @@ import { addMonths, happensIn, monthsBetween, yearOf, type IsoDate, type Month, 
 import { PlanError } from './problem';
 import { calculateTaxes, NO_TAXES, type SetupUse, type TaxEntry, type TaxSetup } from './taxes';
 
-/** Regular when it repeats, one-time when it happens once. */
 export interface SpendingItem {
   id: string;
   name: string;
@@ -15,7 +14,15 @@ export interface SpendingItem {
   /** Positive. */
   amount: ChangingAmount;
   schedule: Schedule;
+  /** Repeats, but only until a month, and still counts as one-time. One that is paid once doesn't need it. */
+  oneTime?: boolean;
 }
+
+/**
+ * Regular expenses go on without an end. One-time ones are paid once, or repeat until a month.
+ * The end alone can't tell, because a regular one can end too, such as a cancelled subscription.
+ */
+export const isOneTime = ({ oneTime, schedule }: Pick<SpendingItem, 'oneTime' | 'schedule'>): boolean => schedule.kind === 'once' || oneTime === true;
 
 export interface Investing {
   id: string;
@@ -117,7 +124,7 @@ export interface PlanResult {
   taxes: TaxEntry[];
 }
 
-function convert(plan: Plan, { minor, currency }: Money, to: string): number {
+function convert(plan: Pick<Plan, 'currency' | 'rates'>, { minor, currency }: Money, to: string): number {
   if (currency === to) return minor;
   const rate = (name: string) => {
     if (name === plan.currency) return 1;
@@ -148,7 +155,7 @@ function paymentsUntil(plan: Plan, year: number): IncomePayment[] {
 }
 
 /** What an item costs in a month, in the plan's currency. */
-function spentIn(plan: Plan, { schedule, amount, currency }: SpendingItem, month: Month): number {
+function spentIn(plan: Pick<Plan, 'currency' | 'rates'>, { schedule, amount, currency }: SpendingItem, month: Month): number {
   return happensIn(schedule, month) ? convert(plan, { minor: amountIn(amount, month), currency }, plan.currency) : 0;
 }
 
@@ -236,7 +243,7 @@ function calculateMonths(plan: Plan, to: Month): PlanResult {
   const investing = plan.investing.map((item) => ({ schedule: item.schedule, minor: convert(plan, item.amount, plan.currency) }));
 
   for (const [month, result] of months) {
-    for (const item of plan.spending) result[item.schedule.kind === 'once' ? 'oneTimeSpending' : 'regularSpending'] += spentIn(plan, item, month);
+    for (const item of plan.spending) result[isOneTime(item) ? 'oneTimeSpending' : 'regularSpending'] += spentIn(plan, item, month);
     for (const { schedule, minor } of investing) if (happensIn(schedule, month)) result.investing += minor;
     result.toBank = result.invoiced - result.invoiceOnly - result.withheld;
     result.added = result.toBank - result.taxes - result.regularSpending - result.oneTimeSpending - result.investing;
@@ -292,26 +299,75 @@ export function warningsFor({ freeMoney, added }: PlanPeriod): PlanWarning[] {
   return warnings;
 }
 
-/** A year of spending. All amounts are in the smallest unit of the plan's currency. */
-export interface SpendingYear {
-  total: number;
+/** What is paid in a month. All amounts are in the smallest unit of the plan's currency. */
+export interface SpendingMonth {
+  month: Month;
+  regular: number;
   oneTime: number;
-  /** Regular spending, in the order of the plan. One-time items aren't in a group. */
-  groups: { name: string; total: number; perMonth: number }[];
-  /** The rest is for one month on average: the year divided by 12. */
-  perMonth: {
-    /** What reaches the bank, without all taxes for the year, also those paid in the next one. */
-    income: number;
-    regular: number;
-    oneTime: number;
-    /** To invest or save: income − regular − oneTime */
-    free: number;
-  };
-  /** True when regular spending is the same in every month, so the average is what is really paid. */
-  even: boolean;
 }
 
-export function calculateSpending(plan: Plan, year: number): SpendingYear {
+/** What is paid in every month of a year. */
+export function spendingByMonth(plan: Pick<Plan, 'currency' | 'rates' | 'spending'>, year: number): SpendingMonth[] {
+  return monthsBetween(`${year}-01`, `${year}-12`).map((month) => {
+    const paid = (oneTime: boolean) => plan.spending.reduce((total, item) => total + (isOneTime(item) === oneTime ? spentIn(plan, item, month) : 0), 0);
+    return { month, regular: paid(false), oneTime: paid(true) };
+  });
+}
+
+/** What part of all expenses in a year each group has, from 0 to 1. One-time ones are together, whatever their group. */
+export function spendingShares(plan: Pick<Plan, 'currency' | 'rates' | 'spending'>, year: number): { groups: Map<string, number>; oneTime: number } {
+  const months = monthsBetween(`${year}-01`, `${year}-12`);
+  const groups = new Map<string, number>();
+  let [oneTime, all] = [0, 0];
+  for (const item of plan.spending) {
+    const paid = months.reduce((total, month) => total + spentIn(plan, item, month), 0);
+    all += paid;
+    if (isOneTime(item)) oneTime += paid;
+    else groups.set(item.group, (groups.get(item.group) ?? 0) + paid);
+  }
+  const share = (paid: number) => (all > 0 ? paid / all : 0);
+  return { groups: new Map([...groups].map(([name, paid]) => [name, share(paid)])), oneTime: share(oneTime) };
+}
+
+/** What regular expenses cost a month, as they are planned in one month. */
+export interface SpendingPlan {
+  perMonth: number;
+  /** In the order of the plan. */
+  groups: { name: string; perMonth: number }[];
+}
+
+/**
+ * What the regular expenses of `month` cost a month on average, whether or not they are paid in it: a
+ * yearly one counts as a twelfth. Without the ones that ended before, or that start later. Something
+ * yearly counts for the whole year before its first payment too, because that is the time to save for it.
+ */
+export function spendingPlan(plan: Pick<Plan, 'currency' | 'rates' | 'spending'>, month: Month): SpendingPlan {
+  const groups = new Map<string, number>();
+  let all = 0;
+  for (const { schedule, oneTime, amount, currency, group } of plan.spending) {
+    if (schedule.kind === 'once' || isOneTime({ schedule, oneTime })) continue;
+    const { from, to } = schedule;
+    const early = schedule.kind === 'repeat' ? schedule.every - 1 : 0;
+    const on = from <= addMonths(month, early) && (to === undefined || month <= to);
+    const perYear = schedule.kind === 'repeat' ? 12 / schedule.every : new Set(schedule.months).size;
+    const perMonth = on ? (convert(plan, { minor: amountIn(amount, from > month ? from : month), currency }, plan.currency) * perYear) / 12 : 0;
+    groups.set(group, (groups.get(group) ?? 0) + perMonth);
+    all += perMonth;
+  }
+  return { perMonth: roundHalfAway(all), groups: [...groups].map(([name, perMonth]) => ({ name, perMonth: roundHalfAway(perMonth) })) };
+}
+
+/** One month of a year on average: the year divided by 12. All amounts are in the smallest unit of the plan's currency. */
+export interface AverageMonth {
+  /** What reaches the bank, without all taxes for the year, also those paid in the next one. */
+  income: number;
+  regular: number;
+  oneTime: number;
+  /** To invest or save: income − regular − oneTime */
+  free: number;
+}
+
+export function averageMonth(plan: Plan, year: number): AverageMonth {
   // What someone has doesn't matter here.
   const thisYear: Plan = { ...plan, start: `${year}-01`, have: undefined, corrections: [] };
   const { months } = calculatePlan(thisYear, `${year}-12`);
@@ -322,19 +378,7 @@ export function calculateSpending(plan: Plan, year: number): SpendingYear {
   const income = sum((month) => month.invoiced - month.invoiceOnly) - taxes;
   const regular = sum((month) => month.regularSpending);
   const oneTime = sum((month) => month.oneTimeSpending);
-
-  const groups = new Map<string, number>();
-  for (const item of plan.spending) {
-    if (item.schedule.kind === 'once') continue;
-    groups.set(item.group, (groups.get(item.group) ?? 0) + sum(({ period }) => spentIn(plan, item, period)));
-  }
-  return {
-    total: regular + oneTime,
-    oneTime,
-    groups: [...groups].map(([name, total]) => ({ name, total, perMonth: average(total) })),
-    perMonth: { income: average(income), regular: average(regular), oneTime: average(oneTime), free: average(income - regular - oneTime) },
-    even: months.every((month) => month.regularSpending === months[0]!.regularSpending),
-  };
+  return { income: average(income), regular: average(regular), oneTime: average(oneTime), free: average(income - regular - oneTime) };
 }
 
 /** One tax year with one setup. Amounts are in the smallest unit of the setup's currency. */

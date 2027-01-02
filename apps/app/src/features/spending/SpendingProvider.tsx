@@ -1,24 +1,31 @@
 import { correctionId, planYear, type Month, type Objects } from '@love/core';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { useData, useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { CURRENCY } from '../items/items';
 import { useRemoval } from '../items/useRemoval';
-import { readPlan } from '../plan/plan';
+import { firstPlanned, readPlan } from '../plan/plan';
 
 /** Shared by the list and the form, because on the phone they are two screens. */
 function useSpendingState() {
   const store = useStore();
   const { data, error } = useData(readPlan);
   const removal = useRemoval();
+  const year = planYear(today());
+  const now = today().slice(0, 7);
+  const [chosen, pick] = useState<Month>();
+  const picked = chosen ?? firstPlanned(year, now);
 
   return useMemo(
     () => ({
       data,
       error,
-      year: planYear(today()),
-      now: today().slice(0, 7),
+      year,
+      now,
+      /** The month that Expenses shows. Here, because saving in the form can change it. */
+      picked,
+      pick,
       add: (id: string, fields: Partial<Objects['spending_item']>) => store.save([{ kind: 'spending_item', id, fields: { ...fields, currency: CURRENCY } }]),
       change: (id: string, fields: Partial<Objects['spending_item']>) => store.save([{ kind: 'spending_item', id, fields }]),
       remove: ({ id, name }: { id: string; name: string }) => removal.remove(name, [{ kind: 'spending_item', id }]),
@@ -28,7 +35,7 @@ function useSpendingState() {
       undo: removal.undo,
       problem: removal.problem,
     }),
-    [store, data, error, removal],
+    [store, data, error, removal, year, now, picked],
   );
 }
 

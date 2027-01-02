@@ -1,13 +1,16 @@
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { addItem, addStream, answer, click, expect, fill, open as openIncome, row, saveItem, test } from './fixtures';
+import { addItem, addStream, answer, click, expect, fill, open as openIncome, row, sampleYear, saveItem, seed, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
 const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
 const PHONE = { width: 390, height: 844 };
 const kc = (text: string) => `${text.replaceAll(' ', '\u00a0')}\u00a0Kč`;
+
+/** A column of the chart. */
+const month = (page: Page, name: string) => page.getByRole('group', { name: 'Months of' }).getByRole('button', { name: new RegExp(`^${name}`) });
 
 async function open(page: Page, server: TestServer) {
   await page.goto(`${server.url}/expenses`);
@@ -37,16 +40,23 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await addOnce(page, 'Summer holiday', '35000', `${year}-07`);
   await addOnce(page, 'New laptop', '28000', `${year}-04`);
 
-  for (const text of ['22 700', '13 400', '2 900']) await expect(page.getByText(`${kc(text)} a month`)).toBeVisible();
-  await expect(page.getByText(`${kc('63 000')} in ${year}`)).toBeVisible();
-  await expect(page.getByText('Planned every month')).toBeVisible();
-  await expect(page.getByText(kc('39 000'), { exact: true })).toHaveCount(2); // In the summary and in the navigation.
-  await expect(page.getByText(`${kc('531 000')} in ${year}, with one-time expenses`)).toBeVisible();
+  // The sums of the groups, and of the plan, which the navigation has too.
+  for (const text of ['22 700', '13 400', '2 900']) await expect(page.getByText(kc(text), { exact: true })).toBeVisible();
+  await expect(page.getByText('A month on average', { exact: true }).locator('..')).toContainText(kc('39 000'));
   for (const [name, percent] of [['Home', 51], ['Everyday', 30], ['Extras', 7], ['One-time', 12]]) {
     await expect(page.getByRole('progressbar', { name: `${name}, share of the year` })).toHaveAttribute('aria-valuenow', String(percent));
     await expect(page.getByText(`${percent}%`, { exact: true })).toBeVisible();
   }
-  await expect(row(page, 'New laptop')).toContainText('April');
+
+  // Saving moved the chart to the month of the last one.
+  await expect(page.getByRole('heading', { name: `April ${year}` })).toBeVisible();
+  await expect(page.getByText(kc('67 000'), { exact: true })).toBeVisible();
+  await expect(page.getByText(`One-time, ${kc('28 000')}`)).toBeVisible();
+  await expect(row(page, 'New laptop')).toContainText('Once');
+  await month(page, `July ${year}`).click();
+  await expect(page.getByText('One-time in July')).toBeVisible();
+  await expect(row(page, 'Summer holiday')).toBeVisible();
+  await expect(row(page, 'New laptop')).toHaveCount(0);
 
   // With income, also what is left.
   await openIncome(page, server);
@@ -54,8 +64,6 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
   await addItem(page, { name: 'Base pay', amount: '100000' });
   await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
   await page.getByRole('link', { name: 'Expenses' }).click();
-  await expect(page.getByText('Average income').locator('..')).toContainText(kc('100 000')); // The Income screen is still there, but hidden.
-  await expect(page.getByText(kc('−5 250'), { exact: true })).toBeVisible();
   await expect(page.getByText(kc('55 750'), { exact: true })).toBeVisible();
   await expect(page.getByText(/No taxes are taken off/)).toBeVisible();
 });
@@ -66,25 +74,31 @@ test('a price can change from a month on, and yearly expenses are in their month
   await row(page, 'Rent').click();
   await click(page, 'Add a change, such as a higher price');
   await fill(page, { 'New amount in Kč': '22000' });
-  await page.getByLabel('From').nth(1).selectOption(`${year}-07`);
-  await expect(page.getByText(`${year} preview, ${kc('252 000')}`)).toBeVisible();
+  await page.getByLabel('From').nth(1).selectOption(`${year + 1}-07`);
+  await expect(page.getByText(`${year} preview, ${kc('240 000')}`)).toBeVisible();
   await click(page, 'Save');
-  await expect(row(page, 'Rent')).toContainText(`Every month, ${kc('22 000')} from Jul`);
-  await expect(page.getByText('Planned a month, on average')).toBeVisible();
-  await expect(page.getByText(kc('21 000'), { exact: true })).toHaveCount(2);
+  await expect(row(page, 'Rent')).toContainText(`${kc('22 000')} from July ${year + 1}`);
 
   await click(page, 'Add to Home');
   await fill(page, { Name: 'Insurance', 'Amount in Kč': '-6000' });
   await click(page, 'Yearly');
-  await page.getByLabel('From').selectOption(`${year}-03`);
-  await expect(page.getByText('Every March.')).toBeVisible();
+  await page.getByLabel('From').selectOption(`${year}-12`);
+  await expect(page.getByText('Every December.')).toBeVisible();
   await click(page, 'Save');
   await expect(page.getByText('Enter it without a minus')).toBeVisible();
   await fill(page, { 'Amount in Kč': '6000' });
   await page.getByLabel('Group').selectOption('Extras');
   await click(page, 'Save');
-  await expect(row(page, 'Insurance')).toContainText('Every March');
-  await expect(page.getByText(`${kc('500')} a month`)).toBeVisible();
+  await expect(row(page, 'Insurance')).toContainText('Every December');
+  // The plan has a twelfth of it in every month, and the chart has all of it in December.
+  await expect(page.getByText(kc('20 500'), { exact: true })).toHaveCount(2);
+  await month(page, `December ${year}`).click();
+  await expect(page.getByText(kc('26 000'), { exact: true })).toBeVisible();
+
+  // Another year has its own prices.
+  await click(page, 'Next year');
+  await expect(page.getByText(kc('28 000'), { exact: true })).toBeVisible();
+  await expect(page.getByText(kc('22 500'), { exact: true })).toHaveCount(1);
 
   // The browser changes the address a moment after the form closed, and the form would open again from it.
   await expect(page).toHaveURL(/\/expenses$/);
@@ -92,6 +106,43 @@ test('a price can change from a month on, and yearly expenses are in their month
   await row(page, 'Insurance').click();
   await expect(page.getByLabel('Group')).toHaveValue('Extras');
   await expect(page.getByLabel('Amount in Kč')).toHaveValue('6\u00a0000');
+});
+
+test('a one-time expense can repeat until a month, and becomes regular only when its category changes', async ({ tab: page, server }) => {
+  await open(page, server);
+  await month(page, `March ${year}`).click();
+  await click(page, 'Add one-time expense');
+  await expect(page.getByLabel('Month', { exact: true })).toHaveValue(`${year}-03`);
+  await fill(page, { Name: 'Sofa', 'Amount in Kč': '5000' });
+  await click(page, 'Monthly');
+  await expect(page.getByLabel('From')).toHaveValue(`${year}-03`);
+  await expect(page.getByLabel('To', { exact: true })).toHaveValue(`${year}-05`);
+  await expect(page.getByLabel('Group')).toHaveCount(0);
+  await click(page, 'Save');
+  await expect(row(page, 'Sofa')).toContainText('March to May');
+  await expect(month(page, `May ${year}`)).toHaveAccessibleName(new RegExp(`one-time ${kc('5 000')}`));
+  await expect(page.getByRole('progressbar', { name: 'One-time, share of the year' })).toHaveAttribute('aria-valuenow', '100');
+
+  // The browser changes the address a moment after the form closed.
+  await expect(page).toHaveURL(/\/expenses$/);
+  await page.reload();
+  await month(page, `April ${year}`).click();
+  await row(page, 'Sofa').click();
+  await expect(page.getByRole('button', { name: 'One-time', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await click(page, 'Regular');
+  await expect(page.getByText('Goes on without an end')).toBeVisible();
+  await page.getByLabel('Group').selectOption('Home');
+  await click(page, 'Set an end, such as when you cancel it');
+  await page.getByLabel('To', { exact: true }).selectOption(`${year}-08`);
+  await click(page, 'Save');
+  await expect(page.getByText('No one-time expenses')).toBeVisible();
+  await expect(row(page, 'Sofa')).toContainText(`Until August ${year}`);
+
+  // After its end it is out of the plan, and still in the months before.
+  await month(page, `September ${year}`).click();
+  await expect(row(page, 'Sofa')).toHaveCount(0);
+  await month(page, `August ${year}`).click();
+  await expect(row(page, 'Sofa')).toBeVisible();
 });
 
 test('a form asks about unsaved changes', async ({ tab: page, server }) => {
@@ -115,15 +166,32 @@ test('a form asks about unsaved changes', async ({ tab: page, server }) => {
   await expect(row(page, 'New laptop')).toBeVisible();
 });
 
-test('one-time expenses of earlier years are folded', async ({ tab: page, server }) => {
+test('a one-time expense of an earlier year is shown there', async ({ tab: page, server }) => {
   await open(page, server);
   await click(page, 'Add one-time expense');
   await fill(page, { Name: 'Old bike', 'Amount in Kč': '9000' });
   await page.getByLabel('Month', { exact: true }).selectOption(`${year - 1}-05`);
   await click(page, 'Save');
-  await click(page, `Show ended before ${year} (1)`);
-  await expect(row(page, 'Old bike')).toContainText(`May ${year - 1}`);
-  await expect(page.getByText(`${kc('0')} in ${year}`).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: `May ${year - 1}` })).toBeVisible();
+  await expect(row(page, 'Old bike')).toContainText('Once');
+  await click(page, 'Next year');
+  await expect(page.getByRole('heading', { name: `May ${year}` })).toBeVisible();
+  await expect(page.getByText('No one-time expenses')).toBeVisible();
+});
+
+test('nothing moves when the month changes', async ({ tab: page, server }) => {
+  await seed(server, sampleYear(year));
+  for (const size of [{ width: 1280, height: 1000 }, PHONE]) {
+    await page.setViewportSize(size);
+    await open(page, server);
+    const places = () => Promise.all([page.getByText('Add one-time expense'), page.getByText('Plan', { exact: true }), page.getByText('Share of')].map(async (part) => (await part.boundingBox())!.y));
+    await month(page, `January ${year}`).click();
+    await expect(page.getByText('No one-time expenses')).toBeVisible();
+    const before = await places();
+    await month(page, `July ${year}`).click();
+    await expect(row(page, 'Summer holiday')).toBeVisible();
+    expect(await places()).toEqual(before);
+  }
 });
 
 test('on a phone the form is over the list, also after a reload', async ({ tab: page, server }) => {
@@ -131,7 +199,7 @@ test('on a phone the form is over the list, also after a reload', async ({ tab: 
   await open(page, server);
   await add(page, 'Everyday', 'Groceries', '7500');
   await expect(page).toHaveURL(`${server.url}/expenses`);
-  await expect(page.getByText('100% of expenses')).toBeVisible();
+  await expect(page.getByText('100%', { exact: true })).toBeVisible();
 
   await row(page, 'Groceries').click();
   await expect(page.getByRole('heading', { name: 'Groceries' })).toBeVisible();
