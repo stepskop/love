@@ -58,9 +58,9 @@ function Where({ overview, period, data, year, bars, saved, onEdit }: OverviewSt
   // The space of the others is above the correction, so that it and the total stay where they are.
   const lines = [...all.filter((line) => isShown(line) && line.bar !== 'ink'), ...all.filter((line) => !isShown(line)), ...all.filter(({ bar }) => bar === 'ink')];
   return (
-    <View>
+    <View style={styles.all}>
       {lines.map(({ bar, name, detail, minor, aside, overridden, correct }) => (
-        <View key={bar} aria-hidden={!isShown({ bar, minor, overridden })} style={[styles.line, !isShown({ bar, minor, overridden }) && styles.empty]}>
+        <View key={bar} aria-hidden={!isShown({ bar, minor, overridden })} style={[styles.line, !isShown({ bar, minor, overridden }) && styles.empty, bar === 'ink' && styles.last]}>
           <View style={styles.color}>
             <Swatch bar={bar} />
           </View>
@@ -125,6 +125,9 @@ function Arrow({ to, name, year, onPick }: { to: string | undefined; name: 'back
 const LINE = 7;
 
 const useStyles = makeStyles(({ colors, wide }) => ({
+  // Beside a taller chart, the correction and the total are still at the bottom.
+  all: { flexGrow: 1 },
+  last: { marginTop: 'auto' },
   // The phone has just enough room for the longest name.
   line: { flexDirection: 'row', gap: wide ? space[12] : space[8], paddingVertical: wide ? LINE : space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
   empty: { opacity: 0, pointerEvents: 'none' },
