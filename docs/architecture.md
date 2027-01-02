@@ -44,7 +44,7 @@ love/
 ├─ scripts/                the commands in package.json
 ├─ server/src/             main, app (routes), check, store (all SQL), vault (encryption), migrations
 ├─ compose.yaml            for self-hosting: the server and Postgres
-├─ design/                 screens and design system
+├─ design/                 design system and app icons
 └─ docs/
 ```
 
@@ -126,7 +126,8 @@ await store.save([
 - **Requests are sent by the app and not by the page.** The server refuses other websites, and so does Trading 212.
 - The window shows only the app. Links open in the browser.
 - The data is in `~/Library/Application Support/xyz.stepskop.love/love.db`, and the session and keys are in the keychain. Changing the `identifier` in `tauri.conf.json` would lose both.
-- The app is signed only for the computer that built it ("ad hoc"). So after a new build, macOS asks for the password of the keychain once. A `.dmg` for others needs a paid Apple developer account.
+- The app is signed only for the computer that built it ("ad hoc"). So after a new build, macOS asks for the password of the keychain once. On other Macs, macOS warns until there is a paid Apple developer account.
+- The action “Release” (`.github/workflows/release.yml`) makes the files for all systems and the image of the server. It is started by hand, and writes the version into the apps without committing it.
 
 ## Sync
 
@@ -258,5 +259,3 @@ Check the current official documentation before building either one.
 - A schedule has months and no days. Only taxes and the invest plan have a day.
 - **If something can't be calculated, the calculation stops** with an error that says which item to fix. It never leaves the item out, because the total would be wrong without anyone noticing.
 - Nothing of this is saved or synced yet. `KINDS` gets the real objects together with the screens.
-
-`reference/` is the code this started from. It is no longer up to date.

@@ -110,13 +110,18 @@ async function query<Row extends pg.QueryResultRow>(url: string, source: string,
   }
 }
 
+/** Playwright and Vitest number them. There are never more at once. */
+const WORKERS = 50;
+const WORKER = Number(process.env.TEST_PARALLEL_INDEX ?? process.env.VITEST_POOL_ID ?? 0);
+
 /**
  * Below the ports that the system gives to outgoing connections, which start at 32768 on Linux and higher
- * elsewhere. One of those could be taken again before the server listens on it, or while it restarts.
+ * elsewhere. One of those could be taken again before the server listens on it, or while it restarts. Each worker has its own
+ * ports for the same reason: a test would take the answers of another worker's server for those of its own.
  */
 async function freePort(): Promise<number> {
   for (;;) {
-    const port = randomInt(20_000, 32_000);
+    const port = 20_000 + randomInt(12_000 / WORKERS) * WORKERS + (WORKER % WORKERS);
     if (await isFree(port)) return port;
   }
 }
