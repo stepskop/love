@@ -37,7 +37,6 @@ It is done when all of these work and are covered by tests where possible:
 
 Ask before inventing these. Incomes and Expenses needed some of them, so they have a simple version, in *italics*:
 
-- Pull-up menu on the phone and dialog on desktop
 - Empty screens for a new user. *Incomes says to add an income for each client or job.*
 - Offline, syncing and "sync failed" messages. *Settings always shows the state. In the browser, every screen says when nothing can be saved.*
 - How something looks while it is pressed. *Nothing changes yet. Under the mouse it does, see “States” in the design system.*

@@ -1,14 +1,16 @@
 import { useIsFocused, useNavigation, usePathname, useRoutePath, useSegments } from 'expo-router';
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeStatus } from '../../data/describe';
 import { useStatus } from '../../data/StoreProvider';
-import { appearOnWeb, byGesture, makeStyles, MOVE_MS, size, space, Text, useTheme } from '../../ui';
+import { appearOnWeb, byGesture, Icon, makeStyles, MOVE_MS, Press, radius, scrollBarWidth, size, space, Text, textTokens, useMoved, useTheme } from '../../ui';
+import { BackLink } from './BackLink';
 import { useNavigationContext } from './NavigationProvider';
 import { PLACES } from './places';
+import { CORNER } from './SettingsCorner';
 import { useSlidingStyles } from './sliding';
 import { TitleBar } from './TitleBar';
 import { SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
@@ -16,8 +18,8 @@ import { SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
 interface PageProps {
   /** The Overview has none on a wide screen: its main number is the title. */
   title?: string;
-  /** Over the title, such as a link back. */
-  above?: ReactNode;
+  /** To the page it opened from: over the title on a wide screen, and an arrow beside it on phones. The label is the name of that page. */
+  back?: { label: string; onPress(): void };
   /** Under the title, in a sentence or two. */
   intro?: string;
   /** Right of the title on a wide screen. */
@@ -39,9 +41,9 @@ const ROOM_FOR_BAR =
   (CSS.supports('selector(::-webkit-scrollbar)') ? ({ overflowY: 'scroll' } as ViewStyle) : ({ scrollbarGutter: 'stable' } as ViewStyle));
 
 /** The frame of every screen: its title, the space around it, and a warning when nothing can be saved. */
-export function Page({ title, intro, above, beside, children }: PageProps) {
+export function Page({ title, intro, back, beside, children }: PageProps) {
   const styles = useStyles();
-  const { wide } = useTheme();
+  const { wide, scale } = useTheme();
   const focused = useIsFocused();
   const behind = useBehindForm(focused);
   const { top } = useSafeAreaInsets();
@@ -52,45 +54,58 @@ export function Page({ title, intro, above, beside, children }: PageProps) {
   // It slides in over the page it opens from, and covers it. Browsers show only one of them.
   const over = Platform.OS !== 'web' && !PLACES.some(({ href }) => href === path);
   const { scroller, onScroll, slim, over: overPage } = useScrolled(focused || behind);
+  const under = intro !== undefined && <Text color="inkMuted">{intro}</Text>;
   return (
     <KeyboardAvoidingView style={[styles.fill, over && styles.covers]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {!wide && <TitleBar named />}
-      <ScrollView
-        ref={scroller}
-        testID={wide ? 'under-nav' : undefined}
-        style={[styles.fill, ROOM_FOR_BAR, wide && styles.underNav]}
-        contentContainerStyle={!wide && { paddingTop: top }}
-        keyboardShouldPersistTaps="handled"
-        onScroll={wide && Platform.OS === 'web' ? onScroll : undefined}
-        scrollEventThrottle={16}
-      >
-        {/* The screens under this one are still there, and would have it too. */}
-        {wide && (focused || behind) && <TopNav slim={slim} over={overPage} />}
-        <View ref={page} style={styles.page}>
-          {(above !== undefined || title !== undefined) && (
-            <Animated.View ref={slides.views.title} style={[styles.parts, slides.title]}>
-              {above}
-              {title !== undefined && (
+      <View ref={wide ? undefined : page} style={styles.fill}>
+        {!wide && title !== undefined && (
+          <Animated.View ref={slides.views.title} style={[styles.head, overPage && styles.scrolled, { paddingTop: top + space[12] * scale, paddingRight: scrollBarWidth() }, slides.title]}>
+            <View style={styles.headInside}>
+              {back && (
+                <Press hover="shade" role="button" aria-label={`Back to ${back.label}`} onPress={back.onPress} style={styles.back}>
+                  <Icon name="back" />
+                </Press>
+              )}
+              <ShrinkingTitle small={overPage}>{title}</ShrinkingTitle>
+            </View>
+          </Animated.View>
+        )}
+        <ScrollView
+          ref={scroller}
+          testID={wide ? 'under-nav' : undefined}
+          style={[styles.fill, ROOM_FOR_BAR, wide && styles.underNav]}
+          keyboardShouldPersistTaps="handled"
+          onScroll={wide && Platform.OS !== 'web' ? undefined : onScroll}
+          scrollEventThrottle={16}
+        >
+          {/* The screens under this one are still there, and would have it too. */}
+          {wide && (focused || behind) && <TopNav slim={slim} over={overPage} />}
+          <View ref={wide ? page : undefined} style={styles.page}>
+            {wide && title !== undefined && (
+              <View style={styles.parts}>
+                {back && <BackLink {...back} />}
                 <View style={styles.top}>
                   <View style={styles.title}>
                     <Text type="title">{title}</Text>
-                    {intro !== undefined && <Text color="inkMuted">{intro}</Text>}
+                    {under}
                   </View>
                   {beside}
                 </View>
-              )}
-            </Animated.View>
-          )}
-          <Animated.View ref={slides.views.content} style={[styles.parts, slides.content]}>
-            {status?.kind === 'offline' && (
-              <Text role="alert" color="loss">
-                {describeStatus(status)}
-              </Text>
+              </View>
             )}
-            {children}
-          </Animated.View>
-        </View>
-      </ScrollView>
+            <Animated.View ref={slides.views.content} testID="under-title" style={[styles.parts, slides.content]}>
+              {!wide && under}
+              {status?.kind === 'offline' && (
+                <Text role="alert" color="loss">
+                  {describeStatus(status)}
+                </Text>
+              )}
+              {children}
+            </Animated.View>
+          </View>
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -102,8 +117,8 @@ function useScrolled(shown: boolean) {
   const { top } = useNavigationContext();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [now, setNow] = useState({ slim: false, over: false });
-  const onScroll = () => {
-    const { scrollTop } = scroller.current!.getScrollableNode() as unknown as HTMLElement;
+  const onScroll = (event?: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const scrollTop = Platform.OS === 'web' ? (scroller.current!.getScrollableNode() as unknown as HTMLElement).scrollTop : event!.nativeEvent.contentOffset.y;
     const over = scrollTop > space[8] * scale;
     setNow((last) => {
       const slim = scrollTop >= SHRINKS_AT * scale || (last.slim && over);
@@ -122,6 +137,18 @@ function useScrolled(shown: boolean) {
     if (Platform.OS === 'web') onScroll();
   }, [shown]);
   return { ...now, scroller, onScroll };
+}
+
+/** The title of a page on phones. It stays over the page, and gets smaller once that is scrolled. Its room stays the same, so nothing under it moves. */
+function ShrinkingTitle({ small, children }: { small: boolean; children: string }) {
+  const styles = useStyles();
+  const size = useMoved(small ? textTokens.heading.fontSize / textTokens.amount.fontSize : 1);
+  const smaller = useAnimatedStyle(() => ({ transform: [{ scale: size.value }] }));
+  return (
+    <Animated.View style={[styles.shrinking, smaller]}>
+      <Text type="title">{children}</Text>
+    </Animated.View>
+  );
 }
 
 /** Whether only a form is over this page, so it can still be seen. */
@@ -175,10 +202,16 @@ const useStyles = makeStyles(({ colors, wide, scale }) => ({
     maxWidth: wide ? size.page + 2 * space[20] : size.phone / scale,
     alignSelf: 'center',
     paddingHorizontal: wide ? space[20] : space[16],
-    paddingTop: wide ? TOP_NAV + space[20] + space[4] : space[16],
+    paddingTop: wide ? TOP_NAV + space[20] + space[4] : space[4],
     paddingBottom: wide ? space[56] : space[28],
     gap: wide ? space[20] : space[16],
   },
+  // As high as the button in the corner, which is beside it.
+  head: { borderBottomWidth: 1, borderBottomColor: 'transparent', paddingBottom: space[12] },
+  scrolled: { borderBottomColor: colors.line },
+  headInside: { flexDirection: 'row', alignItems: 'center', gap: space[4], width: '100%', maxWidth: size.phone / scale, minHeight: size.touch, alignSelf: 'center', paddingLeft: space[16], paddingRight: space[16] + CORNER },
+  back: { alignSelf: 'flex-start', width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', marginLeft: -space[12], borderRadius: radius.pill },
+  shrinking: { flexShrink: 1, transformOrigin: 'left center' },
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space[20] },
   title: { flexShrink: 1, maxWidth: 760, gap: space[8] },
 }));

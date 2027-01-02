@@ -4,7 +4,6 @@ import { View } from 'react-native';
 
 import { Amount, Badge, makeStyles, Press, radius, space, Text } from '../../ui';
 import { CURRENCY, whole } from '../items/items';
-import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
 import { Waiting } from '../opening/Opening';
 import { OWN_RULES, WITHOUT_TAXES } from './PresetPage';
@@ -32,7 +31,7 @@ export function PresetsPage() {
     <Page
       title="How are you taxed?"
       intro={income > 0 ? `The numbers use your income of ${formatMoney({ minor: income, currency: CURRENCY })} in ${year}.` : undefined}
-      above={<BackLink label="Taxes" onPress={() => router.dismissTo('/taxes')} />}
+      back={{ label: 'Taxes', onPress: () => router.dismissTo('/taxes') }}
     >
       <View style={styles.group}>
         <View style={styles.words}>

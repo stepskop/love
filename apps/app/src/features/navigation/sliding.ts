@@ -79,8 +79,6 @@ interface Options {
   here: string;
   /** The pages a finger can pull in, from the left and from the right. */
   beside: [string | undefined, string | undefined];
-  /** Something is over the page. */
-  still: boolean;
   go(name: string): void;
 }
 
@@ -173,9 +171,9 @@ export function useSliding(options: Options) {
     };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
-        const { beside, still, moves } = latest.current;
+        const { beside, moves } = latest.current;
         const { pageX, touches } = nativeEvent;
-        const blocked = !moves || still || touches.length > 1;
+        const blocked = !moves || touches.length > 1;
         // Nothing is beside this page. The finger is still taken, or it would press what is under it.
         const alone = beside.every((name) => name === undefined);
         finger.current = { ...finger.current, x: pageX, blocked, alone };

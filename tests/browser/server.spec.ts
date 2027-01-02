@@ -188,15 +188,19 @@ test('without a connection, the page says so and keeps what is there', async ({ 
 });
 
 test.describe('on a phone', () => {
-  test('it is in More', async ({ browser, server }) => {
+  test('it opens from Settings, and goes back there', async ({ browser, server }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 780 }, reducedMotion: 'reduce' });
     await context.addCookies([{ name: 'love_session', value: server.token, url: server.url, httpOnly: true, sameSite: 'Strict' }]);
     const page = await context.newPage();
     await page.goto(server.url);
-    await page.getByRole('button', { name: 'More' }).click({ timeout: 15_000 });
-    await page.getByRole('link', { name: 'Server Users and invites' }).click();
+    const settings = page.getByRole('link', { name: 'Settings' });
+    await settings.click({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Server Users and invites' }).click();
     await expect(title(page, 'Server')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'More, now in Server' })).toBeVisible();
+    await expect(settings).toHaveAttribute('aria-current', 'true');
+    await page.getByRole('button', { name: 'Back to Settings' }).click();
+    await expect(title(page, 'Settings')).toBeVisible();
+    await expect(settings).toHaveAttribute('aria-current', 'page');
     await context.close();
   });
 });
