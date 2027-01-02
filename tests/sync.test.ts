@@ -470,10 +470,69 @@ describe('updating the app', () => {
     const store = await LocalStore.open(toSql(old), { now: Date.now, randomBytes: (n) => new Uint8Array(randomBytes(n)) });
     expect(await store.list('income_item')).toEqual([{ id: item, name: 'From elsewhere', amount: { minor: 100 } }]);
     const waiting = await store.waiting();
-    expect(waiting.map((c) => [c.editId, c.field])).toEqual([['one', 'name'], ['one', 'amount']]);
+    expect(waiting.map((c) => [c.editId, c.field])).toEqual([['one', 'name'], ['one', 'amount'], ['start-from-0', 'start']]);
     await new SyncedStore(store, createApi(server.url, signedIn)).sync();
     await a.sync();
     expect((await a.item(item)).name).toBe('Bonus');
+  });
+
+  /** Puts a device and the server back to before the update that gives older data a start. */
+  const older = async (device: Device) => {
+    const db = new DatabaseSync(device.file);
+    for (const kind of kinds) db.exec(`DROP TABLE ${kind}`);
+    db.exec(`PRAGMA user_version = 2; UPDATE meta SET value = '[[],[]]' WHERE name = 'tables'`);
+    db.close();
+    await server.query(`UPDATE meta SET value = '5' WHERE name = 'version'`);
+    await server.query(`UPDATE meta SET value = '{}' WHERE name = 'kinds'`);
+  };
+  const update = async (...devices: Device[]) => {
+    await server.stop();
+    await server.start();
+    for (const device of devices) await device.restart();
+  };
+  const startOf = async (store: Pick<LocalStore, 'list'>) => (await store.list('settings'))[0]?.start;
+
+  test('older data starts from 0 after the update, as one change on the device and the server', async () => {
+    const a = await Device.start();
+    await a.add('Bonus', 100);
+    await a.sync();
+    expect(await startOf(a.store)).toBeUndefined();
+    await older(a);
+    await update(a);
+    const zero = { month: '2027-01', minor: 0 };
+    expect(await startOf(a.store)).toEqual(zero);
+    expect((await openBrowser().list('settings'))[0]?.start).toEqual(zero);
+    await a.sync();
+    const b = await Device.start();
+    await b.sync();
+    expect(await startOf(b.store)).toEqual(zero);
+    for (const device of [a, b]) expect(device.changes().filter(({ field }) => field === 'start')).toHaveLength(1);
+    await expectServerAgrees(a);
+    // It can be changed like any other.
+    await b.store.save([{ kind: 'settings', id: SETTINGS_ID, fields: { start: { month: '2027-01', ...crowns(500) } } }]);
+    await b.sync();
+    await a.sync();
+    expect(await startOf(a.store)).toEqual({ month: '2027-01', ...crowns(500) });
+  });
+
+  test('the update never replaces an amount that was entered, and adds nothing to an empty account', async () => {
+    const [a, b] = [await Device.start(), await Device.start()];
+    await older(a);
+    await update(a);
+    expect(await startOf(a.store)).toBeUndefined();
+    expect(await server.query('SELECT 1 FROM changes')).toHaveLength(0);
+
+    const entered = { month: '2027-01', ...crowns(500) };
+    await a.add('Bonus', 100);
+    await b.store.save([{ kind: 'settings', id: SETTINGS_ID, fields: { start: entered } }]);
+    await b.sync();
+    await older(a);
+    await update(a);
+    expect(await startOf(a.store)).toMatchObject({ minor: 0 }); // It doesn't know the other device's amount yet.
+    await a.sync();
+    await b.sync();
+    for (const device of [a, b]) expect(await startOf(device.store)).toEqual(entered);
+    await expectServerAgrees(a);
   });
 
   test('tables of another shape are built again from the changes', async () => {
