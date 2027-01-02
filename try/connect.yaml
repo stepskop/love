@@ -4,14 +4,14 @@ appId: xyz.stepskop.love
 - extendedWaitUntil: { visible: 'Where should your data live.*', timeout: 60000 }
 - tapOn: 'On this device and a server.*'
 - extendedWaitUntil: { visible: 'Server address', timeout: 10000 }
-- tapOn: 'Server address'
+- tapOn: { text: 'Server address', index: 1 }
 - inputText: ${URL}
 - pressKey: Enter
 - takeScreenshot: shots/c2
 - extendedWaitUntil: { visible: 'Password', timeout: 15000 }
-- tapOn: 'Email'
+- tapOn: { text: 'Email', index: 1 }
 - inputText: 'me@example.com'
-- tapOn: 'Password'
+- tapOn: { text: 'Password', index: 1 }
 - inputText: 'a good long password'
 - takeScreenshot: shots/c3
 - pressKey: Enter

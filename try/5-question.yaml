@@ -9,7 +9,7 @@ appId: xyz.stepskop.love
     commands:
       - tapOn: 'Retainer.*'
       - extendedWaitUntil: { visible: 'Back to Incomes', timeout: 5000 }
-      - tapOn: 'Name'
+      - tapOn: { text: 'Name', index: 1 }
       - inputText: 'x'
       - takeScreenshot: shots/5a-typed
       - tapOn: 'Back to Incomes'
