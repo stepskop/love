@@ -105,4 +105,18 @@ export const MIGRATIONS = [
     saved   json NOT NULL
   );
   `,
+
+  // 6. What the person had is 0 for data from before it was needed. The apps do the same, see step 3 in
+  // their migrations.ts. The objects are made again after this, because there is a new kind.
+  `
+  WITH added AS (
+    INSERT INTO changes (user_id, seq, id, edit_id, entity, entity_id, field, value, edited_at, device_id, received_at)
+      SELECT id, last_seq + 1, '00000000-0000-7000-8002-000000000001', 'start-from-0', 'settings', '00000000-0000-7000-8000-000000000002', 'start', '{"month":"2027-01","minor":0}', 1, 'update', 1
+      FROM users
+      WHERE EXISTS (SELECT 1 FROM changes WHERE user_id = users.id AND entity IN ('income_item', 'spending_item'))
+        AND NOT EXISTS (SELECT 1 FROM changes WHERE user_id = users.id AND entity = 'settings' AND field = 'start')
+      RETURNING user_id, seq
+  )
+  UPDATE users SET last_seq = added.seq FROM added WHERE users.id = added.user_id;
+  `,
 ];

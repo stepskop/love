@@ -38,7 +38,7 @@ export function AutoInvestCards({ portfolio, refresh }: { portfolio?: Portfolio;
   const value = saved && (portfolio ? worthIn(portfolio, saved.currency) : investedToday(saved, today()));
   // Without a rate, it can't start from the portfolio.
   const plan = value === undefined ? undefined : saved;
-  const first = firstCounted(data.start, today());
+  const first = firstCounted(data, data.plan, today());
   const edit = () => leave(() => setOpen(true));
   const save = async (autoInvest: AutoInvest) => {
     await store.save([toEdit(autoInvest)]);

@@ -64,7 +64,7 @@ Ask before inventing these. Incomes and Expenses needed some of them, so they ha
 
 The calculations use the assumption written in *italics* until the owner decides.
 
-1. **Starting balance.** Free money starts at 0 Kč on 1 January in the design. Can people enter what they already have? *Yes, on the Overview, with the month it is from. While it isn’t filled in, free money starts from 0 Kč in January of the planned year, so it starts again when the year changes.*
+1. **Starting balance.** Free money starts at 0 Kč on 1 January in the design. Can people enter what they already have? *Yes. It is the first thing the app asks for, and “Set free money” changes it in any month. Months before it are counted back from it.*
 2. **Exchange rate.** Where does the Kč per euro rate come from, and how often does it change? The design uses a fixed 24.47. *One rate for each currency, used for every month of the plan. Until this is decided, incomes can only be in Kč.* For the portfolio and an invest plan in another currency it is the daily rate of the Czech National Bank, fetched with Refresh. The last one is kept when there is no new one. The owner hasn't confirmed it. The source is in one place, `packages/connections/src/rates.ts`.
    - **From which month does investing count?** *From the first month in the invest plan, chosen by the owner.*
 3. **5-year returns.** *Calculated from Yahoo Finance prices, chosen by the owner, or typed in. An average above 20% counts as 20%, as in the design.*

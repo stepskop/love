@@ -106,7 +106,7 @@ function Lines({ once, name, saved, onEdit }: OverviewState & { name: string }) 
   );
 }
 
-function Form({ name, overview, once, start, now, year, editing, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
+function Form({ name, overview, once, now, year, editing, saveOnce, removeOnce, close }: OverviewState & { name: string }) {
   const form = editing?.what === 'once' ? editing : undefined;
   const item = once.find(({ id }) => id === form?.id);
   if (!form || (!item && form.id !== undefined)) return null;
@@ -115,7 +115,7 @@ function Form({ name, overview, once, start, now, year, editing, saveOnce, remov
       key={item?.id ?? 'new'}
       onlyOnce
       item={item && withoutMonth(item)}
-      month={firstMonthOf(name, overview.shown?.from ?? start.month)}
+      month={firstMonthOf(name, overview.shown)}
       year={name.length === 4 ? Number(name) : Math.max(year, Number(name.slice(0, 4)))}
       now={now}
       title={item?.name ?? 'New one-time expense'}

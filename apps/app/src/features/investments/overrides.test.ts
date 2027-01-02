@@ -46,7 +46,13 @@ test('finds an override with the same months', () => {
 test('months to pick, and where free money starts', () => {
   const months = monthsFor('2027-03', '2027-05', '2040-01', '');
   expect([months[0], months.at(-2), months.at(-1)]).toEqual(['2027-03', '2032-12', '2040-01']);
-  expect([firstCounted(undefined, '2026-12-28'), firstCounted({ month: '2026-10', minor: 1 }, '2026-12-28')]).toEqual(['2027-01', '2026-10']);
+  expect([
+    firstCounted({}, undefined, '2026-12-28'),
+    firstCounted({ start: { month: '2026-10', minor: 1 } }, undefined, '2026-12-28'),
+    firstCounted({ corrections: [{ month: '2026-08', amount: { set: 1 } }] }, undefined, '2026-12-28'),
+    firstCounted({ corrections: [{ month: '2026-08', amount: { by: 1 } }] }, undefined, '2026-12-28'),
+    firstCounted({}, { ...auto, from: '2026-05' }, '2026-12-28'),
+  ]).toEqual(['2027-01', '2026-10', '2026-09', '2027-01', '2026-05']);
 });
 
 test('says what an override changes', () => {

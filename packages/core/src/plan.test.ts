@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { calculatePlan, calculateSpending, calculateTaxYear, comingUp, groupByYear, lowestPoint, NO_TAXES, taxesInUse, useSetupFrom, warningsFor, type Plan } from './index';
+import { calculatePlan, calculateSpending, calculateTaxYear, comingUp, firstKnown, groupByYear, lowestPoint, NO_TAXES, taxesInUse, useSetupFrom, warningsFor, type Plan } from './index';
 import { sample, setup } from './sample';
 
 const whole = (minor: number) => minor / 100;
@@ -31,6 +31,7 @@ describe('the sample year in the design', () => {
       regularSpending: 39_000_00,
       oneTimeSpending: 0,
       investing: 24_470_00,
+      correction: 0,
       added: 72_369_00,
       freeMoney: 72_369_00,
       postponed: 0,
@@ -101,8 +102,69 @@ describe('longer ranges', () => {
 
 describe('free money', () => {
   test('starts with what is already there', () => {
-    expect(month(bare({ startingBalance: 5_000_00, streams: pay(100_00) }), '2027-02').freeMoney).toBe(5_200_00);
-    expect(warningsFor(month(bare({ startingBalance: -1 }), '2027-01'))).toEqual(['below_zero']);
+    expect(month(bare({ have: { month: '2027-01', minor: 5_000_00 }, streams: pay(100_00) }), '2027-02').freeMoney).toBe(5_200_00);
+    expect(warningsFor(month(bare({ have: { month: '2027-01', minor: -1 } }), '2027-01'))).toEqual(['below_zero']);
+  });
+
+  describe('with corrections', () => {
+    /** 100 comes every month from January 2026, and there were 1 000 on 1 January 2027. */
+    const plan = (corrections: Plan['corrections'], more: Partial<Plan> = {}) => bare({ streams: pay(100_00, 'CZK', '2026-01'), have: { month: '2027-01', minor: 1_000_00 }, corrections, ...more });
+    const ends = (of: Plan, to = '2027-04') => calculatePlan(of, to).months.map(({ freeMoney }) => whole(freeMoney));
+    const corrected = (of: Plan, to = '2027-04') => calculatePlan(of, to).months.map(({ correction }) => whole(correction));
+
+    test('a set amount is the end of its month, and later months count from it', () => {
+      const set = plan([{ month: '2027-02', amount: { set: 900_00 } }]);
+      expect(ends(set)).toEqual([1_100, 900, 1_000, 1_100]);
+      expect(corrected(set)).toEqual([0, -300, 0, 0]);
+      expect(month(set, '2027-02').added).toBe(-200_00);
+    });
+
+    test('more or less than planned is added to the plan, and goes on in later months', () => {
+      const by = plan([{ month: '2027-02', amount: { by: -50_00 } }, { month: '2027-03', amount: { by: 20_00 } }]);
+      expect(ends(by)).toEqual([1_100, 1_150, 1_270, 1_370]);
+      expect(corrected(by)).toEqual([0, -50, 20, 0]);
+    });
+
+    test('months before the first known amount are counted back from it', () => {
+      const back = plan([], { start: '2026-10' });
+      expect(ends(back, '2027-01')).toEqual([800, 900, 1_000, 1_100]);
+      expect(firstKnown(back)).toBe('2026-12');
+      // More was spent in November, so there was more before it.
+      expect(ends(plan([{ month: '2026-11', amount: { by: -50_00 } }], { start: '2026-10' }), '2027-01')).toEqual([850, 900, 1_000, 1_100]);
+      expect(ends(plan([{ month: '2026-12', amount: { by: -50_00 } }], { start: '2026-10' }), '2027-01')).toEqual([850, 950, 1_000, 1_100]);
+    });
+
+    test('what someone had is made up for in the month before it, when an earlier amount is known', () => {
+      const earlier = plan([{ month: '2026-10', amount: { set: 500_00 } }], { start: '2026-09' });
+      expect(ends(earlier, '2027-01')).toEqual([400, 500, 600, 1_000, 1_100]);
+      expect(corrected(earlier, '2027-01')).toEqual([0, 0, 0, 300, 0]);
+    });
+
+    test('a set amount in the month before counts more than what someone had', () =>
+      expect(ends(plan([{ month: '2026-12', amount: { set: 2_000_00 } }], { start: '2026-11' }), '2027-01')).toEqual([1_900, 2_000, 2_100]));
+
+    test('a range gives the same months wherever it starts and ends', () => {
+      const corrections: Plan['corrections'] = [{ month: '2026-06', amount: { set: 10_00 } }, { month: '2026-09', amount: { by: 5_00 } }, { month: '2027-03', amount: { set: -7_00 } }];
+      const all = calculatePlan(plan(corrections, { start: '2026-01' }), '2027-12').months;
+      for (const [from, to] of [['2026-01', '2026-03'], ['2026-08', '2026-10'], ['2027-02', '2027-05'], ['2027-06', '2027-12']] as const) {
+        expect(calculatePlan(plan(corrections, { start: from }), to).months).toEqual(all.filter(({ period }) => period >= from && period <= to));
+      }
+      for (const [i, { freeMoney, added }] of all.entries()) if (i > 0) expect(freeMoney).toBe(all[i - 1]!.freeMoney + added);
+      const [first, second] = groupByYear(all);
+      expect(second!.freeMoney).toBe(first!.freeMoney + second!.added);
+      expect(second!.correction).toBe(all.slice(12).reduce((sum, one) => sum + one.correction, 0));
+    });
+
+    test('without an amount that is known, free money is 0 before the start', () => expect(ends(bare({ streams: pay(100_00), corrections: [{ month: '2027-02', amount: { by: 1_00 } }] }), '2027-02')).toEqual([100, 201]));
+
+    test('taxes, the limit and the averages stay as they were', () => {
+      const before = sample();
+      const after: Plan = { ...before, corrections: [{ month: '2027-03', amount: { set: 1_000_000_00 } }, { month: '2027-05', amount: { by: -40_000_00 } }] };
+      expect(calculatePlan(after, '2028-12').taxes).toEqual(calculatePlan(before, '2028-12').taxes);
+      expect(calculateSpending(after, 2027)).toEqual(calculateSpending(before, 2027));
+      expect(calculateTaxYear(after, 2027, after.taxes[0]!)).toEqual(calculateTaxYear(before, 2027, before.taxes[0]!));
+      expect(comingUp(after, '2027-02-03', 9)).toEqual(comingUp(before, '2027-02-03', 9));
+    });
   });
 
   test('an invoice from December that is paid in January counts in the new year, for free money and for the limit', () => {

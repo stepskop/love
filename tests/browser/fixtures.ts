@@ -150,6 +150,6 @@ export function sampleYear(year: number): Edit[] {
     edits.push({ kind: 'tax_setup', id: setupId, fields: { name, currency, taxes: rules } });
     return { from, setupId };
   });
-  edits.push({ kind: 'settings', id: SETTINGS_ID, fields: { taxSetups } });
+  edits.push({ kind: 'settings', id: SETTINGS_ID, fields: { taxSetups, start: { month: `${year}-01`, minor: 0 } } });
   return edits;
 }

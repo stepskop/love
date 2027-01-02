@@ -1,7 +1,10 @@
 import { useId, useState } from 'react';
-import { Platform, TextInput, type TextInputProps } from 'react-native';
+import { Platform, TextInput, View, type TextInputProps } from 'react-native';
 
+import { chosen } from './choice';
+import { Icon } from './Icon';
 import { Labelled, type LabelledProps } from './Labelled';
+import { Press } from './Press';
 import { textStyle } from './Text';
 import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
@@ -20,6 +23,8 @@ export interface FieldProps extends LabelledProps {
   autoFocus?: boolean;
   /** What a password manager can fill in or save. */
   autoComplete?: 'email' | 'current-password' | 'new-password' | 'off';
+  /** Puts − and + at the start, for an amount that is more or less than something. A typed sign changes it too. `value` comes without the sign. */
+  sign?: { minus: boolean; onChange(minus: boolean, value: string): void; /** For screen readers, such as "Minus, you spent more". */ labels: { minus: string; plus: string } };
   onSubmit?(): void;
   /** Another field was chosen. */
   onLeave?(): void;
@@ -40,42 +45,76 @@ const KIND: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 export function Field(props: FieldProps) {
-  const { label, hint, error, hideLabel, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, onPage = false, autoFocus, autoComplete, onSubmit, onLeave } = props;
+  const { label, hint, error, hideLabel, value, onChangeText, kind = 'text', align = 'left', placeholder, disabled = false, onPage = false, autoFocus, autoComplete, sign, onSubmit, onLeave } = props;
   const id = useId();
   const theme = useTheme();
   const styles = useStyles();
   const [focused, setFocused] = useState(false);
   const wrong = error !== undefined;
+  const type = (text: string) => {
+    const typed = sign && /^\s*([-−+])/.exec(text);
+    if (typed) sign.onChange(typed[1] !== '+', text.slice(typed[0].length));
+    else onChangeText(text);
+  };
+  const input = (
+    <TextInput
+      {...KIND[kind]}
+      {...forScreenReaders(id, props)}
+      value={value}
+      onChangeText={type}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        onLeave?.();
+      }}
+      onSubmitEditing={onSubmit}
+      editable={!disabled}
+      autoFocus={autoFocus}
+      autoComplete={autoComplete}
+      placeholder={placeholder}
+      placeholderTextColor={theme.colors.inkMuted}
+      keyboardAppearance={theme.mode}
+      style={[
+        styles.field,
+        textStyle(kind === 'formula' ? 'formula' : 'bodyStrong', theme),
+        // Android and iOS place a single line badly when it has a line height.
+        { lineHeight: undefined, textAlign: align },
+        onPage && styles.onPage,
+        wrong && styles.wrong,
+        focused && styles.focused,
+        disabled && styles.disabled,
+        sign && styles.signed,
+      ]}
+    />
+  );
   return (
     <Labelled id={id} label={label} hint={hint} error={error} hideLabel={hideLabel}>
-      <TextInput
-        {...KIND[kind]}
-        {...forScreenReaders(id, props)}
-        value={value}
-        onChangeText={onChangeText}
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          onLeave?.();
-        }}
-        onSubmitEditing={onSubmit}
-        editable={!disabled}
-        autoFocus={autoFocus}
-        autoComplete={autoComplete}
-        placeholder={placeholder}
-        placeholderTextColor={theme.colors.inkMuted}
-        keyboardAppearance={theme.mode}
-        style={[
-          styles.field,
-          textStyle(kind === 'formula' ? 'formula' : 'bodyStrong', theme),
-          // Android and iOS place a single line badly when it has a line height.
-          { lineHeight: undefined, textAlign: align },
-          onPage && styles.onPage,
-          wrong && styles.wrong,
-          focused && styles.focused,
-          disabled && styles.disabled,
-        ]}
-      />
+      {sign ? (
+        <View>
+          {input}
+          <View role="group" aria-label="Sign" style={styles.signs}>
+            {([true, false] as const).map((minus) => {
+              const on = sign.minus === minus;
+              return (
+                <Press
+                  hover={on ? 'none' : 'shade'}
+                  key={String(minus)}
+                  role="button"
+                  aria-label={minus ? sign.labels.minus : sign.labels.plus}
+                  {...chosen(on)}
+                  disabled={disabled}
+                  onPress={() => sign.onChange(minus, value)}
+                  style={[styles.sign, on && styles.chosen]}
+                >
+                  <Icon name={minus ? 'minus' : 'plus'} color={on ? 'onInk' : 'ink'} />
+                </Press>
+              );
+            })}
+          </View>
+        </View>
+      ) : (
+        input
+      )}
     </Labelled>
   );
 }
@@ -112,4 +151,8 @@ const useStyles = makeStyles(({ colors }) => ({
   wrong: { borderWidth: 1, paddingHorizontal: space[14] - 1, borderColor: colors.loss },
   focused: { borderWidth: EDGE, paddingHorizontal: space[14] - EDGE, borderColor: colors.accent },
   disabled: { opacity: 0.6 },
+  signed: { paddingLeft: 2 * size.touch + space[14] },
+  signs: { position: 'absolute', left: EDGE, top: EDGE, bottom: EDGE, flexDirection: 'row' },
+  sign: { width: size.touch, height: '100%', borderRadius: radius.field - EDGE, alignItems: 'center', justifyContent: 'center' },
+  chosen: { backgroundColor: colors.ink },
 }));

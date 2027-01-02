@@ -1,11 +1,11 @@
 import type { Portfolio } from '@love/connections';
 import {
   addMonths, calculatePlan, formatAmount, formatMoney, groupByYear, incomePayments, investedAt, lastPaymentIn, lowestPoint, overrideIn, roundHalfAway, monthsBetween, yearOf,
-  type AutoInvest, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
+  type AutoInvest, type IsoDate, type Month, type PlanPeriod, type SpendingItem,
 } from '@love/core';
 
 import { CURRENCY, inThousands, monthName, nameOf, shortName } from '../items/items';
-import { attempt, canCount, toPlan, type PlanData } from '../plan/plan';
+import { attempt, canCount, knownFrom, toFullPlan, type PlanData } from '../plan/plan';
 
 type Data = Omit<PlanData, 'unreadable'>;
 
@@ -19,9 +19,6 @@ export interface Span {
 
 /** Longer ranges are shown by year. */
 const MOST_MONTHS = 18;
-
-/** Without anything filled in, free money starts from nothing in January. */
-export const startOf = ({ start }: Pick<Data, 'start'>, year: number): PlanStart => start ?? { month: `${year}-01`, minor: 0 };
 
 /** The current month is in every range. In December, what is ahead starts with the planned year. */
 export function spanOf(range: Exclude<RangeName, 'custom'>, year: number, now: Month): Span {
@@ -40,7 +37,9 @@ export interface Overview {
   shown: Span | undefined;
   /** Always a month, because a year can have a lower point than its end. */
   lowest: PlanPeriod | undefined;
-  /** The first month that ends below zero. */
+  /** Free money is known at the end of this month. The ones before it are counted back. */
+  known: Month;
+  /** The first month that ends below zero, without the ones that are counted back. */
   runsOut: Month | undefined;
   /** The later year that everything postponed from this range goes to, if it is the same for all. */
   postponedTo: number | undefined;
@@ -49,11 +48,10 @@ export interface Overview {
 }
 
 export function overviewOf(data: Data, { from, to }: Span, year: number): Overview {
-  const start = startOf(data, year);
-  const planFor = (one: Data): Plan => ({ ...toPlan(one, year), start: start.month, startingBalance: start.minor });
+  const known = knownFrom(data, year);
   const calculate = (one: Data): Overview => {
-    const plan = planFor(one);
-    const months = to < start.month ? [] : calculatePlan(plan, to).months.filter(({ period }) => period >= from);
+    const plan = toFullPlan(one, year, from);
+    const { months } = calculatePlan(plan, to);
     const byYear = months.length > MOST_MONTHS;
     const moved = new Set(
       incomePayments(plan.streams, plan.postponements, from, to).flatMap(({ plannedFor, paidIn }) => (plannedFor === paidIn ? [] : yearOf(paidIn))),
@@ -62,14 +60,19 @@ export function overviewOf(data: Data, { from, to }: Span, year: number): Overvi
       periods: byYear ? groupByYear(months) : months,
       byYear,
       shown: months.length > 0 ? { from: months[0]!.period, to: months.at(-1)!.period } : undefined,
+      known,
       lowest: lowestPoint(months),
-      runsOut: months.find(({ freeMoney }) => freeMoney < 0)?.period,
+      runsOut: months.find(({ period, freeMoney }) => period > known && freeMoney < 0)?.period,
       postponedTo: moved.size === 1 && [...moved][0]! > yearOf(from) ? [...moved][0] : undefined,
     };
   };
   const { result, problem } = attempt(() => calculate(data));
   return result ?? { ...calculate({ ...data, uses: [] }), problem };
 }
+
+/** Whether a month or a year is before free money is known, so that it is counted back. Not when the person set it themselves. */
+export const isCountedBack = (period: string, { known }: Pick<Overview, 'known'>, corrections: Data['corrections'] = []): boolean =>
+  (isYear(period) ? `${period}-12` : period) <= known && !corrections.some(({ month, amount }) => month === period && 'set' in amount);
 
 /** The one that was picked, else the current one, else the first. */
 export function chosenPeriod(periods: readonly PlanPeriod[], picked: string | undefined, now: Month): PlanPeriod | undefined {
@@ -110,20 +113,15 @@ export function spanName({ from, to }: Span): string {
   return yearOf(from) === yearOf(to) ? `${shortName(from)} to ${last}` : `${shortName(from)} ${yearOf(from)} to ${last}`;
 }
 
-/** What the columns of a range are, also when there is no data for them. */
-export function columnsOf({ from, to }: Span): string[] {
-  const months = monthsBetween(from, to);
-  return months.length > MOST_MONTHS ? [...new Set(months.map((month) => month.slice(0, 4)))] : months;
-}
-
 /** Under a column of the chart: "72", "−3" or "1 394" */
 export const inWholeThousands = (minor: number) => inThousands(Math.round(minor / 100_000) * 100_000).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 
 /** What a color in the chart stands for. */
-export type Bar = 'chartIncome' | 'stripes' | 'dashed' | 'chartSpending' | 'chartOnce' | 'chartInvesting';
+export type Bar = 'chartIncome' | 'stripes' | 'dashed' | 'chartSpending' | 'chartOnce' | 'chartInvesting' | 'ink';
 
 /** Above the line of the chart, from the top. */
 export const IN: [Bar, (period: PlanPeriod) => number][] = [
+  ['ink', ({ correction }) => Math.max(0, correction)],
   ['dashed', ({ postponed }) => postponed],
   ['stripes', ({ invoiceOnly }) => invoiceOnly],
   ['chartIncome', ({ toBank }) => toBank],
@@ -133,10 +131,11 @@ export const OUT: [Bar, (period: PlanPeriod) => number][] = [
   ['chartSpending', ({ taxes, regularSpending }) => taxes + regularSpending],
   ['chartOnce', ({ oneTimeSpending }) => oneTimeSpending],
   ['chartInvesting', ({ investing }) => investing],
+  ['ink', ({ correction }) => Math.max(0, 0 - correction)],
 ];
 
-/** What a color of the chart has in a month or a year. Never below zero, except for what reaches the bank. */
-export const sizeOf = (bar: Bar, period: PlanPeriod): number => [...IN, ...OUT].find(([one]) => one === bar)![1](period);
+/** What a color of the chart has in a month or a year. Never below zero, except for what reaches the bank and a correction. */
+export const sizeOf = (bar: Bar, period: PlanPeriod): number => (bar === 'ink' ? period.correction : [...IN, ...OUT].find(([one]) => one === bar)![1](period));
 
 export interface Invested {
   value: number;
@@ -181,6 +180,8 @@ export interface Line {
   aside?: boolean;
   /** An override of AutoInvest changes it, and can be edited in Investments. */
   overridden?: boolean;
+  /** The button of a correction. A year has none, because a correction is for one month. */
+  correct?: 'Set' | 'Edit';
 }
 
 /** The colors that the person's data can have. They don't depend on the range, so that the list is as tall in every one. */
@@ -192,8 +193,10 @@ export function usedBars(data: Pick<Data, 'streams' | 'postponements' | 'autoInv
     chartSpending: true,
     chartOnce: true,
     chartInvesting: data.autoInvest !== undefined && canCount(data),
+    ink: true,
   };
-  return [...IN, ...OUT].flatMap(([bar]) => (used[bar] ? [bar] : []));
+  // A correction can be above or below the line, and is the last one in the list.
+  return [...[...IN, ...OUT].flatMap(([bar]) => (used[bar] && bar !== 'ink' ? [bar] : [])), 'ink'];
 }
 
 /** Why a month or a year has the investing that it has. `shown` are the months of the range. */
@@ -212,7 +215,7 @@ export function describeInvesting(auto: AutoInvest | undefined, period: string, 
 
 /**
  * Where the money of a month or a year goes, in the order of the chart, so that the list also
- * explains its colors. `bars` are from `usedBars`, and `invested` from `describeInvesting`.
+ * explains its colors. `bars` are from `usedBars`, `invested` from `describeInvesting`, and `corrected` from `describeCorrected`.
  */
 export function linesOf(
   { postponedTo }: Pick<Overview, 'postponedTo'>,
@@ -220,8 +223,9 @@ export function linesOf(
   taxed: boolean,
   bars: readonly Bar[],
   invested: Pick<Line, 'detail' | 'overridden'> = { detail: 'Sent to your investments' },
+  corrected: Pick<Line, 'detail' | 'correct'> = { detail: 'None yet' },
 ): Line[] {
-  const { postponed, invoiceOnly, toBank, withheld, taxes, regularSpending, oneTimeSpending, investing } = period;
+  const { postponed, invoiceOnly, toBank, withheld, taxes, regularSpending, oneTimeSpending, investing, correction } = period;
   // The amount of the line has the currency, and this has to fit in one line.
   const plain = (minor: number) => formatAmount({ minor, currency: CURRENCY });
   // "0 - x", because "-x" would show nothing as −0.
@@ -243,6 +247,7 @@ export function linesOf(
       : { name: 'Regular expenses', detail: 'Repeat, such as rent', minor: 0 - regularSpending },
     chartOnce: { name: 'One-time expenses', detail: 'Things you pay for once', minor: 0 - oneTimeSpending },
     chartInvesting: { name: 'Investing', ...invested, minor: 0 - investing },
+    ink: { name: 'Correction', ...corrected, minor: correction },
   };
   return bars.map((bar) => ({ bar, ...lines[bar] }));
 }

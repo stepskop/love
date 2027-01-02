@@ -3,14 +3,15 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, IconButton, makeStyles, RangePills, Saved, Select, size, space, Text, useTheme, type Option, type Range } from '../../ui';
+import { Amount, Button, Card, IconButton, makeStyles, RangePills, Select, size, space, Text, useTheme, type Option, type Range } from '../../ui';
 import { useFormsContext } from '../items/FormsProvider';
-import { CURRENCY, monthName, shortName } from '../items/items';
-import { Chart, EmptyChart, hasProjection } from './Chart';
+import { CURRENCY, shortName } from '../items/items';
+import { Chart, hasProjection } from './Chart';
+import { YEARS_BACK } from '../items/MonthSelect';
 import { isTaxed } from '../taxes/taxes';
-import { afterWhat, endName, inWords, notCounted, periodName, shortPeriod, type Invested, type RangeName } from './overview';
+import { afterWhat, endName, inWords, isCountedBack, notCounted, periodName, shortPeriod, type Invested, type RangeName } from './overview';
+import { CorrectionForm } from './CorrectionForm';
 import { PeriodUnderChart } from './Period';
-import { StartForm } from './StartForm';
 import type { OverviewState } from './useOverview';
 import { WideAs } from './WideAs';
 
@@ -22,7 +23,7 @@ const kc = (minor: number) => formatMoney({ minor, currency: CURRENCY });
 export function FreeMoney(page: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const { overview, period, chosen, invested, invests, investedByPeriod, year, now, start, range, onRange, onPick, onPoint, data, span } = page;
+  const { overview, period, chosen, invested, invests, investedByPeriod, year, now, range, onRange, onPick, onPoint, data } = page;
   const { periods, lowest, runsOut, byYear, shown } = overview;
   const investing = periods.some((one) => one.investing > 0);
   const titleOf = ({ period }: PlanPeriod) => {
@@ -32,7 +33,7 @@ export function FreeMoney(page: OverviewState) {
   };
   const taxed = overview.problem === undefined && isTaxed(data.uses);
   const after = `${afterWhat(taxed, investing)}${overview.problem === undefined ? '' : ', before taxes'}`;
-  const aboutOf = ({ period }: PlanPeriod) => `${after}${yearOf(period) > year ? ', projected' : ''}`;
+  const aboutOf = ({ period }: PlanPeriod) => `${after}${yearOf(period) > year ? ', projected' : isCountedBack(period, overview, data.corrections) ? ', counted back' : ''}`;
   const growthOf = ({ growth }: Invested) => `${wide ? 'Growth from now' : 'Growth'} ${kc(growth)}`;
   const allInvested = [...investedByPeriod.values()].filter((one) => one !== undefined);
   // From the past to the future.
@@ -112,7 +113,7 @@ export function FreeMoney(page: OverviewState) {
           {wide ? amounts : <View style={styles.pair}>{amounts}</View>}
         </View>
       )}
-      {period ? (
+      {period && (
         <>
           {wide && (
             <About byYear={byYear}>
@@ -129,32 +130,9 @@ export function FreeMoney(page: OverviewState) {
           {choice}
           {!wide && <PeriodUnderChart {...page} />}
         </>
-      ) : (
-        <>
-          {/* As tall as with data, so that the ranges stay under the mouse or the finger. */}
-          <View style={styles.top}>
-            <View>
-              <Text color="inkMuted">Free money</Text>
-              <Text type="amountHero" color="inkMuted" aria-hidden>
-                –
-              </Text>
-              <Text color="inkMuted">Before your plan starts</Text>
-            </View>
-            {/* Under the first one on the phone, as with data. */}
-            <View aria-hidden>
-              <Text color="inkMuted">{wide ? 'Lowest in this range' : 'Lowest'}</Text>
-              <Text type="heading" color="inkMuted" role="none">
-                –
-              </Text>
-              <Text type="small"> </Text>
-            </View>
-          </View>
-          {wide && <About byYear={false}> </About>}
-          <EmptyChart span={span} now={now} title="Nothing to show yet" text={`Your plan starts in ${monthName(start.month)}.`} />
-          {choice}
-        </>
       )}
       <Explanation {...page} />
+      {page.correcting && <CorrectionForm {...page.correcting} />}
     </Card>
   );
 }
@@ -174,10 +152,11 @@ function About({ byYear, children }: { byYear: boolean; children: ReactNode }) {
 }
 
 /** The person's own months, beside the ranges on a wide screen and instead of them on the phone. */
-function Custom({ custom, onCustom, onRangeBefore, start, year }: OverviewState) {
+function Custom({ custom, onCustom, onRangeBefore, year }: OverviewState) {
   const styles = useStyles();
   const { wide } = useTheme();
-  const first = start.month < custom.from ? start.month : custom.from;
+  const earliest = `${year - YEARS_BACK}-01`;
+  const first = earliest < custom.from ? earliest : custom.from;
   const months = monthsBetween(first, `${year + YEARS_AHEAD}-12`);
   const options = (from: Month): Option<Month>[] => months.filter((month) => month >= from).map((month) => ({ value: month, label: `${shortName(month)} ${yearOf(month)}` }));
   const word = (text: string) => (
@@ -207,26 +186,19 @@ function Custom({ custom, onCustom, onRangeBefore, start, year }: OverviewState)
   );
 }
 
-/** What the plan starts from, and what is missing from it. The same in every range. */
-function Explanation({ overview: { problem }, data, start, year, editing, saved, saveStart, close, onEdit }: OverviewState) {
-  const styles = useStyles();
+/** What is missing from free money. The same in every range. */
+function Explanation({ overview: { problem }, data }: OverviewState) {
   const missing = notCounted(data);
+  const taxed = isTaxed(data.uses);
+  if (missing === undefined && problem === undefined && taxed) return null;
   return (
-    <View style={styles.explanation}>
-      <Text type="small" color="inkMuted" style={styles.note}>
-        {`Free money starts from ${kc(start.minor)} on 1 ${monthName(start.month)}.`}
-      </Text>
-      <View style={styles.change}>
-        <Button label="Edit" fullLabel="Edit what you start with" look="text" onPress={() => onEdit({ what: 'start' })} />
-        {saved === 'start' && <Saved />}
-      </View>
+    <View>
       {missing !== undefined && (
-        <Text type="small" role="status" color="inkSoft" style={styles.missing}>
+        <Text type="small" role="status" color="inkSoft">
           {missing}
         </Text>
       )}
-      <WithoutTaxes problem={problem} taxed={isTaxed(data.uses)} />
-      {editing?.what === 'start' && <StartForm start={start} year={year} onSave={saveStart} onClose={close} />}
+      <WithoutTaxes problem={problem} taxed={taxed} />
     </View>
   );
 }
@@ -238,7 +210,7 @@ function WithoutTaxes({ problem, taxed }: { problem: string | undefined; taxed: 
   if (problem === undefined && taxed) return null;
   const [label, to] = problem === undefined ? (['Set up taxes', '/taxes/presets'] as const) : (['Open taxes', '/taxes'] as const);
   return (
-    <View style={[styles.missing, styles.taxes]}>
+    <View style={styles.taxes}>
       <Text type="small" color="inkSoft" role={problem === undefined ? undefined : 'alert'} style={styles.note}>
         {problem ?? 'No taxes are taken off your income. Set them up if you’re a freelancer, or enter your pay before tax.'}
       </Text>
@@ -256,9 +228,6 @@ const useStyles = makeStyles(({ wide }) => ({
   ranges: wide ? {} : { flex: 1 },
   custom: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space[8] },
   month: { flex: 1, maxWidth: wide ? 124 : undefined },
-  explanation: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[12] },
   note: { flexShrink: 1 },
-  missing: { width: '100%' },
   taxes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[12] },
-  change: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[16] },
 }));

@@ -1,7 +1,8 @@
+import { SETTINGS_ID } from '@love/core';
 import type { Page } from '@playwright/test';
 
 import type { TestServer } from '../server';
-import { addItem, addStream, answer, click, expect, fill, form, open as openIncome, row, test } from './fixtures';
+import { addItem, addStream, answer, click, expect, fill, form, open as openIncome, row, seed, test } from './fixtures';
 
 // These run in the real current year, so the plan is for this year or, in December, the next one.
 const now = new Date();
@@ -32,6 +33,7 @@ const limit = (page: Page) => row(page, 'Yearly income limit');
 
 test('nothing is taxed until a preset is used, and taxes can end again', async ({ tab: page, server }) => {
   await withIncome(page, server);
+  await seed(server, [{ kind: 'settings', id: SETTINGS_ID, fields: { start: { month: `${year}-01`, minor: 0 } } }]);
   await page.goto(server.url);
   await expect(page.getByText('No taxes are taken off your income.')).toBeVisible();
   await expect(page.getByText('After expenses', { exact: true })).toBeVisible();

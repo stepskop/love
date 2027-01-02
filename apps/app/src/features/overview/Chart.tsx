@@ -7,14 +7,12 @@ import { chosen } from '../../ui/choice';
 import { makeStyles, radius, space, Stripes, Text, useMoved, useTheme } from '../../ui';
 import { CURRENCY, shortName } from '../items/items';
 import { SlidingPage } from '../navigation/sliding';
-import { columnsOf, IN, inWholeThousands, OUT, periodName, type Bar, type Span } from './overview';
+import { IN, inWholeThousands, OUT, periodName, type Bar, type Span } from './overview';
 
 const HEIGHT = { wide: 260, narrow: 190 };
 /** Bars don't get wider than this when there are only a few. */
 const WIDEST = 64;
 const GAP = 2;
-/** How much of an empty chart is above the line. */
-const EMPTY_ABOVE = 0.7;
 /** Of one character under a column. */
 const LETTER = 7;
 /** A name fits into it, and so do the months of the longest range with months, without scrolling. */
@@ -137,7 +135,7 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
 }
 
 /** The names of months or years, short enough for their columns. January has the name of its year when there are more of them. */
-function namesUnder(periods: string[], wide: boolean, shown?: string): string[] {
+function namesUnder(periods: string[], wide: boolean, shown: string): string[] {
   const severalYears = yearOf(periods[0]!) !== yearOf(periods.at(-1)!);
   const every = Math.ceil(periods.length / MOST_NAMES);
   return periods.map((period, i) => {
@@ -145,43 +143,6 @@ function namesUnder(periods: string[], wide: boolean, shown?: string): string[] 
     if (wide) return asYear ? period.slice(0, 4) : shortName(period);
     return i % every > 0 && period !== shown ? ' ' : asYear ? `’${period.slice(2, 4)}` : shortName(period)[0]!;
   });
-}
-
-/** The chart of a range without data: its columns and the line stay, and a message is where the bars would be. */
-export function EmptyChart({ span, now, title, text }: { span: Span; now: string; title: string; text: string }) {
-  const styles = useStyles();
-  const { wide, scale } = useTheme();
-  const periods = columnsOf(span);
-  const names = namesUnder(periods, wide);
-  const height = (wide ? HEIGHT.wide : HEIGHT.narrow) * scale + 6 * GAP;
-  return (
-    <View>
-      <View style={[styles.message, { height: height * EMPTY_ABOVE }]}>
-        <Text strong style={styles.center}>
-          {title}
-        </Text>
-        <Text color="inkMuted" style={styles.center}>
-          {text}
-        </Text>
-      </View>
-      <View aria-hidden style={styles.columns}>
-        {periods.map((period, i) => (
-          <View key={period} style={[styles.column, styles.emptyColumn]}>
-            <View style={styles.line} />
-            <View style={{ height: height * (1 - EMPTY_ABOVE) }} />
-            {/* The space of the numbers, which are under the names when there is data. */}
-            {wide && <Text type="small"> </Text>}
-            <View style={styles.name}>
-              <Text type="small" strong color="inkMuted" style={styles.center} numberOfLines={1}>
-                {names[i]}
-              </Text>
-            </View>
-            {now.startsWith(period) && <View style={styles.now} />}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
 }
 
 /** Picks the column under the finger. Moving up or down still scrolls the page. */
@@ -224,8 +185,8 @@ function useSlide(periods: PlanPeriod[], onPick: (period: string) => void) {
 function Segment({ bar, height, grows }: { bar: Bar; height: number; grows: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  // Something small is still something.
-  const to = Math.max(2, height - GAP);
+  // Something small is still something. A correction is what the person looks for.
+  const to = Math.max(bar === 'ink' ? 6 : 2, height - GAP);
   const shown = useMoved(to, grows ? 0 : to);
   const size = useAnimatedStyle(() => ({ height: shown.value }));
   if (bar === 'dashed') return <Animated.View style={[styles.bar, styles.dashed, size]} />;
@@ -267,9 +228,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   column: { flex: 1, alignItems: 'center', paddingTop: space[8], paddingBottom: space[12], borderRadius: radius.row },
   // Columns end between two pixels, where some browsers find neither of them. So each one starts a bit over the one before.
   reach: { position: 'absolute', top: 0, bottom: 0, left: -1, right: 0 },
-  // The space above a column is over the message here.
-  emptyColumn: { paddingTop: 0 },
-  message: { marginTop: space[8], alignItems: 'center', justifyContent: 'center', gap: space[4], paddingHorizontal: space[12] },
   highlight: { position: 'absolute', top: 0, bottom: 0, borderRadius: radius.row, backgroundColor: colors.accentTint },
   up: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', justifyContent: 'flex-end', gap: GAP, paddingBottom: GAP },
   down: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', gap: GAP, paddingTop: GAP },

@@ -11,6 +11,7 @@ const data: PlanData = {
   postponements: postponements.map((one, i) => ({ ...one, id: String(i) })),
   setups: taxes.map(({ setup }) => setup),
   uses: [{ from: '2027-01', setupId: 'flat' }],
+  start: { month: '2027-01', minor: 0 },
   unreadable: { spending: [], setups: [] },
 };
 const none: PlanData = { ...data, streams: [], spending: [], uses: [], postponements: [] };
@@ -25,6 +26,7 @@ test('no number until there is something to count', () => {
   expect(numbersOf(none, 2027, '2026-12-28')).toEqual({});
   expect(numbersOf({ ...none, streams }, 2027, '2026-12-28')).toMatchObject({ freeMoney: { currency: 'CZK' } });
   expect(numbersOf({ ...none, streams }, 2027, '2026-12-28').spending).toBeUndefined();
+  expect(numbersOf({ ...data, start: undefined } as PlanData, 2027, '2026-12-28').freeMoney).toBeUndefined();
 });
 
 test('a setup that is missing does not break the navigation', () => {

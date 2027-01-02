@@ -1,4 +1,4 @@
-import { planYear, type Objects } from '@love/core';
+import { correctionId, planYear, type Month, type Objects } from '@love/core';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
 import { useData, useStore } from '../../data/StoreProvider';
@@ -22,6 +22,8 @@ function useSpendingState() {
       add: (id: string, fields: Partial<Objects['spending_item']>) => store.save([{ kind: 'spending_item', id, fields: { ...fields, currency: CURRENCY } }]),
       change: (id: string, fields: Partial<Objects['spending_item']>) => store.save([{ kind: 'spending_item', id, fields }]),
       remove: ({ id, name }: { id: string; name: string }) => removal.remove(name, [{ kind: 'spending_item', id }]),
+      /** Here, so that it can be undone like an expense. */
+      removeCorrection: (month: Month, name: string) => removal.remove(name, [{ kind: 'correction', id: correctionId(month) }]),
       removed: removal.removed,
       undo: removal.undo,
       problem: removal.problem,

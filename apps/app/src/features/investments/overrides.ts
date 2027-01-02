@@ -1,13 +1,14 @@
 import {
   addMonths, formatAmount, formatMoney, monthsBetween, overrideIn, parseMoney, planYear, yearOf,
-  type AutoInvest, type IsoDate, type Month, type Override, type OverrideEffect, type PlanStart,
+  type AutoInvest, type IsoDate, type Month, type Override, type OverrideEffect,
 } from '@love/core';
 
 import { monthName, nameOf } from '../items/items';
+import { investingFrom, type PlanData } from '../plan/plan';
 import { inThousands } from './investments';
 
-/** The first month that free money is counted from. */
-export const firstCounted = (start: PlanStart | undefined, today: IsoDate): Month => start?.month ?? `${planYear(today)}-01`;
+/** The first month that can have an override. */
+export const firstCounted = (data: Pick<PlanData, 'start' | 'corrections'>, auto: AutoInvest | undefined, today: IsoDate): Month => investingFrom(data, auto, planYear(today));
 
 /** "May to July 2027" */
 export function overrideName({ from, to }: Pick<Override, 'from' | 'to'>): string {

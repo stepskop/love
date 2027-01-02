@@ -404,6 +404,12 @@ export const icons = {
     "lineWidth": 2,
     "path": "M6 3 H15 L19 7 V21 H6 Z M9.5 12 H15.5 M9.5 16 H15.5"
   },
+  "minus": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M5 12 H19"
+  },
   "more": {
     "width": 24,
     "height": 24,
@@ -421,6 +427,12 @@ export const icons = {
     "height": 24,
     "lineWidth": 2,
     "path": "M5 20 V11 M12 20 V4 M19 20 V14"
+  },
+  "plus": {
+    "width": 24,
+    "height": 24,
+    "lineWidth": 2,
+    "path": "M5 12 H19 M12 5 V19"
   },
   "server": {
     "width": 24,
