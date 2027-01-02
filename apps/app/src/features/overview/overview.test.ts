@@ -24,7 +24,6 @@ test('ranges', () => {
   expect(spanOf('+120', 2027, '2027-05')).toEqual({ from: '2027-05', to: '2037-04' });
   // In December the plan is already the next year, so nothing of it has passed.
   expect(spanOf('+6', 2027, '2026-12')).toEqual({ from: '2027-01', to: '2027-06' });
-  expect(over({}, spanOf('back', 2027, '2026-12'))).toMatchObject({ periods: [], shown: undefined });
 });
 
 test('a range without data still has its months and a name', () => {
@@ -61,11 +60,13 @@ test('free money goes on from the start, also in a range that begins later', () 
   const having = over({ start }, { from: '2027-06', to: '2027-08' }).periods;
   expect(having.map(({ period }) => period)).toEqual(['2027-06', '2027-07', '2027-08']);
   expect(having.map(({ freeMoney }, i) => freeMoney - without[i]!.freeMoney)).toEqual([50_000_00, 50_000_00, 50_000_00]);
-  // Months before the start aren't counted.
+  // Months before the start are counted back from it.
   const later = over({ start: { month: '2027-04', minor: 1_00 } }).periods;
-  expect(later[0]).toMatchObject({ period: '2027-04' });
-  expect(later[0]!.freeMoney).toBe(1_00 + later[0]!.added);
-  expect(over({ start: { month: '2029-01', minor: 0 } }).periods).toEqual([]);
+  expect(later).toHaveLength(12);
+  expect(later[2]!.freeMoney).toBe(1_00);
+  expect(later[1]!.freeMoney).toBe(1_00 - later[2]!.added);
+  expect(later[3]!.freeMoney).toBe(1_00 + later[3]!.added);
+  expect(over({ start: { month: '2029-01', minor: 0 } }).periods.at(-1)!.freeMoney).toBeLessThan(0);
   expect(startOf({}, 2027)).toEqual({ month: '2027-01', minor: 0 });
 });
 

@@ -1,11 +1,11 @@
 import type { Portfolio } from '@love/connections';
 import {
   addMonths, calculatePlan, formatAmount, formatMoney, groupByYear, incomePayments, investedAt, lastPaymentIn, lowestPoint, overrideIn, roundHalfAway, monthsBetween, yearOf,
-  type AutoInvest, type IsoDate, type Month, type Plan, type PlanPeriod, type PlanStart, type SpendingItem,
+  type AutoInvest, type IsoDate, type Month, type PlanPeriod, type PlanStart, type SpendingItem,
 } from '@love/core';
 
 import { CURRENCY, inThousands, monthName, nameOf, shortName } from '../items/items';
-import { attempt, canCount, toPlan, type PlanData } from '../plan/plan';
+import { attempt, canCount, knownFrom, toFullPlan, type PlanData } from '../plan/plan';
 
 type Data = Omit<PlanData, 'unreadable'>;
 
@@ -40,7 +40,7 @@ export interface Overview {
   shown: Span | undefined;
   /** Always a month, because a year can have a lower point than its end. */
   lowest: PlanPeriod | undefined;
-  /** The first month that ends below zero. */
+  /** The first month that ends below zero, without the ones that are counted back. */
   runsOut: Month | undefined;
   /** The later year that everything postponed from this range goes to, if it is the same for all. */
   postponedTo: number | undefined;
@@ -49,11 +49,10 @@ export interface Overview {
 }
 
 export function overviewOf(data: Data, { from, to }: Span, year: number): Overview {
-  const start = startOf(data, year);
-  const planFor = (one: Data): Plan => ({ ...toPlan(one, year), start: start.month, startingBalance: start.minor });
+  const known = knownFrom(data, year);
   const calculate = (one: Data): Overview => {
-    const plan = planFor(one);
-    const months = to < start.month ? [] : calculatePlan(plan, to).months.filter(({ period }) => period >= from);
+    const plan = toFullPlan(one, year, from);
+    const { months } = calculatePlan(plan, to);
     const byYear = months.length > MOST_MONTHS;
     const moved = new Set(
       incomePayments(plan.streams, plan.postponements, from, to).flatMap(({ plannedFor, paidIn }) => (plannedFor === paidIn ? [] : yearOf(paidIn))),
@@ -63,7 +62,7 @@ export function overviewOf(data: Data, { from, to }: Span, year: number): Overvi
       byYear,
       shown: months.length > 0 ? { from: months[0]!.period, to: months.at(-1)!.period } : undefined,
       lowest: lowestPoint(months),
-      runsOut: months.find(({ freeMoney }) => freeMoney < 0)?.period,
+      runsOut: months.find(({ period, freeMoney }) => period > known && freeMoney < 0)?.period,
       postponedTo: moved.size === 1 && [...moved][0]! > yearOf(from) ? [...moved][0] : undefined,
     };
   };

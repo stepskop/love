@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createApi } from '@love/api-client';
-import { isValid, KINDS, kinds, SETTINGS_ID, taxTemplates, uuidv7, type Edit, type Kind, type Objects } from '@love/core';
+import { correctionId, isValid, KINDS, kinds, SETTINGS_ID, taxTemplates, uuidv7, type Edit, type Kind, type Objects } from '@love/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 import { LocalStore } from '../apps/app/src/data/local';
@@ -194,6 +194,29 @@ describe('conflicts', () => {
     for (const device of devices) await device.sync();
     expect(await a.item(id)).toMatchObject({ amount: crowns(2), olderAmounts: [crowns(1), crowns(8000)] });
     await expectSame(a, b, id);
+  });
+
+  test('both correct the same month: there is one correction, the later one', async () => {
+    const [one, other] = [await Device.start(), await Device.start()];
+    const correct = (device: Device, amount: Objects['correction']['amount'], deleted = false) =>
+      device.store.save([{ kind: 'correction', id: correctionId('2027-04'), fields: { month: '2027-04', amount }, deleted }]);
+    await correct(one, { set: 236_000_00 });
+    await pause();
+    await correct(other, { by: -14_000_00 });
+    for (const device of [one, other, one]) await device.sync();
+    const saved = [{ id: correctionId('2027-04'), month: '2027-04', amount: { by: -14_000_00 } }];
+    for (const device of [one, other]) expect(await device.store.list('correction')).toEqual(saved);
+
+    // Removed, and then corrected again in the browser.
+    await one.store.save([{ kind: 'correction', id: correctionId('2027-04'), deleted: true }]);
+    await one.sync();
+    await other.sync();
+    expect(await other.store.list('correction')).toEqual([]);
+    await pause();
+    await correct(other, { set: 5 });
+    await other.sync();
+    await one.sync();
+    expect(await one.store.list('correction')).toEqual([{ ...saved[0], amount: { set: 5 } }]);
   });
 
   test('deleted on one, edited later on the other: it stays deleted, and can be restored', async () => {
@@ -890,6 +913,10 @@ test('the app and the server accept the same values', () => {
   for (const value of [{ month: '2027-01', minor: 0 }, { month: '2027-12', minor: -5 }]) expect(both('settings', 'start', value)).toEqual(['start', value, true, true]);
   for (const value of [1, 'x', [], {}, { month: '2027-01' }, { minor: 1 }, { month: '2027-13', minor: 1 }, { month: '2027-01', minor: 1.5 }, { month: '2027-01', minor: '1' }]) {
     expect(both('settings', 'start', value)).toEqual(['start', value, false, false]);
+  }
+  for (const value of [{ set: 0 }, { set: -5 }, { by: -5 }, { by: 2 ** 53 - 1 }]) expect(both('correction', 'amount', value)).toEqual(['amount', value, true, true]);
+  for (const value of [1, 'x', [], {}, { set: 1, by: 1 }, { set: 1, by: null }, { set: null, by: 1 }, { set: 1.5 }, { by: '1' }, { by: 2 ** 53 }, { set: null }]) {
+    expect(both('correction', 'amount', value)).toEqual(['amount', value, false, false]);
   }
   const line = { name: 'World', share: 60, yearlyReturn: 0.085 };
   const auto = (more: object) => ({ currency: 'EUR', monthly: 200_00, day: 5, goal: 100_000_00, until: '2040-02-29', split: [line], ...more });

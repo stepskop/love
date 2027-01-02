@@ -1,9 +1,10 @@
 import { symbolOf, type Holding, type Portfolio } from '@love/connections';
-import { formatAmount, investedToday, isDate, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Month, type PlanStart, type Projection } from '@love/core';
+import { formatAmount, investedToday, isDate, LAST_DAY, parseMoney, roundHalfAway, SETTINGS_ID, type AutoInvest, type IsoDate, type Money, type Month, type Projection } from '@love/core';
 
 import type { Store } from '../../data/store';
 import type { ColorName } from '../../ui/colors';
 import { CURRENCY, monthName, nameOf } from '../items/items';
+import { toCorrections, type PlanData } from '../plan/plan';
 import { returnText } from './returns';
 
 /** Shown without cents, which don't matter in a portfolio. */
@@ -59,9 +60,10 @@ export function partsOf(slices: Slice[]) {
   ];
 }
 
-export async function readAutoInvest(store: Store): Promise<{ plan?: AutoInvest; start?: PlanStart }> {
-  const settings = (await store.list('settings')).find(({ id }) => id === SETTINGS_ID);
-  return { ...(settings?.autoInvest && { plan: settings.autoInvest }), ...(settings?.start && { start: settings.start }) };
+export async function readAutoInvest(store: Store): Promise<{ plan?: AutoInvest } & Pick<PlanData, 'start' | 'corrections'>> {
+  const [all, corrections] = await Promise.all([store.list('settings'), store.list('correction')]);
+  const settings = all.find(({ id }) => id === SETTINGS_ID);
+  return { ...(settings?.autoInvest && { plan: settings.autoInvest }), ...(settings?.start && { start: settings.start }), corrections: toCorrections(corrections) };
 }
 
 /** "8 April 2038" */

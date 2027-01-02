@@ -1,7 +1,7 @@
 import type { ChangingAmount, Postponement } from './income';
 import type { AutoInvest } from './investments';
 import type { Month, Schedule } from './months';
-import type { PlanStart } from './plan';
+import type { CorrectionAmount, PlanStart } from './plan';
 import type { SetupUse, TaxRules } from './taxes';
 
 /** The kinds of value that a field can have. Each one is saved, synced and replaced as a whole. */
@@ -17,6 +17,7 @@ export interface FieldTypes {
   taxes: TaxRules;
   setupUses: SetupUse[];
   planStart: PlanStart;
+  correction: CorrectionAmount;
   autoInvest: AutoInvest;
 }
 
@@ -31,6 +32,8 @@ export const KINDS = {
   spending_item: { name: 'text', group: 'text', currency: 'text', amount: 'amount', schedule: 'schedule' },
   /** See Postponement. There is one for each item and month. */
   postponement: { itemId: 'text', month: 'month', part: 'part', to: 'month' },
+  /** See Correction. There is one for each month, with the id from `correctionId`. */
+  correction: { month: 'month', amount: 'correction' },
   /** Its taxes are one value, so that a formula never comes without the name it uses. */
   tax_setup: { name: 'text', currency: 'text', taxes: 'taxes' },
   /** Only one, with SETTINGS_ID. */
@@ -39,6 +42,9 @@ export const KINDS = {
 
 /** The same on every device, so that they all edit the same object. */
 export const SETTINGS_ID = '00000000-0000-7000-8000-000000000002';
+
+/** The same on every device, so that two devices that correct the same month edit the same object. */
+export const correctionId = (month: Month): string => `00000000-0000-7000-8001-000000${month.replace('-', '')}`;
 
 export type Kind = keyof typeof KINDS;
 

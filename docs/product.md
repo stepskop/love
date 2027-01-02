@@ -43,14 +43,20 @@ All names and amounts in the screens are examples, except where `next-steps.md` 
 - **Nothing moves when the month changes.** The list of where money goes has the same lines for the whole range, and the card of one-time expenses keeps room for the month with the most of them. The owner asked for it in December 2026.
 - **One-time expenses** of the chosen month or year have their own card: the total, in the color of a loss when it isn't 0, and a bar against **what is left**. Left is what reaches the bank − taxes − regular expenses − investing. The list has the biggest first. Pressing one opens it, and a new one is added from there. Three are shown, and "View N more" shows the rest. The owner chose this in January 2027.
 - Warnings: free money below zero ("Your free money runs out. Cut expenses, or pause investing."), and a line under the month's result when more goes out than comes in.
-- **Free money starts from what someone has** at the beginning of a month they choose. Until it is filled in, it starts from 0 Kč in January of the planned year. Months before the start aren't counted.
-- Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January, and there is nothing in the past yet. The chart then keeps its place, with the months and a message when the plan starts, but without bars. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
+- **Before there is anything to show, the page has three steps:** what you have now, what you earn and what you spend. The first one has to be filled in before the others, because free money would only be a difference without it. 0 is fine. It is what the person had on the first day of the current month. With it and an income or an expense, “See the Overview” leads on, and next time the Overview is there at once. The owner chose this in January 2027.
+- **A correction** is for a month that didn't go as planned. It is the last line of where the money goes, and is always there: “None yet” with “Set”, or what it is with “Edit”. There is one for each month, and it is one of two things:
+   - *Set free money* is the amount at the end of the month. Later months count from it. This is also how someone changes what they had at the start.
+   - *Spent more or less* is added to the plan, and stays when the plan changes.
+   - The difference from the plan is its own amount and has its own color in the chart. Before it is saved, the form says what the month ends with.
+   - Corrections change only free money, never taxes, the yearly limit or the averages on Expenses. Months ahead can be corrected too.
+- **Earlier months can be added at any time.** Every list of months goes ten years back. Months before the first known amount are counted back from it, and the page says so. A correction there with *Spent more or less* changes the months before it, because the amount after it is what is known.
+- Minus and plus count from the current month, which is in both. Before the planned year starts, plus counts from its January. A year that the range has only a part of says so: “Sep to Dec 2027”. The lowest point is always a month, also in ranges grouped by year.
 - **Investing** is the monthly amount of the invest plan at the last known exchange rate, the same one for every month. It counts from its first month to the goal date, and overrides change it. A month with an override says so, with a link to edit it. Without a rate it isn't counted, and the screen says so.
 - **Total invested** is what the portfolio could be worth at the end of the chosen month or year, with the average return of the invest plan. Without Trading 212 it starts from the amount that was typed in. Its growth is only what is gained from today on. It isn't shown for months that have passed, because their value isn't known.
 - Without taxes, the main number says "After expenses", and a note under the chart says that no taxes are taken off, with a link to set them up.
 - Under it: one-time expenses, and the Trading 212 portfolio in the main currency with the exchange rate used. On a wide screen they have two thirds and one third. The owner took away what comes up next, and moved the yearly income limit to Incomes, in January 2027.
 
-Free money for a month = previous free money + reaches bank − taxes − regular expenses − one-time expenses − investing.
+Free money for a month = previous free money + reaches bank − taxes − regular expenses − one-time expenses − investing + correction.
 
 Taxes that an employer takes are already missing from what reaches the bank, so the line of the bank says how much they are, and they aren't under taxes.
 
@@ -140,7 +146,7 @@ Two separate parts:
    - **Without it,** a new plan is in Kč, and the user types what is invested already. After that day it is an estimate: it grows with the plan, as if every payment was made. The form shows the estimate, and saving it starts from that day again.
    - **When Trading 212 is connected later,** the plan stays in Kč and starts at the portfolio's value at the last exchange rate. The typed amount isn't used then, but is kept for when it is disconnected. Only if there is no rate between the two currencies, the plan has to be typed in again.
    - Without Trading 212, its returns are updated when Investments is opened, at most once a month for each instrument. A Refresh button appears only if that fails.
-   - **Nothing is counted as invested before the first month.** A new plan starts in the current month. An older one without a first month counts from the start of the plan. The owner chose this in December 2026, over counting the real deposits from Trading 212.
+   - **Nothing is counted as invested before the first month.** A new plan starts in the current month. An older one without a first month counts from the first known amount of free money, or from January of the planned year if that is earlier. The owner chose this in December 2026, over counting the real deposits from Trading 212.
    - **An override** is another amount in some months, or a pause. It has a first month and a last one, or no end. If two share a month, the one that starts later is used, so two can't start in the same month. It also counts before the first month. Before it is saved, it shows how free money and the projected value change.
    - It is **not** built around Trading 212 pies. That idea was dropped.
 

@@ -1,12 +1,15 @@
-import type { Month } from '@love/core';
+import { monthsBetween, type Month } from '@love/core';
 
 import { Select } from '../../ui';
-import { monthName, monthsOf } from './items';
+import { monthName } from './items';
+
+/** Enough to add what happened before. */
+const YEARS_BACK = 10;
 
 interface MonthSelectProps<T> {
   label: string;
   value: T;
-  /** The planned year. The list also has the one before and the next. */
+  /** The planned year. The list also has the next one, and the ones before, for what already happened. */
   year: number;
   /** For no month at all. */
   none?: string;
@@ -16,7 +19,7 @@ interface MonthSelectProps<T> {
 }
 
 export function MonthSelect<T extends Month | ''>({ label, value, year, none, hint, error, onChange }: MonthSelectProps<T>) {
-  const months = new Set([...monthsOf(year - 1), ...monthsOf(year), ...monthsOf(year + 1), ...(value ? [value as Month] : [])]);
+  const months = new Set([...monthsBetween(`${year - YEARS_BACK}-01`, `${year + 1}-12`), ...(value ? [value as Month] : [])]);
   const options = [...months].sort().map((month) => ({ value: month as T, label: monthName(month) }));
   return <Select label={label} value={value} options={none === undefined ? options : [{ value: '' as T, label: none }, ...options]} onChange={onChange} hint={hint} error={error} />;
 }

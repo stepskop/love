@@ -2,7 +2,7 @@ import type { ChangingAmount, Postponement } from './income';
 import { LAST_DAY, type AutoInvest, type Override } from './investments';
 import { isDate, isMonth, type Schedule } from './months';
 import { KINDS, type Edit, type FieldTypes, type Kind, type OlderValue } from './objects';
-import type { PlanStart } from './plan';
+import type { CorrectionAmount, PlanStart } from './plan';
 import type { SetupUse, TaxRules } from './taxes';
 import { uuidv7 } from './uuid';
 
@@ -42,6 +42,7 @@ const RIGHT_SHAPE: { [T in keyof FieldTypes]: (value: unknown) => value is Field
   taxes: isTaxes,
   setupUses: isSetupUses,
   planStart: (value): value is PlanStart => isMonth(asRecord(value).month) && Number.isSafeInteger(asRecord(value).minor),
+  correction: isCorrection,
   autoInvest: isAutoInvest,
 };
 
@@ -65,6 +66,12 @@ function isSchedule(value: unknown): value is Schedule {
   if (!isMonth(from) || (to !== undefined && !isMonth(to))) return false;
   if (kind === 'months') return Array.isArray(months) && months.length > 0 && months.every((one) => isBetween(one, 1, 12));
   return kind === 'repeat' && isBetween(every, 1, Number.MAX_SAFE_INTEGER);
+}
+
+/** Exactly one of the two, so that it is never unclear which one counts. */
+function isCorrection(value: unknown): value is CorrectionAmount {
+  const { set, by } = asRecord(value);
+  return (Number.isSafeInteger(set) && by === undefined) || (Number.isSafeInteger(by) && set === undefined);
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string';

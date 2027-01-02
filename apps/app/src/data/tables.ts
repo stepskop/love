@@ -97,6 +97,11 @@ const TYPES: {
     columns: [['', 'TEXT', '$']],
     read: readJson,
   },
+  correction: {
+    valid: `CASE json_type(value) WHEN 'object' THEN ${isWhole('$.set')} IS TRUE AND json_type(value, '$.by') IS NULL OR ${isWhole('$.by')} IS TRUE AND json_type(value, '$.set') IS NULL ELSE false END`,
+    columns: [['', 'TEXT', '$']],
+    read: readJson,
+  },
   autoInvest: {
     valid: `CASE json_type(value) WHEN 'object' THEN coalesce(
       json_type(value, '$.currency') IS 'text' AND ${isWhole('$.monthly')} AND value ->> '$.monthly' >= 0 AND ${isWhole('$.goal')} AND value ->> '$.goal' >= 0

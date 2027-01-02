@@ -30,7 +30,6 @@ export const sample = (): Plan => ({
   currency: 'CZK',
   rates: {},
   start: '2027-01',
-  startingBalance: 0,
   streams: [
     {
       id: 'northwind',

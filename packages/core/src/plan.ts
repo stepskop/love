@@ -47,11 +47,22 @@ export function taxesInUse(uses: readonly SetupUse[], setups: readonly TaxSetup[
   });
 }
 
-/** What someone has at the beginning of a month. Free money is counted from it. */
+/** What someone has at the beginning of a month, which is the end of the one before. */
 export interface PlanStart {
   month: Month;
   /** Negative for a debt. */
   minor: number;
+}
+
+/**
+ * What really happened in a month, when it isn't what the plan says. `set` is the free money at the end
+ * of the month. `by` is added to the plan: negative when more was spent.
+ */
+export type CorrectionAmount = { set: number } | { by: number };
+
+export interface Correction {
+  month: Month;
+  amount: CorrectionAmount;
 }
 
 /** Everything the calculations need. */
@@ -60,10 +71,12 @@ export interface Plan {
   currency: string;
   /** How much one unit of another currency costs in the main one, such as { EUR: 24.5 }. */
   rates: Record<string, number>;
-  /** Free money is counted from the beginning of this month. */
+  /** The first month of the results. */
   start: Month;
-  /** Free money before `start`, in the smallest unit. */
-  startingBalance: number;
+  /** Without it, and without a correction that sets free money, free money is 0 before `start`. */
+  have?: PlanStart;
+  /** At most one for each month. They change free money, never taxes. */
+  corrections?: readonly Correction[];
   streams: IncomeStream[];
   postponements: Postponement[];
   taxes: TaxesInUse[];
@@ -87,7 +100,9 @@ export interface PlanPeriod {
   regularSpending: number;
   oneTimeSpending: number;
   investing: number;
-  /** toBank − taxes − regularSpending − oneTimeSpending − investing */
+  /** What the corrections add to the plan, or take from it. */
+  correction: number;
+  /** toBank − taxes − regularSpending − oneTimeSpending − investing + correction */
   added: number;
   /** At the end of the month or year. */
   freeMoney: number;
@@ -137,8 +152,58 @@ function spentIn(plan: Plan, { schedule, amount, currency }: SpendingItem, month
   return happensIn(schedule, month) ? convert(plan, { minor: amountIn(amount, month), currency }, plan.currency) : 0;
 }
 
+/** Free money that is known at the end of a month. What is set in a month counts more than what someone had after it. */
+function knownEnds({ have, corrections = [] }: Pick<Plan, 'have' | 'corrections'>): Map<Month, number> {
+  const ends = new Map<Month, number>(have && [[addMonths(have.month, -1), have.minor]]);
+  for (const { month, amount } of corrections) if ('set' in amount) ends.set(month, amount.set);
+  return ends;
+}
+
+/** The first month with a known end. Months before it are counted back from it. */
+export const firstKnown = (plan: Pick<Plan, 'have' | 'corrections'>): Month | undefined => [...knownEnds(plan).keys()].sort()[0];
+
+/**
+ * Free money at the end of each month. Later months count from a known end, and earlier ones are counted back
+ * from the first one. So a correction in a month that is counted back changes the months before it.
+ */
+function addFreeMoney(plan: Plan, months: PlanPeriod[]): void {
+  const ends = knownEnds(plan);
+  const by = new Map(plan.corrections?.map(({ month, amount }) => [month, 'by' in amount ? amount.by : 0]));
+  const known = months.findIndex(({ period }) => ends.has(period));
+  for (const month of months.slice(0, known + 1)) {
+    month.correction = by.get(month.period) ?? 0;
+    month.added += month.correction;
+  }
+  let freeMoney = 0;
+  if (known >= 0) {
+    freeMoney = ends.get(months[known]!.period)!;
+    for (const month of months.slice(0, known + 1).reverse()) {
+      month.freeMoney = freeMoney;
+      freeMoney -= month.added;
+    }
+    freeMoney = months[known]!.freeMoney;
+  }
+  for (const month of months.slice(known + 1)) {
+    const planned = freeMoney + month.added;
+    freeMoney = ends.get(month.period) ?? planned + (by.get(month.period) ?? 0);
+    month.correction = freeMoney - planned;
+    month.added += month.correction;
+    month.freeMoney = freeMoney;
+  }
+}
+
 /** Works out every month from the start of the plan to `to`. */
 export function calculatePlan(plan: Plan, to: Month): PlanResult {
+  // Free money also depends on what is known before the start, or after the end.
+  const known = [...knownEnds(plan).keys()].sort();
+  const first = known[0] !== undefined && known[0] < plan.start ? known[0] : plan.start;
+  const last = known[0] !== undefined && known[0] > to ? known[0] : to;
+  const { currency, months, taxes } = calculateMonths({ ...plan, start: first }, last);
+  const shown = (month: Month) => month >= plan.start && month <= to;
+  return { currency, months: months.filter(({ period }) => shown(period)), taxes: taxes.filter(({ dueOn }) => shown(dueOn.slice(0, 7))) };
+}
+
+function calculateMonths(plan: Plan, to: Month): PlanResult {
   const months = new Map<Month, PlanPeriod>();
   for (const month of monthsBetween(plan.start, to)) months.set(month, emptyPeriod(month));
 
@@ -170,15 +235,13 @@ export function calculatePlan(plan: Plan, to: Month): PlanResult {
 
   const investing = plan.investing.map((item) => ({ schedule: item.schedule, minor: convert(plan, item.amount, plan.currency) }));
 
-  let freeMoney = plan.startingBalance;
   for (const [month, result] of months) {
     for (const item of plan.spending) result[item.schedule.kind === 'once' ? 'oneTimeSpending' : 'regularSpending'] += spentIn(plan, item, month);
     for (const { schedule, minor } of investing) if (happensIn(schedule, month)) result.investing += minor;
     result.toBank = result.invoiced - result.invoiceOnly - result.withheld;
     result.added = result.toBank - result.taxes - result.regularSpending - result.oneTimeSpending - result.investing;
-    freeMoney += result.added;
-    result.freeMoney = freeMoney;
   }
+  addFreeMoney(plan, [...months.values()]);
   return { currency: plan.currency, months: [...months.values()], taxes };
 }
 
@@ -193,6 +256,7 @@ function emptyPeriod(period: string): PlanPeriod {
     regularSpending: 0,
     oneTimeSpending: 0,
     investing: 0,
+    correction: 0,
     added: 0,
     freeMoney: 0,
     postponed: 0,
@@ -248,7 +312,8 @@ export interface SpendingYear {
 }
 
 export function calculateSpending(plan: Plan, year: number): SpendingYear {
-  const thisYear = { ...plan, start: `${year}-01` };
+  // What someone has doesn't matter here.
+  const thisYear: Plan = { ...plan, start: `${year}-01`, have: undefined, corrections: [] };
   const { months } = calculatePlan(thisYear, `${year}-12`);
   const payments = paymentsUntil(thisYear, year);
   const taxes = plan.taxes.flatMap((use) => taxesFor(plan, use, year, payments)).reduce((total, { amount }) => total + convert(plan, amount, plan.currency), 0);
@@ -337,7 +402,7 @@ export type ComingUp =
 export function comingUp(plan: Plan, today: IsoDate, count: number): ComingUp[] {
   const now = today.slice(0, 7);
   const last = addMonths(now, 12);
-  const { months, taxes } = calculatePlan({ ...plan, start: now }, last);
+  const { months, taxes } = calculatePlan({ ...plan, start: now, have: undefined, corrections: [] }, last);
   const payments = paymentsUntil({ ...plan, start: now }, yearOf(last)).filter(({ reachesBank }) => reachesBank);
   return months
     .flatMap(({ period: month, withheld, toBank }): ComingUp[] => {

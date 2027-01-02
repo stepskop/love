@@ -1,7 +1,7 @@
 import type { Portfolio } from '@love/connections';
 import {
-  calculateSpending, investingOf, PlanError, SETTINGS_ID, taxesInUse,
-  type AutoInvest, type IncomeStream, type Plan, type PlanStart, type Postponement, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
+  addMonths, calculateSpending, firstKnown, investingOf, PlanError, SETTINGS_ID, taxesInUse,
+  type AutoInvest, type Correction, type IncomeStream, type Month, type Plan, type PlanStart, type Postponement, type SetupUse, type SpendingItem, type SpendingYear, type Stored, type TaxSetup,
 } from '@love/core';
 
 import type { Store } from '../../data/store';
@@ -22,8 +22,10 @@ export interface PlanData {
   setups: TaxSetup[];
   uses: SetupUse[];
   postponements: SavedPostponement[];
-  /** Missing until it is filled in. */
+  /** What the person had, missing until it is filled in. */
   start?: PlanStart;
+  /** Missing when there are none. */
+  corrections?: Correction[];
   autoInvest?: AutoInvest;
   /** Not saved here, they come with the portfolio. See `withRate`. */
   rates?: Plan['rates'];
@@ -32,15 +34,16 @@ export interface PlanData {
 }
 
 export async function readPlan(store: Store): Promise<PlanData> {
-  const [streams, items, spending, setups, settings, postponements] = await Promise.all([
+  const [streams, items, spending, setups, settings, postponements, corrections] = await Promise.all([
     store.list('income_stream'),
     store.list('income_item'),
     store.list('spending_item'),
     store.list('tax_setup'),
     store.list('settings'),
     store.list('postponement'),
+    store.list('correction'),
   ]);
-  return toPlanData(toStreams(streams, items), spending, setups, settings, postponements);
+  return toPlanData(toStreams(streams, items), spending, setups, settings, postponements, corrections);
 }
 
 export function toPlanData(
@@ -49,14 +52,17 @@ export function toPlanData(
   setups: Stored<'tax_setup'>[],
   settings: Stored<'settings'>[],
   postponements: Stored<'postponement'>[],
+  savedCorrections: Stored<'correction'>[] = [],
 ): PlanData {
   const { taxSetups = [], start, autoInvest } = settings.find(({ id }) => id === SETTINGS_ID) ?? {};
+  const corrections = toCorrections(savedCorrections);
   return {
     streams,
     spending: spending.flatMap((one) => wholeSpending(one) ?? []),
     setups: setups.flatMap((one) => wholeSetup(one) ?? []),
     uses: taxSetups,
     ...(start && { start }),
+    ...(corrections.length > 0 && { corrections }),
     ...(autoInvest && { autoInvest }),
     postponements: onePerMonth(postponements.flatMap((one) => wholePostponement(one) ?? [])),
     unreadable: { spending: named(spending.filter((one) => !wholeSpending(one))), setups: named(setups.filter((one) => !wholeSetup(one))) },
@@ -81,6 +87,8 @@ function wholePostponement({ id, itemId, month, part, to }: Stored<'postponement
   return { id, itemId, month, part, to };
 }
 
+export const toCorrections = (all: Stored<'correction'>[]): Correction[] => all.flatMap(({ month, amount }) => (month !== undefined && amount ? { month, amount } : []));
+
 /** Two devices can postpone the same payment while they are offline. Only the later one counts, or parts would be moved twice. */
 const onePerMonth = (all: SavedPostponement[]) => [...new Map(all.map((one) => [`${one.itemId} ${one.month}`, one])).values()];
 
@@ -92,15 +100,29 @@ export const withRate = (data: PlanData, portfolio: Pick<Portfolio, 'rate'> | un
 export const canCount = ({ autoInvest, rates = {} }: Pick<PlanData, 'autoInvest' | 'rates'>) =>
   autoInvest !== undefined && (autoInvest.currency === CURRENCY || rates[autoInvest.currency] !== undefined);
 
-/** Throws a PlanError when the setup in use is missing. */
-export function toPlan({ streams, spending, setups, uses, postponements, start, autoInvest, rates = {} }: Omit<PlanData, 'unreadable'>, year: number): Plan {
+/** Without anything known, free money is 0 at the beginning of the planned year. */
+function haveIn({ start, corrections }: Pick<PlanData, 'start' | 'corrections'>, year: number): PlanStart | undefined {
+  return start ?? (firstKnown({ corrections }) === undefined ? { month: `${year}-01`, minor: 0 } : undefined);
+}
+
+/** The first month with free money that is known. Months before it are counted back from it. */
+export const knownFrom = (data: Pick<PlanData, 'start' | 'corrections'>, year: number): Month =>
+  firstKnown({ have: haveIn(data, year), corrections: data.corrections })!;
+
+/** The first month that can have investing. Without a first month of its own, an invest plan starts where free money does. */
+export function investingFrom(data: Pick<PlanData, 'start' | 'corrections'>, auto: Pick<AutoInvest, 'from'> | undefined, year: number): Month {
+  return [`${year}-01`, addMonths(knownFrom(data, year), 1), ...(auto?.from !== undefined ? [auto.from] : [])].sort()[0]!;
+}
+
+/** Everything but what the person has. Throws a PlanError when the setup in use is missing. */
+export function toPlan(data: Omit<PlanData, 'unreadable'>, year: number): Plan {
+  const { streams, spending, setups, uses, postponements, autoInvest, rates = {} } = data;
   const first = `${year}-01`;
-  const investing = autoInvest && canCount({ autoInvest, rates }) ? investingOf(autoInvest, start && start.month < first ? start.month : first) : [];
+  const investing = autoInvest && canCount({ autoInvest, rates }) ? investingOf(autoInvest, investingFrom(data, autoInvest, year)) : [];
   return {
     currency: CURRENCY,
     rates,
     start: first,
-    startingBalance: 0,
     streams,
     postponements,
     taxes: taxesInUse(uses, setups),
@@ -108,6 +130,14 @@ export function toPlan({ streams, spending, setups, uses, postponements, start, 
     investing,
   };
 }
+
+/** The plan with what the person has and their corrections, with results from `from`. Months before anything known are counted back from it. */
+export const toFullPlan = (data: Omit<PlanData, 'unreadable'>, year: number, from: Month): Plan => ({
+  ...toPlan(data, year),
+  start: from,
+  have: haveIn(data, year),
+  corrections: data.corrections,
+});
 
 /** What the person typed can be impossible to calculate. The message says what to fix. */
 export function attempt<T>(calculate: () => T): { result: T; problem?: undefined } | { result?: undefined; problem: string } {
