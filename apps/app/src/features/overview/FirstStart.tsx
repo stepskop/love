@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useStore } from '../../data/StoreProvider';
 import { Button, Icon, makeStyles, Press, radius, size, space, Text, useTheme } from '../../ui';
 import { CURRENCY } from '../items/items';
-import { canShow, stepsOf } from './firstStart';
+import { canShow, stepsOf } from './steps';
 import { HaveForm } from './HaveForm';
 import type { PlanData } from '../plan/plan';
 

@@ -14,7 +14,7 @@ import { OnceCard } from './OnceCard';
 import { Period } from './Period';
 import { periodName, spanName } from './overview';
 import { FirstStart } from './FirstStart';
-import { allDone, canShow, stepsOf } from './firstStart';
+import { allDone, canShow, stepsOf } from './steps';
 import { useOverview, type OverviewState } from './useOverview';
 
 export function OverviewPage() {
