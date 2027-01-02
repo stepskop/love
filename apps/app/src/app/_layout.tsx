@@ -10,7 +10,7 @@ import { FormsProvider } from '../features/items/FormsProvider';
 import { MoreMenu } from '../features/navigation/MoreMenu';
 import { Connect, NavigationProvider } from '../features/navigation/NavigationProvider';
 import { TabBar } from '../features/navigation/TabBar';
-import { Button, space, Text, ThemeProvider, useTheme } from '../ui';
+import { Button, space, Text, ThemeProvider, useTheme, WindowButtons } from '../ui';
 import { useAppFonts } from '../ui/fonts';
 
 /** A screen that isn't here is never shown. */
@@ -32,6 +32,7 @@ function Inside() {
   return (
     <>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+      <WindowButtons />
       <StoreProvider
         waiting={(error, tryAgain) => <Waiting error={error} tryAgain={tryAgain} />}
         ask={(opened, connection) => {

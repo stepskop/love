@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoom } from './room';
 import { Text } from './Text';
 import { makeStyles } from './theme';
+import { TITLE_BAR } from './titleBar';
 import { radius, space } from './tokens';
 
 interface DialogProps {
@@ -32,7 +33,7 @@ export function Dialog({ open, title, text, details, wide = false, children, onC
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} aria-label={title}>
       {/* Its padding is only for the keyboard. */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
-        <View style={[styles.screen, { paddingTop: Math.max(top, room.top) + space[16], paddingBottom: room.bottom + space[16] }]}>
+        <View style={[styles.screen, { paddingTop: Math.max(top, room.top, TITLE_BAR) + space[16], paddingBottom: room.bottom + space[16] }]}>
           <View style={styles.veil} />
           <View style={[styles.dialog, wide && styles.wide]}>
             {/* With a keyboard, the screen can be too low for all of it. */}

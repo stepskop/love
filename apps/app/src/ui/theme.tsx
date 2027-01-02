@@ -4,6 +4,7 @@ import { Platform, StyleSheet, useColorScheme, useWindowDimensions, type ImageSt
 
 import { DEFAULT_APPEARANCE, type Appearance } from './appearance';
 import { colorsFor, shades, type Colors, type Mode } from './colors';
+import { TITLE_BAR } from './titleBar';
 import { radius, size, space } from './tokens';
 
 /** From this width there is room for a list and its form side by side. Narrower screens get the phone layout. */
@@ -157,8 +158,10 @@ ${of}::-webkit-scrollbar-track{margin:${space[4]}px}
 ${of}::-webkit-scrollbar-button{display:none}
 ${of}::-webkit-scrollbar-thumb{min-height:${size.touch}px;border:3px solid transparent;border-radius:${radius.pill}px;background:${colors.controlEdge} content-box}
 ${of}::-webkit-scrollbar-thumb:hover,${of}::-webkit-scrollbar-thumb:active{background-color:${colors.inkMuted}}`;
+  // The page scrolls under the navigation, which is in the title bar there. Its bar starts below the buttons of the window.
+  const below = TITLE_BAR > 0 ? `[data-testid=under-nav]::-webkit-scrollbar-track{margin-top:${TITLE_BAR + space[4]}px}` : '';
   return `
-@media (pointer:fine){${bars('')}
+@media (pointer:fine){${bars('')}${below}
 @supports (appearance:base-select){${bars('::picker(select)')}
 }
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:${colors.controlEdge} transparent}}
