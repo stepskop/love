@@ -78,12 +78,15 @@ jobs:
           show() { xcrun simctl io $ID screenshot shots/$1.png > /dev/null; }
           m() { maestro --device $ID test "$@" || { echo "FAILED $*"; show failed-$(date +%s); }; }
           m try/a.yaml; m try/pin.yaml; m try/form.yaml
-          xcrun simctl launch $ID com.apple.Preferences; sleep 66; xcrun simctl launch $ID $A; sleep 3; show 05-asks
+          xcrun simctl launch $ID com.apple.Preferences; sleep 6
+          D=$(xcrun simctl get_app_container $ID $A data); find "$D/Library" -path '*Snapshots*' -type f; n=0
+          find "$D/Library" -path '*Snapshots*' -name '*.ktx' | while read f; do n=$((n+1)); sips -s format png "$f" --out shots/10-list$n.png || true; done
+          sleep 60; xcrun simctl launch $ID $A; sleep 3; show 05-asks
           notify -p com.apple.BiometricKit_Sim.pearl.nomatch; sleep 3; show 06-nomatch
+          printf 'appId: %s\n---\n- tapOn: "Cancel"\n' $A > /tmp/c.yaml; m /tmp/c.yaml
           xcrun simctl terminate $ID com.apple.Preferences || true
           m -e NAME=07 try/unlock.yaml
           xcrun simctl terminate $ID $A; xcrun simctl launch $ID $A; sleep 4; show 08-start; notify -p com.apple.BiometricKit_Sim.pearl.match; sleep 3; show 09-matched
-          printf 'appId: %s\n---\n- swipe: { start: "50%%,99%%", end: "50%%,55%%", duration: 2500 }\n' $A > /tmp/s.yaml; maestro --device $ID test /tmp/s.yaml & for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do show 10-switch$i; sleep 0.7; done; wait; show 11-after
       - if: always()
         run: for f in $(find . -path ./node_modules -prune -o -path '*shots/*.png' -print); do n=$(basename $f .png); sips -Z 1200 -s format jpeg -s formatOptions 70 $f --out /tmp/$n.jpg > /dev/null; echo "IMAGE-$n-START"; base64 -i /tmp/$n.jpg | fold -w 1000; echo "IMAGE-$n-END"; done
   android:
