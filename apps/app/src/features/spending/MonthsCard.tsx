@@ -1,9 +1,10 @@
 import { formatMoney, yearOf } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, FoldingList, Icon, makeStyles, Press, radius, size, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, FoldingList, makeStyles, space, Text, useTheme } from '../../ui';
 import { FormRow } from '../items/FormRow';
-import { CURRENCY, monthName, nameOf } from '../items/items';
+import { CURRENCY, nameOf } from '../items/items';
+import { PickedMonth } from '../items/PickedMonth';
 import { Swatch } from '../overview/Chart';
 import { MonthsChart } from './MonthsChart';
 import { describeOnce } from './spending';
@@ -17,15 +18,9 @@ export function MonthsCard(page: SpendingPageState) {
   const oneTime = money(paid.oneTime);
   return (
     <Card>
-      <View style={styles.top}>
-        <View style={styles.month}>
-          <Text color="inkMuted" role="heading" aria-level={2}>
-            {monthName(picked)}
-          </Text>
-          <Amount type="amount" money={money(paid.regular + paid.oneTime)} />
-        </View>
-        <Years {...page} />
-      </View>
+      <PickedMonth {...page}>
+        <Amount type="amount" money={money(paid.regular + paid.oneTime)} />
+      </PickedMonth>
       <View style={styles.legend}>
         <Key bar="chartSpending" name="Regular" minor={paid.regular} />
         <Key bar="chartOnce" name="One-time" minor={paid.oneTime} />
@@ -80,38 +75,7 @@ function Key({ bar, name, minor }: { bar: 'chartSpending' | 'chartOnce'; name: s
   );
 }
 
-/** The year, with the one before and the one after it. */
-function Years({ picked, onYear, firstYear, lastYear }: SpendingPageState) {
-  const styles = useStyles();
-  const year = yearOf(picked);
-  const step = (to: number, label: string, icon: 'back' | 'forward') => {
-    const off = to < firstYear || to > lastYear;
-    return (
-      <Press hover="shade" role="button" aria-label={label} disabled={off} onPress={() => onYear(to)} style={[styles.step, off && styles.off]}>
-        <Icon name={icon} />
-      </Press>
-    );
-  };
-  return (
-    <View style={styles.years}>
-      {step(year - 1, 'Previous year', 'back')}
-      <View style={styles.year}>
-        <Text type="subheading" role="status">
-          {String(year)}
-        </Text>
-      </View>
-      {step(year + 1, 'Next year', 'forward')}
-    </View>
-  );
-}
-
 const useStyles = makeStyles(({ colors, wide }) => ({
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12] },
-  month: { flexShrink: 1 },
-  years: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
-  year: { minWidth: size.large, alignItems: 'center' },
-  step: { width: size.touch, height: size.touch, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.field },
-  off: { opacity: 0.4 },
   legend: { flexDirection: 'row', gap: space[20] },
   key: { flexDirection: 'row', alignItems: 'center', gap: space[8], ...(!wide && { flex: 1 }) },
   once: { paddingTop: wide ? 0 : space[8] },
