@@ -6,6 +6,7 @@ import { Amount, Badge, makeStyles, Press, radius, space, Text } from '../../ui'
 import { CURRENCY, whole } from '../items/items';
 import { BackLink } from '../navigation/BackLink';
 import { Page } from '../navigation/Page';
+import { Waiting } from '../opening/Opening';
 import { OWN_RULES, WITHOUT_TAXES } from './PresetPage';
 import { periodIn, periodsOf, setupOf, yearWith } from './taxes';
 import { useTaxes } from './TaxesProvider';
@@ -17,7 +18,7 @@ export function PresetsPage() {
   if (!data) {
     return (
       <Page title="How are you taxed?">
-        <Text role="status">{error ?? 'Opening your data…'}</Text>
+        <Waiting error={error} />
       </Page>
     );
   }

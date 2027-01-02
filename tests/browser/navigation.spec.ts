@@ -13,6 +13,7 @@ async function open(page: Page, server: TestServer, height = 500) {
   await seed(server, sampleYear(year));
   await page.goto(`${server.url}/income`);
   await expect(row(page, 'Base pay')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('opening')).toHaveCount(0); // The mouse would scroll nothing under it.
 }
 
 const bar = (page: Page) => page.getByTestId('top-nav').filter({ visible: true });

@@ -40,6 +40,15 @@
       "expo-sqlite",
       "expo-font",
       "expo-system-ui",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/launch-light.png",
+          "backgroundColor": "#F4F4F5",
+          "imageWidth": 88,
+          "dark": { "image": "./assets/launch-dark.png", "backgroundColor": "#000000" }
+        }
+      ],
       ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
     ]
   }

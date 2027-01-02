@@ -8,7 +8,7 @@ const EURO = 'M72.46 50.55L70.81 50.55L70.67 50.58L70.49 50.69L70.38 50.86L70.36
 /** The logo keeps its own colors with every accent. From symbol-on-light and symbol-on-dark in the design system. */
 const COLORS = { light: { heart: '#1F5FD0', euro: '#1C1C1E' }, dark: { heart: '#6EA3FF', euro: '#FFFFFF' } };
 
-/** The heart and € of the app icon, without its background. Always beside the name. */
+/** The heart and € of the app icon, without its background. Beside the name, and alone while the app starts. */
 export function Logo({ size }: { size: number }) {
   const { mode, scale } = useTheme();
   const { heart, euro } = COLORS[mode];
