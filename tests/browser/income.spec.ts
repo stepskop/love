@@ -628,3 +628,17 @@ test('closing a form while it saves waits for that, without a question', async (
   await expect(row(page, 'Salary')).toBeVisible();
   await expect(page.getByText('Save your changes?')).toHaveCount(0);
 });
+
+test('money that was postponed is in its new month, and the phone gets to it with the list of years', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/income`);
+  await expect(line(page, 'Paid in a different year')).toContainText(kc('−123 500'), { timeout: 15_000 });
+  await expect(bar(page, 'December')).toHaveAccessibleName(new RegExp(`${kc('22 000')}, postponed ${kc('95 000')}`));
+  await bar(page, 'January').click();
+  await page.getByRole('combobox', { name: 'Year' }).selectOption(`${year + 1}`);
+  await expect(page.getByText(`Who pays you in ${year + 1}`)).toBeVisible();
+  await expect(page.getByRole('button', { name: `January ${year + 1}, ${kc('269 000')}` })).toHaveAttribute('aria-pressed', 'true');
+  await expect(line(page, 'Paid in a different year')).toContainText(kc('123 500'));
+});
