@@ -131,13 +131,7 @@ function Cover({ leaving, problem, place, onGone }: CoverProps) {
     if (from && to && to.width > 0) way.value = { x: to.x + to.width / 2 - from.x - from.width / 2, y: to.y + to.height / 2 - from.y - from.height / 2, scale: to.width / from.width };
     seen.value = ON_WEB ? 0 : fade(0);
     moved.value = ON_WEB ? 1 : move(1);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // From the first frame of the move, which is later on a busy device.
-    const frame = requestAnimationFrame(() => (timer = setTimeout(onGone, MOVE_MS)));
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-    };
+    return afterMove(logo.current, onGone);
   }, [leaving]);
 
   const fading = useAnimatedStyle(() => ({ opacity: seen.value }));
@@ -168,6 +162,28 @@ function Cover({ leaving, problem, place, onGone }: CoverProps) {
       </View>
     </View>
   );
+}
+
+/** Calls `onEnd` once the logo is in its place. Returns how to stop waiting. */
+function afterMove(logo: unknown, onEnd: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let frame = 0;
+  const end = () => {
+    clearTimeout(timer);
+    onEnd();
+  };
+  const nextFrame = (then: () => void) => (frame = requestAnimationFrame(then));
+  // A busy browser starts the move later than the app asks for it, so the browser says when it is over. Then the logo is drawn in its place once more, before the one in the page takes over.
+  const over = () => nextFrame(() => nextFrame(end));
+  const element = ON_WEB ? (logo as HTMLElement | null) : null;
+  element?.addEventListener('transitionend', over, { once: true });
+  // From the first frame of the move, which is later on a busy device. A browser says nothing when there was nothing to move.
+  nextFrame(() => (timer = setTimeout(end, element ? 4 * MOVE_MS : MOVE_MS)));
+  return () => {
+    element?.removeEventListener('transitionend', over);
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
 }
 
 const useStyles = makeStyles(({ colors, scale }) => ({

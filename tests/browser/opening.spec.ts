@@ -135,6 +135,17 @@ test.describe('with motion', () => {
     expect(twice).toBe(false);
   });
 
+  test('the logo also gets to its place when a busy browser starts the move late', async ({ tab: page, server }) => {
+    await page.addInitScript(() => {
+      const late = document.createElement('style');
+      late.textContent = '[data-testid=opening] > :has(> svg) { transition-delay: 90ms !important }';
+      addEventListener('DOMContentLoaded', () => document.head.append(late));
+    });
+    const { places } = await seenOn(page, server.url);
+    const [last, inNav] = [places.at(-2)!, places.at(-1)!];
+    for (const side of ['x', 'y', 'width'] as const) expect(Math.abs(last[side] - inNav[side])).toBeLessThan(1.5);
+  });
+
   test('on a phone it fades out where it is, and doesn’t stand in the way', async ({ tab: page, server }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const { places } = await seenOn(page, server.url);
