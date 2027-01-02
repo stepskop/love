@@ -141,7 +141,7 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
   );
 }
 
-function IconButton({ name, label, color, hovered: second, disabled, onPress }: { name: IconName; label: string; color: ColorName; hovered: ColorName; disabled?: boolean; onPress(): void }) {
+export function IconButton({ name, label, color, hovered: second, disabled, onPress }: { name: IconName; label: string; color: ColorName; hovered: ColorName; disabled?: boolean; onPress(): void }) {
   const styles = useStyles();
   return (
     <Press hover="none" role="button" aria-label={label} disabled={disabled} onPress={onPress} style={[styles.icon, disabled && styles.off]}>

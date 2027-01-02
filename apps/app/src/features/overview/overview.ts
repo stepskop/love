@@ -100,6 +100,9 @@ export function endName(period: string, year: number, shown?: Span): string {
   return part && !part.to.endsWith('-12') ? monthName(part.to) : periodName(period, year);
 }
 
+/** "Sep" in the planned year, "Sep 2028" in another one. */
+export const shortPeriod = (month: Month, year: number) => `${shortName(month)}${yearOf(month) === year ? '' : ` ${yearOf(month)}`}`;
+
 /** "Jan to Dec 2026", or "Sep 2026 to Aug 2027" */
 export function spanName({ from, to }: Span): string {
   const last = `${shortName(to)} ${yearOf(to)}`;
@@ -156,9 +159,11 @@ export function investedIn(data: Pick<Data, 'autoInvest' | 'rates'>, portfolio: 
 
 /** "After taxes, expenses and investing" */
 export function afterWhat(taxed: boolean, investing: boolean): string {
-  const all = [...(taxed ? ['taxes'] : []), 'expenses', ...(investing ? ['investing'] : [])];
-  return `After ${all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]}`;
+  return `After ${inWords([...(taxed ? ['taxes'] : []), 'expenses', ...(investing ? ['investing'] : [])])}`;
 }
+
+/** "taxes, expenses and investing" */
+export const inWords = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0]!);
 
 /** What to say when investing is missing from free money. */
 export function notCounted(data: Pick<Data, 'autoInvest' | 'rates'>): string | undefined {
@@ -178,6 +183,19 @@ export interface Line {
   overridden?: boolean;
 }
 
+/** The colors that the person's data can have. They don't depend on the range, so that the list is as tall in every one. */
+export function usedBars(data: Pick<Data, 'streams' | 'postponements' | 'autoInvest' | 'rates'>): Bar[] {
+  const used: Record<Bar, boolean> = {
+    dashed: data.postponements.length > 0,
+    stripes: data.streams.some(({ items }) => items.some(({ reachesBank }) => !reachesBank)),
+    chartIncome: true,
+    chartSpending: true,
+    chartOnce: true,
+    chartInvesting: data.autoInvest !== undefined && canCount(data),
+  };
+  return [...IN, ...OUT].flatMap(([bar]) => (used[bar] ? [bar] : []));
+}
+
 /** Why a month or a year has the investing that it has. `shown` are the months of the range. */
 export function describeInvesting(auto: AutoInvest | undefined, period: string, shown: Span): Pick<Line, 'detail' | 'overridden'> {
   const usual = { detail: 'Sent to your investments' };
@@ -194,16 +212,18 @@ export function describeInvesting(auto: AutoInvest | undefined, period: string, 
 
 /**
  * Where the money of a month or a year goes, in the order of the chart, so that the list also
- * explains its colors. What no column of the chart has is left out. `invested` is from `describeInvesting`.
+ * explains its colors. `bars` are from `usedBars`, and `invested` from `describeInvesting`.
  */
 export function linesOf(
-  { periods, postponedTo }: Pick<Overview, 'periods' | 'postponedTo'>,
+  { postponedTo }: Pick<Overview, 'postponedTo'>,
   period: PlanPeriod,
   taxed: boolean,
+  bars: readonly Bar[],
   invested: Pick<Line, 'detail' | 'overridden'> = { detail: 'Sent to your investments' },
 ): Line[] {
   const { postponed, invoiceOnly, toBank, withheld, taxes, regularSpending, oneTimeSpending, investing } = period;
-  const plain = (minor: number) => formatMoney({ minor, currency: CURRENCY });
+  // The amount of the line has the currency, and this has to fit in one line.
+  const plain = (minor: number) => formatAmount({ minor, currency: CURRENCY });
   // "0 - x", because "-x" would show nothing as −0.
   const lines: Record<Bar, Omit<Line, 'bar'>> = {
     dashed: {
@@ -215,7 +235,7 @@ export function linesOf(
     stripes: { name: 'On the invoice only', detail: 'Billed, but never reaches you', minor: invoiceOnly, aside: true },
     chartIncome: {
       name: 'Reaches your bank',
-      detail: withheld === 0 ? 'Paid by your clients or employer' : `After ${plain(withheld)} of taxes your employer takes`,
+      detail: withheld === 0 ? 'Paid by your clients or employer' : `Your employer takes ${plain(withheld)} of taxes`,
       minor: toBank,
     },
     chartSpending: taxed
@@ -224,7 +244,7 @@ export function linesOf(
     chartOnce: { name: 'One-time expenses', detail: 'Things you pay for once', minor: 0 - oneTimeSpending },
     chartInvesting: { name: 'Investing', ...invested, minor: 0 - investing },
   };
-  return [...IN, ...OUT].filter(([bar, size]) => bar === 'chartIncome' || lines[bar].overridden || periods.some((one) => size(one) !== 0)).map(([bar]) => ({ bar, ...lines[bar] }));
+  return bars.map((bar) => ({ bar, ...lines[bar] }));
 }
 
 /** One-time expenses of a month or a year, the biggest first, only in the months that are shown. */
@@ -251,6 +271,6 @@ export function describeOnce({ period, added, oneTimeSpending: total }: Pick<Pla
 
 /** "in July", or "from Sep to Dec 2027". `short` is "in Jul". */
 export function inPeriod(period: string, year: number, shown: Span | undefined, short = false): string {
-  const name = short && !isYear(period) ? `${shortName(period)}${yearOf(period) === year ? '' : ` ${yearOf(period)}`}` : periodName(period, year, shown);
+  const name = short && !isYear(period) ? shortPeriod(period, year) : periodName(period, year, shown);
   return `${partOfYear(period, shown) && name.includes(' to ') ? 'from' : 'in'} ${name}`;
 }

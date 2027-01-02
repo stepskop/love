@@ -12,8 +12,9 @@ import { makeStyles, useTheme } from './theme';
 import { radius, size, space } from './tokens';
 
 /** For five or more options, or a list that can grow. The list itself is styled in `theme.tsx`. */
-export function Select<T extends string>({ label, hint, error, value, options, onChange, disabled = false }: SelectProps<T>) {
+export function Select<T extends string>({ label, hint, error, hideLabel = false, value, options, onChange, disabled = false }: SelectProps<T>) {
   const id = useId();
+  const labelId = hideLabel ? undefined : `${id}-label`;
   const theme = useTheme();
   const styles = useStyles();
   const [focused, setFocused] = useState(false);
@@ -24,11 +25,12 @@ export function Select<T extends string>({ label, hint, error, value, options, o
   const { fontFamily, fontSize } = textStyle('bodyStrong', theme);
   const edge = focused || open ? `2px solid ${colors.accent}` : error === undefined ? 'none' : `1px solid ${colors.loss}`;
   return (
-    <Labelled id={id} label={label} hint={hint} error={error}>
+    <Labelled id={id} label={label} hint={hint} error={error} hideLabel={hideLabel}>
       <View style={disabled && { opacity: 0.6 }}>
         <select
           ref={field}
-          aria-labelledby={`${id}-label`}
+          aria-label={label}
+          aria-labelledby={labelId}
           aria-describedby={(error ?? hint) === undefined ? undefined : `${id}-hint`}
           aria-invalid={error !== undefined}
           value={value}
@@ -57,6 +59,7 @@ export function Select<T extends string>({ label, hint, error, value, options, o
             fontFamily,
             fontSize,
             textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
             opacity: 1,
             cursor: disabled ? 'default' : 'pointer',
             transition: `box-shadow ${FADE_MS}ms`,
@@ -74,7 +77,8 @@ export function Select<T extends string>({ label, hint, error, value, options, o
         </View>
         {open && (
           <SelectList
-            labelledBy={`${id}-label`}
+            label={label}
+            labelledBy={labelId}
             field={field}
             value={value}
             options={options}

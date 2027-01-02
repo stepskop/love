@@ -16,12 +16,14 @@ const GAP = 2;
 const EMPTY_ABOVE = 0.7;
 /** Of one character under a column. */
 const LETTER = 7;
+/** A name fits into it, and so do the months of the longest range with months, without scrolling. */
+const NARROWEST = 40;
 /** The phone has space for this many names. In a longer range, some are left out. */
 const MOST_NAMES = 18;
 
 interface ChartProps {
   periods: PlanPeriod[];
-  /** Months after it are a projection. */
+  /** Months after it are a projection, and paler. */
   year: number;
   /** The current month. */
   now: string;
@@ -62,10 +64,8 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
   const [up, down] = [most(IN), most(OUT)];
   const scale = height / Math.max(up + down, 1);
   const letters = Math.max(...periods.map(({ freeMoney }) => inWholeThousands(freeMoney).length));
-  const minWidth = wide ? Math.max(26, letters * LETTER + space[4]) * themeScale : 0;
+  const minWidth = wide ? Math.max(NARROWEST, letters * LETTER + space[4]) * themeScale : 0;
   const isProjected = ({ period }: PlanPeriod) => yearOf(period) > year;
-  const planned = periods.filter((period) => !isProjected(period)).length;
-  const projected = periods.length - planned;
   const names = namesUnder(periods.map(({ period }) => period), wide, shown);
 
   // The highlight slides to the picked column, and doesn't follow the mouse. In another range the bars move into the new ones, and new bars grow.
@@ -80,7 +80,6 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
 
   const columns = (
     <View style={styles.columns}>
-      {projected > 0 && <View style={[styles.projected, { left: `${(planned * 100) / periods.length}%` }]} />}
       <Animated.View style={[styles.highlight, highlight]} />
       {periods.map((period, i) => {
         const name = period.period;
@@ -105,7 +104,7 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
             <View style={styles.line} />
             <Animated.View style={[styles.down, pale && styles.pale, downHeight]}>{bars(OUT)}</Animated.View>
             <View style={[styles.name, on && styles.nameOn]}>
-              <Text type="small" strong color={on ? 'onInk' : 'ink'} style={styles.center} numberOfLines={wide ? 2 : 1}>
+              <Text type="small" strong color={on ? 'onInk' : 'ink'} style={styles.center} numberOfLines={1}>
                 {names[i]}
               </Text>
             </View>
@@ -130,37 +129,20 @@ export function Chart({ periods, year, now, months, shown, picked, onPick, onPoi
   return (
     <ScrollView horizontal contentContainerStyle={styles.scrolled} showsHorizontalScrollIndicator={false}>
       <View style={styles.fill}>
-        {projected > 0 && (
-          <View style={styles.columns}>
-            {planned > 0 && (
-              <View style={{ flex: planned, minWidth: planned * minWidth }}>
-                <Text type="small" strong style={styles.phase}>
-                  Plan
-                </Text>
-              </View>
-            )}
-            <View style={{ flex: projected, minWidth: projected * minWidth }}>
-              <Text type="small" strong color="inkSoft" numberOfLines={1} style={styles.phase}>
-                Projected
-              </Text>
-            </View>
-          </View>
-        )}
         {columns}
       </View>
     </ScrollView>
   );
 }
 
-/** The names of months or years, short enough for their columns. */
+/** The names of months or years, short enough for their columns. January has the name of its year when there are more of them. */
 function namesUnder(periods: string[], wide: boolean, shown?: string): string[] {
   const severalYears = yearOf(periods[0]!) !== yearOf(periods.at(-1)!);
   const every = Math.ceil(periods.length / MOST_NAMES);
   return periods.map((period, i) => {
-    const isYear = period.length === 4;
-    if (!wide) return i % every > 0 && period !== shown ? ' ' : isYear ? `’${period.slice(2)}` : shortName(period)[0]!;
-    if (isYear || !severalYears) return isYear ? period : shortName(period);
-    return `${shortName(period)}\n${i === 0 || period.endsWith('-01') ? yearOf(period) : ' '}`;
+    const asYear = period.length === 4 || (severalYears && period.endsWith('-01'));
+    if (wide) return asYear ? period.slice(0, 4) : shortName(period);
+    return i % every > 0 && period !== shown ? ' ' : asYear ? `’${period.slice(2, 4)}` : shortName(period)[0]!;
   });
 }
 
@@ -189,7 +171,7 @@ export function EmptyChart({ span, now, title, text }: { span: Span; now: string
             {/* The space of the numbers, which are under the names when there is data. */}
             {wide && <Text type="small"> </Text>}
             <View style={styles.name}>
-              <Text type="small" strong color="inkMuted" style={styles.center} numberOfLines={wide ? 2 : 1}>
+              <Text type="small" strong color="inkMuted" style={styles.center} numberOfLines={1}>
                 {names[i]}
               </Text>
             </View>
@@ -274,7 +256,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   // Without it, a mobile browser would take the finger for scrolling.
   slide: Platform.OS === 'web' ? ({ touchAction: 'pan-y', userSelect: 'none' } as object) : {},
   columns: { flexDirection: 'row' },
-  phase: { paddingHorizontal: space[8], paddingBottom: space[4] },
   center: { textAlign: 'center' },
   column: { flex: 1, alignItems: 'center', paddingTop: space[8], paddingBottom: space[12], borderRadius: radius.row },
   // Columns end between two pixels, where some browsers find neither of them. So each one starts a bit over the one before.
@@ -282,7 +263,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   // The space above a column is over the message here.
   emptyColumn: { paddingTop: 0 },
   message: { marginTop: space[8], alignItems: 'center', justifyContent: 'center', gap: space[4], paddingHorizontal: space[12] },
-  projected: { position: 'absolute', top: 0, bottom: 0, right: 0, borderRadius: radius.row, backgroundColor: colors.page },
   highlight: { position: 'absolute', top: 0, bottom: 0, borderRadius: radius.row, backgroundColor: colors.accentTint },
   up: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', justifyContent: 'flex-end', gap: GAP, paddingBottom: GAP },
   down: { width: '100%', paddingHorizontal: wide ? space[8] : GAP, alignItems: 'center', gap: GAP, paddingTop: GAP },
@@ -291,7 +271,7 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   bar: { width: '100%', maxWidth: WIDEST, borderRadius: radius.bar, overflow: 'hidden' },
   striped: { backgroundColor: colors.buttonQuiet },
   dashed: { borderWidth: 2, borderStyle: 'dashed', borderColor: colors.chartOnce },
-  name: { marginTop: space[8], marginBottom: space[4], paddingVertical: 2, paddingHorizontal: wide ? space[8] : space[4], minWidth: wide ? undefined : 24, borderRadius: radius.chip },
+  name: { marginTop: space[8], marginBottom: space[4], paddingVertical: 2, paddingHorizontal: wide ? space[4] : 2, minWidth: 24, borderRadius: radius.chip },
   // Below the column, so that all names stay in one line.
   now: { position: 'absolute', bottom: space[4], width: space[4], height: space[4], borderRadius: radius.pill, backgroundColor: colors.accent },
   nameOn: { backgroundColor: colors.ink },

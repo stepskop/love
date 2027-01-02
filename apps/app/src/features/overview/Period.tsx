@@ -1,8 +1,8 @@
-import { formatMoney, type PlanPeriod } from '@love/core';
+import { formatMoney, yearOf, type PlanPeriod } from '@love/core';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, Icon, makeStyles, Press, radius, size, space, Text } from '../../ui';
+import { Amount, Button, Card, Icon, makeStyles, Press, radius, size, space, Text, useTheme } from '../../ui';
 import { CURRENCY } from '../items/items';
 import { useFormsContext } from '../items/FormsProvider';
 import { canCount } from '../plan/plan';
@@ -43,23 +43,24 @@ export function PeriodUnderChart(page: OverviewState) {
   );
 }
 
-/** Where the money of the chosen month or year goes. It also explains the colors of the chart. It is as tall for every month, so that nothing under it moves. */
-function Where({ overview, period, data }: OverviewState & { period: PlanPeriod }) {
+/** Where the money of the chosen month or year goes. It also explains the colors of the chart. It is as tall for every month and range, so that nothing under it moves. */
+function Where({ overview, period, data, year, bars }: OverviewState & { period: PlanPeriod }) {
   const styles = useStyles();
+  const { wide } = useTheme();
   const { leave } = useFormsContext();
   const { added } = period;
   const invested = describeInvesting(canCount(data) ? data.autoInvest : undefined, period.period, overview.shown!);
   const taxed = overview.problem === undefined && isTaxed(data.uses);
   return (
     <View>
-      {linesOf(overview, period, taxed, invested).map(({ bar, name, detail, minor, aside, overridden }) => (
+      {linesOf(overview, period, taxed, bars, invested).map(({ bar, name, detail, minor, aside, overridden }) => (
         <View key={bar} style={styles.line}>
           <View style={styles.color}>
             <Swatch bar={bar} />
           </View>
           <View style={styles.words}>
             <View style={styles.nameAndAmount}>
-              <Text type="bodyStrong" style={styles.name}>
+              <Text type="bodyStrong" style={styles.name} numberOfLines={wide ? undefined : 1}>
                 {name}
               </Text>
               <View style={styles.minor}>
@@ -69,7 +70,7 @@ function Where({ overview, period, data }: OverviewState & { period: PlanPeriod 
               </View>
             </View>
             <View style={styles.detail}>
-              <Text type="small" color="inkMuted" style={styles.name}>
+              <Text type="small" color="inkMuted" style={styles.name} numberOfLines={1}>
                 {detail}
               </Text>
               {overridden && (
@@ -85,7 +86,7 @@ function Where({ overview, period, data }: OverviewState & { period: PlanPeriod 
         <Text type="bodyStrong">{added < 0 ? 'Taken from free money' : 'Added to free money'}</Text>
         <Amount type="amount" money={{ minor: added, currency: CURRENCY }} color={added < 0 ? 'loss' : 'profit'} />
         <Text type="small" color="inkMuted">
-          {added < 0 ? 'More goes out than comes in' : 'Stays with you after all of the above'}
+          {yearOf(period.period) > year ? 'Projected from your regular plan' : added < 0 ? 'More goes out than comes in' : 'Stays with you after all of the above'}
         </Text>
       </View>
     </View>
@@ -109,13 +110,14 @@ function Arrow({ to, name, year, onPick }: { to: string | undefined; name: 'back
 }
 
 const useStyles = makeStyles(({ colors, wide }) => ({
-  line: { flexDirection: 'row', gap: space[12], paddingVertical: wide ? space[8] : space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
+  // The phone has just enough room for the longest name.
+  line: { flexDirection: 'row', gap: wide ? space[12] : space[8], paddingVertical: wide ? space[8] : space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
   color: { paddingTop: space[4] },
   words: { flex: 1 },
   name: { flexShrink: 1 },
   minor: { flexShrink: 0 },
   right: { textAlign: 'right' },
-  nameAndAmount: { flexDirection: 'row', justifyContent: 'space-between', columnGap: space[12] },
+  nameAndAmount: { flexDirection: 'row', justifyContent: 'space-between', columnGap: wide ? space[12] : space[4] },
   detail: { flexDirection: 'row', alignItems: 'center', columnGap: space[12] },
   /** The button is taller than the line, and doesn't make it taller. */
   edit: { marginVertical: -space[12] },

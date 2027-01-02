@@ -11,7 +11,7 @@ import { useFormsContext } from '../items/FormsProvider';
 import { withRate, type PlanData } from '../plan/plan';
 import type { SpendingFields } from '../spending/SpendingForm';
 import { useSpending } from '../spending/SpendingProvider';
-import { chosenPeriod, investedIn, onceIn, overviewOf, spanOf, startOf, type RangeName, type Span } from './overview';
+import { chosenPeriod, investedIn, onceIn, overviewOf, spanOf, startOf, usedBars, type RangeName, type Span } from './overview';
 
 /** What is being edited: one-time spending, by id or new, or what free money starts from. */
 export type Editing = { what: 'once'; id?: string } | { what: 'start' };
@@ -38,6 +38,8 @@ export function useOverview(saved: PlanData) {
   const now = day.slice(0, 7);
   const year = planYear(day);
   const [range, setRange] = useState<RangeName>('year');
+  /** The one before the person's own months. */
+  const [before, setBefore] = useState<RangeName>('year');
   const [custom, setCustom] = useState<Span>(() => spanOf('year', year, now));
   const [picked, setPicked] = useState<string>();
   const [pointed, setPointed] = useState<string>();
@@ -52,11 +54,7 @@ export function useOverview(saved: PlanData) {
     () => new Map(overview.periods.map(({ period }) => [period, investedIn(data, worth, period, overview.shown, day)])),
     [data, worth, overview, day],
   );
-  /** The most one-time expenses that a month or a year of the range has. */
-  const mostOnce = useMemo(
-    () => Math.max(0, ...overview.periods.map(({ period }) => onceIn(data.spending, period, overview.shown!).length)),
-    [data, overview],
-  );
+  const bars = useMemo(() => usedBars(data), [data]);
   const start = startOf(data, year);
   const chosen = chosenPeriod(overview.periods, picked, now);
   // Not while a form is open, because it belongs to the chosen month.
@@ -86,9 +84,14 @@ export function useOverview(saved: PlanData) {
     span,
     onRange: (next: RangeName) =>
       leaving(() => {
-        if (next === 'custom') setCustom(span); // What is shown now, to change from there.
+        if (next === 'custom' && range !== 'custom') {
+          setCustom(span); // What is shown now, to change from there.
+          setBefore(range);
+        }
         setRange(next);
       }),
+    /** Back from own months to the range before them. */
+    onRangeBefore: () => leaving(() => setRange(before)),
     onCustom: (part: Partial<Span>) => leaving(() => setCustom({ ...custom, ...part })),
     /** What the page shows: the period under the mouse, else the chosen one. */
     period,
@@ -97,10 +100,13 @@ export function useOverview(saved: PlanData) {
     onPoint: (at: string, inside: boolean) => setPointed((before) => (inside ? at : before === at ? undefined : before)),
     onPick: (next: string) => leaving(() => setPicked(next)),
     once: period && overview.shown ? onceIn(data.spending, period.period, overview.shown) : [],
-    mostOnce,
+    /** What the list of where money goes has in every range. */
+    bars,
     portfolio,
     /** At the end of what is shown. */
     invested: period && investedByPeriod.get(period.period),
+    /** Whether anything is known about investments, also when it isn't for what is shown. */
+    invests: investedIn(data, worth, now, undefined, day) !== undefined,
     /** At the end of each period in the range. */
     investedByPeriod,
     editing,
