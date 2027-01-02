@@ -6,12 +6,13 @@ import { View } from 'react-native';
 import { useApps } from '../../data/AppsProvider';
 import { useData, useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
-import { Amount, Button, Card, ListRow, makeStyles, radius, Saved, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, ListRow, makeStyles, Saved, space, Text, useTheme } from '../../ui';
 import { useFormsContext } from '../items/FormsProvider';
 import { CURRENCY, monthName } from '../items/items';
 import { Messages } from '../items/Messages';
 import { useRemoval } from '../items/useRemoval';
 import { AutoInvestForm } from './AutoInvestForm';
+import { AverageReturn } from './AverageReturn';
 import { GrowthChart, Key } from './GrowthChart';
 import { dateName, inThousands, inWhole, monthOfDate, rateText, readAutoInvest, roundedUp, statusText, worthIn } from './investments';
 import { OverrideList } from './OverrideList';
@@ -172,24 +173,6 @@ function Columns({ cells, detail, header = false }: { cells: [name: string, shar
   );
 }
 
-/** Also in the form, where it changes while typing. */
-export function AverageReturn({ rate }: { rate: number | undefined }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.average}>
-      <View style={styles.words}>
-        <Text type="bodyStrong">Average yearly return</Text>
-        <Text type="small" color="inkSoft">
-          Last 5 years of this split. At most 20% is counted.
-        </Text>
-      </View>
-      <Text type="amount" role="none">
-        {rate === undefined ? '–' : rateText(rate)}
-      </Text>
-    </View>
-  );
-}
-
 function Growth({ plan, value }: { plan: AutoInvest; value: number }) {
   const styles = useStyles();
   const { wide } = useTheme();
@@ -266,7 +249,6 @@ const useStyles = makeStyles(({ colors, wide }) => ({
   name: { flex: 1 },
   share: { width: 56, alignItems: 'flex-end' },
   return: { width: 104, alignItems: 'flex-end' },
-  average: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[16], padding: space[16], borderRadius: radius.field, backgroundColor: colors.page },
   words: { flexShrink: 1 },
   result: { flexDirection: wide ? 'row' : 'column', justifyContent: 'space-between', flexWrap: 'wrap', gap: wide ? space[16] : space[4] },
   right: { alignItems: 'flex-end' },
