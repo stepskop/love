@@ -131,6 +131,7 @@ const steps = (all: number[]) => all.filter((one, i) => one !== all[i - 1]);
 test('a form fades in and rises, and leaves the same way, over a page that stays', async ({ tab: page, server }) => {
   await open(page, server, '/income', row(page, 'Base pay'));
   const below = row(page, 'Office rental');
+  await below.scrollIntoViewIfNeeded(); // The press would scroll to it.
   let opened: Awaited<ReturnType<typeof form>> = [];
   expect(await frames(below, async () => void (opened = await form(page, () => row(page, 'Base pay').click())))).toHaveLength(1);
   expectSteady(steps(opened.map(({ opacity }) => opacity)), moved(opened));
@@ -139,7 +140,7 @@ test('a form fades in and rises, and leaves the same way, over a page that stays
 
   // It closes, and the amounts count from what they were.
   await fill(page, { 'Amount in Kč': '99 000' });
-  const total = page.getByText(`Reaches your bank in ${year}`).locator('xpath=following-sibling::*[1]');
+  const total = page.getByText('In the bank', { exact: true }).locator('xpath=following-sibling::*[1]');
   let closed: typeof opened = [];
   expectSteady((await frames(total, async () => void (closed = await form(page, () => click(page, 'Save'))))).map(({ text }) => kc(text)));
   expectSteady(steps(closed.map(({ opacity }) => opacity)), moved(closed));
@@ -151,6 +152,7 @@ test('a form fades in and rises, and leaves the same way, over a page that stays
   await click(page, 'Remove Base pay');
   await expect(row(page, 'Base pay')).toHaveCount(0);
   await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Undo', exact: true }).scrollIntoViewIfNeeded();
   // The message goes away while the line unfolds, so what is below moves by less than a line.
   const undone = (await frames(below, () => click(page, 'Undo'))).map(({ y }) => y);
   expect(Math.max(...undone) - Math.min(...undone)).toBeLessThan((await below.boundingBox())!.height);

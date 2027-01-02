@@ -185,8 +185,11 @@ export function useSlide(periods: string[], onPick: (period: string) => void) {
   return { ref: view, style: SLIDES, ...responder.current.panHandlers };
 }
 
+/** One-time income has its own color on Incomes. On the Overview it is a part of the income. */
+export type ChartBar = Bar | 'chartIncomeOnce';
+
 /** A part of a column. */
-export function Segment({ bar, height, grows }: { bar: Bar; height: number; grows: boolean }) {
+export function Segment({ bar, height, grows }: { bar: ChartBar; height: number; grows: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
   // Something small is still something. A correction is what the person looks for.
@@ -205,7 +208,7 @@ export function Segment({ bar, height, grows }: { bar: Bar; height: number; grow
 }
 
 /** The color of a part of the chart, beside its name. */
-export function Swatch({ bar }: { bar: Bar }) {
+export function Swatch({ bar }: { bar: ChartBar }) {
   const styles = useStyles();
   const { colors } = useTheme();
   if (bar === 'dashed') return <View style={[styles.key, styles.dashed]} />;

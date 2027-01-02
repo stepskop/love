@@ -20,9 +20,9 @@ export function Stripes({ width, height }: { width: number; height: number }) {
 }
 
 /** Beside an item of income, in the color it has in the chart. Striped when it is only on the invoice. */
-export function IncomeMark({ reachesBank }: { reachesBank: boolean }) {
+export function IncomeMark({ reachesBank, once = false }: { reachesBank: boolean; once?: boolean }) {
   const styles = useStyles();
-  if (reachesBank) return <View style={[styles.mark, styles.full]} />;
+  if (reachesBank) return <View style={[styles.mark, once ? styles.once : styles.full]} />;
   return (
     <View style={[styles.mark, styles.striped]}>
       <Stripes width={WIDTH} height={HEIGHT} />
@@ -33,5 +33,6 @@ export function IncomeMark({ reachesBank }: { reachesBank: boolean }) {
 const useStyles = makeStyles(({ colors }) => ({
   mark: { width: WIDTH, height: HEIGHT, borderRadius: radius.bar, overflow: 'hidden' },
   full: { backgroundColor: colors.chartIncome },
+  once: { backgroundColor: colors.chartIncomeOnce },
   striped: { backgroundColor: colors.buttonQuiet },
 }));

@@ -1,6 +1,7 @@
-import { incomePayments, yearOf, type IncomeItem, type IncomeStream, type Stored } from '@love/core';
+import { addMonths, amountIn, oneTimeIncome, yearOf, type IncomeItem, type IncomeStream, type Month, type Postponement, type Stored } from '@love/core';
 
-import { CURRENCY, describeItem } from '../items/items';
+import { CURRENCY, monthName, nameOf } from '../items/items';
+import { describeRegular } from '../spending/spending';
 
 /** A stream with its items, and the items that this version of the app can't read. */
 export interface Stream extends IncomeStream {
@@ -28,41 +29,67 @@ function whole({ id, name, amount, schedule, reachesBank }: Stored<'income_item'
   return { id, name, amount, schedule, reachesBank };
 }
 
-export interface YearTotals {
-  invoiced: number;
-  /** The part of it that never reaches the bank. */
-  invoiceOnly: number;
-  toBank: number;
-  /** What reaches the bank in each month, January first. */
-  months: number[];
+/** One-time income in a month. */
+export interface Once {
+  item: IncomeItem;
+  /** Who pays it. */
+  stream: Stream;
+  minor: number;
+  invoicedIn: Month;
 }
 
-/** Before postponing. Invoices count in the month they are for, and money in the month it arrives. */
-export function yearTotals(streams: IncomeStream[], year: number): YearTotals {
-  const totals: YearTotals = { invoiced: 0, invoiceOnly: 0, toBank: 0, months: Array(12).fill(0) };
-  // The invoices of the end of this year can be paid in the next one.
-  for (const { amount, reachesBank, invoicedIn, plannedFor } of incomePayments(streams, [], `${year}-01`, `${year + 1}-12`)) {
-    if (yearOf(invoicedIn) === year) {
-      totals.invoiced += amount.minor;
-      if (!reachesBank) totals.invoiceOnly += amount.minor;
-    }
-    if (reachesBank && yearOf(plannedFor) === year) {
-      totals.toBank += amount.minor;
-      totals.months[Number(plannedFor.slice(5)) - 1]! += amount.minor;
-    }
+/** The biggest first, as on Expenses. Parts of one item that come together are one line. */
+export function onceIn(streams: Stream[], postponements: readonly Postponement[], month: Month): Once[] {
+  const found = new Map<string, Once>();
+  for (const { streamId, itemId, invoicedIn, amount } of oneTimeIncome(streams, postponements, month)) {
+    const stream = streams.find(({ id }) => id === streamId)!;
+    const item = stream.items.find(({ id }) => id === itemId)!;
+    found.set(itemId, { item, stream, invoicedIn, minor: (found.get(itemId)?.minor ?? 0) + amount.minor });
   }
-  return totals;
+  return [...found.values()].sort((a, b) => b.minor - a.minor);
 }
 
-/** The months with the most money, from January. None when there are too many of them to say something. */
-export function bestMonths(months: number[]): number[] {
-  const most = Math.max(...months);
-  const best = months.flatMap((minor, i) => (minor === most ? [i] : []));
-  return most > 0 && best.length <= 4 ? best : [];
+/** "Northwind, invoice from May" */
+export function describeOnce({ item, stream, invoicedIn }: Once, month: Month): string {
+  const invoice = invoicedIn !== month && `invoice from ${yearOf(invoicedIn) === yearOf(month) ? nameOf(invoicedIn) : monthName(invoicedIn)}`;
+  return [stream.name, invoice, !item.reachesBank && 'invoice only'].filter(Boolean).join(', ');
 }
 
-/** "Every month, 105 000 Kč from Jul, invoice only" */
-export const describeIncome = (item: IncomeItem, year: number) => describeItem(item, year) + (item.reachesBank ? '' : ', invoice only');
+/** The month to show after something one-time was saved: `picked` if a part of it was postponed to it, or the one in which it arrives. */
+export function arrivesIn({ id, schedule }: { id: string; schedule: { kind: 'once'; month: Month } }, { paidAfter }: Pick<IncomeStream, 'paidAfter'>, postponements: readonly Postponement[], picked: Month): Month {
+  const planned = addMonths(schedule.month, paidAfter);
+  const moved = postponements.filter(({ itemId, month }) => itemId === id && month === schedule.month);
+  if (moved.some(({ to }) => to === picked)) return picked;
+  // All of it can be postponed, and then nothing is left in its own month.
+  return moved.find(({ part, to }) => part === 'all' && to > planned)?.to ?? planned;
+}
+
+/** Its regular pay that goes on in `month`, or starts later. Months are those in which the money arrives. */
+export const regularIn = ({ items, paidAfter }: IncomeStream, month: Month): IncomeItem[] =>
+  items.filter(({ schedule }) => schedule.kind !== 'once' && (schedule.to === undefined || addMonths(schedule.to, paidAfter) >= month));
+
+/** The incomes to show in `month`. One is left out after its last regular pay ended and its last one-time pay arrived. */
+export function shownIn(streams: Stream[], postponements: readonly Postponement[], month: Month): Stream[] {
+  const arrives = ({ id, schedule }: IncomeItem, stream: Stream) => {
+    if (schedule.kind !== 'once') return false;
+    const moved = postponements.filter((move) => move.itemId === id && move.month === schedule.month).map(({ to }) => to);
+    return [addMonths(schedule.month, stream.paidAfter), ...moved].some((one) => one >= month);
+  };
+  return streams.filter((stream) => stream.items.length === 0 || stream.unreadable.length > 0 || regularIn(stream, month).length > 0 || stream.items.some((item) => arrives(item, stream)));
+}
+
+/** Under a regular item, as it is for the money that arrives in `month`: "Jan, Apr, Jul, Oct". Its months are those of the invoice. */
+export function describeIncome(item: IncomeItem, { paidAfter }: Pick<IncomeStream, 'paidAfter'>, month: Month): string | undefined {
+  const when = describeRegular(item, addMonths(month, -paidAfter));
+  if (item.reachesBank) return when;
+  return when === undefined ? 'Invoice only' : `${when}, invoice only`;
+}
+
+/** What it is on the invoice for the money of `month`, or what it will be when it starts later. */
+export function amountFor({ amount, schedule }: IncomeItem, { paidAfter }: Pick<IncomeStream, 'paidAfter'>, month: Month): number {
+  const invoicedIn = addMonths(month, -paidAfter);
+  return amountIn(amount, schedule.kind !== 'once' && schedule.from > invoicedIn ? schedule.from : invoicedIn);
+}
 
 /** When the money arrives, as in "In the bank the next month". */
 export const DELAYS = ['The same month', 'The next month', 'Two months later'];

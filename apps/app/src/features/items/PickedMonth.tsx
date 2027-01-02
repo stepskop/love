@@ -6,6 +6,8 @@ import { Icon, makeStyles, Press, radius, Select, size, space, Text, useTheme } 
 import { monthName } from './items';
 
 interface PickedMonthProps {
+  /** What the sum is, before the name of the month: "In the bank in". Only on a wide screen. */
+  intro?: string;
   picked: Month;
   firstYear: number;
   lastYear: number;
@@ -19,13 +21,13 @@ interface PickedMonthProps {
  * The top of a chart with the months of one year: the picked month, its sum, and another year. A wide
  * screen has arrows. On the phone the name of the month opens a list of years, which the owner chose.
  */
-export function PickedMonth({ children, ...props }: PickedMonthProps) {
+export function PickedMonth({ intro, children, ...props }: PickedMonthProps) {
   const styles = useStyles();
   const { wide } = useTheme();
   const { picked, firstYear, lastYear, onYear } = props;
   const name = (
     <Text color="inkMuted" role="heading" aria-level={2}>
-      {monthName(picked)}
+      {wide && intro ? `${intro} ${monthName(picked)}` : monthName(picked)}
     </Text>
   );
   if (wide) {
@@ -56,7 +58,7 @@ export function PickedMonth({ children, ...props }: PickedMonthProps) {
 }
 
 /** The year, with the one before and the one after it. */
-function Arrows({ picked, onYear, firstYear, lastYear }: Omit<PickedMonthProps, 'children'>) {
+function Arrows({ picked, onYear, firstYear, lastYear }: Omit<PickedMonthProps, 'intro' | 'children'>) {
   const styles = useStyles();
   const year = yearOf(picked);
   const step = (to: number, label: string, icon: 'back' | 'forward') => {

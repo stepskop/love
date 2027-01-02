@@ -1,12 +1,11 @@
 import { formatMoney, yearOf } from '@love/core';
 import { View } from 'react-native';
 
-import { Amount, Button, Card, FoldingList, makeStyles, space, Text, useTheme } from '../../ui';
+import { Amount, Button, Card, FoldingList, makeStyles, space, Text } from '../../ui';
 import { FormRow } from '../items/FormRow';
 import { CURRENCY, nameOf } from '../items/items';
 import { PickedMonth } from '../items/PickedMonth';
-import { Swatch } from '../overview/Chart';
-import { MonthsChart } from './MonthsChart';
+import { Key, MonthsChart, type Column } from './MonthsChart';
 import { describeOnce } from './spending';
 import type { SpendingPageState } from './useSpendingPage';
 
@@ -16,6 +15,12 @@ export function MonthsCard(page: SpendingPageState) {
   const { months, paid, picked, now, wide, once, saved, onPick, onOpen } = page;
   const money = (minor: number) => ({ minor, currency: CURRENCY });
   const oneTime = money(paid.oneTime);
+  const columns = months.map(({ month, regular, oneTime }): Column => ({
+    month,
+    total: regular + oneTime,
+    parts: [['chartOnce', oneTime], ['chartSpending', regular]],
+    more: oneTime > 0 ? `one-time ${formatMoney(money(oneTime))}` : undefined,
+  }));
   return (
     <Card>
       <PickedMonth {...page}>
@@ -25,7 +30,7 @@ export function MonthsCard(page: SpendingPageState) {
         <Key bar="chartSpending" name="Regular" minor={paid.regular} />
         <Key bar="chartOnce" name="One-time" minor={paid.oneTime} />
       </View>
-      <MonthsChart months={months} picked={picked} now={now} onPick={onPick} />
+      <MonthsChart months={columns} picked={picked} now={now} onPick={onPick} />
       {wide && (
         <Text type="small" color="inkMuted">
           In thousands of Kč
@@ -59,25 +64,8 @@ export function MonthsCard(page: SpendingPageState) {
   );
 }
 
-/** In two lines on the phone, where long amounts beside each other would sometimes fit and sometimes not. */
-function Key({ bar, name, minor }: { bar: 'chartSpending' | 'chartOnce'; name: string; minor: number }) {
-  const styles = useStyles();
-  const { wide } = useTheme();
-  return (
-    <View style={styles.key}>
-      <Swatch bar={bar} />
-      <Text type="small" color="inkSoft">
-        {name}
-        {wide ? ', ' : '\n'}
-        {formatMoney({ minor, currency: CURRENCY })}
-      </Text>
-    </View>
-  );
-}
-
 const useStyles = makeStyles(({ colors, wide }) => ({
   legend: { flexDirection: 'row', gap: space[20] },
-  key: { flexDirection: 'row', alignItems: 'center', gap: space[8], ...(!wide && { flex: 1 }) },
   once: { paddingTop: wide ? 0 : space[8] },
   title: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space[16], paddingBottom: space[12], borderBottomWidth: 1, borderBottomColor: colors.line },
   // Room for two, so that the plan keeps its place in most months.

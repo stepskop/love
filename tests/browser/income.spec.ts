@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { addItem, addStream, answer, click, dialog, expect, fill, form, open, pressOutside, row, sampleYear, seed, status, test } from './fixtures';
 
@@ -6,6 +6,10 @@ import { addItem, addStream, answer, click, dialog, expect, fill, form, open, pr
 const now = new Date();
 const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
 const PHONE = { width: 390, height: 844 };
+/** A line of “Who pays you”. */
+const line = (page: Page, name: string) => page.getByText(name, { exact: true }).locator('..');
+/** A month of the chart. */
+const bar = (page: Page, month: string) => page.getByRole('button', { name: new RegExp(`^${month} ${year}`) });
 const kc = (text: string) => `${text.replaceAll(' ', '\u00a0')}\u00a0Kč`;
 
 test('the year from the design adds up', async ({ tab: page, server }) => {
@@ -20,25 +24,30 @@ test('the year from the design adds up', async ({ tab: page, server }) => {
 
   await expect(row(page, 'Quarterly bonus')).toContainText(kc('28 500'));
   await expect(row(page, 'Quarterly bonus')).toContainText('Jan, Apr, Jul, Oct');
-  await expect(row(page, 'Office rental')).toContainText('Every month, invoice only');
-  await expect(row(page, 'Unpaid week')).toContainText('Once, in March');
+  await expect(row(page, 'Office rental')).toContainText('Invoice only');
+  await expect(row(page, 'Conference bonus')).toContainText('Northwind');
+  // One-time pay is only in its month.
+  await expect(row(page, 'Unpaid week')).toHaveCount(0);
+  await bar(page, 'March').click();
+  await expect(row(page, 'Unpaid week')).toContainText(kc('−15 000'));
+  await expect(row(page, 'Conference bonus')).toHaveCount(0);
 
   await click(page, 'New income');
   await fill(page, { Name: 'Lumen Studio' });
   await click(page, 'Save');
   await expect(page.getByRole('heading', { name: 'Lumen Studio' })).toBeVisible();
   await addItem(page, { name: 'Retainer', amount: '22000' });
-  await expect(page.getByText(`${kc('1 350 000')} a year`)).toBeVisible();
-  await expect(page.getByText(`${kc('264 000')} a year`)).toBeVisible();
-  await expect(page.getByText(kc('1 614 000'), { exact: true })).toBeVisible();
-  await expect(page.getByText(kc('1 518 000'), { exact: true })).toBeVisible();
+  await expect(line(page, 'Invoiced')).toContainText(kc('1 614 000'));
+  await expect(line(page, 'In the bank')).toContainText(kc('1 518 000'));
+  await expect(line(page, 'Paid in a different year')).toContainText(kc('0'));
+  await expect(page.getByText('A month on average').locator('..')).toContainText(kc('126 500'));
 
   // The address says what is open, so all of it is there after a reload.
   await row(page, 'Quarterly bonus').click();
   await expect(page.getByText(`${year} preview, ${kc('114 000')}`)).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Amount in Kč')).toHaveValue('28\u00a0500');
-  await expect(page.getByText(kc('1 518 000'), { exact: true })).toBeVisible();
+  await expect(line(page, 'In the bank')).toContainText(kc('1 518 000'));
 });
 
 test('an item can be changed, removed and brought back', async ({ tab: page, server }) => {
@@ -79,8 +88,12 @@ test('a raise from a month on leaves the months before as they were', async ({ t
   await from.nth(1).selectOption(`${year}-07`);
   await expect(page.getByText(`${year} preview, ${kc('1 200 000')}`)).toBeVisible();
   await click(page, 'Save');
-  await expect(row(page, 'Base pay')).toContainText(`Every month, ${kc('105 000')} from Jul`);
-  await expect(page.getByText(`${kc('1 200 000')} a year`)).toBeVisible();
+  await bar(page, 'June').click();
+  await expect(row(page, 'Base pay')).toContainText(`${kc('105 000')} from July ${year}`);
+  await bar(page, 'July').click();
+  await expect(row(page, 'Base pay')).toContainText(kc('105 000'));
+  await expect(row(page, 'Base pay')).not.toContainText('from');
+  await expect(line(page, 'In the bank')).toContainText(kc('1 200 000'));
 
   await row(page, 'Base pay').click();
   await expect(newAmount).toBeVisible();
@@ -89,11 +102,15 @@ test('a raise from a month on leaves the months before as they were', async ({ t
   await expect(from.nth(1)).toHaveValue(`${year}-07`);
   await page.getByLabel('To', { exact: true }).selectOption(`${year}-09`);
   await click(page, 'Save');
-  await expect(row(page, 'Base pay')).toContainText('Jan to Sep');
+  await expect(row(page, 'Base pay')).toContainText(`September ${year}`);
+  // An income with nothing more to come is only in the months before.
+  await bar(page, 'October').click();
+  await expect(page.getByRole('heading', { name: 'Northwind' })).toHaveCount(0);
+  await bar(page, 'September').click();
   await row(page, 'Base pay').click();
   await click(page, 'Remove this change');
   await click(page, 'Save');
-  await expect(page.getByText(`${kc('855 000')} a year`)).toBeVisible();
+  await expect(line(page, 'In the bank')).toContainText(kc('855 000'));
 });
 
 test('a client that pays the next month, with a bonus on the invoices of chosen months', async ({ tab: page, server }) => {
@@ -121,15 +138,43 @@ test('a client that pays the next month, with a bonus on the invoices of chosen 
   await page.getByLabel('From').selectOption(`${year - 1}-12`);
   await expect(page.getByText(`First in the bank in January ${year}.`)).toBeVisible();
   await click(page, 'Save');
-  await expect(page.getByText(kc('1 314 000'), { exact: true })).toBeVisible();
-  await expect(page.getByText(kc('1 285 500'), { exact: true })).toBeVisible();
+  await expect(line(page, 'Invoiced')).toContainText(kc('1 314 000'));
+  await expect(line(page, 'In the bank')).toContainText(kc('1 285 500'));
+  await expect(line(page, 'Paid in a different year')).toContainText(kc('−28 500'));
 
   await click(page, 'Edit Northwind');
   await expect(page.getByLabel('Money arrives')).toHaveValue('1');
   await page.getByLabel('Money arrives').selectOption('0');
   await click(page, 'Save');
   await expect(page.getByText('Money arrives the next month')).toBeHidden();
-  await expect(page.getByText(kc('1 314 000'), { exact: true })).toHaveCount(2);
+  await expect(line(page, 'In the bank')).toContainText(kc('1 314 000'));
+});
+
+test('one-time pay is added from a month, for a client that pays later', async ({ tab: page, server }) => {
+  await open(page, server);
+  await addStream(page, 'Northwind');
+  await click(page, 'New income');
+  await fill(page, { Name: 'Lumen Studio' });
+  await page.getByLabel('Money arrives').selectOption('1');
+  await click(page, 'Save');
+  await expect(page.getByRole('heading', { name: 'Lumen Studio' })).toBeVisible();
+  await bar(page, 'June').click();
+  await expect(page.getByText('Nothing one-time this month')).toBeVisible();
+
+  await click(page, 'Add one-time pay or deduction');
+  await fill(page, { Name: 'Workshop', 'Amount in Kč': '15000' });
+  const month = page.getByLabel('Month', { exact: true });
+  await expect(month).toHaveValue(`${year}-06`);
+  // The money arrives in the same month, so the invoice is from the one before.
+  await page.getByLabel('Paid by').selectOption({ label: 'Lumen Studio' });
+  await expect(month).toHaveValue(`${year}-05`);
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Workshop');
+  await month.selectOption(`${year}-08`);
+  await click(page, 'Save');
+  // Its month is shown.
+  await expect(bar(page, 'September')).toHaveAttribute('aria-pressed', 'true');
+  await expect(row(page, 'Workshop')).toContainText('Lumen Studio, invoice from August');
+  await expect(bar(page, 'September')).toHaveAccessibleName(new RegExp(`one-time ${kc('15 000')}`));
 });
 
 test('amounts that are over are folded into earlier amounts', async ({ tab: page, server }) => {
@@ -174,13 +219,13 @@ test('says what is wrong in the form, and saves nothing until it is right', asyn
 test('a form closes after saving, and its line says so for a moment', async ({ tab: page, server }) => {
   await open(page, server);
   await addStream(page, 'Northwind');
-  await expect(page.getByRole('status')).toHaveText('Saved');
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
   await expect(page.getByLabel('Name')).toHaveCount(0);
   await addItem(page, { name: 'Base pay', amount: '95000' });
   await expect(row(page, 'Base pay')).toContainText('Saved');
   await expect(page.getByLabel('Name')).toHaveCount(0);
   await expect(page).toHaveURL(`${server.url}/income`);
-  await expect(page.getByText(`Reaches your bank in ${year}`)).toBeVisible();
+  await expect(page.getByText(`Who pays you in ${year}`)).toBeVisible();
   await expect(row(page, 'Base pay')).not.toContainText('Saved');
 
   await row(page, 'Base pay').click();
@@ -192,12 +237,11 @@ test('a form closes after saving, and its line says so for a moment', async ({ t
   await expect(row(page, 'Base pay')).not.toContainText('Saved');
 });
 
-test('on a wide screen a form is a window over the list, and the year is beside the list', async ({ tab: page, server }) => {
+test('on a wide screen a form is a window over the list, and who pays is beside the months', async ({ tab: page, server }) => {
   await open(page, server);
   await addStream(page, 'Northwind');
   await addItem(page, { name: 'Base pay', amount: '95000' });
   await addItem(page, { name: 'Office rental', amount: '8000', invoiceOnly: true });
-  await expect(page.getByText('Who pays you')).toHaveCount(0); // Only one does.
   await click(page, 'New income');
   await fill(page, { Name: 'Lumen Studio' });
   await page.getByLabel('Money arrives').selectOption('1');
@@ -205,13 +249,13 @@ test('on a wide screen a form is a window over the list, and the year is beside 
   await expect(page.getByRole('heading', { name: 'Lumen Studio' })).toBeVisible();
   await addItem(page, { name: 'Retainer', amount: '22000' });
 
-  const line = (name: string) => page.getByText(name, { exact: true }).locator('..');
-  await expect(line('Invoiced')).toContainText(kc('1 500 000'));
-  await expect(line('On the invoice only')).toContainText(kc('−96 000'));
-  await expect(line('Paid in a different year')).toContainText(kc('−22 000'));
-  await expect(page.getByText(kc('1 382 000'), { exact: true })).toBeVisible();
+  await expect(line(page, 'Invoiced')).toContainText(kc('1 500 000'));
+  await expect(line(page, 'On the invoice only')).toContainText(kc('−96 000'));
+  await expect(line(page, 'Paid in a different year')).toContainText(kc('−22 000'));
+  await expect(line(page, 'In the bank')).toContainText(kc('1 382 000'));
   await expect(page.getByRole('progressbar', { name: 'Northwind, share of the year' })).toHaveAttribute('aria-valuenow', '82');
-  await expect(page.getByRole('img', { name: `Jan ${kc('95 000')}, Feb ${kc('117 000')}` })).toBeVisible();
+  await expect(bar(page, 'January')).toHaveAccessibleName(new RegExp(kc('95 000')));
+  await expect(bar(page, 'February')).toHaveAccessibleName(new RegExp(kc('117 000')));
 
   // Nothing behind it moves, not even the navigation.
   const places = () => Promise.all([row(page, 'Base pay'), row(page, 'Retainer'), page.getByRole('link', { name: 'Taxes' })].map((one) => one.boundingBox()));
@@ -513,7 +557,7 @@ test('another browser gets the changes, but not over what is being typed', async
   await row(a!, 'Office rental').click();
   await fill(a!, { 'Amount in Kč': '9000' });
   await click(a!, 'Save');
-  await expect(b!.getByText(`${kc('108 000')} a year`)).toBeVisible({ timeout: 15_000 });
+  await expect(line(b!, 'In the bank')).toContainText(kc('108 000'), { timeout: 15_000 });
   await expect(b!.getByLabel('Name')).toHaveValue('Desk rental');
   // Only the name was changed here, so the new amount from the other browser stays.
   await click(b!, 'Save');
@@ -583,4 +627,18 @@ test('closing a form while it saves waits for that, without a question', async (
   await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
   await expect(row(page, 'Salary')).toBeVisible();
   await expect(page.getByText('Save your changes?')).toHaveCount(0);
+});
+
+test('money that was postponed is in its new month, and the phone gets to it with the list of years', async ({ tab: page, server }) => {
+  await page.setViewportSize(PHONE);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await seed(server, sampleYear(year));
+  await page.goto(`${server.url}/income`);
+  await expect(line(page, 'Paid in a different year')).toContainText(kc('−123 500'), { timeout: 15_000 });
+  await expect(bar(page, 'December')).toHaveAccessibleName(new RegExp(`${kc('22 000')}, postponed ${kc('95 000')}`));
+  await bar(page, 'January').click();
+  await page.getByRole('combobox', { name: 'Year' }).selectOption(`${year + 1}`);
+  await expect(page.getByText(`Who pays you in ${year + 1}`)).toBeVisible();
+  await expect(page.getByRole('button', { name: `January ${year + 1}, ${kc('269 000')}` })).toHaveAttribute('aria-pressed', 'true');
+  await expect(line(page, 'Paid in a different year')).toContainText(kc('123 500'));
 });

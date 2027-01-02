@@ -64,6 +64,18 @@ export function happensIn(schedule: Schedule, month: Month): boolean {
   return since >= 0 && since % schedule.every === 0 && (schedule.to === undefined || month <= schedule.to);
 }
 
+/**
+ * How many times a year it happens, as it is planned in `month`. 0 when it ended before, starts later, or happens once.
+ * Something yearly counts for the whole year before its first time too, because that is the time to save for it.
+ */
+export function timesAYear(schedule: Schedule, month: Month): number {
+  if (schedule.kind === 'once') return 0;
+  const { from, to } = schedule;
+  const early = schedule.kind === 'repeat' ? schedule.every - 1 : 0;
+  if (from > addMonths(month, early) || (to !== undefined && month > to)) return 0;
+  return schedule.kind === 'repeat' ? 12 / schedule.every : new Set(schedule.months).size;
+}
+
 /** The year to plan. In December that is the next one, because there is little left to plan in this one. */
 export function planYear(today: IsoDate): number {
   return yearOf(addMonths(today.slice(0, 7), 1));

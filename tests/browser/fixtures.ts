@@ -64,7 +64,7 @@ export async function open(page: Page, server: TestServer) {
 
 export const status = (page: Page) => page.getByTestId('status');
 export const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
-/** A line in the list. It is one button that reads as "Base pay Every month 95 000 Kč". */
+/** A line in the list. It is one button that reads as "Base pay 95 000 Kč". */
 export const row = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name} `) });
 
 export async function fill(page: Page, fields: Record<string, string>) {

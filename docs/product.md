@@ -81,8 +81,13 @@ Taxes that an employer takes are already missing from what reaches the bank, so 
 - Deductions are items with a negative amount, such as an unpaid week.
 - Quarterly means January, April, July and October in the design. The data model allows any first month.
 - **Income has no formulas**, although the design shows them. The owner chose plain amounts with a from and to instead (December 2026).
-- On a wide screen the year is beside the list: what reaches the bank and in which months, what is invoiced, what stays on the invoice, and each income's share. All of it is before postponing. Money that is invoiced in one year and paid in another has its own line, so that the numbers add up.
-- The **yearly income limit** of the taxes in use is under the year, with a bar and a link to postpone income. On the phone it is under the totals.
+- **The months of a year are on top, and the plan of regular income is under them,** as on Expenses. The owner asked in January 2027 what happens to one-time income after it arrives, because it stayed in the list forever. Now everything shows only where it still matters:
+  - The chart has what **reaches the bank** in each month, after postponing: regular, one-time in a paler shade, and postponed as the same dashed outline as on the Overview, in the month for which it was planned. A deduction only makes the column lower.
+  - Under it is the one-time income of the picked month, in the month its **money arrives**, with who pays it and the month of its invoice if that is another one. What is only on the invoice is there too, but not counted. “Add one-time pay or deduction” asks who pays it, and starts in the picked month. After saving, the month in which the money arrives is shown.
+  - **Who pays you** is in a box of its own beside the chart, and under it on the phone: each income's share of the year, what reaches the bank, what is invoiced, what stays on the invoice, and what is invoiced in one year and paid in another, so that the numbers add up. All of it is after postponing.
+  - **The plan** has a card for each income with its regular pay as it is in the picked month, and what it is a month on average. A quarterly bonus counts as a third. Pay that ended isn't there, and neither is an income with nothing more to come. Both are there again in an earlier month.
+- Income is one-time only when it comes once. Unlike an expense, it can't repeat until a month.
+- The **yearly income limit** of the taxes in use is at the bottom, for the planned year, with a bar and a link to postpone income.
 - A 12-month preview shows when the item is invoiced and how much, and a second one when it reaches the bank, if that is a later month.
 
 ## Invoices

@@ -196,7 +196,7 @@ test('nothing moves when the month changes', async ({ tab: page, server }) => {
   for (const size of [{ width: 1280, height: 1000 }, PHONE]) {
     await page.setViewportSize(size);
     await open(page, server);
-    const places = () => Promise.all([page.getByText('Add one-time expense'), page.getByText('Plan', { exact: true }), page.getByText('Share of')].map(async (part) => (await part.boundingBox())!.y));
+    const places = () => Promise.all([page.getByText('Add one-time expense'), page.getByRole('heading', { name: 'Plan', exact: true }), page.getByText('Share of')].map(async (part) => (await part.boundingBox())!.y));
     await month(page, `January ${year}`).click();
     await expect(page.getByText('No one-time expenses')).toBeVisible();
     const before = await places();

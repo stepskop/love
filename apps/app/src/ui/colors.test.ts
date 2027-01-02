@@ -84,6 +84,6 @@ describe('colors', () => {
     const blue = colorsFor('light', 'blue');
     expect(blue).toMatchObject({ accent: '#1F5FD0', accentText: '#1F5FD0', accentTint: '#E3ECFC', chartBand: '#9DBDF2', chartInvesting: '#9DBDF2', chartIncome: '#1F5FD0', onAccent: '#FFFFFF' });
     const yellow = colorsFor('light', 'yellow');
-    expect(yellow).toMatchObject({ accent: '#F2BC0C', accentText: '#18181B', onAccent: '#18181B', chartIncome: '#F2BC0C', chartOnce: '#2B6CB0' });
+    expect(yellow).toMatchObject({ accent: '#F2BC0C', accentText: '#18181B', onAccent: '#18181B', chartIncome: '#F2BC0C', chartOnce: '#2B6CB0', chartIncomeOnce: yellow.chartBand });
   });
 });

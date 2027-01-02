@@ -1,33 +1,44 @@
-import { planYear, type Objects } from '@love/core';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { planYear, type Month, type Objects } from '@love/core';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import type { Store } from '../../data/store';
 import { useData, useStore } from '../../data/StoreProvider';
 import { today } from '../../data/today';
 import { CURRENCY } from '../items/items';
 import { useRemoval } from '../items/useRemoval';
+import { firstPlanned, readPlan } from '../plan/plan';
 import { toStreams, type Stream } from './income';
 import type { IncomeFields } from './IncomeForm';
 
 export type StreamFields = Partial<Omit<Objects['income_stream'], 'currency'>>;
 
-export const readStreams = async (store: Store) => {
-  const [streams, items] = await Promise.all([store.list('income_stream'), store.list('income_item')]);
-  return toStreams(streams, items);
+const readIncome = async (store: Store) => {
+  const [streams, items, plan] = await Promise.all([store.list('income_stream'), store.list('income_item'), readPlan(store)]);
+  return { streams: toStreams(streams, items), plan };
 };
 
 /** Shared by the list and the form, because on the phone they are two screens. */
 function useIncomeState() {
   const store = useStore();
-  const { data: streams, error } = useData(readStreams);
+  const { data, error } = useData(readIncome);
+  const year = planYear(today());
+  const now = today().slice(0, 7);
+  const [chosen, pick] = useState<Month>();
+  const picked = chosen ?? firstPlanned(year, now);
   const removal = useRemoval();
 
   return useMemo(() => {
+    const streams = data?.streams;
     return {
       streams,
+      postponements: data?.plan.postponements ?? [],
+      plan: data?.plan,
       error,
-      year: planYear(today()),
-      now: today().slice(0, 7),
+      year,
+      now,
+      /** The month that Incomes shows. Here, because saving in the form can change it. */
+      picked,
+      pick,
       saveItem: async (id: string, fields: Partial<IncomeFields> & { streamId?: string }) => {
         await store.save([{ kind: 'income_item', id, fields }]);
       },
@@ -43,7 +54,7 @@ function useIncomeState() {
       undo: removal.undo,
       problem: removal.problem,
     };
-  }, [store, streams, error, removal]);
+  }, [store, data, error, removal, year, now, picked]);
 }
 
 const Context = createContext<ReturnType<typeof useIncomeState> | undefined>(undefined);

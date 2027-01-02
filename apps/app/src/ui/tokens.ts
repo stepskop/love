@@ -25,6 +25,7 @@ export const colorTokens = {
     "lossTint": "#FBEDE6",
     "onLossTint": "#7A2C10",
     "chartIncome": "{accent}",
+    "chartIncomeOnce": "{chartBand}",
     "chartSpending": "#8C8C93",
     "chartOnce": "#A86A00",
     "chartInvesting": "{chartBand}",
@@ -59,6 +60,7 @@ export const colorTokens = {
     "lossTint": "#3A2118",
     "onLossTint": "#F5B79E",
     "chartIncome": "{accent}",
+    "chartIncomeOnce": "#C8DCFF",
     "chartSpending": "#7E7E83",
     "chartOnce": "#E0A23A",
     "chartInvesting": "{chartBand}",
@@ -83,6 +85,7 @@ export const accentTokens = {
       "accent": "#0A7A55",
       "accentText": "#0A6B4B",
       "chartBand": "#5FAE90",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#E4EFE9",
       "chartSavings": "#7350B8"
     },
@@ -90,6 +93,7 @@ export const accentTokens = {
       "accent": "#3FB98E",
       "accentText": "#5CC9A0",
       "chartBand": "#2A7A5F",
+      "chartIncomeOnce": "#B6E4D4",
       "accentTint": "#242428",
       "chartSavings": "#9C82E0"
     }
@@ -99,12 +103,14 @@ export const accentTokens = {
       "accent": "#18181B",
       "accentText": "#18181B",
       "chartBand": "#BDBDC4",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#E9E9EC"
     },
     "dark": {
       "accent": "#F2F2F3",
       "accentText": "#F2F2F3",
       "chartBand": "#6A6A71",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#242428"
     }
   },
@@ -113,12 +119,14 @@ export const accentTokens = {
       "accent": "#6B3FD4",
       "accentText": "#6B3FD4",
       "chartBand": "#C0ABF2",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#EDE7FB"
     },
     "dark": {
       "accent": "#A98BFF",
       "accentText": "#A98BFF",
       "chartBand": "#5B4896",
+      "chartIncomeOnce": "#DED3FF",
       "accentTint": "#28223B"
     }
   },
@@ -127,12 +135,14 @@ export const accentTokens = {
       "accent": "#B5206F",
       "accentText": "#B5206F",
       "chartBand": "#EAA6C9",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#FAE6F0"
     },
     "dark": {
       "accent": "#F07AB2",
       "accentText": "#F07AB2",
       "chartBand": "#8A3F66",
+      "chartIncomeOnce": "#F9CCE2",
       "accentTint": "#35202E"
     }
   },
@@ -141,12 +151,14 @@ export const accentTokens = {
       "accent": "#4338CA",
       "accentText": "#4338CA",
       "chartBand": "#B1ACF0",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#E8E6FB"
     },
     "dark": {
       "accent": "#8F8CFF",
       "accentText": "#8F8CFF",
       "chartBand": "#4A4796",
+      "chartIncomeOnce": "#D4D3FF",
       "accentTint": "#23223A"
     }
   },
@@ -155,12 +167,14 @@ export const accentTokens = {
       "accent": "#0B6FA4",
       "accentText": "#0B6FA4",
       "chartBand": "#92CBE8",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#DFF0F9"
     },
     "dark": {
       "accent": "#5CC4F5",
       "accentText": "#5CC4F5",
       "chartBand": "#2A6785",
+      "chartIncomeOnce": "#C1E9FB",
       "accentTint": "#192C37"
     }
   },
@@ -169,12 +183,14 @@ export const accentTokens = {
       "accent": "#44607F",
       "accentText": "#44607F",
       "chartBand": "#B0C0D2",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#E6ECF2"
     },
     "dark": {
       "accent": "#A3BAD6",
       "accentText": "#A3BAD6",
       "chartBand": "#50647D",
+      "chartIncomeOnce": "#DCE5EF",
       "accentTint": "#242B34"
     }
   },
@@ -183,12 +199,14 @@ export const accentTokens = {
       "accent": "#7A3E75",
       "accentText": "#7A3E75",
       "chartBand": "#D3AFD0",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#F4E9F3"
     },
     "dark": {
       "accent": "#D39ACD",
       "accentText": "#D39ACD",
       "chartBand": "#75496F",
+      "chartIncomeOnce": "#EED9EC",
       "accentTint": "#30222F"
     }
   },
@@ -197,12 +215,14 @@ export const accentTokens = {
       "accent": "#A81BB8",
       "accentText": "#A81BB8",
       "chartBand": "#E6A4EE",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#F9E5FB"
     },
     "dark": {
       "accent": "#EC82F7",
       "accentText": "#EC82F7",
       "chartBand": "#87418F",
+      "chartIncomeOnce": "#F8D0FC",
       "accentTint": "#341E3A"
     }
   },
@@ -211,6 +231,7 @@ export const accentTokens = {
       "accent": "#F2BC0C",
       "accentText": "#18181B",
       "chartBand": "#957312",
+      "chartIncomeOnce": "{chartBand}",
       "accentTint": "#FDF5D9",
       "onAccent": "#18181B",
       "chartOnce": "#2B6CB0"
@@ -219,6 +240,7 @@ export const accentTokens = {
       "accent": "#FFD233",
       "accentText": "#FFD233",
       "chartBand": "#84701F",
+      "chartIncomeOnce": "#FFEEB1",
       "accentTint": "#2F2B19",
       "onAccent": "#0D0D0F",
       "chartOnce": "#5E9FE0"
