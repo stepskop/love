@@ -21,6 +21,18 @@ export const move = (to: number, onEnd?: () => void) =>
     if (finished && onEnd) scheduleOnRN(onEnd);
   });
 
+const startingSlowly = Easing.bezier(0.4, 0, 0.6, 1);
+
+/**
+ * For a form that leaves together with the keyboard of an iPhone. That is a longer way, and the app is busy in the
+ * first frames. With `move`, which is fastest at the start, the form would be half gone in the next one.
+ */
+export const leaveWithKeyboard = (to: number, onEnd: () => void) =>
+  withTiming(to, { duration: MOVE_MS, easing: startingSlowly }, (finished) => {
+    'worklet';
+    if (finished) scheduleOnRN(onEnd);
+  });
+
 /** Something appears or goes away. */
 export const fade = (to: number) => withTiming(to, { duration: FADE_MS, easing: slowingDown });
 
