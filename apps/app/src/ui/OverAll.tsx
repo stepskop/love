@@ -1,0 +1,27 @@
+import type { ReactNode } from 'react';
+import { Modal, Platform, StyleSheet, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
+
+interface OverAllProps {
+  /** For screen readers. */
+  label: string;
+  /** Escape, or the back button of Android. */
+  onBack?(): void;
+  children: ReactNode;
+}
+
+/** Covers everything, also open forms and their questions. An iPhone can't open a second modal from the page, but it has this. */
+export function OverAll({ label, onBack, children }: OverAllProps) {
+  if (Platform.OS === 'ios') {
+    return (
+      <FullWindowOverlay>
+        <View style={StyleSheet.absoluteFill}>{children}</View>
+      </FullWindowOverlay>
+    );
+  }
+  return (
+    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" aria-label={label} onRequestClose={() => onBack?.()}>
+      {children}
+    </Modal>
+  );
+}

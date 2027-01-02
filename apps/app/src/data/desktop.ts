@@ -3,6 +3,8 @@ import { getRandomBytes } from 'expo-crypto';
 import type { DeviceConnection, Opened } from './connection';
 import { DeviceData, type DeviceParts } from './device';
 import { LocalStore } from './local';
+import { AppLock, type Owner } from './lock';
+import { savedLock } from './lock-saved';
 import type { Sql } from './sql';
 
 /**
@@ -11,6 +13,8 @@ import type { Sql } from './sql';
  */
 export interface Desktop extends Pick<DeviceParts, 'secret' | 'files' | 'send' | 'sendOut'> {
   sql: Sql;
+  /** Touch ID and the password of the Mac, or Windows Hello. Without it, Love can't be locked. */
+  owner?: Owner;
   /** Gives the title bar the color of the page. */
   paint?(color: string): void;
   /** Only on Windows, where the window has no title bar of its own. Then the page draws one. */
@@ -37,9 +41,10 @@ declare global {
 }
 
 /** Keeps the data on the computer, the same way as on a phone. */
-export async function connectDesktop({ sql, paint, frame, underButtons, ...parts }: Desktop, everyMs: number, show: (opened: Opened) => void): Promise<DeviceConnection> {
+export async function connectDesktop({ sql, owner, paint, frame, underButtons, ...parts }: Desktop, everyMs: number, show: (opened: Opened) => void): Promise<DeviceConnection> {
   const local = await LocalStore.open(sql, { now: Date.now, randomBytes: getRandomBytes });
-  const device = new DeviceData({ ...parts, local, now: Date.now }, show);
+  const lock = owner && new AppLock({ owner, secret: parts.secret, now: Date.now, saved: savedLock });
+  const device = new DeviceData({ ...parts, local, now: Date.now, lock }, show);
   setInterval(() => device.look(), everyMs);
   window.addEventListener('online', () => device.look());
   return device;

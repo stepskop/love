@@ -70,6 +70,13 @@ export function ThemeProvider({ initial = DEFAULT_APPEARANCE, onChange, children
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
+/** Everything in it has the size of the design, also where the rest is smaller. For a screen with almost nothing on it. */
+export function FullSize({ children }: { children: ReactNode }) {
+  const value = useThemeContext();
+  const full = useMemo(() => ({ ...value, theme: { ...value.theme, scale: 1 } }), [value]);
+  return <Context.Provider value={full}>{children}</Context.Provider>;
+}
+
 function useThemeContext(): ThemeContext {
   const value = useContext(Context);
   if (!value) throw new Error('Put a ThemeProvider around the app');

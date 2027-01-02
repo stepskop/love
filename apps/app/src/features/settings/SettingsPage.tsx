@@ -8,6 +8,7 @@ import { screenOf, SERVER } from '../navigation/places';
 import { AppearanceCard } from './AppearanceCard';
 import { ConnectedAppsCard } from './ConnectedAppsCard';
 import { DataCard } from './DataCard';
+import { LockCard } from './LockCard';
 
 /** Where the data is, the connected apps and the look. The rest of Settings comes later. */
 export function SettingsPage() {
@@ -22,6 +23,7 @@ export function SettingsPage() {
         <DataCard />
         {people && <ChoiceCard icon={SERVER.icon} name={SERVER.name} detail="Users and invites" onPress={() => jump(screenOf(SERVER))} />}
         <ConnectedAppsCard />
+        <LockCard />
         <AppearanceCard />
       </Page>
     );
@@ -34,6 +36,7 @@ export function SettingsPage() {
           <ConnectedAppsCard />
         </View>
         <View style={styles.column}>
+          <LockCard />
           <AppearanceCard />
         </View>
       </View>
