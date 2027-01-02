@@ -1,0 +1,13 @@
+appId: xyz.stepskop.love
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "Free money at the end.*", timeout: 60000 }
+- repeat:
+    times: 12
+    commands:
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "70%,70%", end: "40%,45%", duration: 150, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "30%,45%", end: "60%,70%", duration: 150, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+- tapOn: 'Expenses'
+- extendedWaitUntil: { visible: 'Add one-time expense', timeout: 5000 }

@@ -6,16 +6,20 @@ xcrun simctl install $ID /tmp/Love.app
 D=$(xcrun simctl get_app_container $ID $A data); mkdir -p "$D/Documents/SQLite"
 pnpm exec tsx try/seed.ts "$D/Documents/SQLite/love.db"
 xcrun simctl spawn $ID log stream --style compact --predicate 'process == "Love"' > /tmp/love.log 2>&1 &
+( while sleep 1; do P=$(pgrep -x Love | head -1); [ -n "$P" ] && echo "$(date +%T) $(ps -o %cpu=,rss= -p $P)"; done ) > /tmp/cpu.log &
 for f in try/[0-9]*.yaml; do
-  n=$(basename $f .yaml); S=$(wc -l < /tmp/love.log)
+  n=$(basename $f .yaml); S=$(wc -l < /tmp/love.log); C=$(wc -l < /tmp/cpu.log); T=$(date +%s)
   echo "=== $n"
   if maestro --device $ID test $f > /tmp/out.txt 2>&1; then echo "PASSED $n"; else
     echo "FAILED $n"; grep -vE 'COMPLETED|^\s*$' /tmp/out.txt | tail -25; xcrun simctl io $ID screenshot shots/$n.png > /dev/null
+    P=$(pgrep -x Love | head -1); [ -n "$P" ] && sample $P 2 -file /tmp/sample.txt > /dev/null 2>&1 && grep -A45 "com.apple.main-thread" /tmp/sample.txt | cut -c1-170 | head -45 || echo "  Love is not running"
     # Does it still answer?
     printf 'appId: %s\n---\n- tapOn: "Taxes"\n- extendedWaitUntil: { visible: "Change how.*", timeout: 4000 }\n' $A > /tmp/t.yaml
     maestro --device $ID test /tmp/t.yaml > /tmp/t.txt 2>&1 && echo "  still answers" || { echo "  NO ANSWER"; grep -vE 'COMPLETED|^\s*$' /tmp/t.txt | tail -5; }
     xcrun simctl io $ID screenshot shots/$n-after.png > /dev/null
   fi
   tail -n +$S /tmp/love.log | grep -iE "attempt to|present|dismiss|error|exception" | grep -viE "nw_|boringssl|CFNetwork|backboard|accessib" | cut -c1-260 | sort -k5 | uniq -f4 -c | head -12
+  echo "  $(( $(date +%s) - T )) s, cpu over 90%: $(tail -n +$C /tmp/cpu.log | awk '$2>90' | wc -l) of $(tail -n +$C /tmp/cpu.log | wc -l) s, most memory $(tail -n +$C /tmp/cpu.log | awk '{print $3}' | sort -n | tail -1)"
 done
+for c in ~/Library/Logs/DiagnosticReports/Love*; do [ -f "$c" ] && { echo "CRASH $c"; grep -oE '"(type|signal|reason|termination)" ?:[^,]*' "$c" | head; }; done
 true

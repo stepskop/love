@@ -1,0 +1,46 @@
+appId: xyz.stepskop.love
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "Free money at the end.*", timeout: 60000 }
+- tapOn: 'Overview'
+- repeat:
+    times: 5
+    commands:
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+- tapOn: 'Incomes'
+- repeat:
+    times: 5
+    commands:
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+- tapOn: 'Expenses'
+- repeat:
+    times: 5
+    commands:
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+- tapOn: 'Taxes'
+- repeat:
+    times: 5
+    commands:
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+- tapOn: 'Overview'
+- repeat:
+    times: 5
+    commands:
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+- tapOn: 'Incomes'
+- extendedWaitUntil: { visible: 'Who pays you in.*', timeout: 5000 }

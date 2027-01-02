@@ -1,0 +1,18 @@
+appId: xyz.stepskop.love
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: "Free money at the end.*", timeout: 60000 }
+- tapOn: 'Incomes'
+- repeat:
+    times: 15
+    commands:
+      - swipe: { start: "50%,75%", end: "50%,25%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - tapOn: { point: "50%,60%", waitToSettleTimeoutMs: 50, retryTapIfNoChange: false }
+      - runFlow: { when: { visible: 'Back to Incomes' }, commands: [ { tapOn: 'Back to Incomes' } ] }
+      - runFlow: { when: { visible: 'Close' }, commands: [ { tapOn: 'Close' } ] }
+      - swipe: { start: "50%,35%", end: "50%,80%", duration: 120, waitToSettleTimeoutMs: 50 }
+      - tapOn: { point: "50%,60%", waitToSettleTimeoutMs: 50, retryTapIfNoChange: false }
+      - runFlow: { when: { visible: 'Back to Incomes' }, commands: [ { tapOn: 'Back to Incomes' } ] }
+      - runFlow: { when: { visible: 'Close' }, commands: [ { tapOn: 'Close' } ] }
+- tapOn: 'Expenses'
+- extendedWaitUntil: { visible: 'Add one-time expense', timeout: 5000 }
