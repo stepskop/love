@@ -50,6 +50,8 @@ function Guard({ connection, lock, children }: { connection: DeviceConnection; l
   const { system } = lock.owner;
   const settings = useSyncExternalStore(lock.subscribe, () => lock.now);
   const [locked, setLocked] = useState(settings.on);
+  /** Nothing can be over the app yet. */
+  const [opening, setOpening] = useState(settings.on);
   /** Each new number opens the window of the system by itself. */
   const [asks, setAsks] = useState(1);
   /** Another app is in front, or the phone shows its list of open apps. */
@@ -141,6 +143,7 @@ function Guard({ connection, lock, children }: { connection: DeviceConnection; l
   const unlock = () => {
     lock.forgive();
     setLocked(false);
+    setOpening(false);
   };
   const close = () => setOver(undefined);
   const confirm = async () => {
@@ -157,14 +160,17 @@ function Guard({ connection, lock, children }: { connection: DeviceConnection; l
   return (
     <Context.Provider value={{ lock, settings, ways: known, confirm, choosePin }}>
       {/* It opens its data under the lock, and is there at once after it. */}
-      <View style={[styles.app, locked && UNSEEN]} aria-hidden={locked} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
+      {/* Never collapsed: an open form would move in the views of Android when it is hidden, and come back over the lock. */}
+      <View collapsable={false} style={[styles.app, locked && UNSEEN]} aria-hidden={locked} importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
         {children}
       </View>
-      {locked ? (
-        <OverAll label="Love is locked">
-          <LockScreen {...screen} asks={asks} onUnlocked={unlock} />
+      {locked || (away && !onComputer(system)) ? (
+        // One for both, so that the app isn't seen between them.
+        <OverAll label={locked ? 'Love is locked' : 'Love'} alone={opening}>
+          {locked ? <LockScreen {...screen} asks={asks} onUnlocked={unlock} /> : <Cover />}
         </OverAll>
-      ) : over?.kind === 'confirm' ? (
+      ) : null}
+      {locked ? null : over?.kind === 'confirm' ? (
         <OverAll
           label="Unlock Love"
           onBack={() => {
@@ -207,11 +213,6 @@ function Guard({ connection, lock, children }: { connection: DeviceConnection; l
           />
         </OverAll>
       ) : null}
-      {away && !locked && !onComputer(system) && (
-        <OverAll label="Love">
-          <Cover />
-        </OverAll>
-      )}
     </Context.Provider>
   );
 }
