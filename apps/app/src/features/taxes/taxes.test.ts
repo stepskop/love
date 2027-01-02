@@ -1,10 +1,11 @@
-import { taxTemplates, type TaxRule, type TaxSetup } from '@love/core';
-import { expect, test } from 'vitest';
+import { taxTemplates, type Edit, type TaxRule, type TaxSetup } from '@love/core';
+import { describe, expect, test } from 'vitest';
 
+import type { SavedPostponement } from '../plan/plan';
 import { readOpen, writeOpen, type Open } from './open';
 import { readRule, toRuleDraft } from './ruleDraft';
 import {
-  describePeriod, describeRule, entriesOf, keyFor, namesFor, nextPayments, periodIn, periodsOf, problemIn, sumOf, moveUse, partsOf, taxesIn, withValue, yearOfTaxes, yearWith, toPostpone, partFor, whenPaid, isTaxed, usesFrom,
+  describePeriod, describeRule, entriesOf, keyFor, namesFor, nextDay, paymentsFrom, periodIn, periodsOf, problemIn, sumOf, moveUse, partsOf, taxesIn, withValue, yearOfTaxes, yearWith, allOf, invoicesOf, partFor, postponedOf, postponeEdits, withMove, whenPaid, isTaxed, usesFrom, type Move,
 } from './taxes';
 
 const YEAR = 2027;
@@ -40,13 +41,22 @@ test('when a setup is paid: the same day every month is one line', () => {
   expect(whenPaid(yearWith({ ...flat, rules: [share] }, raise, YEAR).result!)).toEqual([{ when: 'Every month, day 20', minor: undefined }]);
 });
 
-test('the next payments are on three days, without what the employer takes', () => {
-  const days = (uses: string, today: string) => nextPayments({ ...data, uses: [{ from: '2027-01', setupId: uses }] }, today).map(({ dueOn, name }) => `${dueOn} ${name}`);
-  expect(days('flat', '2026-12-28')).toEqual(['2027-01-20 Monthly payment', '2027-02-20 Monthly payment', '2027-03-20 Monthly payment']);
-  expect(days('flat', '2027-02-20')[0]).toBe('2027-02-20 Monthly payment'); // Today still counts.
-  expect(days('expenses', '2026-12-28')).toEqual(['2028-04-01 Income tax', '2028-05-01 Social insurance', '2028-05-01 Health insurance']);
-  expect(days('expenses', '2028-04-02').slice(0, 2)).toEqual(['2028-05-01 Social insurance', '2028-05-01 Health insurance']);
-  expect(days('employee', '2026-12-28')).toEqual([]);
+test('each tax says when it is paid next, without what the employer takes', () => {
+  const next = (use: TaxSetup, today: string, period = {}) => {
+    const uses = [{ from: '2027-01', setupId: use.id }];
+    const payments = paymentsFrom({ ...data, uses }, today);
+    return use.rules.map((rule) => describeRule(rule, YEAR, nextDay(payments, { ...periodsOf(uses)[0]!, ...period }, rule.key)));
+  };
+  expect(next(flat, '2026-12-28')).toEqual(['Every month, next on 20 January']);
+  expect(next(flat, '2027-02-20')).toEqual(['Every month, next on 20 February']); // Today still counts.
+  expect(next(flat, '2027-12-21')).toEqual(['Every month, next on 20 January 2028']);
+  expect(next(expenses, '2026-12-28')).toEqual(['Yearly, next on 1 April 2028', 'Yearly, next on 1 May 2028', 'Yearly, next on 1 May 2028']);
+  expect(next(expenses, '2028-04-02')[0]).toBe('Yearly, next on 1 April 2029');
+  expect(new Set(next(employee, '2026-12-28'))).toEqual(new Set(['Every month, taken before you’re paid']));
+  // The same taxes in months that are over, or that come later.
+  expect(next(flat, '2027-05-01', { to: '2027-03' })).toEqual(['Every month, day 20']);
+  expect(next(flat, '2027-05-01', { from: '2027-09' })).toEqual(['Every month, next on 20 September']);
+  expect(next(expenses, '2028-06-01', { to: '2027-12' })[0]).toBe('Yearly, paid the next April');
 });
 
 test('setups are compared for the whole year, whichever is in use', () => {
@@ -99,7 +109,7 @@ test('says what is missing in a new tax', () => {
 });
 
 test('describes taxes, and the months they are used in', () => {
-  expect([flat.rules[0]!, expenses.rules[0]!, employee.rules[0]!].map(describeRule)).toEqual(['Every month, day 20', 'Once a year, paid the next April', 'Every month, taken before you’re paid']);
+  expect([flat.rules[0]!, expenses.rules[0]!, employee.rules[0]!].map((rule) => describeRule(rule, YEAR))).toEqual(['Every month, day 20', 'Yearly, paid the next April', 'Every month, taken before you’re paid']);
   const uses = [{ from: '2029-01', setupId: 'a' }, { from: '2027-01', setupId: 'a' }, { from: '2027-07', setupId: 'b' }];
   const periods = periodsOf(uses);
   expect(periods).toEqual([{ from: '2027-01', to: '2027-06', setupId: 'a' }, { from: '2027-07', to: '2028-12', setupId: 'b' }, { from: '2029-01', setupId: 'a' }]);
@@ -126,25 +136,73 @@ test('the same tax with new rates is one part of the income', () => {
 });
 
 test('the address says what is open', () => {
-  const all: Open[] = [{ what: 'new' }, { what: 'start' }, { what: 'tax', key: undefined }, { what: 'tax', key: 'income_tax' }, { what: 'value', key: 'profit' }];
+  const all: Open[] = [{ what: 'new' }, { what: 'start' }, { what: 'tax', key: undefined }, { what: 'tax', key: 'income_tax' }, { what: 'value', key: 'profit' }, { what: 'postpone', streamId: '0199-ab-7c', month: '2027-10' }];
   for (const open of all) expect(readOpen(writeOpen(open))).toEqual(open);
   expect([readOpen(undefined), readOpen('nonsense')]).toEqual([undefined, undefined]);
 });
 
-test('payments to postpone are the last ones of the year, by the month the money arrives', () => {
+describe('postponing', () => {
   const [stream] = pay(100_000);
-  const deduction = { ...stream!.items[0]!, id: 'd', name: 'Unpaid week', amount: { minor: -5_000_00 } };
-  const streams = [{ ...stream!, paidAfter: 1, items: [...stream!.items, deduction] }];
+  const item = (id: string, name: string, minor: number, every = 1) => ({ ...stream!.items[0]!, id, name, amount: { minor }, schedule: { ...monthly, every } });
+  const rent = item('r', 'Office rental', 8_000_00);
+  const week = item('d', 'Unpaid week', -5_000_00, 3);
+  const streams = [{ ...stream!, paidAfter: 1, items: [...stream!.items, rent, week] }];
   const move = { id: 'm', itemId: 'p', month: '2027-02', part: 'all', to: '2028-01' } as const;
-  const payments = toPostpone({ ...data, streams, postponements: [move] }, YEAR);
-  expect(payments).toHaveLength(11); // January's money is from December, before the item starts.
-  expect(payments.filter(({ late }) => late).map(({ month, plannedFor, moved }) => [month, plannedFor, moved])).toEqual([
-    ['2027-02', '2027-03', move],
-    ['2027-09', '2027-10', undefined],
-    ['2027-10', '2027-11', undefined],
-    ['2027-11', '2027-12', undefined],
-  ]);
-  expect(payments[0]).toMatchObject({ itemId: 'p', name: 'Northwind, Pay', minor: 100_000_00, late: false });
+  const all = (postponements: SavedPostponement[] = []) => invoicesOf({ ...data, streams, postponements }, YEAR);
+  const one = (month: string, postponements?: SavedPostponement[]) => all(postponements).find((invoice) => invoice.month === month)!;
+  /** What is saved after the edits. */
+  const after = (edits: Edit[], before: SavedPostponement[] = []) => {
+    const saved = new Map(before.map((one) => [one.id, one]));
+    for (const { id, fields, deleted } of edits) {
+      if (deleted) saved.delete(id);
+      else saved.set(id, { ...saved.get(id), id, ...fields } as SavedPostponement);
+    }
+    return [...saved.values()];
+  };
+  const ids = () => {
+    let made = 0;
+    return () => `new${++made}`;
+  };
+
+  test('an invoice is one line in the month the money arrives, and the last ones of the year are shown', () => {
+    const invoices = all([move]);
+    expect(invoices).toHaveLength(11); // January's money is from December, before the items start.
+    expect(invoices.filter(({ late }) => late).map(({ month, plannedFor }) => [month, plannedFor])).toEqual([['2027-02', '2027-03'], ['2027-09', '2027-10'], ['2027-10', '2027-11'], ['2027-11', '2027-12']]);
+    expect(one('2027-10')).toMatchObject({ streamId: 's', name: 'Northwind', minor: 103_000_00, parts: [{ name: 'Pay' }, { name: 'Office rental' }, { name: 'Unpaid week', minor: -5_000_00 }] });
+    expect(invoicesOf({ ...data, streams: [{ ...streams[0]!, items: [week] }] }, YEAR)).toEqual([]);
+  });
+
+  test('a tick moves everything with the deductions, and another one brings it back', () => {
+    const edits = postponeEdits(one('2027-10'), allOf(one('2027-10'), '2028-01'), ids());
+    const saved = after(edits);
+    expect(saved).toEqual(['p', 'r', 'd'].map((itemId, i) => ({ id: `new${i + 1}`, itemId, month: '2027-10', part: 'all', to: '2028-01' })));
+    expect(postponedOf(one('2027-10', saved))).toEqual({ state: 'all', minor: 103_000_00, to: ['2028-01'] });
+    const moved = { ...data, streams, postponements: saved };
+    expect(yearOfTaxes({ ...data, streams }, YEAR).income - yearOfTaxes(moved, YEAR).income).toBe(103_000_00);
+    expect(after(postponeEdits(one('2027-10', saved), { parts: new Map(), to: '2028-01' }, ids()), saved)).toEqual([]);
+  });
+
+  test('a part of it is postponed, and only what changed is saved', () => {
+    const before: SavedPostponement[] = [{ ...move, month: '2027-10', part: 40_000_00 }];
+    const invoice = one('2027-10', before);
+    expect(postponedOf(invoice)).toEqual({ state: 'some', minor: 40_000_00, to: ['2028-01'] });
+    expect(postponeEdits(invoice, { parts: new Map([['p', 40_000_00]]), to: '2028-01' }, ids())).toEqual([]);
+    expect(postponeEdits(invoice, { parts: new Map([['p', 40_000_00]]), to: '2028-02' }, ids())).toEqual([{ kind: 'postponement', id: 'm', fields: { to: '2028-02' } }]);
+    expect(postponeEdits(invoice, { parts: new Map([['r', 'all']]), to: '2028-01' }, ids())).toEqual([
+      { kind: 'postponement', id: 'm', deleted: true },
+      { kind: 'postponement', id: 'new1', fields: { itemId: 'r', month: '2027-10', part: 'all', to: '2028-01' } },
+    ]);
+    // A part above the whole amount, such as after the pay went down, is the whole.
+    expect(postponedOf(one('2027-11', [{ ...move, month: '2027-11', part: 200_000_00 }])).minor).toBe(100_000_00);
+  });
+
+  test('the form shows what the year would be, which is what it is after saving', () => {
+    const before: SavedPostponement[] = [{ ...move, id: 'n', month: '2027-10' }, move];
+    const change: Move = { parts: new Map<string, 'all' | number>([['p', 30_000_00], ['r', 'all']]), to: '2028-02' };
+    const saved = after(postponeEdits(one('2027-10', before), change, ids()), before);
+    const shown = withMove({ ...data, streams, postponements: before }, one('2027-10', before), change);
+    expect(yearOfTaxes(shown, YEAR)).toEqual(yearOfTaxes({ ...data, streams, postponements: saved }, YEAR));
+  });
 });
 
 test('a part to postpone is the whole payment when it is all of it or more', () => {

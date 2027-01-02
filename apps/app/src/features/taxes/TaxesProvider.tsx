@@ -7,7 +7,7 @@ import { today } from '../../data/today';
 import { CURRENCY } from '../items/items';
 import { useRemoval } from '../items/useRemoval';
 import { readPlan } from '../plan/plan';
-import { moveUse, rulesOf } from './taxes';
+import { moveUse, postponeEdits, rulesOf, type Invoice, type Move } from './taxes';
 
 /** Shared by all tax screens. */
 function useTaxesState() {
@@ -38,10 +38,8 @@ function useTaxesState() {
       year,
       now: today().slice(0, 7),
       change: (id: string, fields: Partial<Objects['tax_setup']>) => store.save([{ kind: 'tax_setup', id, fields }]),
-      postpone: (id: string | undefined, fields: Partial<Objects['postponement']>) =>
-        store.save([{ kind: 'postponement', id: id ?? uuidv7(Date.now(), getRandomBytes(10)), fields }]),
-      /** The payment is back in its own month. */
-      bringBack: (id: string) => store.save([{ kind: 'postponement', id, deleted: true }]),
+      /** Postpones exactly these parts of an invoice, and brings the others back. */
+      postpone: (invoice: Invoice, move: Move) => store.save(postponeEdits(invoice, move, () => uuidv7(Date.now(), getRandomBytes(10)))),
       /** Uses a copy of `taxes` from a month on. What starts in the same month is replaced. */
       startWith: (id: string, { name, ...taxes }: TaxRules & { name: string }, from: Month) =>
         saveUses(useSetupFrom(uses, from, id), { kind: 'tax_setup', id, fields: { name, currency: CURRENCY, taxes: rulesOf(taxes) } }),

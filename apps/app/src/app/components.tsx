@@ -151,6 +151,7 @@ export default function Components() {
               onChange={setReaches}
             />
             <Checkbox label="Reaches my bank" checked={listed} onChange={setListed} />
+            <Checkbox label="A part of it" checked="mixed" onChange={press} />
           </Card>
         </View>
 
