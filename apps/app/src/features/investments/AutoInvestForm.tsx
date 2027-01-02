@@ -11,7 +11,7 @@ import { MonthSelect } from '../items/MonthSelect';
 import { useDraft } from '../items/useDraft';
 import { useSaving } from '../items/useSaving';
 import { AddInstrument } from './AddInstrument';
-import { AverageReturn } from './AutoInvest';
+import { AverageReturn } from './AverageReturn';
 import { addLine, toAutoInvest, toAutoInvestDraft, totalOf, usualUntil, type AutoInvestDraft } from './investments';
 import { captionOf, filledIn, missingFrom, returnOf, returnText } from './returns';
 
