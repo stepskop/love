@@ -7,11 +7,13 @@ interface OverAllProps {
   label: string;
   /** Escape, or the back button of Android. */
   onBack?(): void;
+  /** No modal is open yet, such as while Love opens. */
+  alone?: boolean;
   children: ReactNode;
 }
 
 /** Covers everything, also open forms and their questions. An iPhone can't open a second modal from the page, but it has this. */
-export function OverAll({ label, onBack, children }: OverAllProps) {
+export function OverAll({ label, onBack, alone = false, children }: OverAllProps) {
   if (Platform.OS === 'ios') {
     return (
       <FullWindowOverlay>
@@ -19,6 +21,8 @@ export function OverAll({ label, onBack, children }: OverAllProps) {
       </FullWindowOverlay>
     );
   }
+  // A modal that is there from the first moment is too low on Android. React Native doesn't get its real height then.
+  if (Platform.OS === 'android' && alone) return <View style={StyleSheet.absoluteFill}>{children}</View>;
   return (
     <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" aria-label={label} onRequestClose={() => onBack?.()}>
       {children}

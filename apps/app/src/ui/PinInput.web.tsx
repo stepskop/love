@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useLayoutEffect, useRef, type ComponentRef } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { Icon } from './Icon';
@@ -12,7 +12,8 @@ import { radius, size, space } from './tokens';
 export function PinInput({ label, value, length, onChange, message, wrong = false, disabled = false, other }: PinInputProps) {
   const styles = useStyles();
   const field = useRef<ComponentRef<typeof TextInput>>(null);
-  useEffect(() => {
+  // Together with drawing it, so that no digit gets lost when one PIN follows another.
+  useLayoutEffect(() => {
     if (disabled) return;
     const focus = () => field.current?.focus();
     focus();
