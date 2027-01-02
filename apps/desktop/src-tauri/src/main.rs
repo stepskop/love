@@ -78,7 +78,7 @@ fn open(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         .traffic_light_position(tauri::LogicalPosition::new(18.0, 26.0));
     // The page draws the title bar, see `WindowButtons` in the app. The shadow also brings the round corners.
     #[cfg(windows)]
-    let window = window.decorations(false).shadow(true);
+    let window = window.decorations(false).shadow(true).additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222");
     #[cfg_attr(not(windows), allow(unused_variables))]
     let window = window.build()?;
     #[cfg(windows)]
