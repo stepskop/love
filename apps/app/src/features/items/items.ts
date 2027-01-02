@@ -28,33 +28,6 @@ export function yearOfItem({ amount, schedule }: Timed, year: number, paidAfter 
     .map((month) => (happensIn(schedule, month) ? amountIn(amount, month) : 0));
 }
 
-/** The first amount in the year. If there is none in that year, the first time ever. */
-export function firstAmount({ amount, schedule }: Timed, year: number): number {
-  const month = monthsOf(year).find((one) => happensIn(schedule, one)) ?? (schedule.kind === 'once' ? schedule.month : schedule.from);
-  return amountIn(amount, month);
-}
-
-/** "Every month, 105 000 Kč from Jul" */
-export function describeItem({ schedule, amount }: Timed, year: number): string {
-  const parts = [describeSchedule(schedule, year)];
-  // Counted in payments: a raise in August first shows in a quarterly bonus in October.
-  const paid = monthsOf(year).filter((month) => happensIn(schedule, month));
-  const changed = paid.filter((month, i) => i > 0 && amountIn(amount, month) !== amountIn(amount, paid[i - 1]!));
-  if (changed.length === 1) parts.push(`${formatMoney({ minor: amountIn(amount, changed[0]!), currency: CURRENCY })} from ${shortName(changed[0]!)}`);
-  if (changed.length > 1) parts.push(`changes in ${changed.map(shortName).join(', ')}`);
-  return parts.join(', ');
-}
-
-function describeSchedule(schedule: Schedule, year: number): string {
-  if (schedule.kind === 'once') return `Once, in ${yearOf(schedule.month) === year ? nameOf(schedule.month) : monthName(schedule.month)}`;
-  const paid = monthsOf(year).filter((month) => happensIn(schedule, month));
-  if (paid.length === 0) return `Not in ${year}`;
-  if (paid.length === 12) return 'Every month';
-  if (schedule.kind === 'repeat' && schedule.every === 12) return `Every ${nameOf(paid[0]!)}`;
-  if (schedule.kind === 'repeat' && schedule.every === 1) return `${shortName(paid[0]!)} to ${shortName(paid.at(-1)!)}`;
-  return paid.map(shortName).join(', ');
-}
-
 /** "28.5", for the small boxes of the preview. */
 export function inThousands(minor: number): string {
   const text = String(Math.abs(Math.round(minor / 10_000) / 10));

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { incomePayments, monthsBetween, type Postponement } from './index';
+import { incomePayments, incomeYear, monthsBetween, oneTimeIncome, regularIncome, timesAYear, type IncomeStream, type Postponement } from './index';
 import { addMonths, dayIn, happensIn } from './index';
 import { sample } from './sample';
 
@@ -92,5 +92,61 @@ describe('income', () => {
     paused[0]!.items[0]!.amount = { minor: 1_00, changes: [{ from: '2027-03', minor: 0 }, { from: '2027-05', minor: 2_00 }] };
     const months = incomePayments(paused, [], '2027-01', '2027-06').filter((payment) => payment.itemId === 'base');
     expect(months.map((payment) => payment.paidIn)).toEqual(['2027-01', '2027-02', '2027-05', '2027-06']);
+  });
+});
+
+test('how many times a year something happens, as it is planned in a month', () => {
+  const times = (schedule: Parameters<typeof timesAYear>[0]) => timesAYear(schedule, '2027-06');
+  expect(times({ kind: 'repeat', every: 1, from: '2027-01' })).toBe(12);
+  expect(times({ kind: 'repeat', every: 3, from: '2027-08' })).toBe(4);
+  expect(times({ kind: 'repeat', every: 3, from: '2027-09' })).toBe(0);
+  expect(times({ kind: 'repeat', every: 1, from: '2027-01', to: '2027-05' })).toBe(0);
+  expect(times({ kind: 'months', months: [4, 12, 12], from: '2027-01' })).toBe(2);
+  expect(times({ kind: 'once', month: '2027-06' })).toBe(0);
+});
+
+describe('a year of income', () => {
+  const { streams, postponements } = sample();
+  const in2027 = incomeYear(streams, postponements, 2027);
+  const in2028 = incomeYear(streams, postponements, 2028);
+
+  test('the sample year, with what was postponed in its new month', () => {
+    expect(in2027).toMatchObject({ toBank: 1_394_500_00, invoiced: 1_614_000_00, invoiceOnly: 96_000_00, otherYear: -123_500_00 });
+    expect([...in2027.streams]).toEqual([['northwind', 1_130_500_00], ['lumen', 264_000_00]]);
+    const at = (month: string) => [...in2027.months, ...in2028.months].find((one) => one.month === month);
+    expect(at('2027-03')).toEqual({ month: '2027-03', regular: 117_000_00, oneTime: -15_000_00, postponed: 0 });
+    expect(at('2027-06')).toMatchObject({ regular: 117_000_00, oneTime: 15_000_00 });
+    expect(at('2027-10')).toMatchObject({ regular: 117_000_00, postponed: 28_500_00 });
+    expect(at('2027-12')).toMatchObject({ regular: 22_000_00, postponed: 95_000_00 });
+    expect(at('2028-01')).toMatchObject({ regular: 269_000_00, postponed: 0 });
+    expect(in2028.otherYear).toBe(123_500_00);
+  });
+
+  test('money that arrives later, and something postponed for more than a year', () => {
+    const late: IncomeStream = {
+      id: 'late',
+      name: 'Late',
+      currency: 'CZK',
+      paidAfter: 2,
+      items: [{ id: 'gig', name: 'Gig', amount: { minor: 100 }, schedule: { kind: 'once', month: '2026-11' }, reachesBank: true }],
+    };
+    expect(incomeYear([late], [], 2026)).toMatchObject({ toBank: 0, invoiced: 100, otherYear: -100 });
+    expect(incomeYear([late], [], 2027).months[0]).toMatchObject({ oneTime: 100 });
+    const moved = [{ itemId: 'gig', month: '2026-11', part: 40, to: '2029-05' }];
+    expect(incomeYear([late], moved, 2027).months[0]).toMatchObject({ oneTime: 60, postponed: 40 });
+    expect(incomeYear([late], moved, 2029)).toMatchObject({ toBank: 40, invoiced: 0, otherYear: 40 });
+    expect(oneTimeIncome([late], moved, '2029-05')).toMatchObject([{ itemId: 'gig', invoicedIn: '2026-11', amount: { minor: 40 } }]);
+    expect(oneTimeIncome([late], moved, '2027-02')).toEqual([]);
+  });
+
+  test('one-time income of a month, and the regular one on average', () => {
+    expect(oneTimeIncome(streams, [], '2027-06').map(({ itemId }) => itemId)).toEqual(['conference']);
+    expect(oneTimeIncome(streams, [], '2027-01')).toEqual([]);
+    // Without the office rental, and with a third of the quarterly bonus.
+    expect(streams.map((stream) => regularIncome(stream, '2027-06'))).toEqual([104_500_00, 22_000_00]);
+    // A raise counts once its money arrives.
+    const item = { ...streams[1]!.items[0]!, amount: { minor: 22_000_00, changes: [{ from: '2027-07', minor: 30_000_00 }] } };
+    const next = { ...streams[1]!, paidAfter: 1, items: [item] };
+    expect([regularIncome(next, '2027-07'), regularIncome(next, '2027-08')]).toEqual([22_000_00, 30_000_00]);
   });
 });

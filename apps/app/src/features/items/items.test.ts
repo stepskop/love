@@ -2,7 +2,7 @@ import { planYear } from '@love/core';
 import { describe, expect, test } from 'vitest';
 
 import { addAmount, changedOnly, chooseCategory, chooseRepeats, firstMonth, pastAmounts, readDraft, startMonths, toDraft, type Draft } from './draft';
-import { describeItem, firstAmount, inThousands, whole, yearOfItem, type Planned } from './items';
+import { inThousands, whole, yearOfItem, type Planned } from './items';
 
 const YEAR = 2027;
 const monthly = { kind: 'repeat', every: 1, from: '2027-01' } as const;
@@ -90,28 +90,6 @@ test('says what is wrong, next to where it is', () => {
   expect(read({ amounts: amounts(['-1', '2027-01']) }).fields!.amount).toEqual({ minor: -1_00 });
   expect(readDraft({ ...toDraft(pay, YEAR), amounts: amounts(['-1', '2027-01']) }, { signed: false }).problems.amounts).toEqual([{ text: 'Enter it without a minus' }]);
   expect(problems({ amounts: amounts(['1', '2027-03']), to: '2027-02' }).to).toBe('Choose a month from March 2027');
-});
-
-test('the list shows the first amount of the year, and what changes', () => {
-  expect([firstAmount(pay, 2027), firstAmount(pay, 2028)]).toEqual([95_000_00, 105_000_00]);
-  expect(firstAmount({ ...pay, schedule: { kind: 'once', month: '2031-03' } }, YEAR)).toBe(105_000_00);
-  expect(describeItem(pay, 2027)).toBe('Every month, 105\u00a0000\u00a0Kč from Jul');
-  expect(describeItem(pay, 2028)).toBe('Every month');
-  const bonus: Planned = { ...pay, schedule: { kind: 'repeat', every: 3, from: '2027-01' } };
-  const changes = [{ from: '2027-04', minor: 1_00 }, { from: '2027-05', minor: 2_00 }, { from: '2027-12', minor: 3_00 }];
-  expect(describeItem({ ...bonus, amount: { minor: 95_000_00, changes } }, YEAR)).toBe('Jan, Apr, Jul, Oct, changes in Apr, Jul');
-});
-
-test('describes when an item is paid', () => {
-  const when = (schedule: Planned['schedule']) => describeItem({ ...pay, amount: { minor: 1 }, schedule }, YEAR);
-  expect(when(monthly)).toBe('Every month');
-  expect(when({ ...monthly, from: '2027-03', to: '2027-08' })).toBe('Mar to Aug');
-  expect(when({ kind: 'repeat', every: 3, from: '2026-01' })).toBe('Jan, Apr, Jul, Oct');
-  expect(when({ kind: 'repeat', every: 12, from: '2026-03' })).toBe('Every March');
-  expect(when({ kind: 'months', months: [4, 12], from: '2027-01' })).toBe('Apr, Dec');
-  expect(when({ ...monthly, from: '2028-01' })).toBe('Not in 2027');
-  expect(when({ kind: 'once', month: '2027-03' })).toBe('Once, in March');
-  expect(when({ kind: 'once', month: '2028-03' })).toBe('Once, in March 2028');
 });
 
 test('thousands have one decimal at most', () => {

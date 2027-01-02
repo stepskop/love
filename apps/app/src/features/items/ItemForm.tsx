@@ -40,6 +40,10 @@ interface ItemFormProps<E extends object> extends Omit<FormProps<Planned & E>, '
   fixed?: boolean;
   /** "Set an end, such as …", instead of a list with "No end" while there is none. */
   addEnd?: string;
+  /** How something new repeats at first. */
+  first?: Draft['repeats'];
+  /** Under the name. */
+  top?: ReactNode;
   /** The first choice for something new that happens once. */
   month?: Month;
   /** Allows a minus, and says what it is for. */
@@ -56,10 +60,10 @@ const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The form of an amount that repeats and can change. */
 export function ItemForm<E extends object>(props: ItemFormProps<E>) {
-  const { item, year, now, paidAfter = 0, oneTime, fixed = false, month, signed, addChange, addEnd, onSave, onRemove, onClose } = props;
+  const { item, year, now, paidAfter = 0, oneTime, fixed = false, first: starts = oneTime ? 'once' : 'monthly', top, month, signed, addChange, addEnd, onSave, onRemove, onClose } = props;
   const styles = useStyles();
   // The values when editing started. Only what the person changed after that is saved.
-  const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year, oneTime ? 'once' : 'monthly', month, oneTime), more: props.more }));
+  const [before, setBefore] = useState(() => ({ item, draft: toDraft(item, year, starts, month, oneTime), more: props.more }));
   const [draft, setDraft] = useState(before.draft);
   const [more, setMore] = useState(before.more);
   const [folded, setFolded] = useState(() => pastAmounts(draft, now));
@@ -95,6 +99,14 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
     setFolded(pastAmounts(draft, now));
   }, [item, unsaved, busy, year, now]);
 
+  // Something new that is paid once keeps the month it arrives in when another client pays it.
+  const delay = useRef(paidAfter);
+  useEffect(() => {
+    const moved = delay.current - paidAfter;
+    delay.current = paidAfter;
+    if (!item && moved !== 0) setDraft((draft) => ({ ...draft, month: addMonths(draft.month, moved) }));
+  }, [item, paidAfter]);
+
   const change = (part: Partial<Draft>) => setDraft({ ...draft, ...part });
 
   const changeAmount = (index: number, part: Partial<Draft['amounts'][number]>) =>
@@ -115,6 +127,8 @@ export function ItemForm<E extends object>(props: ItemFormProps<E>) {
   return (
     <FormWindow title={title} form={form} remove={`Remove ${title}`} onRemove={onRemove && (() => form.remove(onRemove))}>
       <Field label="Name" value={draft.name} onChangeText={(name) => change({ name })} error={shown.name} autoFocus={!item} />
+
+      {top}
 
       {draft.oneTime !== undefined && !fixed && (
         <View style={styles.labelled}>

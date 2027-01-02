@@ -1,7 +1,7 @@
 import { roundHalfAway } from './formula';
 import { amountIn, incomePayments, type ChangingAmount, type IncomePayment, type IncomeStream, type Postponement } from './income';
 import type { Money } from './money';
-import { addMonths, happensIn, monthsBetween, yearOf, type IsoDate, type Month, type Schedule } from './months';
+import { addMonths, happensIn, monthsBetween, timesAYear, yearOf, type IsoDate, type Month, type Schedule } from './months';
 import { PlanError } from './problem';
 import { calculateTaxes, NO_TAXES, type SetupUse, type TaxEntry, type TaxSetup } from './taxes';
 
@@ -346,11 +346,9 @@ export function spendingPlan(plan: Pick<Plan, 'currency' | 'rates' | 'spending'>
   let all = 0;
   for (const { schedule, oneTime, amount, currency, group } of plan.spending) {
     if (schedule.kind === 'once' || isOneTime({ schedule, oneTime })) continue;
-    const { from, to } = schedule;
-    const early = schedule.kind === 'repeat' ? schedule.every - 1 : 0;
-    const on = from <= addMonths(month, early) && (to === undefined || month <= to);
-    const perYear = schedule.kind === 'repeat' ? 12 / schedule.every : new Set(schedule.months).size;
-    const perMonth = on ? (convert(plan, { minor: amountIn(amount, from > month ? from : month), currency }, plan.currency) * perYear) / 12 : 0;
+    const { from } = schedule;
+    const times = timesAYear(schedule, month);
+    const perMonth = times > 0 ? (convert(plan, { minor: amountIn(amount, from > month ? from : month), currency }, plan.currency) * times) / 12 : 0;
     groups.set(group, (groups.get(group) ?? 0) + perMonth);
     all += perMonth;
   }

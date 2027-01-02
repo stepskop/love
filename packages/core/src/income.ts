@@ -1,5 +1,6 @@
+import { roundHalfAway } from './formula';
 import type { Money } from './money';
-import { addMonths, happensIn, monthsBetween, type Month, type Schedule } from './months';
+import { addMonths, happensIn, monthsBetween, timesAYear, yearOf, type Month, type Schedule } from './months';
 
 /** An amount that can change over time, such as after a raise. In the smallest unit, and negative for a deduction. */
 export interface ChangingAmount {
@@ -102,4 +103,75 @@ export function incomePayments(
     }
   }
   return payments;
+}
+
+/** What reaches the bank in a month. */
+export interface IncomeMonth {
+  month: Month;
+  regular: number;
+  /** What is invoiced once. Negative when there are more deductions. */
+  oneTime: number;
+  /** Planned for this month and moved to a later one, where it is a part of the others. */
+  postponed: number;
+}
+
+/** A year of income, with what was postponed in its new months. All streams have to be in one currency. */
+export interface IncomeYear {
+  months: IncomeMonth[];
+  toBank: number;
+  /** Counted in the month of the invoice, like `invoiceOnly`. */
+  invoiced: number;
+  /** The part of it that never reaches the bank. */
+  invoiceOnly: number;
+  /** Invoiced in another year and paid in this one, less what is invoiced in this one and paid in another. */
+  otherYear: number;
+  /** What reaches the bank from each stream, by its id. */
+  streams: Map<string, number>;
+}
+
+const isOnce = ({ schedule }: IncomeItem) => schedule.kind === 'once';
+
+/** The first month to look at for everything that is paid from `month` on. Something postponed can come from long before. */
+const since = (postponements: readonly Postponement[], month: Month) => postponements.reduce((first, move) => (move.month < first ? move.month : first), month);
+
+export function incomeYear(streams: readonly IncomeStream[], postponements: readonly Postponement[], year: number): IncomeYear {
+  const months = monthsBetween(`${year}-01`, `${year}-12`).map((month): IncomeMonth => ({ month, regular: 0, oneTime: 0, postponed: 0 }));
+  const byMonth = new Map(months.map((one) => [one.month, one]));
+  const once = new Set(streams.flatMap(({ items }) => items.filter(isOnce).map(({ id }) => id)));
+  const perStream = new Map(streams.map(({ id }) => [id, 0]));
+  let [toBank, invoiced, invoiceOnly] = [0, 0, 0];
+  // The invoices of the end of this year can be paid in the next one.
+  for (const payment of incomePayments(streams, postponements, since(postponements, `${year}-01`), `${year + 1}-12`)) {
+    const { minor } = payment.amount;
+    if (yearOf(payment.invoicedIn) === year) {
+      invoiced += minor;
+      if (!payment.reachesBank) invoiceOnly += minor;
+    }
+    if (!payment.reachesBank) continue;
+    const planned = byMonth.get(payment.plannedFor);
+    if (planned && payment.paidIn !== payment.plannedFor) planned.postponed += minor;
+    const paid = byMonth.get(payment.paidIn);
+    if (!paid) continue;
+    paid[once.has(payment.itemId) ? 'oneTime' : 'regular'] += minor;
+    toBank += minor;
+    perStream.set(payment.streamId, perStream.get(payment.streamId)! + minor);
+  }
+  return { months, toBank, invoiced, invoiceOnly, otherYear: toBank - (invoiced - invoiceOnly), streams: perStream };
+}
+
+/** What is invoiced once and paid in `month`, also what is only on the invoice. A part that was postponed is on its own. */
+export function oneTimeIncome(streams: readonly IncomeStream[], postponements: readonly Postponement[], month: Month): IncomePayment[] {
+  const only = streams.map((stream) => ({ ...stream, items: stream.items.filter(isOnce) }));
+  return incomePayments(only, postponements, since(postponements, month), month).filter(({ paidIn }) => paidIn === month);
+}
+
+/** What the regular income of a stream is a month on average, as it is planned for the money that arrives in `month`. A quarterly bonus counts as a third. */
+export function regularIncome({ items, paidAfter }: IncomeStream, month: Month): number {
+  const invoicedIn = addMonths(month, -paidAfter);
+  let perMonth = 0;
+  for (const { schedule, amount, reachesBank } of items) {
+    if (schedule.kind === 'once' || !reachesBank) continue;
+    perMonth += (amountIn(amount, schedule.from > invoicedIn ? schedule.from : invoicedIn) * timesAYear(schedule, invoicedIn)) / 12;
+  }
+  return roundHalfAway(perMonth);
 }

@@ -139,7 +139,7 @@ test('a form fades in and rises, and leaves the same way, over a page that stays
 
   // It closes, and the amounts count from what they were.
   await fill(page, { 'Amount in Kč': '99 000' });
-  const total = page.getByText(`Reaches your bank in ${year}`).locator('xpath=following-sibling::*[1]');
+  const total = page.getByText('In the bank', { exact: true }).locator('xpath=following-sibling::*[1]');
   let closed: typeof opened = [];
   expectSteady((await frames(total, async () => void (closed = await form(page, () => click(page, 'Save'))))).map(({ text }) => kc(text)));
   expectSteady(steps(closed.map(({ opacity }) => opacity)), moved(closed));

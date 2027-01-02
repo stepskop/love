@@ -13,7 +13,7 @@ const pixels = (value) => Number(/^([\d.]+)px$/.exec(value)[1]);
 const byName = (tokens, prefix = '') => Object.fromEntries(tokens.map(({ name, value }) => [camel(name.replace(prefix, '')), pixels(value)]));
 
 /** What each accent token replaces, from the usage texts in tokens.json. */
-const REPLACES = { '': ['accent', 'accentText'], band: ['chartBand'], tint: ['accentTint'], on: ['onAccent'], text: ['accentText'], once: ['chartOnce'] };
+const REPLACES = { '': ['accent', 'accentText'], band: ['chartBand'], tint: ['accentTint'], pale: ['chartIncomeOnce'], on: ['onAccent'], text: ['accentText'], once: ['chartOnce'] };
 
 export async function themeSource() {
   const { color, type, spacing, radius, size } = JSON.parse(await readFile(join(system, 'tokens.json'), 'utf8'));
