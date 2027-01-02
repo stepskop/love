@@ -17,6 +17,7 @@ async function start() {
   }
   if (!page) { screen('no-page'); console.log('no page', await fetch('http://127.0.0.1:9222/json').then((r) => r.text(), String)); process.exit(1); }
   page.setDefaultTimeout(15000);
+  await page.waitForFunction(() => window.loveDesktop && document.querySelector('h1,[role=heading]'));
   return { child, page };
 }
 let { child, page } = await start();
