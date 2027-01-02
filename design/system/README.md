@@ -5,7 +5,7 @@ Love is a calm personal finance app. The name is Czech slang for money and has t
 1. **One answer first.** Each screen opens with the number people came for. Details follow in rows.
 2. **Color has a job.** `profit` is always green and `loss` is always red-orange. The accent is for actions, and people can change it, so it never means good or bad.
 3. **Reading first, editing second.** Show values as text. Fields appear after Edit, in a window over the page with one Save button. Close it after saving, and mark the line “Saved” for a few seconds. Ask in a dialog before unsaved changes are lost.
-4. **Say it in words.** Every color, stripe and icon has a word next to it. Exceptions: in the phone’s bottom bar, only the current item shows its word, and a form’s cross and trash are icons only.
+4. **Say it in words.** Every color, stripe and icon has a word next to it. Exceptions: in the phone’s bottom bar, only the current item shows its word, and a form’s cross and trash and Refresh in Investments are icons only.
 5. **Works offline**, except in a browser. Never block the screen while something syncs.
 
 ## Writing
@@ -85,7 +85,7 @@ A blue heart and a €, leaning away from each other: love and money. The files 
 
 ## Icons
 
-Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar, the round Settings and Server buttons, `calendar` in RangePills, and `close` and `trash` at the top of a form. Those need an `aria-label`. No emoji.
+Simple line icons in `assets/Icons`, always with a word, except small arrows, `check` before “Saved”, the phone’s bottom bar, the round Settings and Server buttons, `refresh` beside how old the data is, `calendar` in RangePills, and `close` and `trash` at the top of a form. Those need an `aria-label`. No emoji.
 
 ## Building with it
 

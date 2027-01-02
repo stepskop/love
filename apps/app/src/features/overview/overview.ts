@@ -168,7 +168,7 @@ export const inWords = (all: readonly string[]) => (all.length > 1 ? `${all.slic
 export function notCounted(data: Pick<Data, 'autoInvest' | 'rates'>): string | undefined {
   if (!data.autoInvest || canCount(data)) return undefined;
   const { monthly, currency } = data.autoInvest;
-  return `${formatMoney({ minor: monthly, currency })} of investing every month isn’t counted, because the exchange rate isn’t known. Connect Trading 212 or press Refresh in Investments.`;
+  return `${formatMoney({ minor: monthly, currency })} of investing every month isn’t counted, because the exchange rate isn’t known. Connect Trading 212, or refresh Investments.`;
 }
 
 export interface Line {

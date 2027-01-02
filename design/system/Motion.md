@@ -19,6 +19,7 @@ Smooth: things move to their new place and slow down at the end. Nothing bounces
 5. **Postponing income.** The bar towards the yearly limit shrinks or grows and the total counts. The bar changes to `loss-fill` past the limit.
 
 6. **Opening the app.** The logo is alone in the middle, 88px high, for at least 600 ms. Then the page fades in, and the logo moves to its place in the navigation. On the phone, which has no logo there, it fades out with the page coming in. It is the only thing with a minimum time, because a shorter look at it is only a flash.
+7. **Refreshing.** The Refresh icon in Investments turns evenly, once in 900 ms, until the answer is there, and then ends the turn it is in.
 
 The color of a TabSwitch slides to the chosen option. Everything else changes at once.
 

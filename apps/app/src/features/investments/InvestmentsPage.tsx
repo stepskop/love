@@ -14,6 +14,7 @@ import { Waiting } from '../opening/Opening';
 import { AutoInvestCards } from './AutoInvest';
 import { readAutoInvest, worthIn } from './investments';
 import { DistributionCard, ValueCard } from './PortfolioCards';
+import { RefreshButton } from './RefreshButton';
 import { calculatedIn, missingFrom } from './returns';
 
 /** The portfolio from Trading 212, in the currency of the account, and the invest plan, which doesn't need it. */
@@ -39,7 +40,7 @@ export function InvestmentsPage() {
   }
   if (!connected) {
     const asking = refreshing !== undefined;
-    const button = instruments && missing && <Button label={asking ? 'Refreshing…' : 'Refresh'} disabled={asking} onPress={() => void refreshReturns(instruments)} />;
+    const button = instruments && missing && <RefreshButton busy={asking} onPress={() => void refreshReturns(instruments)} />;
     return (
       <Page title="Investments" beside={wide && button}>
         <AutoInvestCards refresh={!wide && button} />
@@ -52,7 +53,7 @@ export function InvestmentsPage() {
   const busy = refreshing === 'trading212';
   const moment = momentOf(refreshedAt, Date.now());
   const used = `${requests} ${requests === 1 ? 'request' : 'requests'} in ${nameOf(today().slice(0, 7))}`;
-  const button = <Button label={busy ? 'Refreshing…' : 'Refresh'} disabled={busy} onPress={() => void refresh('trading212', instruments)} />;
+  const button = <RefreshButton busy={busy} onPress={() => void refresh('trading212', instruments)} />;
   const failed = problem?.service === 'trading212' && (
     <Text role="alert" color="loss">
       {problem.message}
