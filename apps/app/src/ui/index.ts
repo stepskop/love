@@ -10,6 +10,7 @@ export { DateField } from './DateField';
 export * from './Dialog';
 export * from './Field';
 export * from './FormulaChip';
+export { BehindGlass, Glass } from './Glass';
 export * from './Icon';
 export { Labelled } from './Labelled';
 export * from './Logo';

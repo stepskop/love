@@ -51,7 +51,7 @@ function Places({ state, descriptors, actions, preload }: Props) {
           {state.routes.map(({ key, name }) => {
             const focused = name === here.name;
             const shown = focused || seen.includes(name);
-            const page = <SlidingPage.Provider value={{ name, sliding }}>{descriptors[key]!.render()}</SlidingPage.Provider>;
+            const page = <SlidingPage.Provider value={{ name, sliding, here: focused }}>{descriptors[key]!.render()}</SlidingPage.Provider>;
             const style: ViewStyle = { ...StyleSheet.absoluteFill, zIndex: focused ? 0 : -1 };
             return ON_WEB ? (
               // `inert` is for the browser. React Native doesn't know it.

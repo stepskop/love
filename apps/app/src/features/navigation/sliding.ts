@@ -39,13 +39,7 @@ export interface Sliding {
 }
 
 /** Around each place, with the name of its screen. */
-export const SlidingPage = createContext<{ name: string; sliding: Sliding } | undefined>(undefined);
-
-/** Titles don't move or fade. The one of the page nearest to the middle is there. */
-const hasTitle = (away: number) => {
-  'worklet';
-  return away > -0.5 && away <= 0.5;
-};
+export const SlidingPage = createContext<{ name: string; sliding: Sliding; here: boolean } | undefined>(undefined);
 
 /** How far a page is from the middle. Undefined when it has no place, so it can't be seen. */
 const awayFrom = (at: number, place: number | undefined, moves: boolean) => {
@@ -53,18 +47,16 @@ const awayFrom = (at: number, place: number | undefined, moves: boolean) => {
   return !moves ? 0 : place === undefined ? undefined : place - at;
 };
 
-/** For the title and for what is under it. Only the second one moves. */
+/** For the title, and for the page that scrolls behind it. Only the second one moves. */
 export function useSlidingStyles() {
-  const { name, sliding } = useContext(SlidingPage)!;
+  const { name, sliding, here } = useContext(SlidingPage)!;
   const { at, places, moves, add } = sliding;
   const { width } = useWindowDimensions();
   const views: PageViews = { title: useRef(null), content: useRef(null) };
   useLayoutEffect(() => (ON_WEB ? add(name, views) : undefined), [name, add]);
-  // Both read the shared values themselves. Reanimated doesn't see the ones that a function in them reads, and would draw only one frame.
-  const title = useAnimatedStyle(() => {
-    const by = awayFrom(at.value, places.value[name], moves);
-    return { opacity: by !== undefined && hasTitle(by) ? 1 : 0 };
-  });
+  // Titles don't move or fade. Only the current page has one, because that page is over the others.
+  const title = { opacity: here || !moves ? 1 : 0 };
+  // It reads the shared values itself. Reanimated doesn't see the ones that a function in it reads, and would draw only one frame.
   const content = useAnimatedStyle(() => {
     const by = awayFrom(at.value, places.value[name], moves);
     return { opacity: by === undefined ? 0 : 1, transform: [{ translateX: (by ?? 0) * width }] };
