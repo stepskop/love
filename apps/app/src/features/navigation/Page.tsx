@@ -13,7 +13,7 @@ import { PLACES } from './places';
 import { CORNER } from './SettingsCorner';
 import { useSlidingStyles } from './sliding';
 import { TitleBar } from './TitleBar';
-import { SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
+import { LineOverScrollBar, SHRINKS_AT, TOP_NAV, TopNav } from './TopNav';
 
 interface TitleProps {
   title: string;
@@ -105,6 +105,7 @@ export function Page({ title, intro, back, beside, tall = false, children }: Pag
             </Animated.View>
           </View>
         </ScrollView>
+        {wide && <LineOverScrollBar slim={slim} over={overPage} />}
       </View>
     </KeyboardAvoidingView>
   );

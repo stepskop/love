@@ -381,7 +381,7 @@ test('on a phone a preset slides in, and the list comes back from the other side
   expect(opened[0]).toBeGreaterThan(opened.at(-1)!); // From the right. A slow machine draws its first frame when it is well on its way.
   expectSteady(opened);
   const back = xOf(await watch(() => click(page, 'Back to How are you taxed?')), 'How are you taxed?').slice(1);
-  expect(Math.min(...back)).toBeLessThan(0);
+  expect(Math.min(...back)).toBeLessThan(opened.at(-1)!); // From the left, also when a slow machine misses its first frames.
   expect(back.at(-1)).toBeCloseTo(opened.at(-1)!, 0);
 
   // Browsers have their own animation for going back.

@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 type Values = (string | number | null)[];
 
 /** Gives the page what the desktop app will give it, so that it keeps its data itself, as on a phone. */
-export async function asDevice(page: Page, { windows = false } = {}) {
+export async function asDevice(page: Page, { windows = false, mac = false } = {}) {
   const db = new DatabaseSync(':memory:');
   const secrets = new Map<string, string>();
   const saved: { name: string; text: string }[] = [];
@@ -21,7 +21,7 @@ export async function asDevice(page: Page, { windows = false } = {}) {
   await page.exposeFunction('nodeSave', (name: string, text: string) => void saved.push({ name, text }));
   await page.exposeFunction('nodePick', () => picked);
   await page.exposeFunction('nodeFrame', (button: string) => void pressed.push(button));
-  await page.addInitScript((windows) => {
+  await page.addInitScript(({ windows, mac }) => {
     const node = window as unknown as Record<string, (...values: unknown[]) => Promise<never>>;
     window.loveDesktop = {
       sql: { exec: (source) => node.nodeExec!(source), run: (source, values) => node.nodeRun!(source, values), all: (source, values) => node.nodeAll!(source, values) },
@@ -39,7 +39,8 @@ export async function asDevice(page: Page, { windows = false } = {}) {
             },
           }
         : undefined,
+      underButtons: mac,
     };
-  }, windows);
+  }, { windows, mac });
   return { saved, pressed, pick: (text: string) => (picked = text) };
 }
