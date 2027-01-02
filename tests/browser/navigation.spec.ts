@@ -46,6 +46,8 @@ test('the navigation stays at the top, and is slim while the page is scrolled', 
   expect(await height(page)).toBe(FULL);
   await expect(bar(page).getByText('Love')).toHaveCSS('opacity', '1');
 
+  const whole = { first: (await link(page, 'Overview').boundingBox())!, last: (await link(page, 'Investments').boundingBox())! };
+
   // A little is not enough.
   await scroll(page, 40);
   await page.waitForTimeout(200);
@@ -76,6 +78,12 @@ test('the navigation stays at the top, and is slim while the page is scrolled', 
     expect(await link(page, name).getByText(name, { exact: true }).evaluate((node) => node.scrollWidth <= node.parentElement!.clientWidth)).toBe(true);
   }
 
+  // The tiles go straight up, and the logo and Settings are beside them.
+  expect(boxes[0]!.x).toBeCloseTo(whole.first.x, 0);
+  expect(boxes[4]!.width).toBeCloseTo(whole.last.width, 0);
+  const logo = (await bar(page).locator('svg').first().boundingBox())!;
+  expect(logo.x + logo.width).toBeLessThan(boxes[0]!.x);
+
   // It scrolls with the mouse over it too, and is whole again only at the top.
   await page.mouse.move(640, 20);
   await page.mouse.wheel(0, -60);
@@ -83,6 +91,24 @@ test('the navigation stays at the top, and is slim while the page is scrolled', 
   expect(await height(page)).toBe(SLIM);
   await page.mouse.wheel(0, -400);
   await expect.poll(() => height(page)).toBe(FULL);
+});
+
+test('the slim navigation has the numbers beside the names, but only when all of them fit', async ({ tab: page, server }) => {
+  await open(page, server);
+  await scroll(page, 300);
+  await expect.poll(() => height(page)).toBe(SLIM);
+  const look = (name: string) =>
+    link(page, name).evaluate((tile, name) => {
+      const text = (wanted: (one: string) => boolean) => [...tile.querySelectorAll('div, span')].find((one) => one.children.length === 0 && wanted(one.textContent!))!;
+      const [title, number] = [text((one) => one === name), text((one) => /Kč$/.test(one))];
+      const [a, b, all] = [title, number, tile].map((one) => one.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+      return { seen: getComputedStyle(number.parentElement!).opacity === '1', beside: b.x > a.right && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 1.5, inside: b.right < all.right };
+    }, name);
+  for (const name of ['Overview', 'Expenses']) await expect.poll(() => look(name)).toEqual({ seen: true, beside: true, inside: true });
+  await page.setViewportSize({ width: 920, height: 500 });
+  for (const name of ['Overview', 'Expenses']) await expect.poll(async () => (await look(name)).seen).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect.poll(async () => (await look('Overview')).seen).toBe(true);
 });
 
 test('a place opens from the slim navigation, and the next page starts at its top', async ({ tab: page, server }) => {
@@ -172,7 +198,10 @@ test.describe('with motion', () => {
     const smaller = await watch(page, () => scroll(page, 300));
     expect([smaller[0]!.height, smaller.at(-1)!.height].map(Math.round)).toEqual([FULL, SLIM]);
     oneWay(smaller.map((one) => one.height), -1);
-    oneWay(smaller.map((one) => one.taxes), -1);
+    for (const { taxes, first } of smaller) {
+      expect(taxes).toBeCloseTo(smaller[0]!.taxes, 0);
+      expect(first).toBeCloseTo(smaller[0]!.first, 0);
+    }
     expect(between(smaller.map((one) => one.height))).toBeGreaterThan(0);
     apart(smaller);
 
