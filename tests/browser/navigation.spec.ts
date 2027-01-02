@@ -88,11 +88,16 @@ test('a place opens from the slim navigation, and the next page starts at its to
   await expect(page.getByRole('heading', { name: /^Where .* goes$/ })).toBeVisible();
   await scroll(page, 300);
   await expect.poll(() => height(page)).toBe(SLIM);
+  await page.evaluate(() => { (window as any).seen = []; document.addEventListener('scroll', (e) => (window as any).seen.push((e.target as HTMLElement).scrollTop), true); });
   await link(page, 'Expenses').click();
   await expect.poll(() => height(page)).toBe(FULL);
+  const state = (when: string) => page.evaluate((when) => when + ' ' + location.pathname + ' ' + JSON.stringify([...document.querySelectorAll('[data-testid="top-nav"]')].map((bar) => { let n = bar.parentElement; while (n && n.scrollHeight <= n.clientHeight + 1) n = n.parentElement; return [n?.scrollTop, n?.scrollHeight, n?.clientHeight, bar.getBoundingClientRect().height]; })) + JSON.stringify([...document.querySelectorAll('div')].filter((n) => n.scrollTop > 0).map((n) => [n.scrollTop, n.clientHeight])), when);
+  const log = [await state('left')];
   await page.goBack();
   await expect(page.getByRole('heading', { name: /^Where .* goes$/ })).toBeVisible();
-  await expect.poll(() => height(page)).toBe(SLIM);
+  for (let i = 0; i < 4; i++) { log.push(await state('back')); await page.waitForTimeout(100); }
+  try { await expect.poll(() => height(page)).toBe(SLIM); } catch (error) { log.push(await state('failed')); console.log('DIAG ' + log.join(' | ')); throw error; }
+  if (test.info().repeatEachIndex < 2) console.log('FINE ' + log.join(' | '));
 });
 
 test('the keyboard never ends up under the navigation', async ({ tab: page, server }) => {

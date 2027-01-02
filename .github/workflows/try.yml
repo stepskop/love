@@ -1,0 +1,26 @@
+name: Try
+on:
+  push:
+    branches: [try-webkit-back]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: [2, 4, 6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps webkit
+      - run: pnpm build && pnpm exec playwright test --project webkit --trace off --workers ${{ matrix.workers }} --repeat-each 50 navigation -g "a place opens"
+        timeout-minutes: 15
+        env:
+          ALL_BROWSERS: '1'
