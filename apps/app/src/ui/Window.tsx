@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,6 +14,9 @@ import { makeStyles, useTheme } from './theme';
 import { TITLE_BAR } from './titleBar';
 import { radius, size, space } from './tokens';
 
+/** Closes a window. In the apps, it first leaves the screen and then calls `then`. Missing while there is no window. */
+export type SendAway = (then: () => void) => void;
+
 export interface WindowProps {
   title: string;
   /** The name of the page behind it. The way back on the phone. */
@@ -22,6 +25,8 @@ export interface WindowProps {
   small?: boolean;
   /** The cross, the way back, Escape, pressing outside and pulling it down. It may stay open, for a question. */
   onClose(): void;
+  /** For a window that doesn't always close with `onClose`, or also closes without it, such as a form. It gets what closes the window. */
+  sendAway?: RefObject<SendAway | undefined>;
   onRemove?(): void;
   /** "Remove Base pay" */
   removeLabel?: string;
@@ -41,7 +46,7 @@ const RISE = 16;
 const CLOSES_IN_MS = 100;
 
 /** Over the page, never inside a list: a pull-up as wide as the screen on the phone, a window on everything wider. The page behind stays where it was. */
-export function Window({ title, back, small = false, onClose, onRemove, removeLabel = 'Remove', busy = false, footer, mistakes = 0, children }: WindowProps) {
+export function Window({ title, back, small = false, onClose: closed, sendAway, onRemove, removeLabel = 'Remove', busy = false, footer, mistakes = 0, children }: WindowProps) {
   const styles = useStyles();
   const { phone, scale } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
@@ -49,17 +54,38 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
   const room = useRoom();
   const [scrolled, setScrolled] = useState(false);
   const comeBack = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const { down, sheetView, veilView, panHandlers, onLayout, back: settle } = useSheet(true, () => {
+  // The apps show a modal a moment after it is drawn, and its way up would already be over.
+  const [shown, setShown] = useState(ON_WEB);
+  const [leaves, setLeaves] = useState(false);
+  const { down, sheetView, veilView, panHandlers, onLayout, back: settle, sendAway: lower } = useSheet(shown, () => {
     onClose();
     comeBack.current = setTimeout(settle, CLOSES_IN_MS);
   });
   useEffect(() => () => clearTimeout(comeBack.current), []);
+  const gone = useRef(false);
+  const leave: SendAway = (then) => {
+    if (ON_WEB) return then();
+    if (gone.current) return;
+    gone.current = true;
+    clearTimeout(comeBack.current);
+    Keyboard.dismiss();
+    setLeaves(true);
+    lower(then);
+  };
+  const latest = useRef(leave);
+  latest.current = leave;
+  useLayoutEffect(() => {
+    if (!sendAway) return;
+    sendAway.current = (then) => latest.current(then);
+    return () => void (sendAway.current = undefined);
+  }, [sendAway]);
+  const onClose = sendAway ? closed : () => leave(closed);
 
   const rise = RISE * scale;
   const sheet = useAnimatedStyle(() => (phone ? { opacity: 1, transform: [{ translateY: `${down.value * 100}%` }] } : { opacity: 1 - down.value, transform: [{ translateY: down.value * rise }] }), [phone, rise]);
   const veil = useAnimatedStyle(() => ({ opacity: 1 - down.value }));
 
-  // It is gone from the app at once, so nothing waits for it. In a browser, a copy of it leaves the screen.
+  // In a browser it is gone from the app at once, and a copy of it leaves the screen. The apps can't copy it, so there it leaves first (`leave`).
   const all = useRef<ComponentRef<typeof View>>(null);
   const leaving = useRef(() => {});
   leaving.current = () => {
@@ -87,8 +113,8 @@ export function Window({ title, back, small = false, onClose, onRemove, removeLa
     </Text>
   );
   return (
-    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType={ON_WEB ? 'none' : 'fade'} onRequestClose={byKey} aria-label={title}>
-      <View ref={all} style={[styles.fill, CLIPPED]}>
+    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType="none" onShow={() => setShown(true)} onRequestClose={byKey} aria-label={title}>
+      <View ref={all} pointerEvents={leaves ? 'none' : 'auto'} style={[styles.fill, CLIPPED]}>
         <Animated.View ref={veilView} style={[styles.veil, ON_WEB && !calm && movedByBrowser('opacity'), veil]}>
           <Pressable aria-hidden tabIndex={-1} testID="outside" onPress={onClose} style={styles.fill} />
         </Animated.View>
