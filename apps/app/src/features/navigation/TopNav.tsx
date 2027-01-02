@@ -121,7 +121,7 @@ function Circle({ place, nav }: { place: Place; nav: Nav }) {
   return (
     <View style={here && styles.over}>
       <Link href={place.href} onPress={pressed(place, path, jump, (stays) => top.current.go?.(stays))} asChild>
-        <Press hover={here ? 'none' : IN_TITLE_BAR ? 'shade' : 'edge'} role="link" aria-label={place.name} aria-current={here ? 'page' : undefined} style={styles.circle}>
+        <Press hover={here ? 'none' : 'shade'} role="link" aria-label={place.name} aria-current={here ? 'page' : undefined} style={styles.circle}>
           <SlidingColor place={place.href} here={here} whereabouts={color} inside={nav} style={styles.pill} />
           <Icon name={place.icon} color={here ? 'onInk' : 'ink'} />
         </Press>
@@ -184,7 +184,7 @@ const STICKY = { position: 'sticky', height: 0 } as unknown as ViewStyle;
 const UNCUT = { textOverflow: 'clip' } as object;
 
 const useStyles = makeStyles(({ colors, scale }) => {
-  const circle = { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.card } as const;
+  const circle = { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill } as const;
   const gaps = (TILES.length - 1) * space[12] * scale;
   // A share of the room can't grow or shrink smoothly, and a width can.
   const share = { width: `calc((100% - ${gaps}px) / ${TILES.length})` as DimensionValue };
@@ -203,7 +203,7 @@ const useStyles = makeStyles(({ colors, scale }) => {
     brand: { flexDirection: 'row', alignItems: 'center', gap: space[8], flex: 1, pointerEvents: 'none' },
     unseen: { opacity: 0 },
     circles: { flexDirection: 'row', alignItems: 'center', gap: space[8], ...PRESSED_IN_TITLE_BAR },
-    circle: IN_TITLE_BAR ? { ...circle, backgroundColor: 'transparent' } : circle,
+    circle,
     divider: { width: 1, height: space[20], marginRight: space[8], backgroundColor: colors.buttonQuiet },
     pill: { borderRadius: radius.pill, backgroundColor: colors.ink },
     // The color slides from one place to another, over what is between them.

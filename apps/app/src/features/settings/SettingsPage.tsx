@@ -1,7 +1,10 @@
 import { View } from 'react-native';
 
-import { makeStyles, space, useTheme } from '../../ui';
+import { useAccount } from '../../data/StoreProvider';
+import { ChoiceCard, makeStyles, space, useTheme } from '../../ui';
+import { useNavigationContext } from '../navigation/NavigationProvider';
 import { Page } from '../navigation/Page';
+import { screenOf, SERVER } from '../navigation/places';
 import { AppearanceCard } from './AppearanceCard';
 import { ConnectedAppsCard } from './ConnectedAppsCard';
 import { DataCard } from './DataCard';
@@ -10,10 +13,14 @@ import { DataCard } from './DataCard';
 export function SettingsPage() {
   const styles = useStyles();
   const { wide } = useTheme();
+  // On a wide screen it is in the navigation.
+  const { people } = useAccount();
+  const { jump } = useNavigationContext();
   if (!wide) {
     return (
       <Page title="Settings">
         <DataCard />
+        {people && <ChoiceCard icon={SERVER.icon} name={SERVER.name} detail="Users and invites" onPress={() => jump(screenOf(SERVER))} />}
         <ConnectedAppsCard />
         <AppearanceCard />
       </Page>

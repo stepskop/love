@@ -1,6 +1,6 @@
 import { createStandardRouterNavigator, unstable_useReconcileTabHistory, type NavigatorContentProps } from 'expo-router';
 import { TabRouter, type ParamListBase, type TabNavigationState } from 'expo-router/react-navigation';
-import { useEffect } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Screen, ScreenContainer } from 'react-native-screens';
 
@@ -8,6 +8,7 @@ import { makeStyles, useTheme } from '../../ui';
 import { useOpening } from '../opening/Opening';
 import { useNavigationContext } from './NavigationProvider';
 import { hrefOf, screenOf, TABS } from './places';
+import { SettingsCorner } from './SettingsCorner';
 import { SlidingPage, useSliding } from './sliding';
 import { TabBar } from './TabBar';
 
@@ -22,7 +23,7 @@ function Places({ state, descriptors, actions, preload }: Props) {
   unstable_useReconcileTabHistory();
   const styles = useStyles();
   const { wide } = useTheme();
-  const { connect, jump, menuOpen } = useNavigationContext();
+  const { connect, jump } = useNavigationContext();
   const { done } = useOpening();
   const here = state.routes[state.index]!;
   const go = (name: string) => actions.navigate(name, state.routes.find((route) => route.name === name)?.params);
@@ -30,7 +31,7 @@ function Places({ state, descriptors, actions, preload }: Props) {
 
   const at = TABS.findIndex(({ href }) => href === hrefOf(here.name));
   const beside = [TABS[at - 1], TABS[at + 1]].map((place) => (at >= 0 && place ? screenOf(place) : undefined)) as [string | undefined, string | undefined];
-  const { sliding, seen, panHandlers } = useSliding({ here: here.name, beside, still: menuOpen, go: jump });
+  const { sliding, seen, panHandlers } = useSliding({ here: here.name, beside, go: jump });
   // A finger can only pull in what is already there.
   useEffect(() => {
     if (wide || !done) return;
@@ -38,9 +39,11 @@ function Places({ state, descriptors, actions, preload }: Props) {
     return () => clearTimeout(timer);
   }, [wide, done, here.name]);
 
+  // The color of the current place moves between the bar and the corner.
+  const all = useRef<ComponentRef<typeof View>>(null);
   const Frame = ON_WEB ? View : ScreenContainer;
   return (
-    <View style={styles.fill}>
+    <View ref={all} style={styles.fill}>
       <View style={styles.screens} {...(!wide && panHandlers)}>
         <Frame style={styles.fill}>
           {state.routes.map(({ key, name }) => {
@@ -61,8 +64,13 @@ function Places({ state, descriptors, actions, preload }: Props) {
           })}
         </Frame>
       </View>
-      {/* On a wide screen it is on top of each page. */}
-      {!wide && <TabBar />}
+      {/* On a wide screen, the navigation is on top of each page. */}
+      {!wide && (
+        <>
+          <SettingsCorner inside={all} />
+          <TabBar inside={all} />
+        </>
+      )}
     </View>
   );
 }

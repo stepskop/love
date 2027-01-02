@@ -75,8 +75,6 @@ interface Options {
   here: string;
   /** The pages a finger can pull in, from the left and from the right. */
   beside: [string | undefined, string | undefined];
-  /** Something is over the page. */
-  still: boolean;
   go(name: string): void;
 }
 
@@ -161,12 +159,12 @@ export function useSliding(options: Options) {
     };
     return PanResponder.create({
       onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
-        const { beside, still, width, moves } = latest.current;
+        const { beside, width, moves } = latest.current;
         const { pageX, touches } = nativeEvent;
         // A mouse selects text.
         const mouse = ON_WEB && !(nativeEvent as unknown as { type: string }).type.startsWith('touch');
         const atSide = ON_WEB && (pageX < SIDE || pageX > width - SIDE);
-        const blocked = !moves || still || mouse || atSide || touches.length > 1 || beside.every((name) => name === undefined);
+        const blocked = !moves || mouse || atSide || touches.length > 1 || beside.every((name) => name === undefined);
         finger.current = { ...finger.current, x: pageX, blocked };
         return false;
       },
